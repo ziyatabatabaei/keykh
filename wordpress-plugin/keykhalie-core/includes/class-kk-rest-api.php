@@ -1218,12 +1218,19 @@ class KK_REST_API {
 
 	public static function handle_create_appointment( WP_REST_Request $request ) {
 		$actor = KK_Security::get_actor_context( $request );
-		$body  = $request->get_json_params();
+		$ip    = KK_Security::get_client_ip( $request );
+		if ( ! KK_Security::check_rate_limit( 'create_appointment', $actor['user_id'] . '|' . $ip, 15, 15 * MINUTE_IN_SECONDS ) ) {
+			return new WP_Error( 'kk_rate_limited', 'تعداد درخواست‌های ثبت نوبت بیش از حد مجاز است. لطفاً دقایقی دیگر تلاش کنید.', array( 'status' => 429 ) );
+		}
+
+		$body = $request->get_json_params();
 		if ( ! is_array( $body ) ) {
 			return new WP_Error( 'kk_invalid_body', 'اطلاعات نوبت نامعتبر است.', array( 'status' => 400 ) );
 		}
 
-		$body['customerId'] = $actor['user_id'];
+		// Never trust client-supplied payment status; only server-side payment callbacks may verify payment.
+		$body['paymentVerified'] = false;
+		$body['customerId']      = $actor['user_id'];
 		if ( empty( $body['customerName'] ) && 0 === strpos( $actor['user_id'], 'wp-' ) ) {
 			$u = get_user_by( 'id', absint( substr( $actor['user_id'], 3 ) ) );
 			if ( $u instanceof WP_User ) {
@@ -1564,6 +1571,11 @@ class KK_REST_API {
 	}
 
 	public static function handle_create_contact_message( WP_REST_Request $request ) {
+		$ip = KK_Security::get_client_ip( $request );
+		if ( ! KK_Security::check_rate_limit( 'contact_msg', $ip, 5, 15 * MINUTE_IN_SECONDS ) ) {
+			return new WP_Error( 'kk_rate_limited', 'تعداد پیام‌های ارسالی بیش از حد مجاز است. لطفاً کمی بعد تلاش کنید.', array( 'status' => 429 ) );
+		}
+
 		$body = $request->get_json_params();
 		if ( ! is_array( $body ) ) {
 			return new WP_Error( 'kk_invalid_body', 'پیام نامعتبر است.', array( 'status' => 400 ) );

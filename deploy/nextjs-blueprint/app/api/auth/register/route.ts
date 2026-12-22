@@ -1,30 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { attachSessionCookie } from '../../../../lib/session';
+import { checkRateLimit, getClientIp, isSameOriginMutation } from '../../../../lib/requestSecurity';
 
 const WP_BASE_URL = (process.env.WP_BASE_URL || 'https://kk.keykhalie.ir').replace(/\/+$/, '');
 const INTERNAL_SECRET = process.env.KK_INTERNAL_API_SECRET || '';
 
-const ROOT_DOMAIN = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'keykhalie.ir').toLowerCase();
-
-function isSameOriginRequest(req: NextRequest): boolean {
-  const origin = req.headers.get('origin');
-  if (!origin) return true;
-  try {
-    const originHost = new URL(origin).hostname.toLowerCase();
-    const requestHost = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '')
-      .split(':')[0]
-      .toLowerCase();
-    if (originHost === requestHost) return true;
-    if (originHost === ROOT_DOMAIN || originHost.endsWith(`.${ROOT_DOMAIN}`)) return true;
-    return false;
-  } catch {
-    return false;
-  }
-}
-
 export async function POST(req: NextRequest) {
-  if (!isSameOriginRequest(req)) {
+  if (!isSameOriginMutation(req)) {
     return NextResponse.json({ error: 'درخواست نامعتبر است.' }, { status: 403 });
+  }
+  const clientIp = getClientIp(req);
+  if (!checkRateLimit('bff_register', clientIp, 6, 60 * 60 * 1000)) {
+    return NextResponse.json(
+      { error: 'تعداد درخواست‌های ثبت‌نام بیش از حد مجاز است. لطفاً ساعتی دیگر تلاش کنید.' },
+      { status: 429 },
+    );
   }
   if (!INTERNAL_SECRET || INTERNAL_SECRET.length < 24) {
     return NextResponse.json({ error: 'Server integration secret missing' }, { status: 500 });
@@ -39,6 +29,7 @@ export async function POST(req: NextRequest) {
         'Content-Type': 'application/json',
         Accept: 'application/json',
         'X-KK-Internal-Secret': INTERNAL_SECRET,
+        'X-KK-Client-IP': clientIp,
       },
       body: payload,
       cache: 'no-store',

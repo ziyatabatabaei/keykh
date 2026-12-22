@@ -182,6 +182,33 @@ class KK_Security {
 	}
 
 	/**
+	 * Resolve real client IP, trusting X-KK-Client-IP only when accompanied by a valid internal BFF secret.
+	 */
+	public static function get_client_ip( ?WP_REST_Request $request = null ): string {
+		if ( $request instanceof WP_REST_Request && self::has_valid_internal_secret( $request ) ) {
+			$forwarded = trim( (string) $request->get_header( 'X-KK-Client-IP' ) );
+			if ( '' !== $forwarded && filter_var( $forwarded, FILTER_VALIDATE_IP ) ) {
+				return $forwarded;
+			}
+		}
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		return filter_var( $remote, FILTER_VALIDATE_IP ) ? $remote : 'unknown';
+	}
+
+	/**
+	 * Simple transient-backed rate limiter returning true if allowed, false if limit exceeded.
+	 */
+	public static function check_rate_limit( string $bucket, string $identifier, int $max_attempts, int $window_seconds ): bool {
+		$key      = 'kk_rl_' . md5( $bucket . '|' . strtolower( $identifier ) );
+		$attempts = (int) get_transient( $key );
+		if ( $attempts >= $max_attempts ) {
+			return false;
+		}
+		set_transient( $key, $attempts + 1, $window_seconds );
+		return true;
+	}
+
+	/**
 	 * Permission callback: WordPress Admin OR verified Next.js server-side proxy acting as admin.
 	 */
 	public static function can_manage_platform( WP_REST_Request $request ): bool {

@@ -108,8 +108,8 @@ class KK_Auth {
 			return new WP_Error( 'kk_validation', 'شماره موبایل و رمز عبور الزامی است.', array( 'status' => 422 ) );
 		}
 
-		// Rate limiting per client IP + normalized identifier (max 8 attempts / 15 min)
-		$ip_raw    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+		// Rate limiting per verified client IP + normalized identifier (max 8 attempts / 15 min)
+		$ip_raw    = KK_Security::get_client_ip( $request );
 		$rl_key    = 'kk_login_rl_' . md5( $ip_raw . '|' . strtolower( $phone ) );
 		$attempts  = (int) get_transient( $rl_key );
 		if ( $attempts >= 8 ) {
@@ -154,6 +154,11 @@ class KK_Auth {
 	}
 
 	public static function handle_register( WP_REST_Request $request ) {
+		$ip = KK_Security::get_client_ip( $request );
+		if ( ! KK_Security::check_rate_limit( 'register', $ip, 5, HOUR_IN_SECONDS ) ) {
+			return new WP_Error( 'kk_rate_limited', 'تعداد درخواست‌های ثبت‌نام از این IP بیش از حد مجاز است. لطفاً ساعتی دیگر تلاش کنید.', array( 'status' => 429 ) );
+		}
+
 		$body = $request->get_json_params();
 		if ( ! is_array( $body ) ) {
 			return new WP_Error( 'kk_invalid_body', 'اطلاعات ثبت‌نام نامعتبر است.', array( 'status' => 400 ) );

@@ -1,5 +1,20 @@
 # تاریخچه تغییرات (`CHANGELOG.md`)
 
+## [1.1.1] - 2026-12-22
+### امنیت، اسکیل‌ها و کنترل کیفیت
+- **سخت‌سازی امنیتی WordPress (`wordpress-plugin/keykhalie-core/`)**:
+  - اجبار `paymentVerified = false` در ثبت نوبت سمت کلاینت (`handle_create_appointment`) و رد `serviceId` نامعتبر به‌جای بازگشت به قیمت ارسالی کلاینت (`class-kk-booking-engine.php`).
+  - افزودن `KK_Security::get_client_ip` (پذیرش `X-KK-Client-IP` فقط با `X-KK-Internal-Secret`) و `check_rate_limit` روی ورود، ثبت‌نام، ثبت نوبت و پیام‌های تماس با ما.
+- **سخت‌سازی Next.js BFF (`deploy/nextjs-blueprint/`)**:
+  - ایجاد `lib/requestSecurity.ts` با کنترل سخت‌گیرانه CSRF (`Origin` / `Referer` / `Sec-Fetch-Site`)، Rate Limiting در `/api/auth/{login,register}` و ارسال IP واقعی کاربر به وردپرس.
+  - افزودن لیست سفید پارامترهای کوئری (`ALLOWED_QUERY_PARAMS`) و سقف ۴ مگابایت درخواست در پراکسی `/api/kk/[...path]/route.ts`.
+- **Nginx و فرانت‌اند**:
+  - افزودن `Content-Security-Policy`، `Permissions-Policy`، `HSTS preload` و `server_tokens off` در `deploy/nginx/keykhalie.conf`.
+  - محدودسازی کامل دکمه و تابع شبیه‌ساز ورود با گوگل به حالت `isPreviewSandbox` در `src/components/AuthModal.tsx`.
+- **اسکیل‌های جدید پروژه (`.antigravity/skills/`)**:
+  - افزودن `iranian-payment-sms-gateway`، `nextjs-full-migration`، `e2e-booking-qa` و اسکیل‌های رسمی `coderabbit-{review,secure,autofix}` (مجموعاً ۲۶ اسکیل در `find-skill`).
+  - افزودن تست امنیتی شماره ۲۷ در `tests/core.test.ts` (۲۷/۲۷ پاس).
+
 ## [1.1.0] - 2026-12-21
 ### افزوده و به‌روزرسانی‌شده (هماهنگ‌سازی کامل معماری قطعی KeyKhalie)
 - **موتور رزرو منبع‌محور (Resource-Based Booking Engine)**:

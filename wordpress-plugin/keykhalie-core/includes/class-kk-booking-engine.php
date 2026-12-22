@@ -167,18 +167,21 @@ class KK_Booking_Engine {
 		// Authoritative server-side service lookup prevents client tampering with price or duration.
 		if ( '' !== $service_id ) {
 			$svc_post_id = absint( str_replace( 'wp-service-', '', $service_id ) );
-			if ( $svc_post_id > 0 && 'kk_service' === get_post_type( $svc_post_id ) ) {
-				$svc_tenant_id = (string) get_post_meta( $svc_post_id, '_kk_tenant_id', true );
-				if ( $svc_tenant_id !== $tenant_data['id'] ) {
-					return new WP_Error( 'kk_service_mismatch', 'خدمت انتخاب‌شده متعلق به این کسب‌وکار نیست.', array( 'status' => 422 ) );
-				}
-				if ( '0' === (string) get_post_meta( $svc_post_id, '_kk_is_active', true ) ) {
-					return new WP_Error( 'kk_service_inactive', 'این خدمت در حال حاضر فعال نیست.', array( 'status' => 422 ) );
-				}
-				$service_name = sanitize_text_field( get_the_title( $svc_post_id ) );
-				$duration     = max( 5, absint( get_post_meta( $svc_post_id, '_kk_duration_minutes', true ) ?: 30 ) );
-				$price        = absint( get_post_meta( $svc_post_id, '_kk_price', true ) );
+			if ( $svc_post_id <= 0 || 'kk_service' !== get_post_type( $svc_post_id ) ) {
+				return new WP_Error( 'kk_service_not_found', 'خدمت انتخاب‌شده معتبر نیست.', array( 'status' => 404 ) );
 			}
+			$svc_tenant_id = (string) get_post_meta( $svc_post_id, '_kk_tenant_id', true );
+			if ( $svc_tenant_id !== $tenant_data['id'] ) {
+				return new WP_Error( 'kk_service_mismatch', 'خدمت انتخاب‌شده متعلق به این کسب‌وکار نیست.', array( 'status' => 422 ) );
+			}
+			if ( '0' === (string) get_post_meta( $svc_post_id, '_kk_is_active', true ) ) {
+				return new WP_Error( 'kk_service_inactive', 'این خدمت در حال حاضر فعال نیست.', array( 'status' => 422 ) );
+			}
+			$service_name = sanitize_text_field( get_the_title( $svc_post_id ) );
+			$duration     = max( 5, absint( get_post_meta( $svc_post_id, '_kk_duration_minutes', true ) ?: 30 ) );
+			$price        = absint( get_post_meta( $svc_post_id, '_kk_price', true ) );
+		} else {
+			$price = 0;
 		}
 
 		$start_mins = self::time_to_minutes( $start_time );

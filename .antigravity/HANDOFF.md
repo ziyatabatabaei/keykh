@@ -1,8 +1,8 @@
 ## Handoff Summary
-- **Goal completed**: Added floating menu backdrop overlay, custom communication channels (Eitaa/Rubika/WhatsApp/etc.) for managers, Email/Google auth simulation, instant top-of-page scroll on navigation, and full test suite verification (26/26 tests passing).
+- **Goal completed**: Completed full security hardening across WordPress plugin, Next.js BFF, Nginx, and AuthModal, verified 0 tracked secrets in git history and 0 npm audit vulnerabilities (local only, not pushed).
 - **Key updates**:
-  - **Floating Action & Auth (`src/components/FloatingQuickAction.tsx`, `src/components/AuthModal.tsx`)**: Added semi-transparent dark backdrop overlay behind floating quick actions and 1-tap Google/Gmail & Email quick login simulation.
-  - **Manager & Tenant Channels (`src/types/contracts.ts`, `src/pages/ManagerPanelView.tsx`, `src/pages/TenantProfileView.tsx`)**: Enabled business managers to add custom communication channels (Eitaa, Rubika, WhatsApp, Telegram, Instagram) and rendered them cleanly on tenant profiles.
-  - **Navigation & Verification (`src/App.tsx`, `tests/core.test.ts`)**: Forced instant top-of-page navigation (`window.scrollTo({ top: 0, behavior: 'instant' })`) and verified 100% green build, lint, and test suites.
-- **Always follow**: Rules in `.antigravity/RULES.md` & `AGENTS.md` (preserve modular contracts, migration parity, tests & handoff updates).
-- **Exact next step**: All requested fixes and tests complete. Ready for production deployment or further feature enhancements.
+  - **WordPress (`class-kk-security.php`, `class-kk-auth.php`, `class-kk-booking-engine.php`, `class-kk-rest-api.php`)**: Added `get_client_ip` (trusting `X-KK-Client-IP` only with `X-KK-Internal-Secret`), `check_rate_limit` on register/appointments/contact-messages, forced `paymentVerified = false` on client booking creation, and rejected invalid `serviceId` instead of falling back to client price.
+  - **Next.js BFF (`lib/requestSecurity.ts`, `api/kk/[...path]/route.ts`, `api/auth/{login,register}/route.ts`)**: Added strict `Origin`/`Referer`/`Sec-Fetch-Site` CSRF checks, query parameter allowlist, 4MB body cap, `X-KK-Client-IP` forwarding, and auth rate limiting.
+  - **Nginx & UI (`deploy/nginx/keykhalie.conf`, `src/components/AuthModal.tsx`, `tests/core.test.ts`)**: Added CSP, `Permissions-Policy`, `server_tokens off`, HSTS `preload`, gated simulated Google login to `isPreviewSandbox`, and added test #27.
+- **Always follow**: Rules in `.antigravity/RULES.md` & `AGENTS.md` (do not push to GitHub until user requests a versioned release).
+- **Exact next step**: Await user review/approval for a versioned GitHub release or next feature/Next.js migration task.

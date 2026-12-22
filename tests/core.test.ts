@@ -1315,4 +1315,46 @@ test('Offline QR poster, ICS calendar export, plan feature parity & living day/n
   assert.ok(appTsx.includes('clearCachedCustomerAppointments()'));
 });
 
+test('Comprehensive security hardening across WordPress, Next.js BFF, Nginx, and AuthModal holds', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
+  // 1) WordPress server-side booking engine rejects invalid serviceId and never trusts client paymentVerified
+  const bookingPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-booking-engine.php');
+  assert.ok(bookingPhp.includes('kk_service_not_found'));
+  const restPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(restPhp.includes("\$body['paymentVerified'] = false;"));
+  assert.ok(restPhp.includes("KK_Security::check_rate_limit( 'create_appointment'"));
+  assert.ok(restPhp.includes("KK_Security::check_rate_limit( 'contact_msg'"));
+
+  // 2) WordPress security & auth forward verified client IP from BFF
+  const secPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-security.php');
+  assert.ok(secPhp.includes('get_client_ip'));
+  assert.ok(secPhp.includes('X-KK-Client-IP'));
+  const authPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-auth.php');
+  assert.ok(authPhp.includes('KK_Security::get_client_ip( $request )'));
+  assert.ok(authPhp.includes("KK_Security::check_rate_limit( 'register'"));
+
+  // 3) Next.js BFF enforces strict CSRF, query allowlist, upload size cap, and rate limiting
+  const reqSecTs = read('deploy/nextjs-blueprint/lib/requestSecurity.ts');
+  assert.ok(reqSecTs.includes('sec-fetch-site'));
+  assert.ok(reqSecTs.includes('checkRateLimit'));
+  const proxyTs = read('deploy/nextjs-blueprint/app/api/kk/[...path]/route.ts');
+  assert.ok(proxyTs.includes('ALLOWED_QUERY_PARAMS'));
+  assert.ok(proxyTs.includes('MAX_UPLOAD_BYTES'));
+  assert.ok(proxyTs.includes('X-KK-Client-IP'));
+  assert.ok(read('deploy/nextjs-blueprint/app/api/auth/login/route.ts').includes('checkRateLimit'));
+  assert.ok(read('deploy/nextjs-blueprint/app/api/auth/register/route.ts').includes('checkRateLimit'));
+
+  // 4) Nginx enforces CSP, Permissions-Policy, HSTS preload, and server_tokens off
+  const nginxConf = read('deploy/nginx/keykhalie.conf');
+  assert.ok(nginxConf.includes('Content-Security-Policy'));
+  assert.ok(nginxConf.includes('Permissions-Policy'));
+  assert.ok(nginxConf.includes('server_tokens off;'));
+
+  // 5) AuthModal simulated Google login is strictly restricted to preview sandbox mode
+  const authModal = read('src/components/AuthModal.tsx');
+  assert.ok(authModal.includes('if (!isPreviewSandbox)'));
+  assert.ok(authModal.includes('{isPreviewSandbox && ('));
+});

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest } from '../../../../lib/session';
+import { getClientIp, isSameOriginMutation } from '../../../../lib/requestSecurity';
 
 const WP_BASE_URL = (process.env.WP_BASE_URL || 'https://kk.keykhalie.ir').replace(/\/+$/, '');
 const INTERNAL_SECRET = process.env.KK_INTERNAL_API_SECRET || '';
-const ROOT_DOMAIN = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'keykhalie.ir').toLowerCase();
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB safety ceiling above WordPress 3 MB limit
 
 const ALLOWED_FIRST_SEGMENTS = new Set([
   'health',
@@ -33,6 +34,18 @@ const PRIVATE_GET_SEGMENTS = new Set([
   'contact-messages',
 ]);
 
+const ALLOWED_QUERY_PARAMS = new Set([
+  'tenantId',
+  'slug',
+  'category',
+  'city',
+  'date',
+  'status',
+  'page',
+  'per_page',
+  'search',
+]);
+
 function validateRouteSegments(segments: string[]): string | null {
   if (!Array.isArray(segments) || segments.length === 0 || segments.length > 3) {
     return null;
@@ -48,20 +61,15 @@ function validateRouteSegments(segments: string[]): string | null {
   return segments.join('/');
 }
 
-function isSameOriginMutation(req: NextRequest): boolean {
-  const origin = req.headers.get('origin');
-  if (!origin) return true; // Non-browser curl/SSR call without Origin header
-  try {
-    const originHost = new URL(origin).hostname.toLowerCase();
-    const requestHost = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '')
-      .split(':')[0]
-      .toLowerCase();
-    if (originHost === requestHost) return true;
-    if (originHost === ROOT_DOMAIN || originHost.endsWith(`.${ROOT_DOMAIN}`)) return true;
-    return false;
-  } catch {
-    return false;
-  }
+function buildSanitizedQuery(req: NextRequest): string {
+  const safeParams = new URLSearchParams();
+  req.nextUrl.searchParams.forEach((value, key) => {
+    if (ALLOWED_QUERY_PARAMS.has(key)) {
+      safeParams.append(key, value.slice(0, 200));
+    }
+  });
+  const qs = safeParams.toString();
+  return qs ? `?${qs}` : '';
 }
 
 async function proxyToWordPress(req: NextRequest, segments: string[]) {
@@ -87,6 +95,13 @@ async function proxyToWordPress(req: NextRequest, segments: string[]) {
   const incomingContentType = req.headers.get('content-type') || '';
   const isMultipart = incomingContentType.toLowerCase().includes('multipart/form-data');
 
+  if (isMutation) {
+    const contentLen = Number(req.headers.get('content-length') || 0);
+    if (contentLen > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ error: 'حجم درخواست بیش از حد مجاز است.' }, { status: 413 });
+    }
+  }
+
   const headers: Record<string, string> = {
     Accept: 'application/json',
   };
@@ -96,21 +111,29 @@ async function proxyToWordPress(req: NextRequest, segments: string[]) {
     headers['Content-Type'] = 'application/json';
   }
 
+  if (INTERNAL_SECRET && INTERNAL_SECRET.length >= 24) {
+    headers['X-KK-Internal-Secret'] = INTERNAL_SECRET;
+    headers['X-KK-Client-IP'] = getClientIp(req);
+  }
+
   if (session) {
     if (!INTERNAL_SECRET || INTERNAL_SECRET.length < 24) {
       return NextResponse.json({ error: 'Server integration secret missing' }, { status: 500 });
     }
-    headers['X-KK-Internal-Secret'] = INTERNAL_SECRET;
     headers['X-KK-Actor-Id'] = session.userId;
     headers['X-KK-Actor-Role'] = session.role;
   }
 
-  const query = req.nextUrl.search || '';
+  const query = buildSanitizedQuery(req);
   const targetUrl = `${WP_BASE_URL}/wp-json/kk/v1/${safePath}${query}`;
 
   let body: BodyInit | undefined;
   if (isMutation) {
-    body = isMultipart ? await req.arrayBuffer() : await req.text();
+    const rawBuf = await req.arrayBuffer();
+    if (rawBuf.byteLength > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ error: 'حجم درخواست بیش از حد مجاز است.' }, { status: 413 });
+    }
+    body = isMultipart ? rawBuf : Buffer.from(rawBuf).toString('utf8');
   }
 
   let wpRes: Response;
