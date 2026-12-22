@@ -1,0 +1,293 @@
+import {
+  CustomPage,
+  GuideArticleRecord,
+  KeyKhalieDatabase,
+} from '@/src/types/contracts';
+import { createDefaultSiteConfig, DEFAULT_ARTICLE_IMAGE } from '@/src/data/landingContent';
+import { createSeedDatabase } from '@/src/data/seed';
+import { isSafeImageSrc } from '@/src/components/SafeImage';
+import { sanitizeUrlSlug } from '@/src/lib/routing';
+import { getPublicWpBaseUrl } from './env';
+
+export interface RawWpPostPayload {
+  id: number | string;
+  title?: string | { rendered?: string };
+  excerpt?: string | { rendered?: string };
+  content?: string | { rendered?: string };
+  category?: string;
+  readTime?: string;
+  featuredImage?: string;
+  featured_image_url?: string;
+  enabled?: boolean;
+}
+
+export interface RawWpPagePayload {
+  id: number | string;
+  slug?: string;
+  title?: string | { rendered?: string };
+  subtitle?: string;
+  metaDescription?: string;
+  content?: string | { rendered?: string };
+  showInHeader?: boolean;
+  modified?: string;
+  updatedAt?: string;
+}
+
+export interface WpBootstrapPayload {
+  version: number;
+  categories?: KeyKhalieDatabase['categories'];
+  featureCatalog?: KeyKhalieDatabase['featureCatalog'];
+  plans?: KeyKhalieDatabase['plans'];
+  tenants?: KeyKhalieDatabase['tenants'];
+  services?: KeyKhalieDatabase['services'];
+  resources?: KeyKhalieDatabase['resources'];
+  memberships?: KeyKhalieDatabase['memberships'];
+  gallery?: KeyKhalieDatabase['gallery'];
+  reviews?: KeyKhalieDatabase['reviews'];
+  navMenu?: KeyKhalieDatabase['navMenu'];
+  siteConfig?: Partial<KeyKhalieDatabase['siteConfig']>;
+}
+
+/**
+ * Resolve optional WordPress REST base URL safely in both browser (Vite/Next) and Node tests.
+ */
+export function getConfiguredWpBaseUrl(): string {
+  return validateWpBaseUrl(getPublicWpBaseUrl());
+}
+
+export function validateWpBaseUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+    if (parsed.protocol === 'https:' || (isLocal && parsed.protocol === 'http:')) {
+      return parsed.origin;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+function readRenderedText(field?: string | { rendered?: string }): string {
+  if (!field) return '';
+  if (typeof field === 'string') return field;
+  return typeof field.rendered === 'string' ? field.rendered : '';
+}
+
+/**
+ * Converts HTML returned from WordPress into clean plain-text paragraphs without raw HTML injection.
+ */
+export function stripHtmlToPlainParagraphs(rawHtml: string): string[] {
+  if (!rawHtml) return [];
+
+  // Remove script/style tag blocks completely before stripping tags
+  const withoutDangerousBlocks = rawHtml
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, ' ')
+    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, ' ');
+
+  const withLineBreaks = withoutDangerousBlocks.replace(
+    /<\/(p|div|li|h[1-6]|blockquote)>|<br\s*\/?>/gi,
+    '\n',
+  );
+  const plain = withLineBreaks
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'");
+
+  return plain
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => line.length > 0);
+}
+
+/**
+ * Maps a WordPress Post (from /wp-json/kk/v1/articles or wp/v2/posts) to GuideArticleRecord.
+ * Leaves featuredImage undefined when missing/unsafe so GuidesSection displays DEFAULT_ARTICLE_IMAGE.
+ */
+export function mapWpPostToArticle(raw: RawWpPostPayload): GuideArticleRecord {
+  const titleLines = stripHtmlToPlainParagraphs(readRenderedText(raw.title));
+  const title = titleLines[0] ?? 'مقاله راهنما';
+  const paragraphs = stripHtmlToPlainParagraphs(readRenderedText(raw.content));
+  const excerptLines = stripHtmlToPlainParagraphs(readRenderedText(raw.excerpt));
+  const excerpt =
+    excerptLines[0] ??
+    (paragraphs[0] ? paragraphs[0].slice(0, 140) : 'مطالعه راهنمای کاربردی کی خالیه');
+
+  const rawImg = (raw.featuredImage ?? raw.featured_image_url ?? '').trim();
+  const safeImg = rawImg && isSafeImageSrc(rawImg) ? rawImg : undefined;
+
+  return {
+    id: String(raw.id),
+    category: (raw.category ?? 'راهنمای کاربردی').trim() || 'راهنمای کاربردی',
+    readTime: (raw.readTime ?? '۳ دقیقه').trim() || '۳ دقیقه',
+    title,
+    excerpt,
+    ...(safeImg ? { featuredImage: safeImg } : {}),
+    paragraphs: paragraphs.length > 0 ? paragraphs : [excerpt],
+    enabled: raw.enabled !== false,
+  };
+}
+
+export function resolveArticleThumbnail(article: Pick<GuideArticleRecord, 'featuredImage'>): string {
+  if (article.featuredImage && isSafeImageSrc(article.featuredImage)) {
+    return article.featuredImage;
+  }
+  return DEFAULT_ARTICLE_IMAGE;
+}
+
+/**
+ * Maps a WordPress Page to CustomPage (/page/:slug) safely without raw HTML injection.
+ */
+export function mapWpPageToCustomPage(raw: RawWpPagePayload): CustomPage {
+  const titleLines = stripHtmlToPlainParagraphs(readRenderedText(raw.title));
+  const title = titleLines[0] ?? 'برگه جدید';
+  const slug = sanitizeUrlSlug(raw.slug ?? title) || `page-${String(raw.id)}`;
+  const paragraphs = stripHtmlToPlainParagraphs(readRenderedText(raw.content));
+
+  return {
+    id: String(raw.id),
+    slug,
+    title,
+    subtitle: (raw.subtitle ?? '').trim(),
+    metaDescription: (raw.metaDescription ?? paragraphs[0] ?? title).trim().slice(0, 160),
+    sections:
+      paragraphs.length > 0
+        ? paragraphs.map((body, idx) => ({
+            id: `wp-sec-${String(raw.id)}-${idx + 1}`,
+            heading: idx === 0 ? 'توضیحات تکمیلی' : `بخش ${idx + 1}`,
+            body,
+          }))
+        : [{ id: `wp-sec-${String(raw.id)}-1`, heading: title, body: '' }],
+    isPublished: true,
+    showInHeader: Boolean(raw.showInHeader),
+    updatedAt: raw.updatedAt ?? raw.modified ?? new Date().toISOString(),
+  };
+}
+
+/**
+ * Merges a Headless WordPress `/wp-json/kk/v1/bootstrap` response cleanly onto baseline seed defaults.
+ */
+export function mergeWpBootstrapWithFallback(payload: WpBootstrapPayload): KeyKhalieDatabase {
+  const fallback = createSeedDatabase();
+  const defaultSiteConfig = createDefaultSiteConfig();
+
+  const mergedSiteConfig = payload.siteConfig
+    ? {
+        ...defaultSiteConfig,
+        ...payload.siteConfig,
+        header: { ...defaultSiteConfig.header, ...(payload.siteConfig.header ?? {}) },
+        home: { ...defaultSiteConfig.home, ...(payload.siteConfig.home ?? {}) },
+        aboutPage: { ...defaultSiteConfig.aboutPage, ...(payload.siteConfig.aboutPage ?? {}) },
+        contactPage: { ...defaultSiteConfig.contactPage, ...(payload.siteConfig.contactPage ?? {}) },
+        footer: { ...defaultSiteConfig.footer, ...(payload.siteConfig.footer ?? {}) },
+        pageMeta: { ...defaultSiteConfig.pageMeta, ...(payload.siteConfig.pageMeta ?? {}) },
+        articles:
+          Array.isArray(payload.siteConfig.articles) && payload.siteConfig.articles.length > 0
+            ? payload.siteConfig.articles
+            : defaultSiteConfig.articles,
+        testimonials:
+          Array.isArray(payload.siteConfig.testimonials) && payload.siteConfig.testimonials.length > 0
+            ? payload.siteConfig.testimonials
+            : defaultSiteConfig.testimonials,
+        supportChannels:
+          Array.isArray(payload.siteConfig.supportChannels) && payload.siteConfig.supportChannels.length > 0
+            ? payload.siteConfig.supportChannels
+            : defaultSiteConfig.supportChannels,
+        mobileNav:
+          Array.isArray(payload.siteConfig.mobileNav) && payload.siteConfig.mobileNav.length > 0
+            ? payload.siteConfig.mobileNav
+            : defaultSiteConfig.mobileNav,
+        roadmap: payload.siteConfig.roadmap
+          ? {
+              ...(defaultSiteConfig.roadmap!),
+              ...payload.siteConfig.roadmap,
+              steps:
+                Array.isArray(payload.siteConfig.roadmap.steps) &&
+                payload.siteConfig.roadmap.steps.length > 0
+                  ? payload.siteConfig.roadmap.steps
+                  : defaultSiteConfig.roadmap!.steps,
+            }
+          : defaultSiteConfig.roadmap,
+        customPages:
+          Array.isArray(payload.siteConfig.customPages) && payload.siteConfig.customPages.length > 0
+            ? payload.siteConfig.customPages
+            : defaultSiteConfig.customPages,
+      }
+    : fallback.siteConfig;
+
+  return {
+    ...fallback,
+    categories:
+      Array.isArray(payload.categories) && payload.categories.length > 0
+        ? payload.categories
+        : fallback.categories,
+    featureCatalog:
+      Array.isArray(payload.featureCatalog) && payload.featureCatalog.length > 0
+        ? payload.featureCatalog
+        : fallback.featureCatalog,
+    plans:
+      Array.isArray(payload.plans) && payload.plans.length > 0
+        ? payload.plans
+        : fallback.plans,
+    tenants:
+      Array.isArray(payload.tenants) && payload.tenants.length > 0
+        ? payload.tenants
+        : fallback.tenants,
+    services:
+      Array.isArray(payload.services) && payload.services.length > 0
+        ? payload.services
+        : fallback.services,
+    resources:
+      Array.isArray(payload.resources) && payload.resources.length > 0
+        ? payload.resources
+        : fallback.resources,
+    memberships:
+      Array.isArray(payload.memberships) && payload.memberships.length > 0
+        ? payload.memberships
+        : fallback.memberships,
+    gallery:
+      Array.isArray(payload.gallery) && payload.gallery.length > 0
+        ? payload.gallery
+        : fallback.gallery,
+    reviews:
+      Array.isArray(payload.reviews) && payload.reviews.length > 0
+        ? payload.reviews
+        : fallback.reviews,
+    navMenu:
+      Array.isArray(payload.navMenu) && payload.navMenu.length > 0
+        ? payload.navMenu
+        : fallback.navMenu,
+    siteConfig: mergedSiteConfig,
+  };
+}
+
+/**
+ * Fetches live bootstrap data from Headless WordPress (`/wp-json/kk/v1/bootstrap`).
+ */
+export async function fetchWpBootstrap(
+  wpBaseUrl: string,
+  signal?: AbortSignal,
+): Promise<KeyKhalieDatabase> {
+  const safeBase = validateWpBaseUrl(wpBaseUrl);
+  if (!safeBase) {
+    throw new Error('نشانی سرور وردپرس معتبر نیست.');
+  }
+
+  const res = await fetch(`${safeBase}/wp-json/kk/v1/bootstrap`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(`خطای دریافت اطلاعات از وردپرس (${res.status})`);
+  }
+
+  const data = (await res.json()) as WpBootstrapPayload;
+  return mergeWpBootstrapWithFallback(data);
+}

@@ -1,0 +1,731 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Self-hosted Vazirmatn WOFF2 (zero external Google Fonts dependency) */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-500.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-800.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-900.woff2') format('woff2');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Final Locked KeyKhalie Global Palette & Crisp Elevation Tokens:
+ * Light Mode: Soft Architectural Canvas (#EBEFF6) / Pure Surface (#FFFFFF) + High-Contrast Borders
+ * Dark Mode:  Deep Obsidian Canvas (#060A13) / Elevated Surface (#0F172A) + Distinct Slate Rim
+ */
+:root {
+  --kk-bg-light: #ebeff6;
+  --kk-surface-light: #ffffff;
+  --kk-surface-muted-light: #f8fafc;
+  --kk-border-light: rgba(15, 23, 42, 0.16);
+  --kk-border-strong-light: rgba(15, 23, 42, 0.28);
+
+  --kk-bg-dark: #060a13;
+  --kk-surface-dark: #0f172a;
+  --kk-surface-muted-dark: #162138;
+  --kk-border-dark: rgba(148, 163, 184, 0.28);
+  --kk-border-strong-dark: rgba(148, 163, 184, 0.44);
+
+  --kk-shadow-soft: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 22px -12px rgba(15, 23, 42, 0.12);
+  --kk-shadow-hover: 0 8px 18px -6px rgba(15, 23, 42, 0.12), 0 18px 36px -16px rgba(15, 118, 110, 0.18);
+  --kk-shadow-elevated: 0 18px 44px -16px rgba(15, 23, 42, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+
+  --color-teal-50: #f0fdfa;
+  --color-teal-100: #ccfbf1;
+  --color-teal-200: #99f6e4;
+  --color-teal-300: #5eead4;
+  --color-teal-400: #2dd4bf;
+  --color-teal-500: #14b8a6;
+  --color-teal-600: #0d9488;
+  --color-teal-700: #0f766e;
+  --color-teal-800: #115e59;
+  --color-teal-900: #134e4a;
+  --color-teal-950: #042f2e;
+}
+
+html.dark {
+  --kk-shadow-soft: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 28px -12px rgba(0, 0, 0, 0.68);
+  --kk-shadow-hover: inset 0 1px 0 rgba(147, 197, 253, 0.18), 0 18px 40px -14px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(148, 163, 184, 0.36);
+  --kk-shadow-elevated: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 24px 56px -16px rgba(0, 0, 0, 0.84);
+
+  --color-teal-50: #eff6ff;
+  --color-teal-100: #dbeafe;
+  --color-teal-200: #bfdbfe;
+  --color-teal-300: #93c5fd;
+  --color-teal-400: #60a5fa;
+  --color-teal-500: #3b82f6;
+  --color-teal-600: #2563eb;
+  --color-teal-700: #1d4ed8;
+  --color-teal-800: #1e40af;
+  --color-teal-900: #1e3a8a;
+  --color-teal-950: #172554;
+}
+
+@layer base {
+  :root {
+    --font-sans: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+    --font-mono: 'Vazirmatn', ui-monospace, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    overflow-x: clip;
+    background-color: var(--kk-bg-light);
+    color: #0f172a;
+  }
+
+  html.dark body {
+    background-color: var(--kk-bg-dark);
+    color: #f1f5f9;
+    letter-spacing: 0.005em;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  button, a, select, input, textarea {
+    font-family: inherit;
+    outline-color: var(--color-teal-600);
+  }
+
+  /* Prevent automatic viewport zoom on iOS Safari when focusing small inputs */
+  @media (max-width: 767px) {
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Unified surface & unmistakable Light/Dark borders */
+.kk-surface {
+  background-color: var(--kk-surface-light);
+  border: 1px solid var(--kk-border-light);
+  box-shadow: var(--kk-shadow-soft);
+}
+
+html.dark .kk-surface {
+  background-color: var(--kk-surface-dark);
+  border: 1px solid var(--kk-border-dark);
+}
+
+.kk-box-sub {
+  background-color: var(--kk-surface-muted-light);
+  border: 1px solid var(--kk-border-light);
+}
+
+html.dark .kk-box-sub {
+  background-color: var(--kk-surface-muted-dark);
+  border: 1px solid var(--kk-border-dark);
+}
+
+.kk-card-interactive {
+  background-color: var(--kk-surface-light);
+  border: 1px solid var(--kk-border-light);
+  box-shadow: var(--kk-shadow-soft);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    background-color 200ms ease;
+}
+
+html.dark .kk-card-interactive {
+  background-color: var(--kk-surface-dark);
+  border: 1px solid var(--kk-border-dark);
+}
+
+.kk-card-interactive:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: var(--kk-border-strong-light);
+  box-shadow: var(--kk-shadow-hover);
+}
+
+html.dark .kk-card-interactive:hover {
+  border-color: var(--kk-border-strong-dark);
+}
+
+.kk-surface-elevated {
+  border: 1px solid var(--kk-border-strong-light);
+  box-shadow: var(--kk-shadow-elevated);
+}
+
+html.dark .kk-surface-elevated {
+  border: 1px solid var(--kk-border-strong-dark);
+}
+
+/* Signature grayscale -> vivid color hover treatment */
+.kk-photo-card img.kk-card-img {
+  filter: grayscale(100%) contrast(1.04);
+  transition: filter 500ms cubic-bezier(0.16, 1, 0.3, 1), transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: filter, transform;
+}
+
+.kk-photo-card:hover img.kk-card-img,
+.kk-photo-card:focus-within img.kk-card-img {
+  filter: grayscale(0%) contrast(1.02);
+  transform: scale(1.04);
+}
+
+@media (hover: none) {
+  .kk-photo-card img.kk-card-img {
+    filter: grayscale(0%);
+  }
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.36);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.58);
+}
+
+/* Smooth GPU-only tactile transitions */
+.kk-tactile {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    background-color 200ms ease,
+    color 200ms ease,
+    box-shadow 220ms ease;
+  will-change: transform;
+}
+
+.kk-tactile:hover {
+  transform: translate3d(0, -1.5px, 0);
+}
+
+.kk-tactile:active {
+  transform: translate3d(0, 0, 0) scale(0.985);
+}
+
+/* Scroll reveal driven by lightweight native IntersectionObserver */
+.kk-reveal {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.kk-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Section heading accent bar sweep */
+.kk-heading-bar {
+  display: inline-block;
+  width: 26px;
+  height: 3px;
+  border-radius: 9999px;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1) 120ms;
+}
+
+.is-visible .kk-heading-bar,
+.kk-reveal.is-visible .kk-heading-bar {
+  transform: scaleX(1);
+}
+
+/* Hero punchline animated underline draw */
+.kk-title-accent {
+  position: relative;
+  display: inline-block;
+}
+
+.kk-title-accent::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  left: 0;
+  bottom: -4px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: var(--color-teal-700);
+  opacity: 0.3;
+  transform: scaleX(0);
+  transform-origin: right center;
+  animation: kk-underline-draw 760ms cubic-bezier(0.22, 1, 0.36, 1) 320ms forwards;
+}
+
+html.dark .kk-title-accent::after {
+  background-color: var(--color-teal-400);
+  opacity: 0.48;
+}
+
+@keyframes kk-underline-draw {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Rotating profession whisper inside Hero eyebrow */
+.kk-word-enter {
+  animation: kk-word-slide 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes kk-word-slide {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-reveal,
+  .kk-heading-bar,
+  .kk-title-accent::after {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+  .kk-tactile:hover,
+  .kk-tactile:active,
+  .kk-card-interactive:hover {
+    transform: none !important;
+  }
+}
+
+/* Full-bleed helper + scrollbar hide utility (safe for RTL & fixed tooltips) */
+.kk-full-bleed {
+  width: 100%;
+}
+
+.kk-scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.kk-scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Continuous unified street: interior pendant lamps turn ON on hover (no whole-image brightening) */
+.kk-shop-elevation {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kk-shop-elevation .kk-shop-lamp-glow {
+  opacity: 0;
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.kk-shop-elevation .kk-shop-sign-text {
+  color: rgba(241, 245, 249, 0.92);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  transition: color 240ms ease, text-shadow 260ms ease;
+}
+
+.kk-shop-elevation.is-lit .kk-shop-lamp-glow,
+.kk-shop-elevation:hover .kk-shop-lamp-glow,
+.kk-shop-elevation:focus-visible .kk-shop-lamp-glow {
+  opacity: 1;
+}
+
+.kk-shop-elevation.is-lit .kk-shop-sign-text,
+.kk-shop-elevation:hover .kk-shop-sign-text,
+.kk-shop-elevation:focus-visible .kk-shop-sign-text {
+  color: #fffbeb;
+  text-shadow:
+    0 0 10px rgba(253, 224, 71, 0.65),
+    0 0 22px rgba(245, 158, 11, 0.35);
+}
+
+/* Keep twilight tone calm on dark mode avenue without altering shop art on hover */
+html.dark .kk-shop-elevation img.kk-shop-art {
+  filter: brightness(0.84) saturate(0.92);
+  transition: filter 320ms ease;
+}
+
+html.dark .kk-shop-elevation.is-lit img.kk-shop-art,
+html.dark .kk-shop-elevation:hover img.kk-shop-art,
+html.dark .kk-shop-elevation:focus-visible img.kk-shop-art {
+  filter: brightness(0.9) saturate(0.98);
+}
+
+/* Smooth CSS grid accordion for FAQ */
+.kk-accordion-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kk-accordion-body[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.kk-accordion-inner {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-accordion-body {
+    transition: none !important;
+  }
+}
+
+/* Hanika-inspired GPU-only micro-interactions (lightweight, zero JS overhead) */
+.kk-btn-sweep {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.kk-btn-sweep::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.22) 50%, transparent 78%);
+  transform: translate3d(120%, 0, 0);
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.kk-btn-sweep:hover::before,
+.kk-btn-sweep:focus-visible::before {
+  transform: translate3d(-120%, 0, 0);
+}
+
+.kk-card-interactive {
+  position: relative;
+  overflow: hidden;
+}
+
+.kk-card-interactive::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--kk-accent-line, linear-gradient(to left, var(--color-teal-700), var(--color-teal-400)));
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+html.dark .kk-card-interactive::after {
+  background: var(--kk-accent-line, linear-gradient(to left, var(--color-teal-400), #93c5fd));
+}
+
+.kk-card-interactive:hover::after,
+.kk-card-interactive:focus-within::after {
+  transform: scaleX(1);
+}
+
+.kk-arrow-glide {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .kk-arrow-glide,
+.kk-tactile:hover .kk-arrow-glide {
+  transform: translate3d(-3px, 0, 0);
+}
+
+@keyframes kk-tab-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.kk-tab-progress {
+  transform-origin: right center;
+  animation: kk-tab-progress 4800ms linear forwards;
+}
+
+.kk-tab-progress.is-paused {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-btn-sweep::before,
+  .kk-card-interactive::after,
+  .kk-tab-progress,
+  .kk-dropdown-enter {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Lightweight CSS dropdown entrance (replaces gsap import inside Navbar) */
+.kk-dropdown-enter {
+  animation: kk-dropdown-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes kk-dropdown-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Global smooth scrolling for page jumps and scrollable containers */
+@media (prefers-reduced-motion: no-preference) {
+  html,
+  body,
+  .overflow-y-auto,
+  .overflow-x-auto {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Subtle category-specific ambient icon drift (GPU-only transform) */
+@keyframes kk-ambient-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(4deg);
+  }
+}
+
+.kk-ambient-drift-a {
+  animation: kk-ambient-drift 11s ease-in-out infinite;
+}
+
+.kk-ambient-drift-b {
+  animation: kk-ambient-drift 14s ease-in-out -4s infinite;
+}
+
+.kk-ambient-drift-c {
+  animation: kk-ambient-drift 16s ease-in-out -8s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-ambient-drift-a,
+  .kk-ambient-drift-b,
+  .kk-ambient-drift-c,
+  .kk-corner-float,
+  .kk-radar-ring,
+  .kk-check-path,
+  .kk-twinkle {
+    animation: none !important;
+  }
+}
+
+/* Override smooth CSS scroll specifically on pedestrian-walk viewport so 60fps drag & RAF never lag */
+.kk-street-track {
+  scroll-behavior: auto !important;
+  --kk-shop-h: 150px;
+}
+
+@media (min-width: 640px) {
+  .kk-street-track {
+    --kk-shop-h: 168px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kk-street-track {
+    --kk-shop-h: 182px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .kk-street-track {
+    --kk-shop-h: 192px;
+  }
+}
+
+/* Realistic rectangular limestone & basalt architectural sidewalk paving slabs */
+.kk-cobblestone-sidewalk {
+  background-color: #d8dee5;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(15, 23, 42, 0.06) 82%, rgba(15, 23, 42, 0.16) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='36' viewBox='0 0 96 36'%3E%3Crect width='96' height='36' fill='%23cfd6de'/%3E%3Crect x='0.75' y='0.75' width='46.5' height='16.5' fill='%23e5e9ef' stroke='%2394a3b8' stroke-opacity='0.48' stroke-width='1'/%3E%3Crect x='48.75' y='0.75' width='46.5' height='16.5' fill='%23dbe1e8' stroke='%2394a3b8' stroke-opacity='0.48' stroke-width='1'/%3E%3Crect x='-23.25' y='18.75' width='46.5' height='16.5' fill='%23dde3ea' stroke='%2394a3b8' stroke-opacity='0.48' stroke-width='1'/%3E%3Crect x='24.75' y='18.75' width='46.5' height='16.5' fill='%23eaedf2' stroke='%2394a3b8' stroke-opacity='0.48' stroke-width='1'/%3E%3Crect x='72.75' y='18.75' width='46.5' height='16.5' fill='%23d7dde5' stroke='%2394a3b8' stroke-opacity='0.48' stroke-width='1'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 96px 36px;
+}
+
+html.dark .kk-cobblestone-sidewalk,
+.kk-street-night .kk-cobblestone-sidewalk {
+  background-color: #202938;
+  background-image:
+    linear-gradient(180deg, rgba(148, 163, 184, 0.08) 0%, rgba(2, 6, 23, 0.35) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='36' viewBox='0 0 96 36'%3E%3Crect width='96' height='36' fill='%231b2332'/%3E%3Crect x='0.75' y='0.75' width='46.5' height='16.5' fill='%23273245' stroke='%23475569' stroke-opacity='0.44' stroke-width='1'/%3E%3Crect x='48.75' y='0.75' width='46.5' height='16.5' fill='%23212c3d' stroke='%23475569' stroke-opacity='0.44' stroke-width='1'/%3E%3Crect x='-23.25' y='18.75' width='46.5' height='16.5' fill='%23232e40' stroke='%23475569' stroke-opacity='0.44' stroke-width='1'/%3E%3Crect x='24.75' y='18.75' width='46.5' height='16.5' fill='%232b374b' stroke='%23475569' stroke-opacity='0.44' stroke-width='1'/%3E%3Crect x='72.75' y='18.75' width='46.5' height='16.5' fill='%23202a3b' stroke='%23475569' stroke-opacity='0.44' stroke-width='1'/%3E%3C/svg%3E");
+}
+
+/* Realistic dark architectural asphalt street surface with mineral grain */
+.kk-asphalt-road {
+  background-color: #2f3640;
+  background-image:
+    linear-gradient(180deg, rgba(15, 23, 42, 0.34) 0%, rgba(15, 23, 42, 0.05) 32%, rgba(15, 23, 42, 0.24) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Crect width='60' height='60' fill='%23343b46'/%3E%3Ccircle cx='8' cy='10' r='0.9' fill='%23475569' opacity='0.5'/%3E%3Ccircle cx='22' cy='18' r='0.8' fill='%231e293b' opacity='0.65'/%3E%3Ccircle cx='41' cy='9' r='1' fill='%234b5563' opacity='0.42'/%3E%3Ccircle cx='52' cy='28' r='0.9' fill='%231e293b' opacity='0.6'/%3E%3Ccircle cx='14' cy='38' r='1' fill='%234b5563' opacity='0.45'/%3E%3Ccircle cx='33' cy='46' r='0.8' fill='%231e293b' opacity='0.65'/%3E%3Ccircle cx='48' cy='53' r='0.9' fill='%2364748b' opacity='0.35'/%3E%3Ccircle cx='27' cy='29' r='0.7' fill='%2364748b' opacity='0.35'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 60px 60px;
+}
+
+.kk-street-night .kk-asphalt-road {
+  background-color: #161c25;
+  background-image:
+    linear-gradient(180deg, rgba(2, 6, 23, 0.62) 0%, rgba(15, 23, 42, 0.18) 40%, rgba(2, 6, 23, 0.5) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Crect width='60' height='60' fill='%231a212c'/%3E%3Ccircle cx='8' cy='10' r='0.9' fill='%23334155' opacity='0.5'/%3E%3Ccircle cx='22' cy='18' r='0.8' fill='%230f172a' opacity='0.75'/%3E%3Ccircle cx='41' cy='9' r='1' fill='%23334155' opacity='0.4'/%3E%3Ccircle cx='52' cy='28' r='0.9' fill='%230f172a' opacity='0.7'/%3E%3Ccircle cx='14' cy='38' r='1' fill='%23334155' opacity='0.45'/%3E%3Ccircle cx='33' cy='46' r='0.8' fill='%230f172a' opacity='0.75'/%3E%3C/svg%3E");
+}
+
+@keyframes kk-twinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.kk-twinkle {
+  animation: kk-twinkle 3.2s ease-in-out infinite;
+}
+
+/* SVG checkmark stroke draw & radar ping for original animated booking stages */
+@keyframes kk-check-draw {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.kk-check-path {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 0;
+  animation: kk-check-draw 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes kk-radar-expand {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.kk-radar-ring {
+  animation: kk-radar-expand 1600ms cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Tasteful non-cluttering category box & corner motif animations */
+@keyframes kk-corner-bob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) scale(1.04);
+  }
+}
+
+.kk-corner-float {
+  animation: kk-corner-bob 5.5s ease-in-out infinite;
+}
+
+.kk-box-glow {
+  position: relative;
+  transition: border-color 240ms ease, box-shadow 260ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kk-box-glow:hover {
+  border-color: var(--kk-border-strong-light);
+  box-shadow: var(--kk-shadow-hover);
+}
+
+html.dark .kk-box-glow:hover {
+  border-color: var(--kk-border-strong-dark);
+}

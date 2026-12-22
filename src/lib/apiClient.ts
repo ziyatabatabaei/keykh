@@ -1,0 +1,492 @@
+import {
+  Appointment,
+  AppointmentStatus,
+  BookingResource,
+  BusinessCategory,
+  ContactMessage,
+  FeatureCatalogItem,
+  GalleryItem,
+  KeyKhalieDatabase,
+  ReviewItem,
+  ServiceItem,
+  SiteConfig,
+  SubscriptionPlan,
+  SupportTicket,
+  Tenant,
+  TicketCategory,
+  TicketPriority,
+  TicketStatus,
+  User,
+  UserRole,
+  WorkingDay,
+} from '@/src/types/contracts';
+import { getPublicUseNextBff } from './env';
+import { getConfiguredWpBaseUrl, mergeWpBootstrapWithFallback, WpBootstrapPayload } from './wpRepository';
+import { loadDatabase } from './repository';
+
+export type ApiDriverMode = 'wordpress-bff' | 'preview-sandbox';
+
+export class ApiClientError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status = 500, code?: string) {
+    super(message);
+    this.name = 'ApiClientError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export interface ApiClientConfig {
+  mode: ApiDriverMode;
+  basePath: string;
+  wpBaseUrl: string;
+}
+
+/**
+ * Resolves the active API driver mode.
+ * - In Next.js production or configured WP REST env: uses 'wordpress-bff' (/api/kk/* or WP REST).
+ * - In standalone Vite preview without WP URL configured: falls back cleanly to 'preview-sandbox'.
+ */
+export function resolveApiDriverConfig(): ApiClientConfig {
+  const wpBaseUrl = getConfiguredWpBaseUrl();
+  const useNextBff = getPublicUseNextBff();
+
+  if (useNextBff) {
+    return {
+      mode: 'wordpress-bff',
+      basePath: '/api/kk',
+      wpBaseUrl,
+    };
+  }
+
+  if (wpBaseUrl) {
+    return {
+      mode: 'wordpress-bff',
+      basePath: `${wpBaseUrl}/wp-json/kk/v1`,
+      wpBaseUrl,
+    };
+  }
+
+  return {
+    mode: 'preview-sandbox',
+    basePath: '/api/kk',
+    wpBaseUrl: '',
+  };
+}
+
+export function isWordPressApiEnabled(): boolean {
+  return resolveApiDriverConfig().mode === 'wordpress-bff';
+}
+
+async function requestJson<T>(
+  endpoint: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const config = resolveApiDriverConfig();
+  const normalizedPath = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = `${config.basePath}${normalizedPath}`;
+
+  const headers = new Headers(options.headers);
+  if (!headers.has('Accept')) {
+    headers.set('Accept', 'application/json');
+  }
+  if (
+    options.body &&
+    !(options.body instanceof FormData) &&
+    !headers.has('Content-Type')
+  ) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const res = await fetch(url, {
+    ...options,
+    headers,
+    credentials: 'include',
+  });
+
+  const text = await res.text();
+  let parsed: unknown = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = { message: text };
+    }
+  }
+
+  if (!res.ok) {
+    const errObj = (parsed ?? {}) as { error?: string; message?: string; code?: string };
+    throw new ApiClientError(
+      errObj.error || errObj.message || `خطای ارتباط با سرور (${res.status})`,
+      res.status,
+      errObj.code,
+    );
+  }
+
+  return parsed as T;
+}
+
+export interface LoginPayload {
+  phone: string;
+  password: string;
+}
+
+export interface RegisterPayload {
+  name: string;
+  phone: string;
+  password: string;
+  role: Exclude<UserRole, 'admin'>;
+  businessName?: string;
+  businessSlug?: string;
+  categoryId?: string;
+  province?: string;
+  city?: string;
+  neighborhood?: string;
+  address?: string;
+  tagline?: string;
+}
+
+export interface CreateAppointmentRequest {
+  tenantId: string;
+  serviceId: string;
+  resourceId?: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  staffName?: string;
+  note?: string;
+  paidOnline: boolean;
+}
+
+export interface RescheduleAppointmentRequest {
+  appointmentId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  resourceId?: string;
+  resourceName?: string;
+}
+
+/**
+ * API-first transport boundary for KeyKhalie frontend.
+ * Pages & App state call this adapter rather than coupling directly to storage engines.
+ */
+export const apiClient = {
+  getConfig(): ApiClientConfig {
+    return resolveApiDriverConfig();
+  },
+
+  async fetchBootstrap(signal?: AbortSignal): Promise<{
+    db: KeyKhalieDatabase;
+    source: ApiDriverMode;
+  }> {
+    const config = resolveApiDriverConfig();
+    if (config.mode === 'preview-sandbox') {
+      return { db: loadDatabase(), source: 'preview-sandbox' };
+    }
+
+    const payload = await requestJson<WpBootstrapPayload>('/bootstrap', {
+      method: 'GET',
+      signal,
+    });
+    return {
+      db: mergeWpBootstrapWithFallback(payload),
+      source: 'wordpress-bff',
+    };
+  },
+
+  async fetchCurrentUser(): Promise<{ user: User | null } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    const res = await fetch('/api/auth/me', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+    });
+    if (res.status === 401) {
+      return { user: null };
+    }
+    if (!res.ok) {
+      throw new ApiClientError('خطا در بررسی نشست کاربری.', res.status);
+    }
+    return (await res.json()) as { user: User | null };
+  },
+
+  async login(payload: LoginPayload): Promise<{ user: User } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new ApiClientError(body.error || 'شماره موبایل یا رمز عبور نادرست است.', res.status);
+    }
+    return (await res.json()) as { user: User };
+  },
+
+  async register(payload: RegisterPayload): Promise<{ user: User; tenant?: Tenant } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new ApiClientError(body.error || 'خطا در ثبت‌نام حساب کاربری.', res.status);
+    }
+    return (await res.json()) as { user: User; tenant?: Tenant };
+  },
+
+  async logout(): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => undefined);
+  },
+
+  async createAppointment(payload: CreateAppointmentRequest): Promise<{ appointment: Appointment } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ appointment: Appointment }>('/appointments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateAppointmentStatus(id: string, status: AppointmentStatus): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/appointments/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  async rescheduleAppointment(payload: RescheduleAppointmentRequest): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/appointments/${encodeURIComponent(payload.appointmentId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        date: payload.date,
+        startTime: payload.startTime,
+        endTime: payload.endTime,
+        resourceId: payload.resourceId,
+        resourceName: payload.resourceName,
+      }),
+    });
+  },
+
+  async saveResource(resource: Partial<BookingResource> & { tenantId: string }): Promise<{ resource?: BookingResource } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    const isUpdate = Boolean(resource.id);
+    return requestJson<{ resource?: BookingResource }>(
+      isUpdate ? `/resources/${encodeURIComponent(resource.id as string)}` : '/resources',
+      {
+        method: isUpdate ? 'PATCH' : 'POST',
+        body: JSON.stringify(resource),
+      },
+    );
+  },
+
+  async deleteResource(resourceId: string): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/resources/${encodeURIComponent(resourceId)}`, { method: 'DELETE' });
+  },
+
+  async saveService(service: Partial<ServiceItem> & { tenantId: string }): Promise<{ service?: ServiceItem } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    const isUpdate = Boolean(service.id);
+    return requestJson<{ service?: ServiceItem }>(
+      isUpdate ? `/services/${encodeURIComponent(service.id as string)}` : '/services',
+      {
+        method: isUpdate ? 'PATCH' : 'POST',
+        body: JSON.stringify(service),
+      },
+    );
+  },
+
+  async deleteService(serviceId: string): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/services/${encodeURIComponent(serviceId)}`, { method: 'DELETE' });
+  },
+
+  async addGalleryItem(item: Omit<GalleryItem, 'id' | 'createdAt'>): Promise<{ item?: GalleryItem } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ item?: GalleryItem }>('/gallery', {
+      method: 'POST',
+      body: JSON.stringify(item),
+    });
+  },
+
+  async deleteGalleryItem(id: string): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/gallery/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async updateTenant(tenant: Tenant): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/tenants/${encodeURIComponent(tenant.id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(tenant),
+    });
+  },
+
+  async updateWorkingDays(
+    tenantId: string,
+    workingDays: WorkingDay[],
+    slotIntervalMinutes: number,
+    bufferMinutes?: number,
+    holidayDates?: string[],
+  ): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/tenants/${encodeURIComponent(tenantId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        workingDays,
+        slotIntervalMinutes,
+        ...(typeof bufferMinutes === 'number' ? { bufferMinutes } : {}),
+        ...(Array.isArray(holidayDates) ? { holidayDates } : {}),
+      }),
+    });
+  },
+
+  async createTicket(payload: {
+    tenantId: string;
+    subject: string;
+    category: TicketCategory;
+    priority: TicketPriority;
+    message: string;
+  }): Promise<{ ticket?: SupportTicket } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ ticket?: SupportTicket }>('/tickets', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async replyTicket(ticketId: string, message: string): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/tickets/${encodeURIComponent(ticketId)}/reply`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    });
+  },
+
+  async updateTicketStatus(ticketId: string, status: TicketStatus): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/tickets/${encodeURIComponent(ticketId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  async fetchAppointments(): Promise<Appointment[] | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<Appointment[]>('/appointments', { method: 'GET' });
+  },
+
+  async fetchTickets(): Promise<SupportTicket[] | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<SupportTicket[]>('/tickets', { method: 'GET' });
+  },
+
+  async fetchContactMessages(): Promise<ContactMessage[] | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<ContactMessage[]>('/contact-messages', { method: 'GET' });
+  },
+
+  async submitContactMessage(payload: {
+    senderName: string;
+    senderContact: string;
+    subject: string;
+    message: string;
+  }): Promise<{ message?: ContactMessage } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ message?: ContactMessage }>('/contact-messages', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async submitReview(payload: {
+    tenantId: string;
+    appointmentId?: string;
+    rating: number;
+    comment: string;
+  }): Promise<{ review?: ReviewItem } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ review?: ReviewItem }>('/reviews', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async joinWaitlist(payload: {
+    tenantId: string;
+    serviceId?: string;
+    preferredDate: string;
+    note?: string;
+  }): Promise<{ ok?: boolean } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ ok?: boolean }>('/waitlist', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateTenantOverrides(
+    tenantId: string,
+    overrides: Record<string, boolean | undefined>,
+  ): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/tenants/${encodeURIComponent(tenantId)}/overrides`, {
+      method: 'PATCH',
+      body: JSON.stringify({ overrides }),
+    });
+  },
+
+  async updateGalleryItem(
+    id: string,
+    patch: Partial<Pick<GalleryItem, 'caption' | 'isVisible'>>,
+  ): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/gallery/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  },
+
+  async updateSiteConfig(siteConfig: Partial<SiteConfig>): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson('/site-config', {
+      method: 'PATCH',
+      body: JSON.stringify(siteConfig),
+    });
+  },
+
+  async updatePlans(plans: SubscriptionPlan[]): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson('/plans', {
+      method: 'PATCH',
+      body: JSON.stringify(plans),
+    });
+  },
+
+  async updateCategories(categories: BusinessCategory[]): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson('/categories', {
+      method: 'PATCH',
+      body: JSON.stringify(categories),
+    });
+  },
+
+  async updateFeatureCatalog(featureCatalog: FeatureCatalogItem[]): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson('/feature-catalog', {
+      method: 'PATCH',
+      body: JSON.stringify(featureCatalog),
+    });
+  },
+};

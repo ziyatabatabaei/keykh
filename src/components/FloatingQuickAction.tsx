@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ChevronUp,
+  Headphones,
+  LifeBuoy,
+  Mail,
+  MapPin,
+  Phone,
+  Send,
+  X,
+} from 'lucide-react';
+import { SUPPORT_CHANNELS, SupportChannel } from '@/src/data/landingContent';
+import { sanitizeSafeHref } from '@/src/lib/security';
+
+interface FloatingQuickActionProps {
+  supportChannels?: SupportChannel[];
+  hasStickyBookingBar?: boolean;
+  onJumpToMap: () => void;
+  onOpenManagerTicket: () => void;
+}
+
+/**
+ * Minimalist vertical floating support launcher (RTL bottom-left).
+ * - Closed by default; bottom-left circular anchor stays strictly stationary (Headphones <-> X).
+ * - Desktop (`lg+`): sleek minimal vertical list with inline labels inside the rail.
+ * - Mobile/tablet (`< lg`): icon buttons inside a slim pill + clean readable text labels
+ *   floating beside each icon with NO background box (pure high-contrast text!).
+ * - Driven dynamically by `siteConfig.supportChannels`.
+ */
+export function FloatingQuickAction({
+  supportChannels,
+  hasStickyBookingBar = false,
+  onJumpToMap,
+  onOpenManagerTicket,
+}: FloatingQuickActionProps) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const channels = (supportChannels ?? SUPPORT_CHANNELS).filter((c) => c.enabled);
+  const mobileBottomClass = hasStickyBookingBar
+    ? 'bottom-[calc(10.25rem+env(safe-area-inset-bottom))] lg:bottom-6'
+    : 'bottom-[calc(5.65rem+env(safe-area-inset-bottom))] lg:bottom-6';
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [open]);
+
+  const scrollToTop = () => {
+    setOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const renderChannelIcon = (type: SupportChannel['type']) => {
+    switch (type) {
+      case 'phone':
+        return <Phone className="w-[18px] h-[18px] shrink-0" strokeWidth={1.85} />;
+      case 'email':
+        return <Mail className="w-[18px] h-[18px] shrink-0" strokeWidth={1.85} />;
+      case 'telegram':
+        return <Send className="w-[18px] h-[18px] shrink-0" strokeWidth={1.85} />;
+      case 'ticket':
+      default:
+        return <LifeBuoy className="w-[18px] h-[18px] shrink-0" strokeWidth={1.85} />;
+    }
+  };
+
+  const mobileLabelClass =
+    'lg:hidden text-[12px] font-bold text-slate-900 dark:text-slate-50 bg-white/95 dark:bg-slate-900/95 border border-slate-300/90 dark:border-slate-700/90 px-3 py-1.5 rounded-xl shadow-lg whitespace-nowrap pointer-events-auto select-none';
+
+  const rowIconBtnClass =
+    'w-10 h-10 lg:w-full lg:h-9 lg:px-2.5 rounded-full lg:rounded-xl text-slate-700 dark:text-slate-200 bg-white/95 dark:bg-[#111827]/95 lg:bg-transparent lg:dark:bg-transparent border border-slate-300/85 dark:border-slate-700/85 lg:border-0 shadow-sm lg:shadow-none hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-teal-700 dark:hover:text-blue-400 inline-flex items-center justify-center lg:justify-start lg:gap-2.5 transition-colors cursor-pointer whitespace-nowrap shrink-0';
+
+  return (
+    <>
+      {open && (
+        <div
+          aria-hidden="true"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-[40] bg-slate-950/45 backdrop-blur-xs transition-opacity"
+        />
+      )}
+      {/* dir="ltr" on the outer flex wrapper guarantees physical left-edge alignment so the trigger NEVER shifts */}
+      <div
+        ref={rootRef}
+        dir="ltr"
+        className={`fixed ${mobileBottomClass} left-4 z-[45] flex flex-col items-start transition-[bottom] duration-200`}
+      >
+      {/* Expandable vertical stack anchored strictly above the stationary trigger */}
+      <div
+        aria-hidden={!open}
+        dir="ltr"
+        className={`flex flex-col items-start gap-2 lg:gap-1 lg:rounded-2xl lg:bg-white/95 lg:dark:bg-[#111827]/95 lg:backdrop-blur-md lg:shadow-[0_18px_40px_-14px_rgba(15,23,42,0.28)] lg:dark:shadow-[0_18px_44px_-12px_rgba(0,0,0,0.65)] transition-all duration-200 origin-bottom-left ${
+          open
+            ? 'mb-2.5 lg:p-1.5 lg:border lg:border-slate-300/85 lg:dark:border-slate-700/85 opacity-100 translate-y-0 scale-100 pointer-events-auto lg:min-w-[172px]'
+            : 'mb-0 p-0 h-0 border-0 opacity-0 translate-y-2 scale-95 pointer-events-none overflow-hidden'
+        }`}
+      >
+        {/* Top scroll-to-top action */}
+        <div className="flex items-center gap-2.5 lg:w-full">
+          <button
+            type="button"
+            tabIndex={open ? 0 : -1}
+            onClick={scrollToTop}
+            aria-label="بازگشت به بالای صفحه"
+            dir="rtl"
+            className="w-10 h-10 lg:w-full lg:h-9 lg:px-2.5 rounded-2xl lg:rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 shadow-sm lg:shadow-none inline-flex items-center justify-center lg:justify-start lg:gap-2.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <ChevronUp className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+            <span className="hidden lg:inline">بازگشت به بالا</span>
+          </button>
+          <span className={mobileLabelClass}>بازگشت به بالا</span>
+        </div>
+
+        <span
+          className="hidden lg:block w-full h-px bg-slate-200 dark:bg-slate-700/80 my-0.5"
+          aria-hidden="true"
+        />
+
+        {/* Quick map jump */}
+        <div className="flex items-center gap-2.5 lg:w-full">
+          <button
+            type="button"
+            tabIndex={open ? 0 : -1}
+            onClick={() => {
+              setOpen(false);
+              onJumpToMap();
+            }}
+            aria-label="نقشه کسب‌وکارهای اطراف"
+            dir="rtl"
+            className={rowIconBtnClass}
+          >
+            <MapPin className="w-[18px] h-[18px] shrink-0" strokeWidth={1.85} />
+            <span className="hidden lg:inline text-xs font-semibold">جستجو روی نقشه</span>
+          </button>
+          <span className={mobileLabelClass}>نقشه اطراف</span>
+        </div>
+
+        {/* Dynamic support channels from Admin Dashboard */}
+        {channels.map((ch) => {
+          if (ch.type === 'ticket') {
+            return (
+              <div key={ch.id} className="flex items-center gap-2.5 lg:w-full">
+                <button
+                  type="button"
+                  tabIndex={open ? 0 : -1}
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenManagerTicket();
+                  }}
+                  aria-label={ch.label}
+                  dir="rtl"
+                  className={rowIconBtnClass}
+                >
+                  {renderChannelIcon(ch.type)}
+                  <span className="hidden lg:inline text-xs font-semibold">{ch.label}</span>
+                </button>
+                <span className={mobileLabelClass}>{ch.label}</span>
+              </div>
+            );
+          }
+
+          return (
+            <div key={ch.id} className="flex items-center gap-2.5 lg:w-full">
+              <a
+                href={sanitizeSafeHref(ch.href)}
+                tabIndex={open ? 0 : -1}
+                onClick={() => setOpen(false)}
+                aria-label={ch.label}
+                dir="rtl"
+                className={rowIconBtnClass}
+              >
+                {renderChannelIcon(ch.type)}
+                <span className="hidden lg:inline text-xs font-semibold">{ch.label}</span>
+              </a>
+              <span className={mobileLabelClass}>{ch.label}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Stationary circular anchor button: Headphones (closed) <-> X (open) with zero position shift */}
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label={open ? 'بستن منوی پشتیبانی' : 'باز کردن منوی پشتیبانی'}
+        title={open ? 'بستن' : 'پشتیبانی'}
+        className={`w-11 h-11 rounded-full inline-flex items-center justify-center transition-colors duration-200 cursor-pointer shrink-0 ${
+          open
+            ? 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 shadow-[0_12px_28px_-8px_rgba(15,23,42,0.45)]'
+            : 'bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 shadow-[0_12px_28px_-8px_rgba(15,118,110,0.6)] dark:shadow-[0_12px_28px_-8px_rgba(59,130,246,0.55)] ring-2 ring-white/85 dark:ring-slate-900'
+        }`}
+      >
+        {open ? (
+          <X className="w-5 h-5" strokeWidth={2.3} />
+        ) : (
+          <Headphones className="w-5 h-5" strokeWidth={2.1} />
+        )}
+      </button>
+    </div>
+    </>
+  );
+}

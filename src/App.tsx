@@ -1,0 +1,1966 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import {
+  AppView,
+  Appointment,
+  AppointmentStatus,
+  BookingResource,
+  BusinessCategory,
+  FeatureCatalogItem,
+  KeyKhalieDatabase,
+  NavActionType,
+  NavMenuItem,
+  NavSubMenuItem,
+  PlanLimits,
+  ResourceKind,
+  ServiceItem,
+  SiteConfig,
+  SubscriptionPlan,
+  Tenant,
+  TicketCategory,
+  TicketPriority,
+  TicketStatus,
+  User,
+  UserRole,
+  WorkingDay,
+} from '@/src/types/contracts';
+import {
+  loadDatabase,
+  loadSessionUserId,
+  resetDatabase,
+  saveDatabase,
+  saveSessionUserId,
+} from '@/src/lib/repository';
+import { DEFAULT_WORKING_DAYS, GENERATED_IMAGES } from '@/src/data/seed';
+import { createDefaultSiteConfig } from '@/src/data/landingContent';
+import { applyTheme, ColorMode, loadInitialTheme } from '@/src/lib/themes';
+import { generateTrackingCode, resolveResourceForBooking } from '@/src/lib/booking';
+import { generateSecureId } from '@/src/lib/crypto';
+import { getPlanUsage, hasFeature } from '@/src/lib/access';
+import { validateReviewInput } from '@/src/lib/reviews';
+import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
+import {
+  buildPermalinkPath,
+  parsePathnameToRoute,
+  resolveSeoMetadata,
+  resolveTenantSlugFromHostname,
+  RouteState,
+} from '@/src/lib/routing';
+import {
+  generateTicketCode,
+  validateTicketInput,
+  validateTicketReply,
+} from '@/src/lib/tickets';
+import { Navbar } from '@/src/components/Navbar';
+import { Footer } from '@/src/components/Footer';
+import { FloatingQuickAction } from '@/src/components/FloatingQuickAction';
+import { AuthModal } from '@/src/components/AuthModal';
+import { ToastHost, ToastMessage, ToastType } from '@/src/components/ToastHost';
+import { MobileBottomTabBar } from '@/src/components/MobileBottomTabBar';
+import { OfflineIndicator } from '@/src/components/OfflineIndicator';
+import {
+  cacheCustomerAppointments,
+  clearCachedCustomerAppointments,
+} from '@/src/lib/offlineCache';
+import { HomeView } from '@/src/pages/HomeView';
+import type { ManagerTab } from '@/src/pages/ManagerPanelView';
+import { IRAN_CITY_PRESETS, LocationFilter } from '@/src/lib/geo';
+
+const BusinessesDirectoryView = lazy(() =>
+  import('@/src/pages/BusinessesDirectoryView').then((m) => ({
+    default: m.BusinessesDirectoryView,
+  })),
+);
+const RegisterBusinessView = lazy(() =>
+  import('@/src/pages/RegisterBusinessView').then((m) => ({
+    default: m.RegisterBusinessView,
+  })),
+);
+const PlansView = lazy(() =>
+  import('@/src/pages/PlansView').then((m) => ({ default: m.PlansView })),
+);
+const TenantProfileView = lazy(() =>
+  import('@/src/pages/TenantProfileView').then((m) => ({ default: m.TenantProfileView })),
+);
+const CustomerPanelView = lazy(() =>
+  import('@/src/pages/CustomerPanelView').then((m) => ({ default: m.CustomerPanelView })),
+);
+const ManagerPanelView = lazy(() =>
+  import('@/src/pages/ManagerPanelView').then((m) => ({ default: m.ManagerPanelView })),
+);
+const AdminPanelView = lazy(() =>
+  import('@/src/pages/AdminPanelView').then((m) => ({ default: m.AdminPanelView })),
+);
+const AboutView = lazy(() =>
+  import('@/src/pages/AboutView').then((m) => ({ default: m.AboutView })),
+);
+const ContactView = lazy(() =>
+  import('@/src/pages/ContactView').then((m) => ({ default: m.ContactView })),
+);
+const CustomPageView = lazy(() =>
+  import('@/src/pages/CustomPageView').then((m) => ({ default: m.CustomPageView })),
+);
+const LocationSearchModal = lazy(() =>
+  import('@/src/components/LocationSearchModal').then((m) => ({
+    default: m.LocationSearchModal,
+  })),
+);
+
+function inferResourceKindForPreset(preset?: string): ResourceKind {
+  if (preset === 'gamenet') return 'system';
+  if (preset === 'cafe') return 'table';
+  if (preset === 'mechanic') return 'bay';
+  return 'staff';
+}
+
+export default function App() {
+  const [db, setDb] = useState<KeyKhalieDatabase>(() => loadDatabase());
+  const [theme, setTheme] = useState<ColorMode>(() => loadInitialTheme());
+  const [initialRoute] = useState<RouteState>(() => {
+    if (typeof window === 'undefined') return { view: 'home' };
+    const subSlug = resolveTenantSlugFromHostname(window.location.hostname);
+    if (subSlug) return { view: 'tenant', tenantSlug: subSlug };
+    return parsePathnameToRoute(window.location.pathname);
+  });
+  const [activeView, setActiveView] = useState<AppView>(() => initialRoute.view);
+  const [activeTenantSlug, setActiveTenantSlug] = useState<string>(
+    () => initialRoute.tenantSlug ?? 'barber',
+  );
+  const [activeCustomPageSlug, setActiveCustomPageSlug] = useState<string>(
+    () => initialRoute.customPageSlug ?? '',
+  );
+  const [currentUserId, setCurrentUserId] = useState<string | null>(() => loadSessionUserId());
+  const [authModal, setAuthModal] = useState<{
+    isOpen: boolean;
+    mode: 'login' | 'register';
+    message?: string;
+  }>({ isOpen: false, mode: 'login' });
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [scrollY, setScrollY] = useState(0);
+  const [directoryCategoryId, setDirectoryCategoryId] = useState<string>(() => {
+    if (initialRoute.view === 'businesses' && initialRoute.categorySlug) {
+      return (
+        db.categories.find((c) => c.slug === initialRoute.categorySlug)?.id ?? 'all'
+      );
+    }
+    return 'all';
+  });
+  const [directoryQuery, setDirectoryQuery] = useState<string>('');
+  const [locationFilter, setLocationFilter] = useState<LocationFilter | null>(null);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [managerTabRequest, setManagerTabRequest] = useState<{
+    tab: ManagerTab;
+    nonce: number;
+  } | null>(null);
+
+  const pushToast = useCallback((text: string, type: ToastType = 'success') => {
+    const id = generateSecureId('toast');
+    setToasts((prev) => [...prev, { id, type, text }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3800);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  useEffect(() => {
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        setScrollY(window.scrollY || 0);
+        ticking = false;
+      });
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (isWordPressApiEnabled()) return;
+    saveDatabase(db);
+  }, [db]);
+
+  useEffect(() => {
+    if (isWordPressApiEnabled()) return;
+    saveSessionUserId(currentUserId);
+  }, [currentUserId]);
+
+  // Keep a lightweight offline snapshot of the signed-in customer's latest appointments & tracking codes
+  useEffect(() => {
+    if (!currentUserId) return;
+    cacheCustomerAppointments(currentUserId, db.appointments, (tenantId) => {
+      const found = db.tenants.find((t) => t.id === tenantId);
+      return found ? { name: found.name, slug: found.slug } : undefined;
+    });
+  }, [currentUserId, db.appointments, db.tenants]);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
+
+  useEffect(() => {
+    if (!isWordPressApiEnabled()) return;
+    const controller = new AbortController();
+    apiClient
+      .fetchBootstrap(controller.signal)
+      .then((res) => {
+        if (res.source === 'wordpress-bff') {
+          setDb(res.db);
+        }
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : 'دریافت اطلاعات از سرور اصلی ناموفق بود.';
+        pushToast(message, 'error');
+      });
+    return () => controller.abort();
+  }, [pushToast]);
+
+  const [navHistoryDepth, setNavHistoryDepth] = useState(0);
+
+  const syncBrowserUrl = useCallback((route: RouteState) => {
+    if (typeof window === 'undefined') return;
+    const nextPath = buildPermalinkPath(route);
+    if (window.location.pathname !== nextPath) {
+      const prevIdx =
+        typeof window.history.state?.kkIdx === 'number'
+          ? (window.history.state.kkIdx as number)
+          : 0;
+      const nextIdx = prevIdx + 1;
+      window.history.pushState({ kkIdx: nextIdx }, '', nextPath);
+      setNavHistoryDepth(nextIdx);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (typeof window.history.state?.kkIdx !== 'number') {
+      window.history.replaceState({ kkIdx: 0 }, '', window.location.pathname);
+    } else {
+      setNavHistoryDepth(window.history.state.kkIdx as number);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = (ev: PopStateEvent) => {
+      const idx = typeof ev.state?.kkIdx === 'number' ? (ev.state.kkIdx as number) : 0;
+      setNavHistoryDepth(idx);
+      const parsed = parsePathnameToRoute(window.location.pathname);
+      const subSlug =
+        parsed.view === 'home'
+          ? resolveTenantSlugFromHostname(window.location.hostname)
+          : null;
+      if (subSlug) {
+        setActiveView('tenant');
+        setActiveTenantSlug(subSlug);
+      } else {
+        setActiveView(parsed.view);
+        if (parsed.tenantSlug) setActiveTenantSlug(parsed.tenantSlug);
+      }
+      if (parsed.customPageSlug !== undefined) {
+        setActiveCustomPageSlug(parsed.customPageSlug);
+      }
+      if (parsed.view === 'businesses') {
+        const matchedCat = parsed.categorySlug
+          ? db.categories.find((c) => c.slug === parsed.categorySlug)?.id
+          : undefined;
+        setDirectoryCategoryId(matchedCat ?? 'all');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [db.categories]);
+
+  const handleGoBack = useCallback(() => {
+    if (typeof window !== 'undefined' && navHistoryDepth > 0) {
+      window.history.back();
+      return;
+    }
+    setActiveView('home');
+    syncBrowserUrl({ view: 'home' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navHistoryDepth, syncBrowserUrl]);
+
+  useEffect(() => {
+    const activeCatSlug =
+      activeView === 'businesses' && directoryCategoryId !== 'all'
+        ? db.categories.find((c) => c.id === directoryCategoryId)?.slug
+        : undefined;
+    const seo = resolveSeoMetadata(db, {
+      view: activeView,
+      tenantSlug: activeTenantSlug,
+      categorySlug: activeCatSlug,
+      customPageSlug: activeCustomPageSlug,
+    });
+    document.title = seo.title;
+    const upsertMeta = (attr: 'name' | 'property', key: string, content: string) => {
+      let tag = document.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+      if (!tag) {
+        tag = document.createElement('meta');
+        tag.setAttribute(attr, key);
+        document.head.appendChild(tag);
+      }
+      tag.setAttribute('content', content);
+    };
+    upsertMeta('name', 'description', seo.description);
+    upsertMeta('property', 'og:title', seo.title);
+    upsertMeta('property', 'og:description', seo.description);
+    upsertMeta('name', 'twitter:title', seo.title);
+    upsertMeta('name', 'twitter:description', seo.description);
+  }, [activeCustomPageSlug, activeTenantSlug, activeView, db, directoryCategoryId]);
+
+  const currentUser = db.users.find((u) => u.id === currentUserId) ?? null;
+
+  const updateDb = useCallback((updater: (prev: KeyKhalieDatabase) => KeyKhalieDatabase) => {
+    setDb((prev) => updater(prev));
+  }, []);
+
+  const navigate = useCallback(
+    (view: AppView) => {
+      setActiveView(view);
+      syncBrowserUrl({
+        view,
+        tenantSlug: view === 'tenant' ? activeTenantSlug : undefined,
+        customPageSlug: view === 'custom-page' ? activeCustomPageSlug : undefined,
+      });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    },
+    [activeCustomPageSlug, activeTenantSlug, syncBrowserUrl],
+  );
+
+  const openTenant = useCallback(
+    (slug: string) => {
+      setActiveTenantSlug(slug);
+      setActiveView('tenant');
+      syncBrowserUrl({ view: 'tenant', tenantSlug: slug });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    },
+    [syncBrowserUrl],
+  );
+
+  const openCustomPage = useCallback(
+    (slug: string) => {
+      setActiveCustomPageSlug(slug);
+      setActiveView('custom-page');
+      syncBrowserUrl({ view: 'custom-page', customPageSlug: slug });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    },
+    [syncBrowserUrl],
+  );
+
+  const handleOpenBusinesses = useCallback(
+    (opts?: { categoryId?: string; query?: string }) => {
+      const nextCategoryId = opts?.categoryId !== undefined ? opts.categoryId : 'all';
+      if (opts?.categoryId !== undefined || opts) {
+        setDirectoryCategoryId(nextCategoryId);
+      }
+      if (opts?.query !== undefined) setDirectoryQuery(opts.query);
+      const catSlug =
+        nextCategoryId !== 'all'
+          ? db.categories.find((c) => c.id === nextCategoryId)?.slug
+          : undefined;
+      setActiveView('businesses');
+      syncBrowserUrl({ view: 'businesses', categorySlug: catSlug });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    },
+    [db.categories, syncBrowserUrl],
+  );
+
+  const handleViewBusinesses = useCallback(() => {
+    setDirectoryCategoryId('all');
+    setDirectoryQuery('');
+    setActiveView('businesses');
+    syncBrowserUrl({ view: 'businesses' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [syncBrowserUrl]);
+
+  const handleApplyLocationFilter = useCallback(
+    (filter: LocationFilter) => {
+      setLocationFilter(filter);
+      if (activeView === 'home') {
+        window.setTimeout(() => {
+          document.getElementById('kk-nearby-map')?.scrollIntoView({ behavior: 'smooth' });
+        }, 60);
+        return;
+      }
+      setActiveView('businesses');
+      syncBrowserUrl({ view: 'businesses' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [activeView, syncBrowserUrl],
+  );
+
+  const handleExecuteNavAction = useCallback(
+    (actionType: NavActionType, target: string) => {
+      if (actionType === 'custom_page') {
+        openCustomPage(target);
+        return;
+      }
+      if (actionType === 'view') {
+        const validViews: AppView[] = [
+          'home',
+          'businesses',
+          'register-business',
+          'plans',
+          'about',
+          'contact',
+          'custom-page',
+          'customer',
+          'manager',
+          'admin',
+          'tenant',
+        ];
+        navigate(validViews.includes(target as AppView) ? (target as AppView) : 'home');
+        return;
+      }
+      if (actionType === 'tenant') {
+        openTenant(target);
+        return;
+      }
+      if (actionType === 'category') {
+        handleOpenBusinesses({ categoryId: target, query: '' });
+        return;
+      }
+      if (actionType === 'scroll_how') {
+        if (activeView !== 'home') {
+          setActiveView('home');
+          syncBrowserUrl({ view: 'home' });
+          window.setTimeout(() => {
+            document.getElementById('kk-how-it-works')?.scrollIntoView({ behavior: 'smooth' });
+          }, 90);
+        } else {
+          document.getElementById('kk-how-it-works')?.scrollIntoView({ behavior: 'smooth' });
+        }
+        return;
+      }
+      handleViewBusinesses();
+    },
+    [activeView, handleOpenBusinesses, handleViewBusinesses, navigate, openCustomPage, openTenant, syncBrowserUrl],
+  );
+
+  const openAuth = useCallback((mode: 'login' | 'register' = 'login', message?: string) => {
+    setAuthModal({ isOpen: true, mode, message });
+  }, []);
+
+  const handleJumpToSection = useCallback(
+    (sectionId: string) => {
+      if (activeView !== 'home') {
+        setActiveView('home');
+        syncBrowserUrl({ view: 'home' });
+        window.setTimeout(() => {
+          document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+        }, 90);
+        return;
+      }
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+    },
+    [activeView, syncBrowserUrl],
+  );
+
+  const handleOpenManagerTickets = useCallback(() => {
+    if (currentUser && (currentUser.role === 'manager' || currentUser.role === 'admin')) {
+      setManagerTabRequest({ tab: 'tickets', nonce: Date.now() });
+      navigate('manager');
+      return;
+    }
+    openAuth(
+      'login',
+      'برای ارسال تیکت مستقیم به پشتیبانی کی خالیه، با حساب «مدیر کسب‌وکار» وارد شوید یا کسب‌وکار جدید ثبت کنید.',
+    );
+  }, [currentUser, navigate, openAuth]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
+  const handleLogin = (user: User) => {
+    setCurrentUserId(user.id);
+    setManagerTabRequest(null);
+    pushToast(`خوش آمدید، ${user.name}`);
+  };
+
+  const handleLogout = () => {
+    setCurrentUserId(null);
+    setManagerTabRequest(null);
+    clearCachedCustomerAppointments();
+    if (isWordPressApiEnabled()) {
+      void apiClient.logout();
+    }
+    pushToast('از حساب کاربری خارج شدید.', 'info');
+    if (activeView === 'customer' || activeView === 'manager' || activeView === 'admin') {
+      navigate('home');
+    }
+  };
+
+  const handleClaimAdmin = (payload: {
+    name: string;
+    phone: string;
+    email?: string;
+    passwordHash: string;
+  }): { error?: string } => {
+    if (isWordPressApiEnabled()) {
+      return { error: 'این قابلیت در محیط سرور زنده غیرفعال است.' };
+    }
+    const alreadyClaimed = db.users.some(
+      (u) => u.role === 'admin' && !u.id.startsWith('u-admin'),
+    );
+    if (alreadyClaimed) {
+      return { error: 'حساب مدیر اصلی قبلاً فعال شده است.' };
+    }
+    if (db.users.some((u) => u.phone === payload.phone)) {
+      return { error: 'این شماره موبایل قبلاً ثبت شده است.' };
+    }
+    const adminId = generateSecureId('adm');
+    const newAdmin: User = {
+      id: adminId,
+      name: payload.name.trim(),
+      phone: payload.phone.trim(),
+      email: payload.email?.trim() || undefined,
+      passwordHash: payload.passwordHash,
+      role: 'admin',
+      createdAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      users: [...prev.users, newAdmin],
+    }));
+    setCurrentUserId(adminId);
+    setActiveView('admin');
+    syncBrowserUrl({ view: 'admin' });
+    pushToast(`حساب مدیر اصلی (${newAdmin.name}) فعال شد.`);
+    return {};
+  };
+
+  const handleRegister = (payload: {
+    name: string;
+    phone: string;
+    passwordHash: string;
+    role: Exclude<UserRole, 'admin'>;
+    businessName?: string;
+    businessSlug?: string;
+    categoryId?: string;
+    province?: string;
+    city?: string;
+    neighborhood?: string;
+    address?: string;
+    tagline?: string;
+  }): { error?: string } => {
+    // Strictly enforce least-privilege allowlist; self-registration can never grant admin role
+    const safeRole: 'customer' | 'manager' =
+      payload.role === 'manager' ? 'manager' : 'customer';
+    if (db.users.some((u) => u.phone === payload.phone)) {
+      return { error: 'این شماره موبایل قبلاً ثبت شده است.' };
+    }
+
+    const userId = `u-${Date.now()}`;
+    const nowIso = new Date().toISOString();
+
+    if (safeRole === 'manager') {
+      const slug = (payload.businessSlug ?? '').toLowerCase();
+      if (db.tenants.some((t) => t.slug === slug)) {
+        return { error: 'این آدرس ساب‌دامین قبلاً انتخاب شده است.' };
+      }
+      const tenantId = `t-${Date.now()}`;
+      const chosenCity = payload.city ?? 'تهران';
+      const cityPreset = IRAN_CITY_PRESETS.find((c) => c.name === chosenCity);
+      const chosenCat = db.categories.find((c) => c.id === payload.categoryId) ?? db.categories[0];
+      const newTenant: Tenant = {
+        id: tenantId,
+        slug,
+        name: payload.businessName ?? 'کسب‌وکار جدید',
+        tagline: payload.tagline ?? 'رزرو آنلاین سریع و بدون معطلی',
+        categoryId: chosenCat?.id ?? 'cat-barber',
+        planId: 'free',
+        ownerUserId: userId,
+        province: payload.province ?? cityPreset?.province ?? 'تهران',
+        city: chosenCity,
+        neighborhood: payload.neighborhood ?? 'مرکز شهر',
+        address: payload.address ?? 'آدرس خود را از پنل مدیر تکمیل کنید',
+        lat: cityPreset?.lat ?? 35.7219,
+        lng: cityPreset?.lng ?? 51.3347,
+        phone: payload.phone,
+        description: 'صفحه اختصاصی کسب‌وکار در پلتفرم کی خالیه.',
+        coverImage: chosenCat?.coverImage ?? GENERATED_IMAGES.heroStudio,
+        logoText: (payload.businessName ?? 'ک').trim().charAt(0) || 'ک',
+        slotIntervalMinutes: 30,
+        bufferMinutes: 0,
+        holidayDates: [],
+        workingDays: DEFAULT_WORKING_DAYS.map((d) => ({ ...d })),
+        visibleSections: {
+          showDescription: true,
+          showGallery: true,
+          showHours: true,
+          showContact: true,
+        },
+        isActive: true,
+        createdAt: nowIso,
+      };
+      const newUser: User = {
+        id: userId,
+        name: payload.name,
+        phone: payload.phone,
+        passwordHash: payload.passwordHash,
+        role: 'manager',
+        tenantId,
+        tenantIds: [tenantId],
+        createdAt: nowIso,
+      };
+      const defaultResource: BookingResource = {
+        id: `res-${Date.now()}`,
+        tenantId,
+        name: `${payload.name.trim()} (ظرفیت اصلی)`,
+        kind: inferResourceKindForPreset(chosenCat?.themePreset),
+        capacity: 1,
+        isActive: true,
+      };
+      updateDb((prev) => ({
+        ...prev,
+        users: [...prev.users, newUser],
+        tenants: [...prev.tenants, newTenant],
+        memberships: [
+          ...(prev.memberships ?? []),
+          {
+            id: `mem-${Date.now()}`,
+            userId,
+            tenantId,
+            role: 'owner',
+            permissions: ['*'],
+            createdAt: nowIso,
+          },
+        ],
+        resources: [...(prev.resources ?? []), defaultResource],
+      }));
+      setCurrentUserId(userId);
+      setActiveView('manager');
+      syncBrowserUrl({ view: 'manager' });
+      pushToast(`کسب‌وکار «${newTenant.name}» روی ${slug}.keykhalie.ir ساخته شد.`);
+      return {};
+    }
+
+    const newCustomer: User = {
+      id: userId,
+      name: payload.name,
+      phone: payload.phone,
+      passwordHash: payload.passwordHash,
+      role: 'customer',
+      createdAt: nowIso,
+    };
+    updateDb((prev) => ({
+      ...prev,
+      users: [...prev.users, newCustomer],
+    }));
+    setCurrentUserId(userId);
+    pushToast(`حساب کاربری ${newCustomer.name} ایجاد شد.`);
+    return {};
+  };
+
+  const handleCreateAppointment = (payload: {
+    tenantId: string;
+    service: ServiceItem;
+    date: string;
+    startTime: string;
+    endTime: string;
+    resourceId?: string;
+    resourceName?: string;
+    staffName?: string;
+    note?: string;
+    paidOnline: boolean;
+  }): Appointment | null => {
+    if (!currentUser) {
+      openAuth('login', 'برای ثبت نهایی نوبت باید وارد حساب کاربری خود شوید.');
+      return null;
+    }
+    const tenant = db.tenants.find((t) => t.id === payload.tenantId);
+    if (!tenant) return null;
+
+    const usage = getPlanUsage(db, tenant);
+    if (!usage.canAcceptBooking) {
+      pushToast('ظرفیت نوبت ماهانه این کسب‌وکار تکمیل شده است.', 'error');
+      return null;
+    }
+
+    const resolution = resolveResourceForBooking({
+      tenant,
+      date: payload.date,
+      startTime: payload.startTime,
+      durationMinutes: payload.service.durationMinutes,
+      appointments: db.appointments,
+      resources: db.resources,
+      preferredResourceId: payload.resourceId,
+      serviceId: payload.service.id,
+    });
+    if (!resolution.ok) {
+      pushToast(resolution.error || 'این ساعت در حال حاضر قابل رزرو نیست.', 'error');
+      return null;
+    }
+
+    const nowIso = new Date().toISOString();
+    const resolvedName = payload.resourceName || resolution.resource?.name || payload.staffName;
+    const appointment: Appointment = {
+      id: `a-${Date.now()}`,
+      trackingCode: generateTrackingCode(),
+      tenantId: payload.tenantId,
+      serviceId: payload.service.id,
+      serviceName: payload.service.name,
+      customerId: currentUser.id,
+      customerName: currentUser.name,
+      customerPhone: currentUser.phone,
+      date: payload.date,
+      startTime: payload.startTime,
+      endTime: payload.endTime,
+      durationMinutes: payload.service.durationMinutes,
+      price: payload.service.price,
+      resourceId: resolution.resource?.id ?? payload.resourceId,
+      resourceName: resolvedName,
+      staffName: resolvedName,
+      note: payload.note,
+      status: 'confirmed',
+      paymentStatus: payload.paidOnline ? 'paid' : 'not_required',
+      createdAt: nowIso,
+    };
+
+    const smsEnabled = hasFeature(db, tenant, 'sms_reminder');
+    const newLogs = smsEnabled
+      ? [
+          {
+            id: `n-${Date.now()}-1`,
+            tenantId: tenant.id,
+            appointmentId: appointment.id,
+            recipientPhone: currentUser.phone,
+            recipientName: currentUser.name,
+            channel: 'sms' as const,
+            type: 'booking_confirmed' as const,
+            message: `نوبت شما در ${tenant.name} برای خدمت ${payload.service.name} با کد ${appointment.trackingCode} تایید شد.`,
+            status: 'sent' as const,
+            createdAt: nowIso,
+          },
+          {
+            id: `n-${Date.now()}-2`,
+            tenantId: tenant.id,
+            appointmentId: appointment.id,
+            recipientPhone: currentUser.phone,
+            recipientName: currentUser.name,
+            channel: 'sms' as const,
+            type: 'reminder_24h' as const,
+            message: `یادآور نوبت ${payload.service.name} در ${tenant.name} (کد ${appointment.trackingCode}).`,
+            status: 'scheduled' as const,
+            createdAt: nowIso,
+          },
+        ]
+      : [];
+
+    updateDb((prev) => ({
+      ...prev,
+      appointments: [appointment, ...prev.appointments],
+      notifications: [...newLogs, ...prev.notifications],
+    }));
+
+    if (isWordPressApiEnabled()) {
+      void apiClient
+        .createAppointment({
+          tenantId: payload.tenantId,
+          serviceId: payload.service.id,
+          resourceId: appointment.resourceId,
+          date: payload.date,
+          startTime: payload.startTime,
+          endTime: payload.endTime,
+          staffName: appointment.staffName,
+          note: payload.note,
+          paidOnline: payload.paidOnline,
+        })
+        .catch(() => undefined);
+    }
+
+    pushToast(`نوبت با کد پیگیری ${appointment.trackingCode} ثبت شد.`);
+    return appointment;
+  };
+
+  const handleUpdateAppointmentStatus = (id: string, status: AppointmentStatus) => {
+    if (!currentUser) return;
+    const appt = db.appointments.find((a) => a.id === id);
+    if (!appt) return;
+    const isAdmin = currentUser.role === 'admin';
+    const isOwnerManager =
+      currentUser.role === 'manager' && currentUser.tenantId === appt.tenantId;
+    const isOwnerCustomer = appt.customerId === currentUser.id && status === 'cancelled';
+    if (!isAdmin && !isOwnerManager && !isOwnerCustomer) {
+      pushToast('شما مجاز به تغییر وضعیت این نوبت نیستید.', 'error');
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      appointments: prev.appointments.map((a) => (a.id === id ? { ...a, status } : a)),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.updateAppointmentStatus(id, status).catch(() => undefined);
+    }
+    pushToast('وضعیت نوبت به‌روزرسانی شد.');
+  };
+
+  const handleRescheduleAppointment = (payload: {
+    appointmentId: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    resourceId?: string;
+    resourceName?: string;
+  }): boolean => {
+    if (!currentUser) return false;
+    const appt = db.appointments.find((a) => a.id === payload.appointmentId);
+    if (!appt) return false;
+    const isAuthorized =
+      currentUser.role === 'admin' ||
+      (currentUser.role === 'manager' && currentUser.tenantId === appt.tenantId) ||
+      appt.customerId === currentUser.id;
+    if (!isAuthorized) {
+      pushToast('شما مجاز به تغییر زمان این نوبت نیستید.', 'error');
+      return false;
+    }
+    const tenant = db.tenants.find((t) => t.id === appt.tenantId);
+    if (!tenant) return false;
+
+    const resolution = resolveResourceForBooking({
+      tenant,
+      date: payload.date,
+      startTime: payload.startTime,
+      durationMinutes: appt.durationMinutes,
+      appointments: db.appointments,
+      resources: db.resources,
+      preferredResourceId: payload.resourceId ?? appt.resourceId,
+      serviceId: appt.serviceId,
+      excludeAppointmentId: appt.id,
+    });
+    if (!resolution.ok) {
+      pushToast(resolution.error || 'این بازه زمانی برای جابجایی آزاد نیست.', 'error');
+      return false;
+    }
+
+    const resolvedName = payload.resourceName || resolution.resource?.name || appt.resourceName;
+    updateDb((prev) => ({
+      ...prev,
+      appointments: prev.appointments.map((a) =>
+        a.id === appt.id
+          ? {
+              ...a,
+              date: payload.date,
+              startTime: payload.startTime,
+              endTime: payload.endTime,
+              resourceId: resolution.resource?.id ?? a.resourceId,
+              resourceName: resolvedName,
+              staffName: resolvedName ?? a.staffName,
+            }
+          : a,
+      ),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient
+        .rescheduleAppointment({
+          appointmentId: payload.appointmentId,
+          date: payload.date,
+          startTime: payload.startTime,
+          endTime: payload.endTime,
+          resourceId: resolution.resource?.id ?? appt.resourceId,
+          resourceName: resolvedName,
+        })
+        .catch(() => undefined);
+    }
+    pushToast('زمان جدید نوبت با موفقیت ثبت شد.');
+    return true;
+  };
+
+  const handleJoinWaitlist = (payload: {
+    tenantId: string;
+    service: ServiceItem;
+    date: string;
+    desiredTime: string;
+  }): boolean => {
+    if (!currentUser) {
+      openAuth('login', 'برای ثبت در لیست انتظار وارد حساب کاربری شوید.');
+      return false;
+    }
+    const existing = (db.waitlist ?? []).some(
+      (w) =>
+        w.customerId === currentUser.id &&
+        w.tenantId === payload.tenantId &&
+        w.date === payload.date &&
+        w.desiredTime === payload.desiredTime,
+    );
+    if (existing) {
+      pushToast('شما قبلاً برای این ساعت در لیست انتظار ثبت شده‌اید.', 'info');
+      return false;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      waitlist: [
+        {
+          id: `wl-${Date.now()}`,
+          tenantId: payload.tenantId,
+          serviceId: payload.service.id,
+          serviceName: payload.service.name,
+          date: payload.date,
+          desiredTime: payload.desiredTime,
+          customerId: currentUser.id,
+          customerName: currentUser.name,
+          customerPhone: currentUser.phone,
+          status: 'waiting',
+          createdAt: new Date().toISOString(),
+        },
+        ...(prev.waitlist ?? []),
+      ],
+    }));
+    pushToast(`ساعت ${payload.desiredTime} در لیست انتظار شما ثبت شد.`);
+    return true;
+  };
+
+  const handleSubmitReview = (payload: {
+    appointmentId: string;
+    tenantId: string;
+    rating: number;
+    comment: string;
+  }): boolean => {
+    if (!currentUser) return false;
+    const appt = db.appointments.find(
+      (a) =>
+        a.id === payload.appointmentId &&
+        a.customerId === currentUser.id &&
+        a.status === 'completed',
+    );
+    if (!appt) {
+      pushToast('ثبت امتیاز فقط برای نوبت‌های تکمیل‌شده خودتان مجاز است.', 'error');
+      return false;
+    }
+    const validationErr = validateReviewInput(payload.rating, payload.comment);
+    if (validationErr) {
+      pushToast(validationErr, 'error');
+      return false;
+    }
+    if ((db.reviews ?? []).some((r) => r.appointmentId === payload.appointmentId)) {
+      pushToast('برای این نوبت قبلاً امتیاز ثبت شده است.', 'info');
+      return false;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      reviews: [
+        {
+          id: `rev-${Date.now()}`,
+          tenantId: payload.tenantId,
+          appointmentId: payload.appointmentId,
+          customerId: currentUser.id,
+          customerName: currentUser.name,
+          rating: Math.round(payload.rating),
+          comment: payload.comment.trim(),
+          createdAt: new Date().toISOString(),
+        },
+        ...(prev.reviews ?? []),
+      ],
+    }));
+    pushToast('ممنون! امتیاز و نظر شما با موفقیت ثبت شد.');
+    return true;
+  };
+
+  const handleAddService = (tenantId: string, data: Omit<ServiceItem, 'id' | 'tenantId'>) => {
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === tenantId))
+    ) {
+      pushToast('شما مجاز به افزودن خدمت برای این کسب‌وکار نیستید.', 'error');
+      return;
+    }
+    const tenant = db.tenants.find((t) => t.id === tenantId);
+    const usage = getPlanUsage(db, tenant);
+    if (!usage.canAddService) {
+      pushToast('سقف تعداد خدمات در پلن فعلی تکمیل شده است.', 'error');
+      return;
+    }
+    const newSvc: ServiceItem = {
+      ...data,
+      id: `s-${Date.now()}`,
+      tenantId,
+    };
+    updateDb((prev) => ({ ...prev, services: [...prev.services, newSvc] }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.saveService(newSvc).catch(() => undefined);
+    }
+    pushToast(`خدمت «${newSvc.name}» اضافه شد.`);
+  };
+
+  const handleUpdateService = (service: ServiceItem) => {
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === service.tenantId))
+    ) {
+      pushToast('شما مجاز به ویرایش این خدمت نیستید.', 'error');
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      services: prev.services.map((s) => (s.id === service.id ? service : s)),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.saveService(service).catch(() => undefined);
+    }
+    pushToast('اطلاعات خدمت ذخیره شد.');
+  };
+
+  const handleDeleteService = (serviceId: string) => {
+    const existing = db.services.find((s) => s.id === serviceId);
+    if (!existing) return;
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === existing.tenantId))
+    ) {
+      pushToast('شما مجاز به حذف این خدمت نیستید.', 'error');
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      services: prev.services.filter((s) => s.id !== serviceId),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.deleteService(serviceId).catch(() => undefined);
+    }
+    pushToast('خدمت حذف شد.', 'info');
+  };
+
+  const handleUpdateWorkingDays = (
+    tenantId: string,
+    days: WorkingDay[],
+    interval: number,
+    options?: { bufferMinutes?: number; holidayDates?: string[] },
+  ) => {
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === tenantId))
+    ) {
+      pushToast('شما مجاز به تغییر تقویم کاری این کسب‌وکار نیستید.', 'error');
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      tenants: prev.tenants.map((t) =>
+        t.id === tenantId
+          ? {
+              ...t,
+              workingDays: days,
+              slotIntervalMinutes: interval,
+              ...(typeof options?.bufferMinutes === 'number'
+                ? { bufferMinutes: options.bufferMinutes }
+                : {}),
+              ...(Array.isArray(options?.holidayDates)
+                ? { holidayDates: options.holidayDates }
+                : {}),
+            }
+          : t,
+      ),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient
+        .updateWorkingDays(
+          tenantId,
+          days,
+          interval,
+          options?.bufferMinutes,
+          options?.holidayDates,
+        )
+        .catch(() => undefined);
+    }
+  };
+
+  const handleSaveResource = (
+    tenantId: string,
+    resource: Omit<BookingResource, 'id' | 'tenantId'> & { id?: string },
+  ) => {
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === tenantId))
+    ) {
+      pushToast('مجاز به ویرایش منابع این کسب‌وکار نیستید.', 'error');
+      return;
+    }
+    const isEdit = Boolean(resource.id);
+    const saved: BookingResource = {
+      id: resource.id ?? `res-${Date.now()}`,
+      tenantId,
+      name: resource.name,
+      kind: resource.kind,
+      capacity: Math.max(1, resource.capacity),
+      serviceIds: resource.serviceIds,
+      isActive: resource.isActive,
+    };
+    updateDb((prev) => ({
+      ...prev,
+      resources: isEdit
+        ? (prev.resources ?? []).map((r) => (r.id === saved.id ? saved : r))
+        : [...(prev.resources ?? []), saved],
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient
+        .saveResource(isEdit ? saved : { ...resource, tenantId })
+        .catch(() => undefined);
+    }
+    pushToast(isEdit ? 'تغییرات منبع ذخیره شد.' : `منبع «${saved.name}» اضافه شد.`);
+  };
+
+  const handleDeleteResource = (resourceId: string) => {
+    const existing = (db.resources ?? []).find((r) => r.id === resourceId);
+    if (!existing) return;
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === existing.tenantId))
+    ) {
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      resources: (prev.resources ?? []).filter((r) => r.id !== resourceId),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.deleteResource(resourceId).catch(() => undefined);
+    }
+    pushToast('منبع رزرو حذف شد.', 'info');
+  };
+
+  const handleAddGalleryItem = (
+    tenantId: string,
+    payload: { title: string; caption: string; imageUrl: string },
+  ) => {
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === tenantId))
+    ) {
+      pushToast('شما مجاز به ویرایش گالری این کسب‌وکار نیستید.', 'error');
+      return;
+    }
+    const tenant = db.tenants.find((t) => t.id === tenantId);
+    const usage = getPlanUsage(db, tenant);
+    if (!usage.canAddGallery) {
+      pushToast('سقف تصاویر گالری در پلن فعلی پر شده یا این قابلیت غیرفعال است.', 'error');
+      return;
+    }
+    const newItem = {
+      id: `g-${Date.now()}`,
+      tenantId,
+      title: payload.title,
+      caption: payload.caption,
+      imageUrl: payload.imageUrl,
+      isVisible: true,
+      createdAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      gallery: [newItem, ...prev.gallery],
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient
+        .addGalleryItem({
+          tenantId,
+          title: payload.title,
+          caption: payload.caption,
+          imageUrl: payload.imageUrl,
+          isVisible: true,
+        })
+        .catch(() => undefined);
+    }
+    pushToast('تصویر به گالری اضافه شد.');
+  };
+
+  const handleToggleGalleryVisibility = (id: string) => {
+    const existing = db.gallery.find((g) => g.id === id);
+    if (!existing) return;
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === existing.tenantId))
+    ) {
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      gallery: prev.gallery.map((g) => (g.id === id ? { ...g, isVisible: !g.isVisible } : g)),
+    }));
+  };
+
+  const handleDeleteGalleryItem = (id: string) => {
+    const existing = db.gallery.find((g) => g.id === id);
+    if (!existing) return;
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === existing.tenantId))
+    ) {
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      gallery: prev.gallery.filter((g) => g.id !== id),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.deleteGalleryItem(id).catch(() => undefined);
+    }
+    pushToast('تصویر از گالری حذف شد.', 'info');
+  };
+
+  const handleUpdateTenantProfile = (updated: Tenant) => {
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === updated.id))
+    ) {
+      pushToast('شما مجاز به ویرایش این کسب‌وکار نیستید.', 'error');
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      tenants: prev.tenants.map((t) => (t.id === updated.id ? updated : t)),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.updateTenant(updated).catch(() => undefined);
+    }
+    pushToast('ظاهر و تنظیمات کسب‌وکار ذخیره شد.');
+  };
+
+  const handleUpdateTenantOverrides = (
+    tenantId: string,
+    featureOverrides: Record<string, boolean>,
+    limitOverrides: Partial<PlanLimits>,
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      tenants: prev.tenants.map((t) =>
+        t.id === tenantId ? { ...t, featureOverrides, limitOverrides } : t,
+      ),
+    }));
+    pushToast('تنظیمات اختصاصی قابلیت‌ها و سهمیه برای این مدیر ذخیره شد.');
+  };
+
+  const handleUpdateSiteConfig = (siteConfig: SiteConfig) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      siteConfig,
+    }));
+    pushToast('تنظیمات محتوا و ساختار سایت ذخیره شد.');
+  };
+
+  const handleSubmitContactMessage = (payload: {
+    name: string;
+    phone: string;
+    email?: string;
+    subject: string;
+    message: string;
+  }): { ok: boolean; error?: string } => {
+    if (payload.name.trim().length < 2) {
+      return { ok: false, error: 'لطفاً نام خود را کامل وارد کنید.' };
+    }
+    if (payload.phone.trim().length < 8) {
+      return { ok: false, error: 'شماره تماس معتبر وارد کنید.' };
+    }
+    if (payload.subject.trim().length < 3) {
+      return { ok: false, error: 'موضوع پیام نباید کمتر از ۳ کاراکتر باشد.' };
+    }
+    if (payload.message.trim().length < 10) {
+      return { ok: false, error: 'متن پیام باید حداقل ۱۰ کاراکتر باشد.' };
+    }
+    updateDb((prev) => ({
+      ...prev,
+      contactMessages: [
+        {
+          id: `cm-${Date.now()}`,
+          name: payload.name.trim(),
+          phone: payload.phone.trim(),
+          email: payload.email?.trim() || undefined,
+          subject: payload.subject.trim(),
+          message: payload.message.trim(),
+          status: 'new',
+          createdAt: new Date().toISOString(),
+        },
+        ...(prev.contactMessages ?? []),
+      ],
+    }));
+    pushToast('پیام شما با موفقیت ارسال شد و در صندوق مدیریت ثبت گردید.');
+    return { ok: true };
+  };
+
+  const handleMarkContactMessageReviewed = (messageId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      contactMessages: (prev.contactMessages ?? []).map((m) =>
+        m.id === messageId ? { ...m, status: 'reviewed' } : m,
+      ),
+    }));
+    pushToast('وضعیت پیام به «بررسی‌شده» تغییر یافت.', 'info');
+  };
+
+  const handleChangeTenantPlan = (tenantId: string, planId: string) => {
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === tenantId))
+    ) {
+      pushToast('مجاز به تغییر پلن این کسب‌وکار نیستید.', 'error');
+      return;
+    }
+    const plan = db.plans.find((p) => p.id === planId);
+    updateDb((prev) => ({
+      ...prev,
+      tenants: prev.tenants.map((t) => (t.id === tenantId ? { ...t, planId } : t)),
+    }));
+    pushToast(`پلن کسب‌وکار به «${plan?.name ?? planId}» تغییر کرد.`);
+  };
+
+  const handleToggleTenantActive = (tenantId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      tenants: prev.tenants.map((t) => (t.id === tenantId ? { ...t, isActive: !t.isActive } : t)),
+    }));
+    pushToast('وضعیت فعال بودن کسب‌وکار تغییر کرد.', 'info');
+  };
+
+  const handleAddCategory = (cat: Omit<BusinessCategory, 'id'>) => {
+    if (currentUser?.role !== 'admin') return;
+    if (db.categories.some((c) => c.slug === cat.slug)) {
+      pushToast('این اسلاگ دسته‌بندی قبلاً وجود دارد.', 'error');
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      categories: [...prev.categories, { ...cat, id: `cat-${Date.now()}` }],
+    }));
+    pushToast(`دسته‌بندی «${cat.name}» اضافه شد.`);
+  };
+
+  const handleToggleCategoryActive = (catId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      categories: prev.categories.map((c) =>
+        c.id === catId ? { ...c, isActive: !c.isActive } : c,
+      ),
+    }));
+  };
+
+  const handleUpdateCategoryImage = (
+    catId: string,
+    streetImage: string | undefined,
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      categories: prev.categories.map((c) =>
+        c.id === catId
+          ? {
+              ...c,
+              streetImage,
+              ...(streetImage ? { coverImage: streetImage } : {}),
+            }
+          : c,
+      ),
+    }));
+    pushToast(
+      streetImage
+        ? 'تصویر ویترین دسته‌بندی با موفقیت ذخیره شد.'
+        : 'تصویر دسته‌بندی به حالت پیش‌فرض بازگردانی شد.',
+    );
+  };
+
+  const handleToggleGlobalFeature = (featureKey: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      featureCatalog: prev.featureCatalog.map((f) =>
+        f.key === featureKey ? { ...f, globallyEnabled: !f.globallyEnabled } : f,
+      ),
+    }));
+    pushToast('وضعیت سراسری قابلیت به‌روزرسانی شد.', 'info');
+  };
+
+  const handleAddFeatureCatalogItem = (item: FeatureCatalogItem) => {
+    if (currentUser?.role !== 'admin') return;
+    if (db.featureCatalog.some((f) => f.key === item.key)) {
+      pushToast('این کلید قابلیت در کاتالوگ وجود دارد.', 'error');
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      featureCatalog: [...prev.featureCatalog, item],
+      plans: prev.plans.map((p) => ({
+        ...p,
+        features: { ...p.features, [item.key]: false },
+      })),
+    }));
+    pushToast(`قابلیت «${item.name}» به کاتالوگ اضافه شد.`);
+  };
+
+  const handleUpdatePlan = (updatedPlan: SubscriptionPlan) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      plans: prev.plans.map((p) => (p.id === updatedPlan.id ? updatedPlan : p)),
+    }));
+  };
+
+  const handleUpdateCustomerProfile = (name: string, phone: string) => {
+    if (!currentUser) return;
+    updateDb((prev) => ({
+      ...prev,
+      users: prev.users.map((u) => (u.id === currentUser.id ? { ...u, name, phone } : u)),
+    }));
+    pushToast('اطلاعات حساب کاربری ذخیره شد.');
+  };
+
+  const handleAddNavItem = (
+    label: string,
+    actionType: NavActionType,
+    target: string,
+    extra?: { iconName?: NavMenuItem['iconName']; customIconUrl?: string },
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      navMenu: [
+        ...prev.navMenu,
+        {
+          id: `nav-${Date.now()}`,
+          label,
+          actionType,
+          target,
+          iconName: extra?.iconName || undefined,
+          customIconUrl: extra?.customIconUrl?.trim() || undefined,
+          isVisible: true,
+          children: [],
+        },
+      ],
+    }));
+    pushToast(`منوی «${label}» به هدر اضافه شد.`);
+  };
+
+  const handleToggleNavItem = (menuId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      navMenu: prev.navMenu.map((m) =>
+        m.id === menuId ? { ...m, isVisible: !m.isVisible } : m,
+      ),
+    }));
+  };
+
+  const handleUpdateNavItem = (
+    menuId: string,
+    patch: {
+      label: string;
+      actionType: NavActionType;
+      target: string;
+      iconName?: NavMenuItem['iconName'];
+      customIconUrl?: string;
+    },
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      navMenu: prev.navMenu.map((m) =>
+        m.id === menuId
+          ? {
+              ...m,
+              label: patch.label,
+              actionType: patch.actionType,
+              target: patch.target,
+              iconName: patch.iconName || undefined,
+              customIconUrl: patch.customIconUrl?.trim() || undefined,
+            }
+          : m,
+      ),
+    }));
+    pushToast(`منوی «${patch.label}» به‌روزرسانی شد.`);
+  };
+
+  const handleDeleteNavItem = (menuId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      navMenu: prev.navMenu.filter((m) => m.id !== menuId),
+    }));
+    pushToast('منو از هدر حذف شد.', 'info');
+  };
+
+  const handleAddSubMenuItem = (
+    menuId: string,
+    sub: Omit<NavSubMenuItem, 'id' | 'isVisible'>,
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      navMenu: prev.navMenu.map((m) =>
+        m.id === menuId
+          ? {
+              ...m,
+              children: [
+                ...m.children,
+                {
+                  ...sub,
+                  id: `sub-${Date.now()}`,
+                  isVisible: true,
+                },
+              ],
+            }
+          : m,
+      ),
+    }));
+    pushToast(`زیرمنوی «${sub.label}» اضافه شد.`);
+  };
+
+  const handleDeleteSubMenuItem = (menuId: string, subId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      navMenu: prev.navMenu.map((m) =>
+        m.id === menuId
+          ? { ...m, children: m.children.filter((c) => c.id !== subId) }
+          : m,
+      ),
+    }));
+  };
+
+  const handleCreateTicket = (payload: {
+    tenantId: string;
+    subject: string;
+    category: TicketCategory;
+    priority: TicketPriority;
+    message: string;
+  }): boolean => {
+    if (!currentUser || (currentUser.role !== 'manager' && currentUser.role !== 'admin')) {
+      openAuth('login', 'فقط مدیران کسب‌وکار می‌توانند تیکت پشتیبانی ثبت کنند.');
+      return false;
+    }
+    if (currentUser.role === 'manager' && currentUser.tenantId !== payload.tenantId) {
+      pushToast('امکان ثبت تیکت برای کسب‌وکار دیگر وجود ندارد.', 'error');
+      return false;
+    }
+    const tenant = db.tenants.find((t) => t.id === payload.tenantId);
+    if (!tenant) return false;
+    const validationErr = validateTicketInput(payload.subject, payload.message);
+    if (validationErr) {
+      pushToast(validationErr, 'error');
+      return false;
+    }
+    const nowIso = new Date().toISOString();
+    const ticketCode = generateTicketCode();
+    updateDb((prev) => ({
+      ...prev,
+      tickets: [
+        {
+          id: `tk-${Date.now()}`,
+          ticketCode,
+          tenantId: tenant.id,
+          tenantName: tenant.name,
+          managerUserId: currentUser.id,
+          managerName: currentUser.name,
+          subject: payload.subject.trim(),
+          category: payload.category,
+          priority: payload.priority,
+          status: 'open',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          replies: [
+            {
+              id: `tkr-${Date.now()}`,
+              senderRole: 'manager',
+              senderName: currentUser.name,
+              message: payload.message.trim(),
+              createdAt: nowIso,
+            },
+          ],
+        },
+        ...(prev.tickets ?? []),
+      ],
+    }));
+    pushToast(`تیکت شما با کد ${ticketCode} برای تیم کی خالیه ثبت شد.`);
+    return true;
+  };
+
+  const handleReplyTicket = (ticketId: string, message: string): boolean => {
+    if (!currentUser || (currentUser.role !== 'manager' && currentUser.role !== 'admin')) {
+      return false;
+    }
+    const ticket = (db.tickets ?? []).find((t) => t.id === ticketId);
+    if (!ticket) return false;
+    if (currentUser.role === 'manager' && currentUser.tenantId !== ticket.tenantId) {
+      pushToast('دسترسی به این تیکت مجاز نیست.', 'error');
+      return false;
+    }
+    const err = validateTicketReply(message);
+    if (err) {
+      pushToast(err, 'error');
+      return false;
+    }
+    const nowIso = new Date().toISOString();
+    const senderRole: 'manager' | 'admin' = currentUser.role === 'admin' ? 'admin' : 'manager';
+    updateDb((prev) => ({
+      ...prev,
+      tickets: (prev.tickets ?? []).map((t) =>
+        t.id === ticketId
+          ? {
+              ...t,
+              status: senderRole === 'admin' ? 'answered' : 'open',
+              updatedAt: nowIso,
+              replies: [
+                ...t.replies,
+                {
+                  id: `tkr-${Date.now()}`,
+                  senderRole,
+                  senderName: senderRole === 'admin' ? 'پشتیبانی کی خالیه' : currentUser.name,
+                  message: message.trim(),
+                  createdAt: nowIso,
+                },
+              ],
+            }
+          : t,
+      ),
+    }));
+    pushToast(senderRole === 'admin' ? 'پاسخ پشتیبانی برای مدیر ارسال شد.' : 'پیام شما به تیکت اضافه شد.');
+    return true;
+  };
+
+  const handleUpdateTicketStatus = (ticketId: string, status: TicketStatus) => {
+    if (!currentUser || (currentUser.role !== 'manager' && currentUser.role !== 'admin')) {
+      return;
+    }
+    const ticket = (db.tickets ?? []).find((t) => t.id === ticketId);
+    if (!ticket) return;
+    if (currentUser.role === 'manager') {
+      if (currentUser.tenantId !== ticket.tenantId || status !== 'closed') return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      tickets: (prev.tickets ?? []).map((t) =>
+        t.id === ticketId ? { ...t, status, updatedAt: new Date().toISOString() } : t,
+      ),
+    }));
+    pushToast('وضعیت تیکت به‌روزرسانی شد.', 'info');
+  };
+
+  const handleResetDemo = () => {
+    const fresh = resetDatabase();
+    setDb(fresh);
+    setCurrentUserId(null);
+    setManagerTabRequest(null);
+    clearCachedCustomerAppointments();
+    setActiveView('home');
+    syncBrowserUrl({ view: 'home' });
+    pushToast('داده‌های نمونه به حالت اولیه بازگردانده شدند.', 'info');
+  };
+
+  const isScrolled = scrollY > 12;
+  const activeCustomPage = (db.siteConfig?.customPages ?? []).find(
+    (p) => p.slug === activeCustomPageSlug,
+  );
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F4F6F9] text-slate-900 dark:bg-[#080C16] dark:text-slate-100 transition-colors duration-200">
+      {quotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            سهمیه روزانه نقشه گوگل تکمیل شده است. برای بررسی وضعیت سهمیه،{' '}
+            <a
+              href="https://developers.google.com/maps/documentation/javascript/error-messages#over-quota-map-error"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              مستندات Google Maps Platform
+            </a>{' '}
+            را بررسی کنید.
+          </span>
+        </div>
+      )}
+
+      <Navbar
+        activeView={activeView}
+        activeCustomSlug={activeCustomPageSlug}
+        currentUser={currentUser}
+        navMenu={db.navMenu}
+        headerConfig={db.siteConfig?.header}
+        customPages={db.siteConfig?.customPages}
+        isScrolled={isScrolled}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        onNavigate={navigate}
+        onExecuteNavAction={handleExecuteNavAction}
+        onViewBusinesses={handleViewBusinesses}
+        onOpenAuth={(mode) => openAuth(mode)}
+        onLogout={handleLogout}
+        canGoBack={navHistoryDepth > 0 || activeView !== 'home'}
+        onGoBack={handleGoBack}
+      />
+
+      <main className="flex-1">
+        <Suspense
+          fallback={
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+              <div className="kk-surface rounded-2xl p-6 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
+                در حال بارگذاری بخش...
+              </div>
+            </div>
+          }
+        >
+        {activeView === 'home' && (
+          <HomeView
+            db={db}
+            locationFilter={locationFilter}
+            quotaExceeded={quotaExceeded}
+            onOpenTenant={openTenant}
+            onNavigate={navigate}
+            onOpenBusinesses={handleOpenBusinesses}
+            onOpenLocationModal={() => setLocationModalOpen(true)}
+            onClearLocationFilter={() => setLocationFilter(null)}
+            onOpenManagerTicket={handleOpenManagerTickets}
+          />
+        )}
+
+        {activeView === 'businesses' && (
+          <BusinessesDirectoryView
+            db={db}
+            initialCategoryId={directoryCategoryId}
+            initialQuery={directoryQuery}
+            initialLocationFilter={locationFilter}
+            onOpenTenant={openTenant}
+            onOpenLocationModal={() => setLocationModalOpen(true)}
+            onClearLocationFilter={() => setLocationFilter(null)}
+            onRegisterBusiness={() => navigate('register-business')}
+          />
+        )}
+
+        {activeView === 'register-business' && (
+          <RegisterBusinessView
+            categories={db.categories}
+            onBack={() => navigate('home')}
+            onGoPlans={() => navigate('plans')}
+            onRegisterBusiness={handleRegister}
+          />
+        )}
+
+        {activeView === 'plans' && (
+          <PlansView
+            db={db}
+            currentUser={currentUser}
+            onUpgradeTenantPlan={handleChangeTenantPlan}
+            onOpenAuth={(mode) => openAuth(mode)}
+            onNavigate={navigate}
+            onOpenManagerTicket={handleOpenManagerTickets}
+          />
+        )}
+
+        {activeView === 'about' && (
+          <AboutView
+            aboutConfig={db.siteConfig?.aboutPage}
+            tenants={db.tenants}
+            categories={db.categories}
+            reviews={db.reviews ?? []}
+            testimonials={db.siteConfig?.testimonials ?? createDefaultSiteConfig().testimonials}
+            onOpenTenant={openTenant}
+            onViewBusinesses={handleViewBusinesses}
+            onRegisterBusiness={() => navigate('register-business')}
+            onContactUs={() => navigate('contact')}
+          />
+        )}
+
+        {activeView === 'contact' && (
+          <ContactView
+            contactConfig={db.siteConfig?.contactPage}
+            supportChannels={db.siteConfig?.supportChannels}
+            onSubmitMessage={handleSubmitContactMessage}
+            onOpenManagerTicket={handleOpenManagerTickets}
+          />
+        )}
+
+        {activeView === 'custom-page' && (
+          <CustomPageView
+            key={activeCustomPageSlug || 'none'}
+            page={activeCustomPage}
+            onBackHome={() => navigate('home')}
+            onViewBusinesses={handleViewBusinesses}
+          />
+        )}
+
+        {activeView === 'tenant' && (
+          <TenantProfileView
+            key={activeTenantSlug}
+            db={db}
+            tenantSlug={activeTenantSlug}
+            currentUser={currentUser}
+            onBack={() => navigate('businesses')}
+            onRequireAuth={(msg) => openAuth('login', msg)}
+            onCreateAppointment={handleCreateAppointment}
+            onJoinWaitlist={handleJoinWaitlist}
+          />
+        )}
+
+        {activeView === 'customer' && (
+          <CustomerPanelView
+            key={currentUser?.id ?? 'guest'}
+            db={db}
+            currentUser={currentUser}
+            onOpenAuth={(mode) => openAuth(mode)}
+            onOpenTenant={openTenant}
+            onCancelAppointment={(id) => handleUpdateAppointmentStatus(id, 'cancelled')}
+            onRescheduleAppointment={handleRescheduleAppointment}
+            onUpdateProfile={handleUpdateCustomerProfile}
+            onSubmitReview={handleSubmitReview}
+          />
+        )}
+
+        {activeView === 'manager' && (
+          <ManagerPanelView
+            key={currentUser?.id ?? 'guest'}
+            db={db}
+            currentUser={currentUser}
+            requestedTab={managerTabRequest}
+            onOpenAuth={(mode) => openAuth(mode)}
+            onOpenTenant={openTenant}
+            onGoToPlans={() => navigate('plans')}
+            onUpdateAppointmentStatus={handleUpdateAppointmentStatus}
+            onRescheduleAppointment={handleRescheduleAppointment}
+            onAddService={handleAddService}
+            onUpdateService={handleUpdateService}
+            onDeleteService={handleDeleteService}
+            onUpdateWorkingDays={handleUpdateWorkingDays}
+            onSaveResource={handleSaveResource}
+            onDeleteResource={handleDeleteResource}
+            onAddGalleryItem={handleAddGalleryItem}
+            onToggleGalleryVisibility={handleToggleGalleryVisibility}
+            onDeleteGalleryItem={handleDeleteGalleryItem}
+            onUpdateTenantProfile={handleUpdateTenantProfile}
+            onCreateTicket={handleCreateTicket}
+            onReplyTicket={handleReplyTicket}
+            onUpdateTicketStatus={handleUpdateTicketStatus}
+          />
+        )}
+
+        {activeView === 'admin' && (
+          <AdminPanelView
+            key={currentUser?.id ?? 'guest'}
+            db={db}
+            currentUser={currentUser}
+            onOpenAuth={(mode) => openAuth(mode)}
+            onOpenTenant={openTenant}
+            onOpenCustomPage={openCustomPage}
+            onChangeTenantPlan={handleChangeTenantPlan}
+            onToggleTenantActive={handleToggleTenantActive}
+            onUpdateTenantOverrides={handleUpdateTenantOverrides}
+            onAddCategory={handleAddCategory}
+            onToggleCategoryActive={handleToggleCategoryActive}
+            onUpdateCategoryImage={handleUpdateCategoryImage}
+            onToggleGlobalFeature={handleToggleGlobalFeature}
+            onAddFeatureCatalogItem={handleAddFeatureCatalogItem}
+            onUpdatePlan={handleUpdatePlan}
+            onAddNavItem={handleAddNavItem}
+            onUpdateNavItem={handleUpdateNavItem}
+            onToggleNavItem={handleToggleNavItem}
+            onDeleteNavItem={handleDeleteNavItem}
+            onAddSubMenuItem={handleAddSubMenuItem}
+            onDeleteSubMenuItem={handleDeleteSubMenuItem}
+            onUpdateSiteConfig={handleUpdateSiteConfig}
+            onMarkContactMessageReviewed={handleMarkContactMessageReviewed}
+            onReplyTicket={handleReplyTicket}
+            onUpdateTicketStatus={handleUpdateTicketStatus}
+          />
+        )}
+        </Suspense>
+      </main>
+
+      <Footer
+        theme={theme}
+        footerConfig={db.siteConfig?.footer}
+        onToggleTheme={handleToggleTheme}
+        onNavigate={navigate}
+        onJumpToSection={handleJumpToSection}
+        onOpenManagerTicket={handleOpenManagerTickets}
+        onResetDemo={handleResetDemo}
+      />
+
+      <AuthModal
+        isOpen={authModal.isOpen}
+        initialMode={authModal.mode}
+        contextMessage={authModal.message}
+        users={db.users}
+        onClose={() => setAuthModal((prev) => ({ ...prev, isOpen: false, message: undefined }))}
+        onLogin={handleLogin}
+        onClaimAdmin={handleClaimAdmin}
+        onRegister={handleRegister}
+      />
+
+      {locationModalOpen && (
+        <Suspense fallback={null}>
+          <LocationSearchModal
+            isOpen={locationModalOpen}
+            tenants={db.tenants}
+            initialFilter={locationFilter}
+            quotaExceeded={quotaExceeded}
+            onClose={() => setLocationModalOpen(false)}
+            onApply={handleApplyLocationFilter}
+          />
+        </Suspense>
+      )}
+
+      <FloatingQuickAction
+        supportChannels={db.siteConfig?.supportChannels}
+        hasStickyBookingBar={activeView === 'tenant'}
+        onJumpToMap={() => handleJumpToSection('kk-nearby-map')}
+        onOpenManagerTicket={handleOpenManagerTickets}
+      />
+
+      <MobileBottomTabBar
+        items={db.siteConfig?.mobileNav}
+        activeView={activeView}
+        currentUser={currentUser}
+        onNavigate={navigate}
+        onJumpToMap={() => handleJumpToSection('kk-nearby-map')}
+        onJumpToSection={handleJumpToSection}
+        onOpenCustomPage={openCustomPage}
+        onOpenManagerTicket={handleOpenManagerTickets}
+        onOpenPanelOrAuth={() => {
+          if (!currentUser) {
+            openAuth('login');
+            return;
+          }
+          if (currentUser.role === 'admin') navigate('admin');
+          else if (currentUser.role === 'manager') navigate('manager');
+          else navigate('customer');
+        }}
+      />
+
+      <OfflineIndicator />
+
+      <ToastHost toasts={toasts} onDismiss={dismissToast} />
+    </div>
+  );
+}

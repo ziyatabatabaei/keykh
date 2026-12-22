@@ -1,0 +1,251 @@
+import {
+  CalendarCheck,
+  Compass,
+  Home,
+  LifeBuoy,
+  MapPin,
+  Phone,
+  Search,
+  Sparkles,
+  Store,
+  User as UserIcon,
+} from 'lucide-react';
+import {
+  AppView,
+  MobileNavIconName,
+  MobileNavItem,
+  User,
+} from '@/src/types/contracts';
+import { DEFAULT_MOBILE_NAV } from '@/src/data/landingContent';
+import { isSafeImageSrc } from '@/src/components/SafeImage';
+
+interface MobileBottomTabBarProps {
+  items?: MobileNavItem[];
+  activeView: AppView;
+  currentUser: User | null;
+  onNavigate: (view: AppView) => void;
+  onJumpToMap: () => void;
+  onJumpToSection: (sectionId: string) => void;
+  onOpenCustomPage: (slug: string) => void;
+  onOpenManagerTicket: () => void;
+  onOpenPanelOrAuth: () => void;
+}
+
+export function renderMenuGlyph(
+  name: MobileNavIconName | undefined,
+  active: boolean,
+  customIconUrl?: string,
+  sizeClass = 'w-5 h-5',
+) {
+  if (customIconUrl && isSafeImageSrc(customIconUrl)) {
+    return (
+      <img
+        src={customIconUrl}
+        alt=""
+        aria-hidden="true"
+        className={`${sizeClass} object-contain shrink-0 rounded-sm`}
+      />
+    );
+  }
+  const cls = `${sizeClass} shrink-0`;
+  const stroke = active ? 2.4 : 1.9;
+  switch (name) {
+    case 'home':
+      return <Home className={cls} strokeWidth={stroke} />;
+    case 'store':
+      return <Store className={cls} strokeWidth={stroke} />;
+    case 'map-pin':
+      return <MapPin className={cls} strokeWidth={stroke} />;
+    case 'calendar-check':
+      return <CalendarCheck className={cls} strokeWidth={stroke} />;
+    case 'search':
+      return <Search className={cls} strokeWidth={stroke} />;
+    case 'phone':
+      return <Phone className={cls} strokeWidth={stroke} />;
+    case 'life-buoy':
+      return <LifeBuoy className={cls} strokeWidth={stroke} />;
+    case 'user':
+      return <UserIcon className={cls} strokeWidth={stroke} />;
+    case 'sparkles':
+      return <Sparkles className={cls} strokeWidth={stroke} />;
+    case 'compass':
+    default:
+      return <Compass className={cls} strokeWidth={stroke} />;
+  }
+}
+
+const VALID_VIEWS: AppView[] = [
+  'home',
+  'businesses',
+  'register-business',
+  'plans',
+  'about',
+  'contact',
+  'customer',
+  'manager',
+  'admin',
+  'tenant',
+  'custom-page',
+];
+
+function gridColsClass(count: number): string {
+  if (count <= 1) return 'grid-cols-1';
+  if (count === 2) return 'grid-cols-2';
+  if (count === 3) return 'grid-cols-3';
+  if (count === 4) return 'grid-cols-4';
+  return 'grid-cols-5';
+}
+
+/**
+ * Floating rounded sticky mobile bottom navigation bar (editable from Admin Dashboard).
+ * - Rounded corners + crisp shadow clearly separating it from page content.
+ * - When item count is ODD (e.g., 3 or 5), the middle item is elevated and highlighted.
+ * - Supports custom favicon/image URL icons alongside built-in icon glyphs.
+ * - Respects iOS/Android gesture safe-area insets (`env(safe-area-inset-bottom)`).
+ */
+export function MobileBottomTabBar({
+  items,
+  activeView,
+  currentUser,
+  onNavigate,
+  onJumpToMap,
+  onJumpToSection,
+  onOpenCustomPage,
+  onOpenManagerTicket,
+  onOpenPanelOrAuth,
+}: MobileBottomTabBarProps) {
+  const visibleItems = (items && items.length > 0 ? items : DEFAULT_MOBILE_NAV)
+    .filter((item) => item.isVisible)
+    .slice(0, 5);
+
+  if (visibleItems.length === 0) return null;
+
+  const isOddCount = visibleItems.length >= 3 && visibleItems.length % 2 === 1;
+  const middleIndex = isOddCount ? Math.floor(visibleItems.length / 2) : -1;
+
+  const isPanelActive =
+    activeView === 'customer' || activeView === 'manager' || activeView === 'admin';
+
+  const resolveLabel = (item: MobileNavItem) => {
+    if (item.actionType === 'panel_or_auth') {
+      if (!currentUser) return item.label || 'پنل من';
+      if (currentUser.role === 'admin') return 'پنل ادمین';
+      if (currentUser.role === 'manager') return 'پنل مدیر';
+      return 'پنل من';
+    }
+    return item.label;
+  };
+
+  const isItemActive = (item: MobileNavItem) => {
+    if (item.actionType === 'panel_or_auth') return isPanelActive;
+    if (item.actionType === 'view') return activeView === item.target;
+    return false;
+  };
+
+  const handleAction = (item: MobileNavItem) => {
+    switch (item.actionType) {
+      case 'map':
+        onJumpToMap();
+        return;
+      case 'panel_or_auth':
+        onOpenPanelOrAuth();
+        return;
+      case 'ticket':
+        onOpenManagerTicket();
+        return;
+      case 'custom_page':
+        onOpenCustomPage(item.target);
+        return;
+      case 'scroll_section':
+        onJumpToSection(item.target || 'kk-nearby-map');
+        return;
+      case 'view':
+      default: {
+        const target = VALID_VIEWS.includes(item.target as AppView)
+          ? (item.target as AppView)
+          : 'home';
+        onNavigate(target);
+      }
+    }
+  };
+
+  return (
+    <div
+      className="lg:hidden fixed inset-x-0 bottom-0 z-40 px-3 pointer-events-none"
+      style={{ paddingBottom: 'max(0.6rem, env(safe-area-inset-bottom))' }}
+    >
+      <nav
+        aria-label="ناوبری سریع موبایل"
+        className="pointer-events-auto max-w-lg mx-auto rounded-[1.5rem] border border-slate-300/90 dark:border-slate-700/90 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-xl shadow-[0_14px_36px_-10px_rgba(15,23,42,0.28),0_-2px_10px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.72)] px-2 py-1.5"
+      >
+        <div
+          className={`grid ${gridColsClass(visibleItems.length)} items-end gap-1`}
+        >
+          {visibleItems.map((item, idx) => {
+            const active = isItemActive(item);
+            const isCenterElevated = idx === middleIndex;
+
+            if (isCenterElevated) {
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleAction(item)}
+                  aria-current={active ? 'page' : undefined}
+                  className="relative min-h-[52px] flex flex-col items-center justify-end gap-1.5 min-w-0 cursor-pointer pb-1 pt-0.5 -mt-4 group"
+                >
+                  <span
+                    className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-200 group-active:scale-95 ring-[3px] ring-[#F4F6F9] dark:ring-[#080C16] shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)] dark:shadow-[0_8px_20px_-6px_rgba(59,130,246,0.52)] shrink-0 ${
+                      active
+                        ? 'bg-teal-800 dark:bg-blue-400 text-white dark:text-slate-950 scale-[1.03]'
+                        : 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
+                    }`}
+                  >
+                    {renderMenuGlyph(
+                      item.iconName,
+                      true,
+                      item.customIconUrl,
+                      'w-[18px] h-[18px]',
+                    )}
+                  </span>
+                  <span
+                    className={`text-[10.5px] font-extrabold truncate max-w-full leading-none ${
+                      active
+                        ? 'text-teal-800 dark:text-blue-300'
+                        : 'text-slate-800 dark:text-slate-100'
+                    }`}
+                  >
+                    {resolveLabel(item)}
+                  </span>
+                </button>
+              );
+            }
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleAction(item)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative min-h-[50px] flex-1 flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+                  active
+                    ? 'text-teal-800 dark:text-blue-300 bg-teal-50/90 dark:bg-blue-950/55'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                }`}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-3 h-[2.5px] rounded-full bg-teal-700 dark:bg-blue-400"
+                  />
+                )}
+                {renderMenuGlyph(item.iconName, active, item.customIconUrl)}
+                <span className="truncate max-w-full">{resolveLabel(item)}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}

@@ -1,0 +1,1318 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  generateSecureCode,
+  hashPassword,
+  isPasswordHashed,
+  verifyPassword,
+} from '../src/lib/crypto';
+import {
+  formatPersianPrice,
+  generateAvailableSlots,
+  generateTrackingCode,
+  getIranDayIndex,
+  isTimeRangeOverlapping,
+  minutesToTime,
+  timeToMinutes,
+  toPersianDigits,
+} from '../src/lib/booking';
+import { getPlanUsage, hasFeature } from '../src/lib/access';
+import { isSafeImageSrc } from '../src/components/SafeImage';
+import { createSeedDatabase } from '../src/data/seed';
+
+test('PBKDF2 password hashing uses unique salt and verifies accurately', async () => {
+  const hashA = await hashPassword('KeyKhalie#2026');
+  const hashB = await hashPassword('KeyKhalie#2026');
+
+  assert.equal(isPasswordHashed(hashA), true);
+  assert.equal(isPasswordHashed(hashB), true);
+  assert.notEqual(hashA, hashB, 'Same password must produce distinct salted hashes');
+  assert.equal(await verifyPassword('KeyKhalie#2026', hashA), true);
+  assert.equal(await verifyPassword('wrong-password', hashA), false);
+  assert.equal(await verifyPassword('KeyKhalie#2026', 'plain-text'), false);
+});
+
+test('Seed users never store plain-text passwords and reject default demo password', async () => {
+  const db = createSeedDatabase();
+  for (const user of db.users) {
+    assert.equal(isPasswordHashed(user.passwordHash), true, `${user.id} must be hashed`);
+    assert.equal('password' in user, false, `${user.id} must not contain plain password`);
+    assert.equal(await verifyPassword('demo', user.passwordHash), false);
+    assert.equal(await verifyPassword('invalid-pass', user.passwordHash), false);
+  }
+});
+
+test('CSPRNG tracking code and secure code helpers generate valid tokens', () => {
+  const code = generateTrackingCode();
+  assert.match(code, /^KK-[A-HJ-NP-Z2-9]{5}$/);
+
+  const custom = generateSecureCode('0123456789ABCDEF', 16);
+  assert.match(custom, /^[0-9A-F]{16}$/);
+});
+
+test('Image URL validator blocks dangerous schemes', () => {
+  assert.equal(isSafeImageSrc('/assets/cover.jpg'), true);
+  assert.equal(isSafeImageSrc('https://keykhalie.ir/photo.webp'), true);
+  assert.equal(isSafeImageSrc('data:image/png;base64,iVBORw0KGgo='), true);
+
+  assert.equal(isSafeImageSrc('javascript:alert(1)'), false);
+  assert.equal(isSafeImageSrc('data:text/html,<script>alert(1)</script>'), false);
+  assert.equal(isSafeImageSrc('data:image/svg+xml;base64,PHN2Zz4='), false);
+  assert.equal(isSafeImageSrc('http://insecure.example/a.jpg'), false);
+});
+
+test('Persian digits, prices, and time math work correctly', () => {
+  assert.equal(toPersianDigits('2026-12-21'), '۲۰۲۶-۱۲-۲۱');
+  assert.equal(formatPersianPrice(0), 'رایگان');
+  assert.equal(formatPersianPrice(390000), '۳۹۰٬۰۰۰ تومان'.replace('٬', ','));
+  assert.equal(timeToMinutes('14:30'), 870);
+  assert.equal(minutesToTime(870), '14:30');
+  assert.equal(isTimeRangeOverlapping(600, 660, 630, 690), true);
+  assert.equal(isTimeRangeOverlapping(600, 660, 660, 720), false);
+});
+
+test('Booking slot generator prevents overlapping reservations', () => {
+  const db = createSeedDatabase();
+  const barber = db.tenants.find((t) => t.id === 't-barber');
+  assert.ok(barber);
+
+  // Pick a future Saturday (always open in seed for barber)
+  const testDate = '2027-01-02';
+  assert.equal(getIranDayIndex(testDate), 0);
+
+  const slots = generateAvailableSlots({
+    tenant: barber,
+    date: testDate,
+    durationMinutes: 60,
+    appointments: [
+      {
+        id: 'test-appt',
+        trackingCode: 'KK-TEST1',
+        tenantId: barber.id,
+        serviceId: 's-b-1',
+        serviceName: 'اصلاح',
+        customerId: 'u-customer-1',
+        customerName: 'تست',
+        customerPhone: '09123456789',
+        date: testDate,
+        startTime: '11:00',
+        endTime: '12:00',
+        durationMinutes: 60,
+        price: 450000,
+        status: 'confirmed',
+        paymentStatus: 'paid',
+        createdAt: new Date().toISOString(),
+      },
+    ],
+  });
+
+  const eleven = slots.find((s) => s.startTime === '11:00');
+  const tenThirty = slots.find((s) => s.startTime === '10:30');
+  const twelve = slots.find((s) => s.startTime === '12:00');
+
+  assert.equal(eleven?.available, false);
+  assert.equal(tenThirty?.available, false);
+  assert.equal(twelve?.available, true);
+});
+
+test('Plan feature gating, global kill switch, and quotas work properly', () => {
+  const db = createSeedDatabase();
+  const mechanic = db.tenants.find((t) => t.id === 't-mechanic'); // free plan
+  const barber = db.tenants.find((t) => t.id === 't-barber'); // pro plan
+  assert.ok(mechanic && barber);
+
+  assert.equal(hasFeature(db, mechanic, 'online_payment'), false);
+  assert.equal(hasFeature(db, barber, 'online_payment'), true);
+
+  // Disable globally — must lock even for Pro plan
+  const killedDb = {
+    ...db,
+    featureCatalog: db.featureCatalog.map((f) =>
+      f.key === 'online_payment' ? { ...f, globallyEnabled: false } : f,
+    ),
+  };
+  assert.equal(hasFeature(killedDb, barber, 'online_payment'), false);
+
+  const mechanicUsage = getPlanUsage(db, mechanic);
+  assert.equal(mechanicUsage.canAddService, false, 'Free mechanic starts at 3/3 services');
+});
+
+test('Geo distance math and seed tenant coordinates are valid', async () => {
+  const { calculateDistanceKm, formatDistancePersian } = await import('../src/lib/geo');
+  const db = createSeedDatabase();
+  for (const tenant of db.tenants) {
+    assert.ok(tenant.province, `${tenant.id} should define province`);
+    assert.equal(typeof tenant.lat, 'number', `${tenant.id} should define lat`);
+    assert.equal(typeof tenant.lng, 'number', `${tenant.id} should define lng`);
+  }
+
+  const dist = calculateDistanceKm(
+    { lat: 35.7646, lng: 51.4158 }, // Jordan
+    { lat: 35.7811, lng: 51.3752 }, // Saadat Abad
+  );
+  assert.ok(dist > 3 && dist < 6, `Expected ~4.1km distance, got ${dist}`);
+  assert.equal(formatDistancePersian(0.42), '۴۰۰ متر');
+  assert.equal(formatDistancePersian(4.1), '۴٫۱ کیلومتر');
+});
+
+test('Modular landingContent catalog supports analytics tab, split FAQs, and support channels', async () => {
+  const {
+    FAQ_ENTRIES,
+    PLATFORM_FEATURE_TABS,
+    STREET_SHOWCASE_CONFIG,
+    SUPPORT_CHANNELS,
+  } = await import('../src/data/landingContent');
+
+  assert.ok(
+    PLATFORM_FEATURE_TABS.some((tab) => tab.sceneId === 'analytics' && tab.enabled),
+    'Analytics & accounting tab must be active',
+  );
+  assert.ok(
+    FAQ_ENTRIES.some((faq) => faq.audience === 'customer' && faq.enabled),
+    'Must include customer FAQs',
+  );
+  assert.ok(
+    FAQ_ENTRIES.some((faq) => faq.audience === 'business' && faq.enabled),
+    'Must include business FAQs',
+  );
+  assert.ok(
+    SUPPORT_CHANNELS.some((channel) => channel.enabled),
+    'Must include at least one active support channel',
+  );
+  assert.ok(STREET_SHOWCASE_CONFIG.triggerButtonLabel.length > 0);
+  assert.ok(STREET_SHOWCASE_CONFIG.expandedTitle.length > 0);
+});
+
+test('All active seed and street images are optimized WebP assets in public/images/', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { GENERATED_IMAGES, STREET_IMAGES } = await import('../src/data/seed');
+
+  const urls = [...Object.values(GENERATED_IMAGES), ...Object.values(STREET_IMAGES)];
+  for (const url of urls) {
+    assert.match(url, /^\/images\/[a-z0-9-]+\.webp$/, `Expected WebP public path: ${url}`);
+    const fullPath = path.resolve(process.cwd(), 'public', url.slice(1));
+    assert.equal(fs.existsSync(fullPath), true, `Missing asset file: ${fullPath}`);
+    const bytes = fs.statSync(fullPath).size;
+    assert.ok(bytes > 5_000 && bytes < 120_000, `Unexpected size for ${url}: ${bytes}B`);
+  }
+});
+
+test('Category street image resolver and upload file validator enforce priority and security', async () => {
+  const { resolveCategoryStreetImage, validateCategoryUploadFile } = await import(
+    '../src/lib/categoryImage'
+  );
+  const { STREET_IMAGES } = await import('../src/data/seed');
+
+  // Strict MIME & file size checks (block SVG/HTML/oversize)
+  assert.equal(validateCategoryUploadFile({ type: 'image/webp', size: 120_000 }), null);
+  assert.equal(validateCategoryUploadFile({ type: 'image/png', size: 400_000 }), null);
+  assert.ok(validateCategoryUploadFile({ type: 'image/svg+xml', size: 2_000 }));
+  assert.ok(validateCategoryUploadFile({ type: 'text/html', size: 1_000 }));
+  assert.ok(validateCategoryUploadFile({ type: 'image/jpeg', size: 4 * 1024 * 1024 }));
+  assert.ok(validateCategoryUploadFile({ type: 'image/png', size: 0 }));
+
+  // Image resolution priority: custom streetImage > built-in STREET_IMAGES > coverImage
+  assert.equal(
+    resolveCategoryStreetImage(
+      { slug: 'barber', coverImage: '/images/biz-barber.webp' },
+      STREET_IMAGES,
+    ),
+    '/images/street-barber.webp',
+  );
+  assert.equal(
+    resolveCategoryStreetImage(
+      {
+        slug: 'barber',
+        coverImage: '/images/biz-barber.webp',
+        streetImage: 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4',
+      },
+      STREET_IMAGES,
+    ),
+    'data:image/webp;base64,UklGRh4AAABXRUJQVlA4',
+  );
+  assert.equal(
+    resolveCategoryStreetImage(
+      {
+        slug: 'dental',
+        coverImage: '/images/biz-cafe.webp',
+        streetImage: 'javascript:alert(1)',
+      },
+      STREET_IMAGES,
+    ),
+    '/images/biz-cafe.webp',
+  );
+});
+
+test('Reviews, live queue count, specialist picker, and new landing sections work properly', async () => {
+  const {
+    getQueueAheadCount,
+    getTenantRatingSummary,
+    getTenantSpecialists,
+    validateReviewInput,
+  } = await import('../src/lib/reviews');
+  const { GUIDE_ARTICLES, HOW_IT_WORKS_STEPS } = await import('../src/data/landingContent');
+  const db = createSeedDatabase();
+
+  // Review validation bounds
+  assert.equal(validateReviewInput(5, 'خدمات عالی و سریع بود'), null);
+  assert.ok(validateReviewInput(0, 'خوب بود'));
+  assert.ok(validateReviewInput(6, 'خوب بود'));
+  assert.ok(validateReviewInput(4, 'کم'));
+
+  // Seed rating summary for barber
+  const barberRating = getTenantRatingSummary(db.reviews, 't-barber');
+  assert.equal(barberRating.count, 1);
+  assert.equal(barberRating.average, 5);
+
+  // Queue count strictly counts earlier active bookings on same tenant & date
+  const sampleAppointments = [
+    {
+      id: 'q1',
+      trackingCode: 'KK-Q1111',
+      tenantId: 't-barber',
+      serviceId: 's1',
+      serviceName: 'اصلاح',
+      customerId: 'u1',
+      customerName: 'علی',
+      customerPhone: '09120000001',
+      date: '2027-01-02',
+      startTime: '10:00',
+      endTime: '10:30',
+      durationMinutes: 30,
+      price: 200000,
+      status: 'confirmed' as const,
+      paymentStatus: 'paid' as const,
+      createdAt: '',
+    },
+    {
+      id: 'q2',
+      trackingCode: 'KK-Q2222',
+      tenantId: 't-barber',
+      serviceId: 's1',
+      serviceName: 'اصلاح',
+      customerId: 'u2',
+      customerName: 'رضا',
+      customerPhone: '09120000002',
+      date: '2027-01-02',
+      startTime: '11:00',
+      endTime: '11:30',
+      durationMinutes: 30,
+      price: 200000,
+      status: 'confirmed' as const,
+      paymentStatus: 'paid' as const,
+      createdAt: '',
+    },
+    {
+      id: 'q3',
+      trackingCode: 'KK-Q3333',
+      tenantId: 't-barber',
+      serviceId: 's1',
+      serviceName: 'اصلاح',
+      customerId: 'u3',
+      customerName: 'امیر',
+      customerPhone: '09120000003',
+      date: '2027-01-02',
+      startTime: '09:00',
+      endTime: '09:30',
+      durationMinutes: 30,
+      price: 200000,
+      status: 'cancelled' as const,
+      paymentStatus: 'not_required' as const,
+      createdAt: '',
+    },
+  ];
+  assert.equal(getQueueAheadCount(sampleAppointments, sampleAppointments[0]), 0);
+  assert.equal(getQueueAheadCount(sampleAppointments, sampleAppointments[1]), 1);
+  assert.equal(getQueueAheadCount(sampleAppointments, sampleAppointments[2]), null);
+
+  // Specialist list fallback & modular catalogs
+  const barber = db.tenants.find((t) => t.id === 't-barber');
+  const barberCat = db.categories.find((c) => c.id === 'cat-barber');
+  assert.ok(barber && getTenantSpecialists(barber, barberCat).length >= 2);
+  assert.equal(HOW_IT_WORKS_STEPS.filter((s) => s.enabled).length, 4);
+  assert.ok(GUIDE_ARTICLES.filter((a) => a.enabled).length >= 3);
+});
+
+test('Manager support ticket validation, code generator, and modular footer config work cleanly', async () => {
+  const {
+    generateTicketCode,
+    validateTicketInput,
+    validateTicketReply,
+  } = await import('../src/lib/tickets');
+  const { FOOTER_CONTENT, SUPPORT_CHANNELS } = await import('../src/data/landingContent');
+  const db = createSeedDatabase();
+
+  const code = generateTicketCode();
+  assert.match(code, /^TK-[A-HJ-NP-Z2-9]{5}$/);
+  assert.equal(validateTicketInput('مشکل تنظیم تقویم', 'ساعت‌های پنجشنبه در صفحه عمومی نمایش داده نمی‌شود.'), null);
+  assert.ok(validateTicketInput('کم', 'متن تست معتبر با طول کافی'));
+  assert.ok(validateTicketInput('عنوان معتبر تیکت', 'کوتاه'));
+  assert.equal(validateTicketReply('ممنون از پیگیری سریع شما'), null);
+  assert.ok(validateTicketReply('نه'));
+
+  assert.ok(Array.isArray(db.tickets) && db.tickets.length >= 2);
+  assert.ok(SUPPORT_CHANNELS.some((c) => c.type === 'ticket' && c.enabled));
+  assert.ok(FOOTER_CONTENT.aboutDescription.length > 20);
+  assert.ok(FOOTER_CONTENT.customerServices.filter((s) => s.enabled).length >= 3);
+  assert.ok(FOOTER_CONTENT.managerServices.filter((s) => s.enabled).length >= 3);
+});
+
+test('Per-tenant featureOverrides and limitOverrides customize access without breaking global kill switch', () => {
+  const db = createSeedDatabase();
+  const mechanic = db.tenants.find((t) => t.id === 't-mechanic'); // free plan
+  assert.ok(mechanic);
+
+  // Free plan lacks online_payment by default
+  assert.equal(hasFeature(db, mechanic, 'online_payment'), false);
+
+  // Admin grants online_payment and raises service cap specifically for this tenant
+  const customizedDb = {
+    ...db,
+    tenants: db.tenants.map((t) =>
+      t.id === mechanic.id
+        ? {
+            ...t,
+            featureOverrides: { online_payment: true },
+            limitOverrides: { maxServices: 10 },
+          }
+        : t,
+    ),
+  };
+  const updatedMechanic = customizedDb.tenants.find((t) => t.id === mechanic.id)!;
+  assert.equal(hasFeature(customizedDb, updatedMechanic, 'online_payment'), true);
+  assert.equal(getPlanUsage(customizedDb, updatedMechanic).canAddService, true);
+  assert.equal(getPlanUsage(customizedDb, updatedMechanic).limits.maxServices, 10);
+
+  // Global kill switch must still disable even if tenant has an override
+  const killedDb = {
+    ...customizedDb,
+    featureCatalog: customizedDb.featureCatalog.map((f) =>
+      f.key === 'online_payment' ? { ...f, globallyEnabled: false } : f,
+    ),
+  };
+  assert.equal(hasFeature(killedDb, updatedMechanic, 'online_payment'), false);
+});
+
+test('SEO post-name subdirectory routing helpers, navMenu migration, and CMS defaults behave properly', async () => {
+  const {
+    buildPermalinkPath,
+    parsePathnameToRoute,
+    resolveSeoMetadata,
+    sanitizeUrlSlug,
+  } = await import('../src/lib/routing');
+  const { createDefaultSiteConfig, DEFAULT_ARTICLE_IMAGE } = await import(
+    '../src/data/landingContent'
+  );
+  const { DEFAULT_NAV_MENU } = await import('../src/data/seed');
+  const { migrateNavMenu } = await import('../src/lib/repository');
+  const db = createSeedDatabase();
+
+  assert.equal(sanitizeUrlSlug('Privacy Policy!! 2026'), 'privacy-policy-2026');
+  assert.deepEqual(parsePathnameToRoute('/about'), { view: 'about' });
+  assert.deepEqual(parsePathnameToRoute('/contact'), { view: 'contact' });
+  assert.deepEqual(parsePathnameToRoute('/businesses/barber'), {
+    view: 'businesses',
+    categorySlug: 'barber',
+  });
+  assert.deepEqual(parsePathnameToRoute('/business/negar/'), {
+    view: 'tenant',
+    tenantSlug: 'negar',
+  });
+  assert.deepEqual(parsePathnameToRoute('/page/collaboration-guide'), {
+    view: 'custom-page',
+    customPageSlug: 'collaboration-guide',
+  });
+
+  assert.equal(buildPermalinkPath({ view: 'about' }), '/about');
+  assert.equal(
+    buildPermalinkPath({ view: 'businesses', categorySlug: 'cafe' }),
+    '/businesses/cafe',
+  );
+  assert.equal(
+    buildPermalinkPath({ view: 'tenant', tenantSlug: 'barber' }),
+    '/business/barber',
+  );
+  assert.equal(
+    buildPermalinkPath({ view: 'custom-page', customPageSlug: 'collaboration-guide' }),
+    '/page/collaboration-guide',
+  );
+
+  const tenantSeo = resolveSeoMetadata(db, { view: 'tenant', tenantSlug: 'barber' });
+  assert.ok(tenantSeo.title.includes('آرایشگاه'));
+
+  // Header menu migration removes nav-how and ensures about & contact
+  const legacyMenu = [
+    ...DEFAULT_NAV_MENU.filter((m) => m.id !== 'nav-about' && m.id !== 'nav-contact'),
+    {
+      id: 'nav-how',
+      label: 'راهنما',
+      actionType: 'scroll_how' as const,
+      target: 'kk-how-it-works',
+      isVisible: true,
+      children: [],
+    },
+  ];
+  const migrated = migrateNavMenu(legacyMenu);
+  assert.equal(migrated.changed, true);
+  assert.equal(migrated.items.some((m) => m.id === 'nav-how'), false);
+  assert.equal(migrated.items.some((m) => m.id === 'nav-about'), true);
+  assert.equal(migrated.items.some((m) => m.id === 'nav-contact'), true);
+
+  const cfg = createDefaultSiteConfig();
+  assert.ok(cfg.customPages.length >= 1);
+  assert.equal(DEFAULT_ARTICLE_IMAGE, '/images/hero-studio.webp');
+  assert.ok(cfg.articles.some((a) => !a.featuredImage));
+});
+
+test('Headless WordPress REST adapter safely maps posts/pages and blocks XSS', async () => {
+  const {
+    mapWpPageToCustomPage,
+    mapWpPostToArticle,
+    mergeWpBootstrapWithFallback,
+    resolveArticleThumbnail,
+    stripHtmlToPlainParagraphs,
+    validateWpBaseUrl,
+  } = await import('../src/lib/wpRepository');
+  const { DEFAULT_ARTICLE_IMAGE } = await import('../src/data/landingContent');
+
+  // Strict WordPress base URL validation
+  assert.equal(validateWpBaseUrl('https://kk.keykhalie.ir/'), 'https://kk.keykhalie.ir');
+  assert.equal(validateWpBaseUrl('http://localhost:8080/'), 'http://localhost:8080');
+  assert.equal(validateWpBaseUrl('http://kk.keykhalie.ir'), '');
+  assert.equal(validateWpBaseUrl('javascript:alert(1)'), '');
+
+  // Safe plain-text paragraph conversion strips script/tags cleanly
+  const paragraphs = stripHtmlToPlainParagraphs(
+    '<p>پاراگراف اول &amp; شفاف</p><script>alert(1)</script><p>پاراگراف دوم</p>',
+  );
+  assert.deepEqual(paragraphs, ['پاراگراف اول & شفاف', 'پاراگراف دوم']);
+
+  // WP Post with valid HTTPS featured image keeps it; missing/unsafe image uses DEFAULT_ARTICLE_IMAGE
+  const articleWithImg = mapWpPostToArticle({
+    id: 101,
+    title: { rendered: 'راهنمای رزرو سریع' },
+    content: { rendered: '<p>متن کامل مقاله</p>' },
+    featured_image_url: 'https://kk.keykhalie.ir/wp-content/uploads/2026/guide.webp',
+    category: 'رشد کسب‌وکار',
+    readTime: '۴ دقیقه',
+  });
+  assert.equal(
+    resolveArticleThumbnail(articleWithImg),
+    'https://kk.keykhalie.ir/wp-content/uploads/2026/guide.webp',
+  );
+
+  const articleWithoutImg = mapWpPostToArticle({
+    id: 102,
+    title: 'مقاله بدون تصویر شاخص',
+    content: '<p>توضیحات مقاله</p>',
+    featured_image_url: 'javascript:alert(1)',
+  });
+  assert.equal(articleWithoutImg.featuredImage, undefined);
+  assert.equal(resolveArticleThumbnail(articleWithoutImg), DEFAULT_ARTICLE_IMAGE);
+
+  // WP Page maps cleanly to /page/:slug
+  const wpPage = mapWpPageToCustomPage({
+    id: 55,
+    slug: 'terms-of-use',
+    title: { rendered: 'قوانین استفاده از سامانه' },
+    content: { rendered: '<p>بند اول</p><p>بند دوم</p>' },
+    showInHeader: true,
+  });
+  assert.equal(wpPage.slug, 'terms-of-use');
+  assert.equal(wpPage.sections.length, 2);
+  assert.equal(wpPage.showInHeader, true);
+
+  // Partial WordPress bootstrap merges onto seed fallback without losing core catalogs
+  const merged = mergeWpBootstrapWithFallback({
+    version: 1,
+    siteConfig: {
+      header: {
+        brandFirst: 'کی',
+        brandSecond: 'خالیه',
+        primaryCtaLabel: 'دیدن سالن‌ها',
+        loginCtaLabel: 'ورود کاربر',
+      },
+    },
+  });
+  assert.equal(merged.siteConfig?.header.primaryCtaLabel, 'دیدن سالن‌ها');
+  assert.ok(merged.categories.length >= 5);
+  assert.ok(merged.plans.length >= 3);
+});
+
+test('WordPress plugin files, deployment configs, and Antigravity runbook exist with security guards', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+
+  const requiredFiles = [
+    'wordpress-plugin/keykhalie-core/keykhalie-core.php',
+    'wordpress-plugin/keykhalie-core/includes/class-kk-migrations.php',
+    'wordpress-plugin/keykhalie-core/includes/class-kk-auth.php',
+    'wordpress-plugin/keykhalie-core/includes/class-kk-booking-engine.php',
+    'wordpress-plugin/keykhalie-core/includes/class-kk-security.php',
+    'wordpress-plugin/keykhalie-core/includes/class-kk-cpts.php',
+    'wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php',
+    'wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php',
+    'wordpress-plugin/keykhalie-core/includes/class-kk-admin-page.php',
+    'deploy/nginx/keykhalie.conf',
+    'deploy/pm2/ecosystem.config.cjs',
+    'deploy/scripts/server-bootstrap.sh',
+    'deploy/scripts/deploy-update.sh',
+    'deploy/scripts/backup-restore.sh',
+    'deploy/nextjs-blueprint/lib/session.ts',
+    'deploy/nextjs-blueprint/middleware.ts',
+    'deploy/nextjs-blueprint/next.config.ts',
+    'deploy/nextjs-blueprint/app/layout.tsx',
+    'deploy/nextjs-blueprint/app/page.tsx',
+    'deploy/nextjs-blueprint/app/business/[slug]/page.tsx',
+    'deploy/nextjs-blueprint/app/api/kk/[...path]/route.ts',
+    'deploy/nextjs-blueprint/app/api/auth/login/route.ts',
+    'deploy/nextjs-blueprint/app/api/auth/register/route.ts',
+    'deploy/nextjs-blueprint/app/api/auth/logout/route.ts',
+    'deploy/nextjs-blueprint/app/api/auth/me/route.ts',
+    '.antigravity/skills/vps-deploy-and-sync/SKILL.md',
+    'DEPLOY_WITH_ANTIGRAVITY.md',
+    'README.md',
+    'ARCHITECTURE.md',
+    'ARCHITECTURE_DECISIONS.md',
+    'DATABASE.md',
+    'API.md',
+    'DEPLOYMENT.md',
+    'PROJECT_STATUS.md',
+    'CHANGELOG.md',
+  ];
+
+  for (const rel of requiredFiles) {
+    const abs = path.resolve(process.cwd(), rel);
+    assert.equal(fs.existsSync(abs), true, `Missing required server/plugin/doc file: ${rel}`);
+    if (rel.endsWith('.php')) {
+      const content = fs.readFileSync(abs, 'utf8');
+      assert.ok(content.includes("defined( 'ABSPATH' )"), `${rel} must guard ABSPATH`);
+    }
+  }
+
+  const nginxConf = fs.readFileSync(
+    path.resolve(process.cwd(), 'deploy/nginx/keykhalie.conf'),
+    'utf8',
+  );
+  assert.ok(nginxConf.includes('*.keykhalie.ir'));
+  assert.ok(nginxConf.includes('kk.keykhalie.ir'));
+
+  const restPhp = fs.readFileSync(
+    path.resolve(process.cwd(), 'wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php'),
+    'utf8',
+  );
+  assert.ok(restPhp.includes("NAMESPACE = 'kk/v1'"));
+  assert.ok(restPhp.includes('permission_callback'));
+
+  const secPhp = fs.readFileSync(
+    path.resolve(process.cwd(), 'wordpress-plugin/keykhalie-core/includes/class-kk-security.php'),
+    'utf8',
+  );
+  assert.ok(secPhp.includes('hash_equals'));
+  assert.ok(!secPhp.includes('Access-Control-Allow-Origin: *'));
+
+  const bookingEnginePhp = fs.readFileSync(
+    path.resolve(
+      process.cwd(),
+      'wordpress-plugin/keykhalie-core/includes/class-kk-booking-engine.php',
+    ),
+    'utf8',
+  );
+  assert.ok(bookingEnginePhp.includes('START TRANSACTION'));
+  assert.ok(bookingEnginePhp.includes('FOR UPDATE'));
+});
+
+test('Resource-based booking engine handles multi-resource concurrency, capacity > 1, breaks, buffer, holidays, and reschedule', async () => {
+  const { resolveResourceForBooking } = await import('../src/lib/booking');
+  const db = createSeedDatabase();
+  const barber = db.tenants.find((t) => t.id === 't-barber')!;
+  const testDate = '2027-01-02'; // Saturday
+
+  // Barber has 2 active resources in seed (Radin capacity=1, Armin capacity=1)
+  const barberWithBuffer = {
+    ...barber,
+    bufferMinutes: 15,
+    workingDays: barber.workingDays.map((d) =>
+      d.dayIndex === 0 ? { ...d, breakStart: '13:00', breakEnd: '14:00' } : d,
+    ),
+  };
+
+  const singleBookingOnRadin = [
+    {
+      id: 'appt-r1',
+      trackingCode: 'KK-R1111',
+      tenantId: barber.id,
+      serviceId: 's-b-1',
+      serviceName: 'اصلاح',
+      customerId: 'u-customer-1',
+      customerName: 'سارا',
+      customerPhone: '09123456789',
+      date: testDate,
+      startTime: '11:00',
+      endTime: '11:45',
+      durationMinutes: 45,
+      price: 350000,
+      resourceId: 'res-b-1',
+      resourceName: 'رادین',
+      status: 'confirmed' as const,
+      paymentStatus: 'paid' as const,
+      createdAt: '',
+    },
+  ];
+
+  // With both resources available: 11:00 is STILL free via Armin (remainingCapacity >= 1)
+  const allResSlots = generateAvailableSlots({
+    tenant: barberWithBuffer,
+    date: testDate,
+    durationMinutes: 45,
+    appointments: singleBookingOnRadin,
+    resources: db.resources,
+  });
+  const elevenAll = allResSlots.find((s) => s.startTime === '11:00');
+  assert.equal(elevenAll?.available, true);
+  assert.equal(elevenAll?.remainingCapacity, 1);
+
+  // Specifically targeting Radin: 11:00 AND 11:30 (due to 15m buffer until 12:00) must be blocked!
+  const radinOnlySlots = generateAvailableSlots({
+    tenant: barberWithBuffer,
+    date: testDate,
+    durationMinutes: 45,
+    appointments: singleBookingOnRadin,
+    resources: db.resources,
+    resourceId: 'res-b-1',
+  });
+  assert.equal(radinOnlySlots.find((s) => s.startTime === '11:00')?.available, false);
+  assert.equal(radinOnlySlots.find((s) => s.startTime === '11:30')?.available, false);
+  assert.equal(radinOnlySlots.find((s) => s.startTime === '12:00')?.available, true);
+
+  // Break window 13:00-14:00 blocks 13:00
+  const breakSlot = radinOnlySlots.find((s) => s.startTime === '13:00');
+  assert.equal(breakSlot?.available, false);
+  assert.equal(breakSlot?.reason, 'زمان استراحت');
+
+  // Reschedule exclusion allows moving within the same appointment's existing slot
+  const selfReschedule = resolveResourceForBooking({
+    tenant: barberWithBuffer,
+    date: testDate,
+    startTime: '11:00',
+    durationMinutes: 45,
+    appointments: singleBookingOnRadin,
+    resources: db.resources,
+    preferredResourceId: 'res-b-1',
+    excludeAppointmentId: 'appt-r1',
+  });
+  assert.equal(selfReschedule.ok, true);
+  assert.equal(selfReschedule.resource?.id, 'res-b-1');
+
+  // Multi-capacity resource (capacity = 2) allows 2 simultaneous bookings at 15:00
+  const multiCapRes = [
+    {
+      id: 'res-group',
+      tenantId: barber.id,
+      name: 'سالن گروهی',
+      kind: 'system' as const,
+      capacity: 2,
+      isActive: true,
+    },
+  ];
+  const capSlots = generateAvailableSlots({
+    tenant: barber,
+    date: testDate,
+    durationMinutes: 45,
+    appointments: [{ ...singleBookingOnRadin[0], resourceId: 'res-group' }],
+    resources: multiCapRes,
+    resourceId: 'res-group',
+  });
+  assert.equal(capSlots.find((s) => s.startTime === '11:00')?.available, true);
+  assert.equal(capSlots.find((s) => s.startTime === '11:00')?.remainingCapacity, 1);
+
+  // Holiday date blocks entire day
+  const holidaySlots = generateAvailableSlots({
+    tenant: { ...barber, holidayDates: [testDate] },
+    date: testDate,
+    durationMinutes: 45,
+    appointments: [],
+    resources: db.resources,
+  });
+  assert.equal(holidaySlots.length, 0);
+});
+
+test('Wildcard subdomain resolver, apiClient preview fallback, and WordPress-TS schema parity hold 100%', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { resolveTenantSlugFromHostname } = await import('../src/lib/routing');
+  const { apiClient } = await import('../src/lib/apiClient');
+  const db = createSeedDatabase();
+
+  assert.equal(resolveTenantSlugFromHostname('barber.keykhalie.ir'), 'barber');
+  assert.equal(resolveTenantSlugFromHostname('kk.keykhalie.ir'), null);
+  assert.equal(resolveTenantSlugFromHostname('www.keykhalie.ir'), null);
+  assert.equal(resolveTenantSlugFromHostname('keykhalie.ir'), null);
+  assert.equal(resolveTenantSlugFromHostname('localhost:3000'), null);
+
+  assert.equal(apiClient.getConfig().mode, 'preview-sandbox');
+  const bootstrap = await apiClient.fetchBootstrap();
+  assert.equal(bootstrap.source, 'preview-sandbox');
+  assert.ok(bootstrap.db.tenants.length >= 4);
+
+  // Parse PHP wp-sync catalog to verify 100% parity with seed.ts feature keys & plan IDs
+  const wpSyncPhp = fs.readFileSync(
+    path.resolve(process.cwd(), 'wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php'),
+    'utf8',
+  );
+
+  for (const feat of db.featureCatalog) {
+    assert.ok(
+      wpSyncPhp.includes(`'${feat.key}'`),
+      `PHP class-kk-wp-sync.php missing feature key '${feat.key}'`,
+    );
+  }
+  for (const plan of db.plans) {
+    const planRegex = new RegExp(`'id'\\s*=>\\s*'${plan.id}'`);
+    assert.ok(
+      planRegex.test(wpSyncPhp),
+      `PHP class-kk-wp-sync.php missing canonical plan ID '${plan.id}'`,
+    );
+  }
+});
+
+test('Portability, security hardening, and deployment config parity checks pass', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Plugin header version matches KK_CORE_VERSION
+  const pluginMain = read('wordpress-plugin/keykhalie-core/keykhalie-core.php');
+  const headerVer = pluginMain.match(/\*\s*Version:\s*([0-9.]+)/)?.[1];
+  const constVer = pluginMain.match(/define\(\s*'KK_CORE_VERSION'\s*,\s*'([0-9.]+)'/)?.[1];
+  assert.ok(headerVer && constVer && headerVer === constVer, `Plugin version mismatch: header=${headerVer} const=${constVer}`);
+
+  // 2) Booking engine $wpdb->insert columns match format specifier count
+  const bookingPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-booking-engine.php');
+  const insertBlock = bookingPhp.match(
+    /\$wpdb->insert\(\s*\$tbl_bookings,\s*array\(([\s\S]*?)\),\s*array\(([\s\S]*?)\)\s*\);/,
+  );
+  assert.ok(insertBlock, 'Could not locate $wpdb->insert($tbl_bookings, ...)');
+  const columnCount = (insertBlock[1].match(/'[a-z_]+'\s*=>/g) || []).length;
+  const formatCount = (insertBlock[2].match(/'%[dsf]'/g) || []).length;
+  assert.equal(columnCount, 20);
+  assert.equal(formatCount, columnCount, `Booking insert format count (${formatCount}) != column count (${columnCount})`);
+
+  // 3) Security image check inspects parsed URL path extension instead of bypassable substring check
+  const securityPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-security.php');
+  assert.ok(securityPhp.includes('PHP_URL_PATH'), 'is_safe_image_src must inspect URL path');
+  assert.ok(!securityPhp.includes("stripos( $trimmed, '.webp' )"), 'Must not allow .svg?x=.webp bypass');
+
+  // 4) DEPLOYMENT.md aligns with real PHP/Next.js constant and method names
+  const deployDoc = read('DEPLOYMENT.md');
+  assert.ok(deployDoc.includes('KK_FRONTEND_URL'));
+  assert.ok(deployDoc.includes('KK_Migrations::migrate()'));
+  assert.ok(deployDoc.includes('NEXT_PUBLIC_SITE_URL'));
+  assert.ok(!deployDoc.includes('KK_FRONTEND_ALLOWED_ORIGINS'));
+  assert.ok(!deployDoc.includes('KK_Migrations::install()'));
+
+  // 5) Nginx main server block allows media uploads (> 1MB default)
+  const nginxConf = read('deploy/nginx/keykhalie.conf');
+  const mainServer = nginxConf.split('# Headless WordPress Backend')[0] || '';
+  assert.ok(/client_max_body_size\s+\d+M;/.test(mainServer), 'Main Next.js Nginx block must set client_max_body_size');
+
+  // 6) Next.js session helper does not allow random fallback secret in production
+  const sessionTs = read('deploy/nextjs-blueprint/lib/session.ts');
+  assert.ok(sessionTs.includes("process.env.NODE_ENV === 'production'"));
+  assert.ok(sessionTs.includes('AUTH_COOKIE_SECRET'));
+
+  // 7) apiClient does not fall back to loadDatabase() inside wordpress-bff mode
+  const apiClientSrc = read('src/lib/apiClient.ts');
+  const fetchBootstrapBody = apiClientSrc.match(/async fetchBootstrap\([\s\S]*?\n  \},/)?.[0] || '';
+  const loadDbMatches = fetchBootstrapBody.match(/loadDatabase\(\)/g) || [];
+  assert.equal(loadDbMatches.length, 1, 'fetchBootstrap must only call loadDatabase() in preview-sandbox branch');
+
+  // 8) Next.js blueprint layout prefers canonical NEXT_PUBLIC_SITE_URL
+  const layoutTsx = read('deploy/nextjs-blueprint/app/layout.tsx');
+  assert.ok(layoutTsx.includes('NEXT_PUBLIC_SITE_URL'));
+});
+
+test('PWA manifest, icons, service worker, local fonts, and mobile UX parity hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const exists = (rel: string) => fs.existsSync(path.resolve(process.cwd(), rel));
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Manifest completeness and separate icon purposes
+  assert.ok(exists('public/manifest.webmanifest'));
+  const manifest = JSON.parse(read('public/manifest.webmanifest')) as {
+    id: string;
+    short_name: string;
+    display: string;
+    start_url: string;
+    scope: string;
+    icons: { src: string; sizes: string; purpose: string }[];
+  };
+  assert.equal(manifest.id, '/');
+  assert.equal(manifest.start_url, '/');
+  assert.equal(manifest.scope, '/');
+  assert.equal(manifest.display, 'standalone');
+  assert.ok(manifest.short_name.length <= 12);
+  assert.ok(manifest.icons.some((i) => i.sizes === '192x192' && i.purpose === 'any'));
+  assert.ok(manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'any'));
+  assert.ok(manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
+
+  // 2) Icon files & service worker exist
+  for (const rel of [
+    'public/icon.svg',
+    'public/pwa-192x192.png',
+    'public/pwa-512x512.png',
+    'public/pwa-maskable-512x512.png',
+    'public/apple-touch-icon.png',
+    'public/sw.js',
+    'deploy/nextjs-blueprint/app/manifest.ts',
+  ]) {
+    assert.ok(exists(rel), `Missing required PWA asset: ${rel}`);
+  }
+
+  // 3) Self-hosted Vazirmatn WOFF2 weights exist & index.html drops Google Fonts CDN
+  for (const weight of ['400', '500', '600', '700', '800', '900']) {
+    assert.ok(exists(`public/fonts/Vazirmatn-${weight}.woff2`), `Missing font weight ${weight}`);
+  }
+  const indexHtml = read('index.html');
+  assert.ok(indexHtml.includes('viewport-fit=cover'));
+  assert.ok(indexHtml.includes('apple-touch-icon.png'));
+  assert.ok(indexHtml.includes('/manifest.webmanifest'));
+  assert.ok(!indexHtml.includes('fonts.googleapis.com'));
+
+  // 4) Service worker skips private API endpoints
+  const swJs = read('public/sw.js');
+  assert.ok(swJs.includes("'/api/'"));
+  assert.ok(swJs.includes("'/wp-json/'"));
+
+  // 5) Next.js blueprint layout exports viewportFit cover & apple icon
+  const nextLayout = read('deploy/nextjs-blueprint/app/layout.tsx');
+  assert.ok(nextLayout.includes("viewportFit: 'cover'"));
+  assert.ok(nextLayout.includes('/apple-touch-icon.png'));
+
+  // 6) Default theme is strictly light unless explicitly saved by user
+  const themesTs = read('src/lib/themes.ts');
+  assert.ok(!themesTs.includes('prefers-color-scheme: dark'));
+  assert.ok(themesTs.includes("return 'light'"));
+
+  // 7) Numeric class uses self-hosted Vazirmatn (no unhosted IBM Plex Mono fallback)
+  const indexCss = read('src/index.css');
+  assert.ok(!indexCss.includes('IBM Plex Mono'));
+  assert.ok(indexCss.includes('font-family: inherit'));
+
+  // 8) HowItWorksStrip uses GSAP ScrollTrigger curved-SVG roadmap + scribble checkmark intro + subtle per-step tints & vertical FloatingQuickAction rail
+  const roadmapTsx = read('src/components/HowItWorksStrip.tsx');
+  assert.ok(roadmapTsx.includes('ScrollTrigger'));
+  assert.ok(roadmapTsx.includes('strokeDashoffset'));
+  assert.ok(roadmapTsx.includes('strokeDasharray'));
+  assert.ok(roadmapTsx.includes('kk-roadmap-scribble'));
+  assert.ok(roadmapTsx.includes('STEP_ACCENTS'));
+  assert.ok(roadmapTsx.includes('DEFAULT_ROADMAP_CONFIG'));
+  const mobileBarTsx = read('src/components/MobileBottomTabBar.tsx');
+  assert.ok(mobileBarTsx.includes('fixed inset-x-0 bottom-0'));
+  assert.ok(mobileBarTsx.includes('DEFAULT_MOBILE_NAV'));
+  const floatingTsx = read('src/components/FloatingQuickAction.tsx');
+  assert.ok(floatingTsx.includes('w-11 h-11 rounded-full'));
+  assert.ok(floatingTsx.includes('rounded-full'));
+
+  // 9) Admin-editable UI rule parity across React Admin, HomeView, App.tsx, and WordPress plugin
+  assert.ok(exists('src/components/AdminMenusAndRoadmapEditor.tsx'));
+  const adminTsx = read('src/pages/AdminPanelView.tsx');
+  assert.ok(adminTsx.includes('onUpdateNavItem'));
+  assert.ok(adminTsx.includes('AdminMenusAndRoadmapEditor'));
+  assert.ok(read('src/pages/HomeView.tsx').includes('roadmap={db.siteConfig?.roadmap}'));
+  assert.ok(read('src/App.tsx').includes('items={db.siteConfig?.mobileNav}'));
+  const wpSyncPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  assert.ok(wpSyncPhp.includes("'mobileNav'"));
+  assert.ok(wpSyncPhp.includes("'roadmap'"));
+  assert.ok(wpSyncPhp.includes("'outcomeCtaLabel'"));
+  const wpRestPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(wpRestPhp.includes("'mobileNav'"));
+  assert.ok(wpRestPhp.includes("'roadmap'"));
+  const landingTs = read('src/data/landingContent.ts');
+  assert.ok(landingTs.includes('export const DEFAULT_MOBILE_NAV'));
+  assert.ok(landingTs.includes('export const DEFAULT_ROADMAP_CONFIG'));
+  assert.ok(landingTs.includes('outcomeCtaLabel'));
+});
+
+test('Menu custom icons, rounded odd-centered bottom bar, smooth scroll, branding hex & category ambience hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const exists = (rel: string) => fs.existsSync(path.resolve(process.cwd(), rel));
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const {
+    CATEGORY_DECOR_MAP,
+    getContrastTextForHex,
+    isValidHexColor,
+  } = await import('../src/lib/categoryDecor');
+
+  // 1) Hex validator & contrast calculator
+  assert.equal(isValidHexColor('#0F766E'), true);
+  assert.equal(isValidHexColor('#2563eb'), true);
+  assert.equal(isValidHexColor('#fff'), false);
+  assert.equal(isValidHexColor('javascript:alert(1)'), false);
+  assert.equal(getContrastTextForHex('#0F172A'), '#FFFFFF');
+  assert.equal(getContrastTextForHex('#F8FAFC'), '#0F172A');
+
+  // 2) Category ambient metadata covers all business presets
+  for (const key of ['gamenet', 'barber', 'beauty', 'mechanic', 'cafe', 'neutral'] as const) {
+    assert.equal(CATEGORY_DECOR_MAP[key].ambientGlyphs.length, 3);
+    assert.ok(CATEGORY_DECOR_MAP[key].actionGlyph.length > 0);
+  }
+
+  // 3) Global smooth scrolling & GPU ambient keyframes with reduced-motion safety
+  const indexCss = read('src/index.css');
+  assert.ok(indexCss.includes('prefers-reduced-motion: no-preference'));
+  assert.ok(indexCss.includes('scroll-behavior: smooth'));
+  assert.ok(indexCss.includes('kk-ambient-drift'));
+
+  // 4) Floating Quick Action overlay backdrop
+  const floatingTsx = read('src/components/FloatingQuickAction.tsx');
+  assert.ok(floatingTsx.includes('bg-slate-950/45') || floatingTsx.includes('backdrop-blur'));
+  assert.ok(floatingTsx.includes('mobileLabelClass') || floatingTsx.includes('z-[40]'));
+
+  // 5) Rounded floating bottom bar with odd-count middle elevation & customIconUrl support
+  const mobileBarTsx = read('src/components/MobileBottomTabBar.tsx');
+  assert.ok(mobileBarTsx.includes('rounded-[1.5rem]'));
+  assert.ok(mobileBarTsx.includes('visibleItems.length % 2 === 1'));
+  assert.ok(mobileBarTsx.includes('customIconUrl'));
+
+  // 6) Tenant storefront applies ambient backdrop, category icons, custom hex, PWA button & floating sticky quick-book
+  assert.ok(exists('src/components/CategoryAmbientDecor.tsx'));
+  const tenantTsx = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantTsx.includes('CategoryAmbientBackdrop'));
+  assert.ok(tenantTsx.includes('CategoryActionIcon'));
+  assert.ok(tenantTsx.includes('PWAInstallButton'));
+  assert.ok(tenantTsx.includes('accentOverride'));
+
+  // 7) Admin & Manager panels expose icon pickers, custom hex picker & clickable overview cards
+  const adminTsx = read('src/pages/AdminPanelView.tsx');
+  assert.ok(adminTsx.includes('newMenuCustomIconUrl'));
+  assert.ok(adminTsx.includes('renderMenuGlyph'));
+  const managerTsx = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(managerTsx.includes('accentOverride'));
+});
+
+test('Security hardening, header back navigation, footer clearance, smooth roadmap & newest storefronts hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const {
+    isBlockedDefaultIdentifier,
+    isWeakOrDefaultPassword,
+    sanitizeSafeHref,
+    stripDangerousKeys,
+  } = await import('../src/lib/security');
+
+  // 1) Safe href allowlist blocks dangerous schemes and protocol-relative URLs
+  assert.equal(sanitizeSafeHref('/businesses'), '/businesses');
+  assert.equal(sanitizeSafeHref('#faq'), '#faq');
+  assert.equal(sanitizeSafeHref('https://keykhalie.ir'), 'https://keykhalie.ir');
+  assert.equal(sanitizeSafeHref('mailto:info@keykhalie.ir'), 'mailto:info@keykhalie.ir');
+  assert.equal(sanitizeSafeHref('tel:+982112345678'), 'tel:+982112345678');
+  assert.equal(sanitizeSafeHref('javascript:alert(1)'), '#');
+  assert.equal(sanitizeSafeHref('data:text/html,<script>1</script>'), '#');
+  assert.equal(sanitizeSafeHref('//evil.example/path'), '#');
+
+  // 2) Hardened image validator rejects protocol-relative & .svg/.html HTTPS URLs
+  assert.equal(isSafeImageSrc('//evil.example/image.png'), false);
+  assert.equal(isSafeImageSrc('https://example.com/vector.svg'), false);
+  assert.equal(isSafeImageSrc('https://example.com/page.html'), false);
+
+  // 3) Default credentials blocked
+  assert.equal(isBlockedDefaultIdentifier('admin'), true);
+  assert.equal(isBlockedDefaultIdentifier('demo'), true);
+  assert.equal(isBlockedDefaultIdentifier('09123456789'), false);
+  assert.equal(isWeakOrDefaultPassword('demo'), true);
+  assert.equal(isWeakOrDefaultPassword('123456'), true);
+  assert.equal(isWeakOrDefaultPassword('K#9mP2xQ!'), false);
+
+  // 4) Dangerous prototype keys stripped on JSON load
+  const parsed = stripDangerousKeys(JSON.parse('{"ok":true,"__proto__":{"polluted":true},"nested":{"constructor":"bad","safe":1}}')) as Record<string, unknown>;
+  assert.equal(parsed.ok, true);
+  assert.equal(Object.prototype.hasOwnProperty.call(parsed, '__proto__'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(parsed.nested as object, 'constructor'), false);
+  assert.equal((parsed.nested as Record<string, unknown>).safe, 1);
+
+  // 5) Passwordless quick-login buttons removed from AuthModal
+  const authModal = read('src/components/AuthModal.tsx');
+  assert.ok(!authModal.includes('quickAccounts'));
+  assert.ok(authModal.includes('isBlockedDefaultIdentifier'));
+
+  // 6) Footer mobile bottom clearance, Navbar contextual back button, smooth roadmap, newest storefronts, service icons
+  const footerTsx = read('src/components/Footer.tsx');
+  assert.ok(footerTsx.includes('env(safe-area-inset-bottom)'));
+  const navbarTsx = read('src/components/Navbar.tsx');
+  assert.ok(navbarTsx.includes('canGoBack'));
+  const roadmapTsx = read('src/components/HowItWorksStrip.tsx');
+  assert.ok(roadmapTsx.includes('scrub: 0.65'));
+  assert.ok(roadmapTsx.includes("willChange: 'stroke-dashoffset'"));
+  const showcaseTsx = read('src/components/ShowcaseTenantsSection.tsx');
+  assert.ok(!showcaseTsx.includes('SHOWCASE_TENANT_SLUGS'));
+  assert.ok(showcaseTsx.includes('createdAt'));
+  const tenantTsx = read('src/pages/TenantProfileView.tsx');
+  assert.ok(
+    (tenantTsx.match(/CategoryActionIcon/g) || []).length >= 5,
+    'TenantProfileView should render category icons in hero, service rows, and CTAs',
+  );
+
+  // 7) PHP login rate limiting present
+  const authPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-auth.php');
+  assert.ok(authPhp.includes('429'));
+});
+
+test('Continuous transparent street, interior hover lamps, preview switcher, mobile center icon & live board hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const { STREET_ELEVATION_IMAGES } = await import('../src/data/seed');
+
+  // 1) All 5 transparent aligned elevation WebPs exist & are compact (< 120KB)
+  for (const url of Object.values(STREET_ELEVATION_IMAGES)) {
+    assert.match(url, /^\/images\/street-elev-[a-z]+\.webp$/);
+    const abs = path.resolve(process.cwd(), 'public', url.slice(1));
+    assert.equal(fs.existsSync(abs), true, `Missing elevation asset: ${abs}`);
+    const bytes = fs.statSync(abs).size;
+    assert.ok(bytes > 5_000 && bytes < 120_000, `Unexpected size for ${url}: ${bytes}B`);
+  }
+
+  // 2) BusinessStreetShowcase uses continuous scroll, dynamic Persian signboards, lamp cones & DynamicCategoryShop fallback
+  const streetTsx = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(streetTsx.includes('STREET_ELEVATION_IMAGES'));
+  assert.ok(streetTsx.includes('kk-shop-lamp-glow'));
+  assert.ok(streetTsx.includes('kk-shop-sign-text'));
+  assert.ok(streetTsx.includes('DynamicCategoryShop'));
+
+  // 3) MobileBottomTabBar center elevated badge is compact with vertical gap separating icon & text
+  const mobileBar = read('src/components/MobileBottomTabBar.tsx');
+  assert.ok(mobileBar.includes('w-11 h-11'));
+  assert.ok(mobileBar.includes('gap-1.5'));
+  assert.ok(!mobileBar.includes('w-[54px] h-[54px]'));
+
+  // 4) AuthModal preview switcher is strictly gated by !isWordPressApiEnabled()
+  const authModal = read('src/components/AuthModal.tsx');
+  assert.ok(authModal.includes('isPreviewSandbox = !isWordPressApiEnabled()'));
+  assert.ok(authModal.includes('previewAccounts'));
+
+  // 5) AnimatedBookingBoard renders inside HomeView
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), 'src/components/AnimatedBookingBoard.tsx')), true);
+  assert.ok(read('src/pages/HomeView.tsx').includes('AnimatedBookingBoard'));
+});
+
+test('Architectural signboards, cobblestone street props, original booking flow, per-tenant PWA & 2-col mobile panels hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const exists = (rel: string) => fs.existsSync(path.resolve(process.cwd(), rel));
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const { buildTenantManifest, formatShortAppName } = await import('../src/lib/tenantPwa');
+  const db = createSeedDatabase();
+  const barber = db.tenants.find((t) => t.slug === 'barber')!;
+
+  // 1) Per-tenant independent PWA manifest builder (main domain & subdomain modes)
+  assert.equal(formatShortAppName('کی خالیه'), 'کی خالیه');
+  assert.ok(formatShortAppName('استودیو تخصصی پیرایش و استایل مو رادین').length <= 12);
+
+  const subManifest = buildTenantManifest({
+    tenant: { ...barber, accentOverride: '#2563EB' },
+    categoryName: 'آرایشگاه مردانه',
+    origin: 'https://barber.keykhalie.ir',
+    isDedicatedSubdomain: true,
+  });
+  assert.equal(subManifest.start_url, '/');
+  assert.equal(subManifest.id, '/');
+  assert.equal(subManifest.theme_color, '#2563EB');
+  assert.ok(subManifest.name.includes(barber.name));
+  assert.ok(subManifest.icons.some((i) => i.src === 'https://barber.keykhalie.ir/pwa-512x512.png'));
+
+  const pathManifest = buildTenantManifest({
+    tenant: barber,
+    origin: 'https://keykhalie.ir',
+    isDedicatedSubdomain: false,
+  });
+  assert.equal(pathManifest.start_url, '/business/barber');
+  assert.equal(pathManifest.scope, '/business/barber');
+
+  // 2) Next.js SSR parity for dynamic tenant manifest + subdomain rewrite
+  assert.equal(exists('deploy/nextjs-blueprint/app/api/manifest/[slug]/route.ts'), true);
+  assert.ok(read('deploy/nextjs-blueprint/middleware.ts').includes('/api/manifest/'));
+  assert.ok(read('deploy/nextjs-blueprint/app/business/[slug]/page.tsx').includes('/api/manifest/'));
+
+  // 3) TenantProfileView wires per-tenant PWA, install button & non-cluttering category animations
+  const tenantTsx = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantTsx.includes('applyTenantPwaHead'));
+  assert.ok(tenantTsx.includes('CategoryBoxCornerDecor'));
+  assert.ok(tenantTsx.includes('CategoryHeadingBadge'));
+  assert.ok(tenantTsx.includes('kk-box-glow'));
+
+  // 4) Street showcase renders architectural signboards, sidewalk props & realistic asphalt street
+  const streetTsx = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(streetTsx.includes('ArchitecturalSignboard'));
+  assert.ok(streetTsx.includes('StreetPropIllustration'));
+  assert.ok(streetTsx.includes('kk-cobblestone-sidewalk'));
+  assert.ok(streetTsx.includes('kk-asphalt-road'));
+  const indexCss = read('src/index.css');
+  assert.ok(indexCss.includes('.kk-cobblestone-sidewalk'));
+  assert.ok(indexCss.includes('.kk-asphalt-road'));
+  assert.ok(indexCss.includes('.kk-corner-float'));
+
+  // 5) Original KeyKhalie AnimatedBookingBoard & compact graphical FeaturesTabShowcase
+  const boardTsx = read('src/components/AnimatedBookingBoard.tsx');
+  assert.ok(boardTsx.includes('kk-check-path'));
+  assert.ok(!boardTsx.includes('تابلوی زنده نوبت‌ها'));
+  const tabsTsx = read('src/components/FeaturesTabShowcase.tsx');
+  assert.ok(tabsTsx.includes('kk-radar-ring'));
+  assert.ok(!tabsTsx.includes('activeTab.highlights'));
+
+  // 6) Mobile 2-column grids present across Manager, Admin & Customer panels
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('grid-cols-2 lg:grid-cols-4'));
+  assert.ok(read('src/pages/AdminPanelView.tsx').includes('grid-cols-2 lg:grid-cols-4'));
+  const custTsx = read('src/pages/CustomerPanelView.tsx');
+  assert.ok(custTsx.includes('grid-cols-2 sm:grid-cols-4'));
+  assert.ok(custTsx.includes('grid-cols-2 gap-2.5 md:hidden'));
+});
+
+test('Offline QR poster, ICS calendar export, plan feature parity & living day/night pedestrian street hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const { encodeQrMatrix, buildQrSvgMarkup } = await import('../src/lib/qrCode');
+  const { buildAppointmentIcs, sanitizeIcsText } = await import('../src/lib/calendarExport');
+
+  // 1) Pure TS QR code encoder builds valid matrix & crisp inline SVG
+  const qr = encodeQrMatrix('https://barber.keykhalie.ir');
+  assert.ok(qr.version >= 2 && qr.size >= 25);
+  assert.equal(qr.modules.length, qr.size);
+  assert.equal(qr.modules[0][0], true); // Top-left finder outer corner
+  assert.equal(qr.modules[0][qr.size - 1], true); // Top-right finder outer corner
+  const svg = buildQrSvgMarkup('https://barber.keykhalie.ir');
+  assert.ok(svg.includes('<svg') && svg.includes('shape-rendering="crispEdges"'));
+
+  // 2) Offline RFC 5545 .ics calendar generator sanitizes delimiters & builds VEVENT + VALARM
+  assert.equal(sanitizeIcsText('Line1\r\nLine2;a,b\\c'), 'Line1 Line2\\;a\\,b\\\\c');
+  const db = createSeedDatabase();
+  const barber = db.tenants.find((t) => t.slug === 'barber')!;
+  const appt = db.appointments[0];
+  const ics = buildAppointmentIcs({ appointment: appt, tenant: barber });
+  assert.ok(ics.includes('BEGIN:VCALENDAR'));
+  assert.ok(ics.includes('BEGIN:VEVENT'));
+  assert.ok(ics.includes('TRIGGER:-PT60M'));
+  assert.ok(ics.includes(appt.trackingCode));
+
+  // 3) Both qr_poster & offline_calendar exist in seed & WordPress plugin with free=false, pro=true, growth=true
+  for (const key of ['qr_poster', 'offline_calendar'] as const) {
+    assert.ok(db.featureCatalog.some((f) => f.key === key && f.globallyEnabled));
+    assert.equal(db.plans.find((p) => p.id === 'free')?.features[key], false);
+    assert.equal(db.plans.find((p) => p.id === 'pro')?.features[key], true);
+    assert.equal(db.plans.find((p) => p.id === 'growth')?.features[key], true);
+  }
+  const wpSyncPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  assert.ok(wpSyncPhp.includes("'qr_poster'"));
+  assert.ok(wpSyncPhp.includes("'offline_calendar'"));
+
+  // 4) QR & offline calendar UI wired across Plans, Manager, TenantProfile & Customer panels
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('TenantQrPosterCard'));
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('downloadAppointmentIcs'));
+  assert.ok(read('src/pages/TenantProfileView.tsx').includes('qrPosterEnabled'));
+  assert.ok(read('src/pages/TenantProfileView.tsx').includes('downloadAppointmentIcs'));
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('downloadAppointmentIcs'));
+  assert.ok(read('src/pages/PlansView.tsx').includes('offline_calendar'));
+
+  // 5) Street showcase removes slide snapping, moves generated architectural streetlamps & props onto sidewalk, and adds Day/Night mode
+  const { STREET_PROP_IMAGES } = await import('../src/data/seed');
+  for (const url of Object.values(STREET_PROP_IMAGES)) {
+    assert.match(url, /^\/images\/street-prop-[a-z]+\.webp$/);
+    const abs = path.resolve(process.cwd(), 'public', url.slice(1));
+    assert.equal(fs.existsSync(abs), true, `Missing street prop asset: ${abs}`);
+    const bytes = fs.statSync(abs).size;
+    assert.ok(bytes > 5_000 && bytes < 120_000, `Unexpected size for ${url}: ${bytes}B`);
+  }
+  const streetTsx = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(!streetTsx.includes('snap-x'));
+  assert.ok(!streetTsx.includes('snap-center'));
+  assert.ok(streetTsx.includes('STREET_PROP_IMAGES'));
+  assert.ok(streetTsx.includes('StreetLampPost'));
+  assert.ok(streetTsx.includes('ShopLivingDetails'));
+  assert.ok(streetTsx.includes('kk-street-night'));
+  assert.ok(streetTsx.includes('kk-asphalt-road'));
+  assert.ok(streetTsx.includes('StreetPedestrian3D'));
+  assert.ok(streetTsx.includes('autoStrollDirRef'));
+  assert.ok(streetTsx.includes('virtualScrollLeftRef'));
+  assert.ok(streetTsx.includes('autoStrollDirRef.current < 0 && nextLeft <= -maxScroll'));
+  assert.ok(streetTsx.includes('autoStrollDirRef.current > 0 && nextLeft >= 0'));
+  assert.ok(streetTsx.includes('isLookingAtShop={Boolean(hoveredId) && !isPedestrianWalking}'));
+  assert.ok(streetTsx.includes('seamPropSequence'));
+  assert.ok(streetTsx.includes('kind="planter"'));
+  assert.ok(streetTsx.includes("kind: 'bike'"));
+  assert.ok(streetTsx.includes("kind: 'bench'"));
+  assert.ok(streetTsx.includes("kind: 'tree'"));
+  assert.ok(streetTsx.includes("kind: 'bistro'"));
+  assert.ok(streetTsx.includes('translate-y-[40px] sm:translate-y-[48px] lg:translate-y-[54px] z-30'));
+  assert.ok(streetTsx.includes('min-w-full w-max'));
+  assert.ok(!streetTsx.includes('scrollBy'));
+  assert.ok(streetTsx.includes('startHoldWalk'));
+
+  // 6) Three.js 3D Pedestrian component adheres to RoomEnvironment, 2-segment kinematics, damping & clean disposal
+  const ped3dTsx = read('src/components/StreetPedestrian3D.tsx');
+  assert.ok(ped3dTsx.includes('RoomEnvironment'));
+  assert.ok(ped3dTsx.includes('MeshPhysicalMaterial'));
+  assert.ok(ped3dTsx.includes('applyGaitToLeg'));
+  assert.ok(ped3dTsx.includes('const activelyWalking = s.isWalking'));
+  assert.ok(ped3dTsx.includes('THREE.MathUtils.damp'));
+  assert.ok(ped3dTsx.includes('afterDraw'));
+  assert.ok(ped3dTsx.includes('renderer.dispose()'));
+
+  // 7) PWAInstallButton renders popup into document.body via createPortal; Navbar shows alwaysVisible site-wide install button; App handles subdomain popstate
+  const pwaBtnTsx = read('src/components/PWAInstallButton.tsx');
+  assert.ok(pwaBtnTsx.includes('createPortal'));
+  assert.ok(pwaBtnTsx.includes('document.body'));
+  const navTsx = read('src/components/Navbar.tsx');
+  assert.ok(navTsx.includes('<PWAInstallButton variant="compact" alwaysVisible />'));
+  assert.ok(navTsx.includes('<PWAInstallButton variant="full" alwaysVisible'));
+  const appTsx = read('src/App.tsx');
+  assert.ok(appTsx.includes('onPopState'));
+  assert.ok(appTsx.includes('resolveTenantSlugFromHostname(window.location.hostname)'));
+
+  // 8) Cross-browser mobile street spacing, 1:1 pixel SVG roadmap & IntersectionObserver WebGL throttling
+  const indexCss = read('src/index.css');
+  assert.ok(indexCss.includes('--kk-shop-h: 150px'));
+  assert.ok(streetTsx.includes('--kk-shop-h'));
+  const roadmapTsx = read('src/components/HowItWorksStrip.tsx');
+  assert.ok(roadmapTsx.includes('ScrollTrigger.refresh()'));
+  assert.ok(!roadmapTsx.includes('vectorEffect="non-scaling-stroke"'));
+  assert.ok(ped3dTsx.includes('IntersectionObserver'));
+
+  // 9) Per-business PWA isolation (no platform prompt hijack, real /kk-manifest HTTP route, Next.js scope parity, keyed views & logout cleanup)
+  const { getAppScopeKey, getTenantManifestPath } = await import('../src/lib/tenantPwa');
+  assert.equal(getAppScopeKey(), 'platform');
+  assert.equal(getAppScopeKey('barber'), 'tenant:barber');
+  assert.equal(getTenantManifestPath('barber'), '/kk-manifest/barber.webmanifest');
+
+  const tenantPwaTs = read('src/lib/tenantPwa.ts');
+  assert.ok(!tenantPwaTs.includes('data:application/manifest+json'));
+  assert.ok(tenantPwaTs.includes('cacheTenantManifestResponse'));
+
+  const usePwaTs = read('src/hooks/usePWAInstall.ts');
+  assert.ok(usePwaTs.includes('promptScopeKey'));
+  assert.ok(usePwaTs.includes('storeState.promptScopeKey !== normalizedScope'));
+
+  const swJs = read('public/sw.js');
+  assert.ok(swJs.includes('TENANT_MANIFEST_CACHE'));
+  assert.ok(swJs.includes('/kk-manifest/'));
+
+  const nextManifestRoute = read('deploy/nextjs-blueprint/app/api/manifest/[slug]/route.ts');
+  assert.ok(nextManifestRoute.includes('scope: startUrl'));
+
+  const tenantTsx = read('src/pages/TenantProfileView.tsx');
+  assert.ok(navTsx.includes("activeView !== 'tenant'"));
+  assert.ok(tenantTsx.includes('tenantSlug={tenant.slug}'));
+  assert.ok(appTsx.includes('key={activeTenantSlug}'));
+  assert.ok(appTsx.includes("key={currentUser?.id ?? 'guest'}"));
+  assert.ok(appTsx.includes('clearCachedCustomerAppointments()'));
+});
+
+

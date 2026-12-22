@@ -1,0 +1,737 @@
+import {
+  AboutPageConfig,
+  ContactPageConfig,
+  FooterConfigRecord,
+  GuideArticleRecord,
+  HeaderConfig,
+  HomeTextConfig,
+  ManagerTestimonial,
+  MobileNavItem,
+  RoadmapConfig,
+  SiteConfig,
+} from '@/src/types/contracts';
+
+/**
+ * Modular, CMS-ready Landing Content Catalog.
+ * Used as baseline defaults for SiteConfig and seamlessly editable from Admin CMS or Headless WordPress.
+ */
+
+export const DEFAULT_ARTICLE_IMAGE = '/images/hero-studio.webp';
+
+export type FeatureSceneId =
+  | 'profile'
+  | 'calendar'
+  | 'smart_slot'
+  | 'analytics'
+  | 'reminder'
+  | 'map_search'
+  | 'modular';
+
+export interface PlatformFeatureTab {
+  id: string;
+  orderLabel: string;
+  title: string;
+  shortSubtitle: string;
+  description: string;
+  highlights: string[];
+  sceneId: FeatureSceneId;
+  enabled: boolean;
+}
+
+export type FaqAudience = 'all' | 'customer' | 'business';
+
+export interface FaqEntry {
+  id: string;
+  audience: Exclude<FaqAudience, 'all'>;
+  question: string;
+  answer: string;
+  enabled: boolean;
+}
+
+export type SupportChannel = {
+  id: string;
+  label: string;
+  value: string;
+  hint: string;
+  href: string;
+  type: 'phone' | 'email' | 'telegram' | 'ticket';
+  enabled: boolean;
+};
+
+export interface StreetShowcaseConfig {
+  triggerKicker: string;
+  triggerTitle: string;
+  triggerButtonLabel: string;
+  expandedKicker: string;
+  expandedTitle: string;
+  expandedSubtitle: string;
+  closeButtonLabel: string;
+  hoverCursorText: string;
+}
+
+export const STREET_SHOWCASE_CONFIG: StreetShowcaseConfig = {
+  triggerKicker: 'لیست اصناف و کسب‌وکارها',
+  triggerTitle: 'همه خدمات شهر در یک نما',
+  triggerButtonLabel: 'باز کردن لیست کسب‌وکارها',
+  expandedKicker: 'خیابان دیجیتال کی خالیه',
+  expandedTitle: 'هر کسب‌وکاری که بخوای، توی یه خیابون',
+  expandedSubtitle:
+    'روی هر ویترین مکث کن تا با جزئیات کامل رنگی شود؛ با کلیک روی آن مستقیم به کسب‌وکارهای همان بخش می‌روی.',
+  closeButtonLabel: 'جمع کردن ویترین',
+  hoverCursorText: 'برای مشاهده کسب‌وکارهای این بخش کلیک کنید',
+};
+
+export const PLATFORM_FEATURE_TABS: PlatformFeatureTab[] = [
+  {
+    id: 'feat-profile',
+    orderLabel: '۰۱',
+    title: 'ویترین اختصاصی',
+    shortSubtitle: 'صفحه کامل بدون نیاز به طراحی سایت',
+    description:
+      'هر کسب‌وکار یک صفحه مستقل، سریع و مرتب برای نمایش خدمات، تعرفه‌ها، ساعات کاری و گالری نمونه‌کارهایش دارد.',
+    highlights: ['نمایش شفاف قیمت و زمان هر خدمت', 'گالری نمونه‌کار با بارگذاری سریع'],
+    sceneId: 'profile',
+    enabled: true,
+  },
+  {
+    id: 'feat-calendar',
+    orderLabel: '۰۲',
+    title: 'تقویم دقیق هماهنگی',
+    shortSubtitle: 'مدیریت روزانه و هفتگی بدون سردرگمی',
+    description:
+      'برنامه کاری روزها، استراحت‌ها و تمام نوبت‌های تاییدشده در یک تقویم دقیق و هماهنگ به‌صورت لحظه‌ای کنار هم چیده می‌شوند.',
+    highlights: ['دید شفاف از کل هفته در یک نگاه', 'هماهنگی آنی بین مشتری و مدیر'],
+    sceneId: 'calendar',
+    enabled: true,
+  },
+  {
+    id: 'feat-slots',
+    orderLabel: '۰۳',
+    title: 'قفل خودکار ساعت‌های پر',
+    shortSubtitle: 'صفر درصد تداخل در رزرو نوبت',
+    description:
+      'به‌محض ثبت یک نوبت، بازه زمانی آن به‌صورت خودکار قفل می‌شود تا دو مشتری هم‌زمان یک ساعت را رزرو نکنند.',
+    highlights: ['جلوگیری از هم‌پوشانی زمان‌بندی', 'محاسبه دقیق مدت زمان هر خدمت'],
+    sceneId: 'smart_slot',
+    enabled: true,
+  },
+  {
+    id: 'feat-analytics',
+    orderLabel: '۰۴',
+    title: 'آمار و حساب‌کتاب دقیق',
+    shortSubtitle: 'گزارش شفاف درآمد، نوبت‌ها و ساعات اوج',
+    description:
+      'درآمد روزانه و ماهانه، وضعیت پرداخت‌ها، محبوب‌ترین خدمات و نرخ تکمیل نوبت‌ها بدون نیاز به دفترچه و ماشین‌حساب در دسترس است.',
+    highlights: ['تفکیک پرداخت‌شده و در انتظار تسویه', 'نمایش پرفروش‌ترین خدمات و ساعت‌های شلوغ'],
+    sceneId: 'analytics',
+    enabled: true,
+  },
+  {
+    id: 'feat-reminder',
+    orderLabel: '۰۵',
+    title: 'یادآور خودکار پیامکی',
+    shortSubtitle: 'کاهش فراموشی و کنسلی نوبت‌ها',
+    description:
+      'پیامک تایید رزرو و یادآور پیش از ساعت نوبت به‌صورت خودکار ثبت و زمان‌بندی می‌شود تا همه سر وقت حاضر شوند.',
+    highlights: ['ارسال کد پیگیری اختصاصی', 'یادآوری هوشمند قبل از شروع نوبت'],
+    sceneId: 'reminder',
+    enabled: true,
+  },
+  {
+    id: 'feat-map',
+    orderLabel: '۰۶',
+    title: 'کشف محلی و نقشه',
+    shortSubtitle: 'جذب مستقیم مشتریان نزدیک به شما',
+    description:
+      'مشتریان بر اساس محله، شهر، استان و فاصله روی نقشه نزدیک‌ترین مجموعه آزاد اطرافشان را پیدا می‌کنند و مستقیم رزرو می‌زنند.',
+    highlights: ['مرتب‌سازی بر اساس نزدیک‌ترین فاصله', 'جستجو روی نقشه یا با نام محله'],
+    sceneId: 'map_search',
+    enabled: true,
+  },
+  {
+    id: 'feat-modular',
+    orderLabel: '۰۷',
+    title: 'رزرو ۲۴ ساعته و پشتیبانی تیکتی',
+    shortSubtitle: 'کنترل کامل قابلیت‌ها و ارتباط مستقیم با تیم فنی',
+    description:
+      'مشتریان در تمام ساعات شبانه‌روز نوبت می‌گیرند و شما می‌توانید امکانات مجموعه را منعطف تنظیم کنید یا هر زمان از پنل خود تیکت پشتیبانی ثبت و پیگیری نمایید.',
+    highlights: ['ارسال و پیگیری تیکت مستقیم از پنل مدیر', 'فعال و غیرفعال‌سازی ساده هر ماژول'],
+    sceneId: 'modular',
+    enabled: true,
+  },
+];
+
+export const FAQ_ENTRIES: FaqEntry[] = [
+  {
+    id: 'faq-c-1',
+    audience: 'customer',
+    question: 'برای دیدن کسب‌وکارها و ساعت‌های خالی باید ثبت‌نام کنم؟',
+    answer:
+      'خیر. بدون ثبت‌نام می‌توانید همه کسب‌وکارها، خدمات، تصاویر، موقعیت روی نقشه و ساعات آزاد را بررسی کنید و فقط هنگام ثبت نهایی نوبت وارد حساب شوید.',
+    enabled: true,
+  },
+  {
+    id: 'faq-c-2',
+    audience: 'customer',
+    question: 'نوبت من چطور قطعی می‌شود و چطور یادم نمی‌رود؟',
+    answer:
+      'بلافاصله بعد از انتخاب خدمت و ساعت آزاد، یک کد پیگیری اختصاصی صادر می‌شود. برای مجموعه‌های دارای سرویس پیامک، تاییدیه و یادآور پیش از ساعت نوبت هم خودکار زمان‌بندی می‌شود.',
+    enabled: true,
+  },
+  {
+    id: 'faq-c-3',
+    audience: 'customer',
+    question: 'اگر نتوانم در ساعت رزروشده حاضر شوم چه کار کنم؟',
+    answer:
+      'از بخش «نوبت‌های من» می‌توانید وضعیت رزرو را ببینید و در صورت نیاز آن را لغو کنید تا آن بازه زمانی دوباره برای سایر مشتریان آزاد شود.',
+    enabled: true,
+  },
+  {
+    id: 'faq-c-4',
+    audience: 'customer',
+    question: 'استفاده از سایت برای مشتریان هزینه‌ای دارد؟',
+    answer:
+      'خیر. جستجو، مقایسه، بررسی نقشه و ثبت نوبت برای مشتریان کاملاً رایگان است و تنها هزینه خود خدمت در مجموعه انتخابی محاسبه می‌شود.',
+    enabled: true,
+  },
+  {
+    id: 'faq-b-1',
+    audience: 'business',
+    question: 'چطور کسب‌وکار خودم را در کی خالیه ثبت کنم؟',
+    answer:
+      'وارد صفحه «ثبت کسب‌وکار» شوید و نام مجموعه، صنف، استان، شهر و محله را وارد کنید. صفحه اختصاصی و پنل مدیریت ساعات کاری و خدمات شما همان لحظه ساخته می‌شود.',
+    enabled: true,
+  },
+  {
+    id: 'faq-b-2',
+    audience: 'business',
+    question: 'آیا ممکن است دو نفر هم‌زمان یک ساعت را رزرو کنند؟',
+    answer:
+      'خیر. تقویم هماهنگی به‌صورت لحظه‌ای ساعت‌های رزروشده را قفل می‌کند تا هیچ هم‌پوشانی یا تداخلی در صف مشتریان به وجود نیاید.',
+    enabled: true,
+  },
+  {
+    id: 'faq-b-3',
+    audience: 'business',
+    question: 'چطور آمار درآمد و نوبت‌های مجموعه را پیگیری کنم؟',
+    answer:
+      'در پنل مدیریت کسب‌وکار، گزارش کامل نوبت‌های تاییدشده، تکمیل‌شده، لغو‌شده و مجموع درآمد به تفکیک خدمات به‌صورت دقیق نمایش داده می‌شود.',
+    enabled: true,
+  },
+  {
+    id: 'faq-b-4',
+    audience: 'business',
+    question: 'آیا می‌توانم ظاهر صفحه و امکانات مجموعه‌ام را شخصی‌سازی کنم؟',
+    answer:
+      'بله. در پنل مدیریت می‌توانید رنگ‌بندی، لوگو، تصویر شاخص و گالری نمونه‌کارهای کسب‌وکار خودتان را تغییر دهید و بخش‌های دلخواه را فعال یا غیرفعال کنید.',
+    enabled: true,
+  },
+  {
+    id: 'faq-b-5',
+    audience: 'business',
+    question: 'مدیران کسب‌وکار چطور می‌توانند به تیم پشتیبانی کی خالیه پیام یا تیکت بدهند؟',
+    answer:
+      'داخل «پنل مدیر کسب‌وکار» بخش اختصاصی «تیکت و پشتیبانی» قرار دارد. با ثبت تیکت، یک کد پیگیری اختصاصی دریافت می‌کنید و پاسخ تیم پشتیبانی را مستقیماً در همان گفتگو می‌بینید.',
+    enabled: true,
+  },
+];
+
+export const SUPPORT_CHANNELS: SupportChannel[] = [
+  {
+    id: 'sup-ticket',
+    label: 'ارسال تیکت پشتیبانی مدیران',
+    value: 'ثبت مستقیم در پنل مدیریت',
+    hint: 'پیگیری فوری فنی، پلن و درخواست قابلیت',
+    href: '#manager-tickets',
+    type: 'ticket',
+    enabled: true,
+  },
+  {
+    id: 'sup-phone',
+    label: 'تماس با پشتیبانی',
+    value: '۰۲۱-۹۱۰۰۰۰۰۰',
+    hint: 'شنبه تا پنجشنبه، ۹ تا ۲۱',
+    href: 'tel:+982191000000',
+    type: 'phone',
+    enabled: true,
+  },
+  {
+    id: 'sup-email',
+    label: 'ایمیل پشتیبانی',
+    value: 'support@keykhalie.ir',
+    hint: 'پاسخ‌گویی در کمتر از ۲ ساعت کاری',
+    href: 'mailto:support@keykhalie.ir',
+    type: 'email',
+    enabled: true,
+  },
+  {
+    id: 'sup-telegram',
+    label: 'پیام سریع در تلگرام',
+    value: 'پشتیبانی آنلاین',
+    hint: 'راهنمایی فوری برای ثبت و رزرو',
+    href: '#kk-support-contact',
+    type: 'telegram',
+    enabled: true,
+  },
+];
+
+export interface HowItWorksStep {
+  id: string;
+  stepNumber: string;
+  title: string;
+  description: string;
+  enabled: boolean;
+}
+
+export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
+  {
+    id: 'step-search',
+    stepNumber: '۰۱',
+    title: 'جستجو روی نقشه یا محله',
+    description: 'نزدیک‌ترین کسب‌وکار متناسب با صنف و محدوده‌ات را سریع پیدا کن.',
+    enabled: true,
+  },
+  {
+    id: 'step-service',
+    stepNumber: '۰۲',
+    title: 'انتخاب خدمت و متخصص',
+    description: 'قیمت شفاف، مدت‌زمان، نظرات مشتریان قبلی و متخصص دلخواه را ببین.',
+    enabled: true,
+  },
+  {
+    id: 'step-slot',
+    stepNumber: '۰۳',
+    title: 'انتخاب ساعت آزاد واقعی',
+    description: 'بدون تماس تلفنی بازه خالی را انتخاب کن یا در لیست انتظار ثبت شو.',
+    enabled: true,
+  },
+  {
+    id: 'step-confirm',
+    stepNumber: '۰۴',
+    title: 'کد پیگیری و یادآور',
+    description: 'نوبتت فوری ثبت می‌شود و وضعیت صف و یادآور پیامکی برایت آماده است.',
+    enabled: true,
+  },
+];
+
+export const DEFAULT_MOBILE_NAV: MobileNavItem[] = [
+  {
+    id: 'mnav-home',
+    label: 'خانه',
+    iconName: 'home',
+    actionType: 'view',
+    target: 'home',
+    isVisible: true,
+  },
+  {
+    id: 'mnav-businesses',
+    label: 'کسب‌وکارها',
+    iconName: 'store',
+    actionType: 'view',
+    target: 'businesses',
+    isVisible: true,
+  },
+  {
+    id: 'mnav-map',
+    label: 'نقشه اطراف',
+    iconName: 'map-pin',
+    actionType: 'map',
+    target: 'kk-nearby-map',
+    isVisible: true,
+  },
+  {
+    id: 'mnav-panel',
+    label: 'نوبت‌های من',
+    iconName: 'calendar-check',
+    actionType: 'panel_or_auth',
+    target: 'customer',
+    isVisible: true,
+  },
+];
+
+export const DEFAULT_ROADMAP_CONFIG: RoadmapConfig = {
+  eyebrow: 'مسیر رزرو هوشمند',
+  outcomeTitle: 'نتیجه نهایی: نوبت شما بدون معطلی قطعی شد!',
+  outcomeSubtitle:
+    'کد پیگیری اختصاصی صادر می‌شود، جایگاه شما در صف زنده شفاف است و یادآور خودکار پیامکی قبل از ساعت رزرو برایتان آماده می‌شود.',
+  outcomeBadge: 'نوبت آماده و تاییدشده',
+  outcomeCtaLabel: 'مشاهده کسب‌وکارها و رزرو نوبت',
+  outcomeCtaTarget: 'businesses',
+  steps: [
+    {
+      id: 'step-search',
+      stepNumber: '۰۱',
+      title: 'جستجو روی نقشه یا محله',
+      description: 'نزدیک‌ترین کسب‌وکار متناسب با صنف و محدوده‌ات را سریع پیدا کن.',
+      iconName: 'map-pin',
+      enabled: true,
+    },
+    {
+      id: 'step-service',
+      stepNumber: '۰۲',
+      title: 'انتخاب خدمت و متخصص',
+      description: 'قیمت شفاف، مدت‌زمان، نظرات مشتریان قبلی و متخصص دلخواه را ببین.',
+      iconName: 'scissors',
+      enabled: true,
+    },
+    {
+      id: 'step-slot',
+      stepNumber: '۰۳',
+      title: 'انتخاب ساعت آزاد واقعی',
+      description: 'بدون تماس تلفنی بازه خالی را انتخاب کن یا در لیست انتظار ثبت شو.',
+      iconName: 'calendar-check',
+      enabled: true,
+    },
+    {
+      id: 'step-confirm',
+      stepNumber: '۰۴',
+      title: 'کد پیگیری و یادآور',
+      description: 'نوبتت فوری ثبت می‌شود و وضعیت صف و یادآور پیامکی برایت آماده است.',
+      iconName: 'check-circle',
+      enabled: true,
+    },
+  ],
+};
+
+export type GuideArticle = GuideArticleRecord;
+
+export const GUIDE_ARTICLES: GuideArticle[] = [
+  {
+    id: 'guide-no-show',
+    category: 'مدیریت نوبت',
+    readTime: '۳ دقیقه مطالعه',
+    title: 'چطور نوبت‌دهی آنلاین و یادآور خودکار، کنسلی‌ها را کمتر می‌کند؟',
+    excerpt:
+      'وقتی ساعت رزرو به شکل شفاف قفل می‌شود و پیامک یادآوری ارسال می‌گردد، تعداد فراموشی نوبت‌ها به‌طور محسوسی کاهش می‌یابد.',
+    featuredImage: '/images/biz-barber.webp',
+    paragraphs: [
+      'بیشترین دلیل خالی ماندن ناگهانی صندلی یا میز در سالن‌ها و مراکز خدماتی، تماس‌های هماهنگ‌نشده و فراموش‌شدن ساعت دقیق نوبت توسط مشتری است.',
+      'در سیستم نوبت‌دهی هوشمند، مشتری دقیقاً همان ساعتی را انتخاب می‌کند که در تقویم واقعی آزاد است؛ سپس بلافاصله کد پیگیری می‌گیرد و پیش از زمان مراجعه پیامک یادآور برایش ثبت می‌شود.',
+      'اگر مشتری نتواند حاضر شود، با یک کلیک از پنل خود نوبت را لغو می‌کند تا آن بازه زمانی بلافاصله برای سایر متقاضیان یا لیست انتظار آزاد شود.',
+    ],
+    enabled: true,
+  },
+  {
+    id: 'guide-local-seo',
+    category: 'رشد کسب‌وکار',
+    readTime: '۴ دقیقه مطالعه',
+    title: 'نقش صفحه اختصاصی و موقعیت نقشه در جذب مشتری محلی',
+    excerpt:
+      'نمایش قیمت شفاف، نمونه‌کارها، امتیاز مشتریان قبلی و پین دقیق روی نقشه باعث می‌شود کاربر سریع‌تر تصمیم به رزرو بگیرد.',
+    featuredImage: '/images/biz-beauty.webp',
+    paragraphs: [
+      'مشتریان امروز پیش از تماس گرفتن، به دنبال دیدن تعرفه شفاف، نظرات تأییدشده دیگران و نزدیک‌ترین مسیر دسترسی به مجموعه هستند.',
+      'داشتن یک صفحه اختصاصی سریع با آدرس کوتاه که همه این اطلاعات را یک‌جا نشان دهد، نرخ تبدیل بازدیدکننده به نوبت قطعی را به شکل چشمگیری بالا می‌برد.',
+      'به‌علاوه، ثبت موقعیت دقیق روی نقشه باعث می‌شود کاربرانی که در اطراف شما به دنبال خدمت هستند، مستقیماً شما را در اولویت اول ببینند.',
+    ],
+    enabled: true,
+  },
+  {
+    id: 'guide-queue-ux',
+    category: 'تجربه مشتری',
+    readTime: '۲ دقیقه مطالعه',
+    title: 'مزایای صف زنده و لیست انتظار در ساعت‌های شلوغ روز',
+    excerpt:
+      'وقتی کاربر وضعیت صف و امکان ثبت در لیست انتظار را می‌بیند، بدون سردرگمی منتظر می‌ماند یا ساعت آزاد بعدی را رزرو می‌کند.',
+    featuredImage: '', // Intentional empty to verify automatic fallback to DEFAULT_ARTICLE_IMAGE
+    paragraphs: [
+      'در پنجشنبه‌ها و ساعت‌های اوج، پر شدن کامل تقویم یک اتفاق عادی است؛ اما از دست دادن مشتری به این دلیل قابل پیشگیری است.',
+      'با فعال‌بودن لیست انتظار روی ساعت‌های پر، مشتریان می‌توانند فقط با یک کلیک درخواست اطلاع‌رسانی ثبت کنند تا در صورت لغو یا جابه‌جایی، بلافاصله در اولویت قرار بگیرند.',
+      'نمایش شفاف موقعیت در صف داخل پنل مشتری نیز اضطراب معطلی را از بین می‌برد و اعتماد به برند شما را بیشتر می‌کند.',
+    ],
+    enabled: true,
+  },
+  {
+    id: 'guide-branding-page',
+    category: 'هویت بصری',
+    readTime: '۳ دقیقه مطالعه',
+    title: 'شخصی‌سازی ویترین، لوگو و گالری برای افزایش اعتماد مشتریان',
+    excerpt:
+      'انتخاب پالت رنگی متناسب با فضای مجموعه و عکس‌های واقعی از خدمات، حس حرفه‌ای‌بودن را در چند ثانیه اول منتقل می‌کند.',
+    featuredImage: '/images/biz-cafe.webp',
+    paragraphs: [
+      'نخستین برخورد مشتری با مجموعه شما در فضای آنلاین، ظاهر صفحه اختصاصی و شفافیت خدمات است.',
+      'در پنل مدیر کی خالیه می‌توانید لوگو، تصویر کاور شاخص، رنگ‌بندی اختصاصی و گالری نمونه‌کارهای واقعی را متناسب با سلیقه برندتان تنظیم کنید.',
+      'این هماهنگی بصری در کنار امتیازهای تاییدشده، مشتری جدید را با اطمینان بیشتری به سمت ثبت نوبت هدایت می‌کند.',
+    ],
+    enabled: true,
+  },
+];
+
+export const MANAGER_TESTIMONIALS: ManagerTestimonial[] = [
+  {
+    id: 'tm-1',
+    managerName: 'رادین کریمی',
+    businessName: 'آرایشگاه مردانه رادین',
+    city: 'تهران · جردن',
+    roleLabel: 'مدیر سالن پیرایش',
+    quote:
+      'قبلاً وسط کار مدام مجبور بودیم جواب تلفن بدهیم و نوبت‌ها روی کاغذ قاطی می‌شد. الان مشتری‌ها مستقیم ساعت خالی را می‌بینند و تداخل نوبت به صفر رسیده است.',
+    rating: 5,
+    enabled: true,
+  },
+  {
+    id: 'tm-2',
+    managerName: 'نگار فرهادی',
+    businessName: 'سالن زیبایی نگار',
+    city: 'اصفهان · چهارباغ بالا',
+    roleLabel: 'بنیان‌گذار استودیو زیبایی',
+    quote:
+      'شخصی‌سازی رنگ صفحه، گالری نمونه‌کار و پیامک یادآوری خودکار باعث شده کنسلی‌های لحظه‌آخری خیلی کم شود و مراجعان دقیقاً سر ساعت حاضر شوند.',
+    rating: 5,
+    enabled: true,
+  },
+  {
+    id: 'tm-3',
+    managerName: 'آرش ناصری',
+    businessName: 'گیم‌نت آرنا پلاس',
+    city: 'تهران · سعادت‌آباد',
+    roleLabel: 'مدیر مجموعه بازی',
+    quote:
+      'بازیکنان قبل از حرکت وضعیت سیستم‌های VIP و اتاق کنسول را می‌بینند و رزرو ساعتی می‌زنند. مدیریت سهمیه و پشتیبانی تیکتی هم کارمان را خیلی سریع کرده است.',
+    rating: 5,
+    enabled: true,
+  },
+];
+
+export const SHOWCASE_TENANT_SLUGS: string[] = ['barber', 'beauty', 'cafe'];
+
+export type FooterServiceAction =
+  | 'businesses'
+  | 'register-business'
+  | 'plans'
+  | 'faq'
+  | 'map'
+  | 'street'
+  | 'ticket'
+  | 'about'
+  | 'contact';
+
+export type FooterServiceItem = FooterConfigRecord['customerServices'][number];
+export type FooterContentConfig = FooterConfigRecord;
+
+export const FOOTER_CONTENT: FooterConfigRecord = {
+  aboutTitle: 'درباره کی خالیه',
+  aboutHeading: 'نوبت‌گیری بی‌دردسر، مدیریت هوشمند کسب‌وکار',
+  aboutDescription:
+    'کی خالیه پلی میان زمان آزاد کسب‌وکارهای محلی و برنامه‌ریزی دقیق مشتریان است. به‌جای تماس‌های بی‌پاسخ و انتظار در صف، هر مجموعه صفحه اختصاصی خود را دارد و مشتریان در چند ثانیه نزدیک‌ترین ساعت خالی را روی نقشه پیدا و رزرو می‌کنند.',
+  aboutNote: 'ساخته‌شده برای اصناف خدماتی ایران با پشتیبانی مستقیم و تیکتی',
+  customerServicesTitle: 'خدمات برای مشتریان',
+  customerServices: [
+    {
+      id: 'fc-map',
+      label: 'جستجوی کسب‌وکارها روی نقشه',
+      description: 'پیداکردن نزدیک‌ترین مرکز آزاد اطراف شما',
+      action: 'map',
+      enabled: true,
+    },
+    {
+      id: 'fc-directory',
+      label: 'مقایسه اصناف و نظرات واقعی',
+      description: 'مشاهده تعرفه‌ها، نمونه‌کارها و امتیاز مشتریان',
+      action: 'businesses',
+      enabled: true,
+    },
+    {
+      id: 'fc-street',
+      label: 'نوبت فوری و کد پیگیری اختصاصی',
+      description: 'رزرو ۲۴ ساعته با یادآور خودکار و لیست انتظار',
+      action: 'street',
+      enabled: true,
+    },
+    {
+      id: 'fc-contact',
+      label: 'تماس و پشتیبانی مشتریان',
+      description: 'ارسال پیام یا مشاهده راه‌های ارتباطی مستقیم',
+      action: 'contact',
+      enabled: true,
+    },
+  ],
+  managerServicesTitle: 'خدمات برای مدیر کسب‌وکار',
+  managerServices: [
+    {
+      id: 'fm-register',
+      label: 'ساخت صفحه اختصاصی کسب‌وکار',
+      description: 'آدرس اختصاصی و شخصی‌سازی ظاهر ویترین',
+      action: 'register-business',
+      enabled: true,
+    },
+    {
+      id: 'fm-plans',
+      label: 'تقویم کاری، خدمات و آمار درآمد',
+      description: 'جلوگیری از تداخل نوبت‌ها و گزارش شفاف مالی',
+      action: 'plans',
+      enabled: true,
+    },
+    {
+      id: 'fm-about',
+      label: 'درباره ما و تجربه مدیران موفق',
+      description: 'آشنایی با امکانات و نظرات صاحبان کسب‌وکار',
+      action: 'about',
+      enabled: true,
+    },
+    {
+      id: 'fm-ticket',
+      label: 'ارسال تیکت پشتیبانی مستقیم به ما',
+      description: 'پیگیری اختصاصی فنی، ارتقای پلن و درخواست قابلیت',
+      action: 'ticket',
+      enabled: true,
+    },
+  ],
+  bottomTagline: 'پلتفرم جامع نوبت‌دهی آنلاین و ویترین محلی کسب‌وکارها · کی خالیه',
+};
+
+export const DEFAULT_HEADER_CONFIG: HeaderConfig = {
+  brandFirst: 'کی',
+  brandSecond: 'خالیه',
+  primaryCtaLabel: 'مشاهده کسب‌وکارها',
+  loginCtaLabel: 'ورود',
+};
+
+export const DEFAULT_HOME_TEXT_CONFIG: HomeTextConfig = {
+  heroKickerPrefix: 'نوبت آنلاین بدون تماس برای',
+  heroTitleLine1: 'همه‌جا پره؟',
+  heroTitleAccent: 'اینجا می‌بینی کی خالیه!',
+  heroSubtitle:
+    'خدمات و نمونه‌کارها رو ببین، ساعت آزاد رو انتخاب کن و با چند کلیک ساده نوبتت رو قطعی کن. سریع، شفاف و بدون معطلی پشت خط.',
+  heroPrimaryBtn: 'مشاهده کسب‌وکارها',
+  heroSecondaryBtn: 'کسب‌وکارم رو ثبت کنم',
+  mapSectionTitle: 'جستجو و لیست کسب‌وکارها روی نقشه',
+  mapSectionSubtitle:
+    'بر اساس نوع کسب‌وکار، نام، خدمت، استان یا شهر جستجو کن تا لیست و نزدیک‌ترین پین‌های نقشه هم‌زمان به‌روز شوند.',
+  stepsTitle: 'رزرو نوبت فقط در ۴ قدم ساده',
+  stepsSubtitle: 'بدون معطلی پشت خط و کاملاً شفاف از جستجو تا کد پیگیری',
+  featuresTitle: 'ساده برای مشتری، دقیق برای صاحب کار',
+  featuresSubtitle:
+    'ویژگی‌ها به‌صورت خودکار تغییر می‌کنند؛ با هاور یا کلیک روی هر بخش می‌توانی آن را ثابت ببینی.',
+  showcaseTitle: 'نمونه صفحات اختصاصی کسب‌وکارها',
+  showcaseSubtitle:
+    'ببین هر مجموعه چطور خدمات، تعرفه‌ها و تقویم رزرو را با هویت اختصاصی خودش نمایش می‌دهد.',
+  guidesTitle: 'راهنما و مقالات کاربردی',
+  guidesSubtitle:
+    'مطالب کوتاه و عملی برای مدیریت بهتر زمان و رشد رزرو آنلاین کسب‌وکارها',
+  faqTitle: 'سوالات پرتکرار',
+  faqSubtitle: 'پاسخ سوالات رایج مشتریان و صاحبان کسب‌وکار را بر اساس نقشت ببین.',
+  finalCtaTitle: 'الان کدوم کار رو می‌خوای انجام بدی؟',
+  finalCtaSubtitle: 'مسیرت رو انتخاب کن تا مستقیم وارد بخش مورد نظرت بشی.',
+};
+
+export const DEFAULT_ABOUT_PAGE_CONFIG: AboutPageConfig = {
+  kicker: 'داستان و مأموریت کی خالیه',
+  title: 'درباره کی خالیه؛ پایان انتظار و تماس‌های بی‌پاسخ',
+  lead: 'کی خالیه برای ساده کردن ارتباط روزمره میان مشتریان و کسب‌وکارهای خدماتی ایران ساخته شده است؛ جایی که زمان آزاد واقعی، شفافیت قیمت و احترام به وقت مشتری در مرکز تجربه قرار دارد.',
+  storyHeading: 'چرا کی خالیه را ساختیم؟',
+  storyParagraphs: [
+    'هر روز هزاران نفر برای گرفتن یک نوبت ساده آرایشگاه، سالن زیبایی، گیم‌نت، کافه یا تعمیرگاه بارها تماس می‌گیرند یا پشت در مغازه‌ها معطل می‌مانند؛ در حالی که شاید چند کوچه آن‌طرف‌تر همان ساعت خالی بوده است.',
+    'از سوی دیگر، صاحبان کسب‌وکارها وسط انجام کار مجبور به پاسخ‌گویی به تماس‌ها و ثبت نوبت‌ها در دفترچه هستند. کی خالیه این دو نیاز را با یک ویترین اختصاصی، تقویم هوشمند ضدتداخل و نقشه محلی به هم متصل می‌کند.',
+  ],
+  featuresHeading: 'ویژگی‌های کلیدی پلتفرم',
+  featuresSubtitle: 'ابزارهایی که برای نظم، سرعت و رشد واقعی کسب‌وکارها طراحی شده‌اند.',
+  businessesHeading: 'کسب‌وکارهای فعال در کی خالیه',
+  businessesSubtitle: 'نمونه‌ای از اصنافی که همین حالا نوبت‌های خود را آنلاین مدیریت می‌کنند.',
+  testimonialsHeading: 'نظرات مدیران کسب‌وکار درباره کی خالیه',
+  testimonialsSubtitle: 'تجربه واقعی صاحبان کسب‌وکارهایی که به کی خالیه اعتماد کرده‌اند.',
+};
+
+export const DEFAULT_CONTACT_PAGE_CONFIG: ContactPageConfig = {
+  kicker: 'ارتباط مستقیم و پشتیبانی',
+  title: 'تماس با ما و پشتیبانی کی خالیه',
+  subtitle:
+    'سوالی درباره ثبت کسب‌وکار، شخصی‌سازی صفحه، انتخاب پلن یا ثبت نوبت دارید؟ از طریق راه‌های ارتباطی زیر یا فرم پیام مستقیم با ما در ارتباط باشید.',
+  channelsHeading: 'راه‌های ارتباطی سریع',
+  formHeading: 'ارسال پیام مستقیم به تیم کی خالیه',
+  formSubtitle: 'پیام شما مستقیماً در صندوق مدیریت ثبت می‌شود و در کوتاه‌ترین زمان پاسخ داده خواهد شد.',
+  officeAddress: 'تهران، بلوار نلسون ماندلا، کوچه ناهید شرقی، استودیو کی خالیه',
+  workingHoursText: 'شنبه تا پنجشنبه، ساعت ۹ تا ۲۱',
+};
+
+export function createDefaultSiteConfig(): SiteConfig {
+  return {
+    header: { ...DEFAULT_HEADER_CONFIG },
+    home: { ...DEFAULT_HOME_TEXT_CONFIG },
+    aboutPage: {
+      ...DEFAULT_ABOUT_PAGE_CONFIG,
+      storyParagraphs: [...DEFAULT_ABOUT_PAGE_CONFIG.storyParagraphs],
+    },
+    contactPage: { ...DEFAULT_CONTACT_PAGE_CONFIG },
+    footer: {
+      ...FOOTER_CONTENT,
+      customerServices: FOOTER_CONTENT.customerServices.map((s) => ({ ...s })),
+      managerServices: FOOTER_CONTENT.managerServices.map((s) => ({ ...s })),
+    },
+    articles: GUIDE_ARTICLES.map((a) => ({
+      ...a,
+      paragraphs: [...a.paragraphs],
+    })),
+    testimonials: MANAGER_TESTIMONIALS.map((t) => ({ ...t })),
+    supportChannels: SUPPORT_CHANNELS.map((c) => ({ ...c })),
+    mobileNav: DEFAULT_MOBILE_NAV.map((item) => ({ ...item })),
+    roadmap: {
+      ...DEFAULT_ROADMAP_CONFIG,
+      steps: DEFAULT_ROADMAP_CONFIG.steps.map((s) => ({ ...s })),
+    },
+    pageMeta: {
+      home: {
+        title: 'کی خالیه | رزرو آنلاین نوبت و کشف کسب‌وکارهای آزاد',
+        subtitle: 'جستجو روی نقشه، مقایسه خدمات و ثبت نوبت آنلاین',
+        seoTitle: 'کی خالیه | رزرو آنلاین نوبت آرایشگاه، زیبایی، گیم‌نت، کافه و تعمیرگاه',
+        metaDescription:
+          'در «کی خالیه» خدمات، قیمت و ساعت‌های خالی نزدیک‌ترین کسب‌وکارها را ببینید و بدون تماس و معطلی، آنلاین نوبت خود را قطعی کنید.',
+      },
+      businesses: {
+        title: 'فهرست کسب‌وکارهای فعال',
+        subtitle: 'جستجو، فیلتر صنف و شهر، و مشاهده ساعات آزاد',
+        seoTitle: 'کسب‌وکارهای فعال | کی خالیه',
+        metaDescription: 'لیست کامل کسب‌وکارهای فعال در کی خالیه با فیلتر شهر، استان، صنف و جستجو روی نقشه.',
+      },
+      plans: {
+        title: 'پلن‌های اشتراک و امکانات',
+        subtitle: 'مقایسه شفاف تعرفه‌ها و قابلیت‌های پلتفرم',
+        seoTitle: 'پلن‌های اشتراک و امکانات | کی خالیه',
+        metaDescription: 'مقایسه پلن‌های رایگان، حرفه‌ای و رشد کی خالیه برای مدیریت هوشمند نوبت‌دهی کسب‌وکارها.',
+      },
+      'register-business': {
+        title: 'ثبت کسب‌وکار جدید در کی خالیه',
+        subtitle: 'ساخت صفحه اختصاصی نوبت‌دهی در چند دقیقه',
+        seoTitle: 'ثبت کسب‌وکار | کی خالیه',
+        metaDescription: 'صفحه اختصاصی کسب‌وکار خود را بسازید و تقویم رزرو آنلاین، گالری و آمار را فعال کنید.',
+      },
+      about: {
+        title: 'درباره ما',
+        subtitle: 'آشنایی با کی خالیه، ویژگی‌ها و نظرات مدیران کسب‌وکار',
+        seoTitle: 'درباره ما | کی خالیه',
+        metaDescription: 'درباره پلتفرم نوبت‌دهی آنلاین کی خالیه، امکانات کلیدی برای اصناف و تجربه مدیران کسب‌وکار.',
+      },
+      contact: {
+        title: 'تماس با ما',
+        subtitle: 'راه‌های ارتباطی مستقیم و ارسال پیام به تیم پشتیبانی',
+        seoTitle: 'تماس با ما | کی خالیه',
+        metaDescription: 'شماره تماس، ایمیل، تیکت مدیران و فرم ارتباط مستقیم با تیم پشتیبانی کی خالیه.',
+      },
+    },
+    customPages: [
+      {
+        id: 'cp-terms',
+        slug: 'collaboration-guide',
+        title: 'راهنمای همکاری با اصناف',
+        subtitle: 'اصول نمایش شفاف قیمت، مدیریت زمان و تجربه برتر مشتری در کی خالیه',
+        metaDescription: 'آشنایی با استانداردهای کیفیت و همکاری کسب‌وکارها در پلتفرم کی خالیه.',
+        sections: [
+          {
+            id: 'sec-1',
+            heading: 'شفافیت زمان و تعرفه',
+            body: 'تمام مجموعه‌های عضو کی خالیه ساعات کاری واقعی و مدت‌زمان دقیق هر خدمت را در پروفایل خود ثبت می‌کنند تا مشتری با اطمینان کامل تصمیم بگیرد.',
+          },
+          {
+            id: 'sec-2',
+            heading: 'پشتیبانی مستمر و تیکتی',
+            body: 'مدیران هر مجموعه در تمام مراحل راه‌اندازی صفحه اختصاصی، تنظیم پالت رنگی و مدیریت تقویم به پشتیبانی تیکتی تیم کی خالیه دسترسی دارند.',
+          },
+        ],
+        isPublished: true,
+        showInHeader: false,
+        updatedAt: '2026-12-21T00:00:00.000Z',
+      },
+    ],
+  };
+}

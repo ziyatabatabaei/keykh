@@ -1,0 +1,6 @@
+{
+  "name": "کی خالیه | KeyKhalie",
+  "description": "پلتفرم چندکسب‌وکاره نوبت‌گیری آنلاین، مدیریت خدمات و اشتراک‌های منعطف برای کسب‌وکارهای مختلف.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
