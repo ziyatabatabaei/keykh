@@ -29,7 +29,10 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
     if (window.location.protocol === 'https:' || isLocal) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+        navigator.serviceWorker
+          .register('/sw.js')
+          .then((reg) => reg.update().catch(() => undefined))
+          .catch(() => undefined);
       });
     }
   } else {

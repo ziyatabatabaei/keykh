@@ -40,6 +40,12 @@ interface ShopBlueprint {
   ambientPoints?: { x: number; y: number; r: number }[];
 }
 
+const STREET_ASSET_REV = '20261223b';
+
+function withStreetRev(src: string): string {
+  return src.startsWith('/images/') ? `${src}?v=${STREET_ASSET_REV}` : src;
+}
+
 const BUILTIN_SHOP_BLUEPRINTS: Record<string, ShopBlueprint> = {
   barber: {
     src: STREET_ELEVATION_IMAGES.barber,
@@ -375,10 +381,10 @@ function StreetPropIllustration({
 }) {
   const specs: Record<StreetPropKind, { src: string; heightRatio: number }> = {
     tree: { src: STREET_PROP_IMAGES.tree, heightRatio: 0.86 },
-    bistro: { src: STREET_PROP_IMAGES.bistro, heightRatio: 0.48 },
-    bike: { src: STREET_PROP_IMAGES.bike, heightRatio: 0.28 },
-    bench: { src: STREET_PROP_IMAGES.bench, heightRatio: 0.25 },
-    planter: { src: STREET_PROP_IMAGES.planter, heightRatio: 0.23 },
+    bistro: { src: STREET_PROP_IMAGES.bistro, heightRatio: 0.45 },
+    bike: { src: STREET_PROP_IMAGES.bike, heightRatio: 0.23 },
+    bench: { src: STREET_PROP_IMAGES.bench, heightRatio: 0.195 },
+    planter: { src: STREET_PROP_IMAGES.planter, heightRatio: 0.195 },
   };
 
   const spec = specs[kind];
@@ -402,7 +408,7 @@ function StreetPropIllustration({
       )}
 
       <img
-        src={spec.src}
+        src={withStreetRev(spec.src)}
         alt=""
         draggable={false}
         referrerPolicy="no-referrer"
@@ -469,7 +475,7 @@ function StreetLampPost({ isNight }: { isNight: boolean }) {
       )}
 
       <img
-        src={STREET_PROP_IMAGES.lamp}
+        src={withStreetRev(STREET_PROP_IMAGES.lamp)}
         alt=""
         draggable={false}
         referrerPolicy="no-referrer"
@@ -1517,8 +1523,8 @@ export function BusinessStreetShowcase({
                         {blueprint ? (
                           <div className="relative w-full h-full">
                             <img
-                              src={blueprint.src}
-                              alt={`نمای مغازه ${cat.name}`}
+                              src={withStreetRev(blueprint.src)}
+                              alt={`نمای مغازه ${cat.name} — رزرو آنلاین نوبت ${cat.name} در کی خالیه`}
                               draggable={false}
                               decoding="async"
                               referrerPolicy="no-referrer"
@@ -1667,12 +1673,12 @@ export function BusinessStreetShowcase({
           </div>
         </div>
 
-        {/* Plane 4 Foreground Actor: High-Detail 3D Pedestrian positioned directly via GPU transform */}
+        {/* Plane 4 Foreground Actor: High-Detail 3D Pedestrian walking cleanly along the dark asphalt street lane */}
         <div
           ref={pedestrianWrapRef}
           aria-hidden="true"
           style={{ left: '0px', transform: 'translate3d(0px, 0, 0)' }}
-          className="pointer-events-none absolute bottom-[12px] sm:bottom-[14px] lg:bottom-[18px] z-40 w-[104px] h-[130px] sm:w-[120px] sm:h-[150px] lg:w-[144px] lg:h-[176px] will-change-transform"
+          className="pointer-events-none absolute bottom-[14px] sm:bottom-[18px] lg:bottom-[22px] z-40 w-[104px] h-[130px] sm:w-[120px] sm:h-[150px] lg:w-[144px] lg:h-[176px] will-change-transform"
         >
           <StreetPedestrian3D
             isWalking={isPedestrianWalking}

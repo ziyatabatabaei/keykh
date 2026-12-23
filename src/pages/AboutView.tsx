@@ -236,7 +236,7 @@ export function AboutView({
                   <div className="relative h-40 w-full overflow-hidden border-b border-slate-300/70 dark:border-slate-700/70">
                     <SafeImage
                       src={tenant.coverImage}
-                      alt={tenant.name}
+                      alt={`نمای کسب‌وکار ${tenant.name} در ${tenant.city}`}
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />

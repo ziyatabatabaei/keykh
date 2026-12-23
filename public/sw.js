@@ -3,7 +3,7 @@
  * - Uses network-first for HTML navigations with cached shell fallback when offline
  * - Never caches private API mutations or /api/auth/* responses
  */
-const CACHE_VERSION = 'keykhalie-v4';
+const CACHE_VERSION = 'keykhalie-v5';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const TENANT_MANIFEST_CACHE = 'keykhalie-tenant-manifests-v1';
@@ -223,13 +223,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Fonts, images & icons: cache-first with background refresh
-  const isMediaAsset =
-    url.pathname.startsWith('/fonts/') ||
-    url.pathname.startsWith('/images/') ||
-    /\.(?:woff2|webp|png|jpg|jpeg|svg|ico)$/i.test(url.pathname);
-
-  if (isMediaAsset) {
+  // Immutable self-hosted fonts: cache-first with background refresh
+  if (url.pathname.startsWith('/fonts/') || /\.woff2$/i.test(url.pathname)) {
     event.respondWith(
       caches.match(request).then((cached) => {
         const fetchPromise = fetch(request)
@@ -243,6 +238,26 @@ self.addEventListener('fetch', (event) => {
           .catch(() => cached);
         return cached || fetchPromise;
       }),
+    );
+    return;
+  }
+
+  // Images & icons: network-first with cached fallback so visual asset updates apply immediately on deploy
+  const isImageAsset =
+    url.pathname.startsWith('/images/') ||
+    /\.(?:webp|png|jpg|jpeg|svg|ico)$/i.test(url.pathname);
+
+  if (isImageAsset) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
+          }
+          return response;
+        })
+        .catch(() => caches.match(request)),
     );
   }
 });

@@ -351,9 +351,10 @@ export function TenantProfileView({
           <div className="relative h-44 sm:h-56 lg:h-64 w-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
             <SafeImage
               src={tenant.coverImage}
-              alt={tenant.name}
+              alt={`نمای محیط و خدمات ${tenant.name} در ${tenant.city}، ${tenant.neighborhood}`}
               className="w-full h-full object-cover"
               fallbackLabel={tenant.name}
+              priority
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-950/15 to-transparent pointer-events-none" />
           </div>
@@ -768,7 +769,7 @@ export function TenantProfileView({
                           <div className="aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-800">
                             <SafeImage
                               src={item.imageUrl}
-                              alt={item.title}
+                              alt={`${item.title} — نمونه‌کار ${tenant.name}`}
                               className="w-full h-full object-cover"
                               grayscaleHover
                               fallbackLabel={item.title}

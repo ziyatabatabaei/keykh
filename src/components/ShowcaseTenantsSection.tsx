@@ -85,6 +85,7 @@ export function ShowcaseTenantsSection({
               key={tenant.id}
               role="button"
               tabIndex={0}
+              aria-label={`مشاهده صفحه اختصاصی و رزرو نوبت در ${tenant.name}`}
               onClick={() => onOpenTenant(tenant.slug)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -97,7 +98,7 @@ export function ShowcaseTenantsSection({
               <div className="relative h-40 w-full overflow-hidden bg-slate-200 dark:bg-slate-800 border-b border-slate-300/70 dark:border-slate-700/80">
                 <SafeImage
                   src={tenant.coverImage}
-                  alt={`نمونه صفحه ${tenant.name}`}
+                  alt={`نمای محیط و خدمات ${tenant.name} در ${tenant.city}، ${tenant.neighborhood}`}
                   className="w-full h-full object-cover"
                   grayscaleHover
                   fallbackLabel={tenant.name}

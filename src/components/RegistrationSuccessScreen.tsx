@@ -46,9 +46,9 @@ export function RegistrationSuccessScreen({
       </div>
 
       <div className="space-y-2 max-w-sm mx-auto">
-        <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-50">
+        <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-50">
           {title}
-        </h3>
+        </h2>
         <p className="text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300">
           {subtitle}
         </p>

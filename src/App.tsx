@@ -45,6 +45,7 @@ import { validateReviewInput } from '@/src/lib/reviews';
 import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
 import {
   buildPermalinkPath,
+  buildStructuredJsonLd,
   parsePathnameToRoute,
   resolveSeoMetadata,
   resolveTenantSlugFromHostname,
@@ -314,12 +315,22 @@ export default function App() {
       activeView === 'businesses' && directoryCategoryId !== 'all'
         ? db.categories.find((c) => c.id === directoryCategoryId)?.slug
         : undefined;
-    const seo = resolveSeoMetadata(db, {
+    const routeState = {
       view: activeView,
       tenantSlug: activeTenantSlug,
       categorySlug: activeCatSlug,
       customPageSlug: activeCustomPageSlug,
-    });
+    };
+    const seo = resolveSeoMetadata(db, routeState);
+    const origin =
+      typeof window !== 'undefined' && window.location.origin
+        ? window.location.origin
+        : 'https://keykhalie.ir';
+    const canonicalUrl = `${origin}${seo.canonicalPath}`;
+    const absoluteOgImage = /^https?:\/\//i.test(seo.ogImage)
+      ? seo.ogImage
+      : `${origin}${seo.ogImage.startsWith('/') ? seo.ogImage : `/${seo.ogImage}`}`;
+
     document.title = seo.title;
     const upsertMeta = (attr: 'name' | 'property', key: string, content: string) => {
       let tag = document.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
@@ -331,10 +342,33 @@ export default function App() {
       tag.setAttribute('content', content);
     };
     upsertMeta('name', 'description', seo.description);
+    upsertMeta('name', 'robots', seo.robots);
     upsertMeta('property', 'og:title', seo.title);
     upsertMeta('property', 'og:description', seo.description);
+    upsertMeta('property', 'og:type', seo.ogType);
+    upsertMeta('property', 'og:url', canonicalUrl);
+    upsertMeta('property', 'og:image', absoluteOgImage);
+    upsertMeta('property', 'og:image:alt', seo.ogImageAlt);
     upsertMeta('name', 'twitter:title', seo.title);
     upsertMeta('name', 'twitter:description', seo.description);
+    upsertMeta('name', 'twitter:image', absoluteOgImage);
+
+    let canonicalTag = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonicalTag) {
+      canonicalTag = document.createElement('link');
+      canonicalTag.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalTag);
+    }
+    canonicalTag.setAttribute('href', canonicalUrl);
+
+    let jsonLdScript = document.getElementById('kk-dynamic-jsonld') as HTMLScriptElement | null;
+    if (!jsonLdScript) {
+      jsonLdScript = document.createElement('script');
+      jsonLdScript.id = 'kk-dynamic-jsonld';
+      jsonLdScript.type = 'application/ld+json';
+      document.head.appendChild(jsonLdScript);
+    }
+    jsonLdScript.textContent = JSON.stringify(buildStructuredJsonLd(db, routeState, origin));
   }, [activeCustomPageSlug, activeTenantSlug, activeView, db, directoryCategoryId]);
 
   const currentUser = db.users.find((u) => u.id === currentUserId) ?? null;

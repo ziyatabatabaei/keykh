@@ -81,9 +81,9 @@ export function Footer({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
+                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                     {content.aboutTitle}
-                  </h3>
+                  </h2>
                 </div>
                 <span className="text-[11px] font-bold font-mono-num text-teal-700 dark:text-teal-300">
                   keykhalie.ir
@@ -111,9 +111,9 @@ export function Footer({
           >
             <div className="flex items-center gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
               <Users className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
+              <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                 {content.customerServicesTitle}
-              </h3>
+              </h2>
             </div>
 
             <ul className="divide-y divide-slate-200/60 dark:divide-slate-800/70">
@@ -147,9 +147,9 @@ export function Footer({
           >
             <div className="flex items-center gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
               <Briefcase className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" aria-hidden="true" />
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
+              <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                 {content.managerServicesTitle}
-              </h3>
+              </h2>
             </div>
 
             <ul className="divide-y divide-slate-200/60 dark:divide-slate-800/70">

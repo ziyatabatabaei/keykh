@@ -30,9 +30,38 @@ export default async function HomePage() {
   const data = await loadSsrBootstrap();
   const tenants = data.tenants ?? [];
   const categories = data.categories ?? [];
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    'https://keykhalie.ir'
+  ).replace(/\/+$/, '');
+
+  const homeJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebApplication',
+        name: 'کی خالیه',
+        alternateName: 'KeyKhalie',
+        url: siteUrl,
+        inLanguage: 'fa-IR',
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web',
+      },
+      {
+        '@type': 'Organization',
+        name: 'کی خالیه',
+        url: siteUrl,
+        logo: `${siteUrl}/icon.svg`,
+      },
+    ],
+  };
 
   return (
     <main className="max-w-6xl mx-auto px-4 py-12 space-y-10" dir="rtl">
+      <script type="application/ld+json">
+        {JSON.stringify(homeJsonLd).replace(/</g, '\\u003c')}
+      </script>
       <section className="space-y-4">
         <h1 className="text-3xl font-extrabold text-slate-900">
           کی خالیه — رزرو آنلاین نوبت و مدیریت هوشمند صف

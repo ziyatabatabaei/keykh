@@ -1,4 +1,6 @@
 import { AppView, KeyKhalieDatabase } from '@/src/types/contracts';
+import { FAQ_ENTRIES } from '@/src/data/landingContent';
+import { getTenantRatingSummary } from '@/src/lib/reviews';
 
 export interface RouteState {
   view: AppView;
@@ -123,18 +125,44 @@ export function buildPermalinkPath(state: RouteState): string {
   }
 }
 
+export interface ResolvedSeoMetadata {
+  title: string;
+  description: string;
+  robots: 'index, follow' | 'noindex, nofollow';
+  ogType: 'website' | 'article' | 'profile';
+  ogImage: string;
+  ogImageAlt: string;
+  canonicalPath: string;
+}
+
+function isWebShareableImage(url?: string): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return (trimmed.startsWith('/') && !trimmed.startsWith('//')) || /^https:\/\//i.test(trimmed);
+}
+
 export function resolveSeoMetadata(
   db: KeyKhalieDatabase,
   state: RouteState,
-): { title: string; description: string } {
+): ResolvedSeoMetadata {
   const cfg = db.siteConfig;
+  const defaultImage = '/images/hero-studio.webp';
+  const defaultImageAlt = 'رزرو آنلاین نوبت و مشاهده ساعت‌های آزاد کسب‌وکارها در کی خالیه';
+  const canonicalPath = buildPermalinkPath(state);
+
   if (state.view === 'tenant' && state.tenantSlug) {
     const tenant = db.tenants.find((t) => t.slug === state.tenantSlug);
     if (tenant) {
       const cat = db.categories.find((c) => c.id === tenant.categoryId);
+      const image = isWebShareableImage(tenant.coverImage) ? tenant.coverImage : defaultImage;
       return {
         title: `${tenant.name} | ${cat?.name ?? 'رزرو نوبت'} در کی خالیه`,
         description: `${tenant.tagline} — ${tenant.city}، ${tenant.neighborhood}. مشاهده خدمات و رزرو آنلاین نوبت.`,
+        robots: tenant.isActive ? 'index, follow' : 'noindex, nofollow',
+        ogType: 'profile',
+        ogImage: image,
+        ogImageAlt: `نمای محیط و خدمات ${tenant.name} در ${tenant.city}`,
+        canonicalPath,
       };
     }
   }
@@ -142,8 +170,13 @@ export function resolveSeoMetadata(
     const cat = db.categories.find((c) => c.slug === state.categorySlug);
     if (cat) {
       return {
-        title: `${cat.name} | کسب‌وکارهای کی خالیه`,
+        title: `${cat.name} | رزرو آنلاین نوبت در کی خالیه`,
         description: cat.description,
+        robots: 'index, follow',
+        ogType: 'website',
+        ogImage: defaultImage,
+        ogImageAlt: `فهرست مراکز فعال ${cat.name} در کی خالیه`,
+        canonicalPath,
       };
     }
   }
@@ -153,6 +186,11 @@ export function resolveSeoMetadata(
       return {
         title: `${page.title} | کی خالیه`,
         description: page.metaDescription || page.subtitle,
+        robots: page.isPublished ? 'index, follow' : 'noindex, nofollow',
+        ogType: 'article',
+        ogImage: defaultImage,
+        ogImageAlt: page.title,
+        canonicalPath,
       };
     }
   }
@@ -160,18 +198,33 @@ export function resolveSeoMetadata(
     return {
       title: 'نوبت‌های من و پنل مشتری | کی خالیه',
       description: 'مشاهده وضعیت نوبت‌های رزروشده، کد پیگیری و ثبت نظر.',
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      ogImage: defaultImage,
+      ogImageAlt: defaultImageAlt,
+      canonicalPath,
     };
   }
   if (state.view === 'manager') {
     return {
       title: 'پنل مدیریت کسب‌وکار | کی خالیه',
       description: 'مدیریت خدمات، ساعات کاری، ظاهر صفحه اختصاصی، نوبت‌ها و تیکت پشتیبانی.',
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      ogImage: defaultImage,
+      ogImageAlt: defaultImageAlt,
+      canonicalPath,
     };
   }
   if (state.view === 'admin') {
     return {
       title: 'پنل ادمین کل | کی خالیه',
       description: 'مدیریت پلن‌ها، قابلیت‌ها، کسب‌وکارها، محتوا و صفحات سایت.',
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      ogImage: defaultImage,
+      ogImageAlt: defaultImageAlt,
+      canonicalPath,
     };
   }
 
@@ -180,9 +233,164 @@ export function resolveSeoMetadata(
     cfg?.pageMeta.home;
 
   return {
-    title: meta?.seoTitle || 'کی خالیه | رزرو آنلاین نوبت',
+    title: meta?.seoTitle || 'کی خالیه | رزرو آنلاین نوبت آرایشگاه، کافه و خدمات',
     description:
       meta?.metaDescription ||
-      'در کی خالیه خدمات، قیمت و ساعت‌های خالی نزدیک‌ترین کسب‌وکارها را ببینید و آنلاین نوبت خود را قطعی کنید.',
+      'در کی خالیه خدمات، قیمت و ساعت‌های خالی نزدیک‌ترین کسب‌وکارها را ببینید و بدون تماس و معطلی، آنلاین نوبت خود را قطعی کنید.',
+    robots: 'index, follow',
+    ogType: 'website',
+    ogImage: defaultImage,
+    ogImageAlt: defaultImageAlt,
+    canonicalPath,
+  };
+}
+
+/**
+ * Generates Schema.org JSON-LD graph for the active view (Home WebApplication/FAQPage,
+ * Tenant LocalBusiness/OfferCatalog/AggregateRating, Directory CollectionPage, About/Contact/WebPage).
+ */
+export function buildStructuredJsonLd(
+  db: KeyKhalieDatabase,
+  state: RouteState,
+  origin = 'https://keykhalie.ir',
+): Record<string, unknown> {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const meta = resolveSeoMetadata(db, state);
+  const pageUrl = `${cleanOrigin}${meta.canonicalPath}`;
+  const resolveAbsImg = (img: string) =>
+    /^https?:\/\//i.test(img) ? img : `${cleanOrigin}${img.startsWith('/') ? img : `/${img}`}`;
+
+  if (state.view === 'tenant' && state.tenantSlug) {
+    const tenant = db.tenants.find((t) => t.slug === state.tenantSlug);
+    if (tenant) {
+      const activeServices = db.services.filter((s) => s.tenantId === tenant.id && s.isActive);
+      const rating = getTenantRatingSummary(db.reviews, tenant.id);
+      const schema: Record<string, unknown> = {
+        '@context': 'https://schema.org',
+        '@type': 'LocalBusiness',
+        name: tenant.name,
+        description: tenant.description || tenant.tagline,
+        url: pageUrl,
+        image: resolveAbsImg(meta.ogImage),
+        address: {
+          '@type': 'PostalAddress',
+          addressLocality: tenant.city,
+          addressRegion: tenant.province,
+          streetAddress: tenant.address,
+          addressCountry: 'IR',
+        },
+        geo: {
+          '@type': 'GeoCoordinates',
+          latitude: tenant.lat,
+          longitude: tenant.lng,
+        },
+      };
+      if (tenant.phone) {
+        schema.telephone = tenant.phone;
+      }
+      if (rating.count > 0) {
+        schema.aggregateRating = {
+          '@type': 'AggregateRating',
+          ratingValue: Number(rating.average.toFixed(1)),
+          reviewCount: rating.count,
+          bestRating: 5,
+          worstRating: 1,
+        };
+      }
+      if (activeServices.length > 0) {
+        schema.hasOfferCatalog = {
+          '@type': 'OfferCatalog',
+          name: `خدمات ${tenant.name}`,
+          itemListElement: activeServices.slice(0, 12).map((svc) => ({
+            '@type': 'Offer',
+            itemOffered: {
+              '@type': 'Service',
+              name: svc.name,
+              description: svc.description,
+            },
+            price: String(svc.price),
+            priceCurrency: 'IRR',
+          })),
+        };
+      }
+      return schema;
+    }
+  }
+
+  if (state.view === 'businesses') {
+    const activeTenants = db.tenants.filter((t) => t.isActive).slice(0, 12);
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: meta.title,
+      description: meta.description,
+      url: pageUrl,
+      inLanguage: 'fa-IR',
+      mainEntity: {
+        '@type': 'ItemList',
+        itemListElement: activeTenants.map((t, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name: t.name,
+          url: `${cleanOrigin}/business/${t.slug}`,
+        })),
+      },
+    };
+  }
+
+  if (state.view === 'about' || state.view === 'contact' || state.view === 'custom-page') {
+    const pageType =
+      state.view === 'about' ? 'AboutPage' : state.view === 'contact' ? 'ContactPage' : 'WebPage';
+    return {
+      '@context': 'https://schema.org',
+      '@type': pageType,
+      name: meta.title,
+      description: meta.description,
+      url: pageUrl,
+      inLanguage: 'fa-IR',
+    };
+  }
+
+  const activeFaqs = FAQ_ENTRIES.filter((entry) => entry.enabled).slice(0, 10);
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebApplication',
+        name: 'کی خالیه',
+        alternateName: 'KeyKhalie',
+        url: pageUrl,
+        inLanguage: 'fa-IR',
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web',
+        description: meta.description,
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'IRR',
+        },
+      },
+      {
+        '@type': 'Organization',
+        name: 'کی خالیه',
+        url: cleanOrigin,
+        logo: `${cleanOrigin}/icon.svg`,
+      },
+      ...(activeFaqs.length > 0
+        ? [
+            {
+              '@type': 'FAQPage',
+              mainEntity: activeFaqs.map((faq) => ({
+                '@type': 'Question',
+                name: faq.question,
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: faq.answer,
+                },
+              })),
+            },
+          ]
+        : []),
+    ],
   };
 }

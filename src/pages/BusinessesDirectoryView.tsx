@@ -433,6 +433,7 @@ export function BusinessesDirectoryView({
                 onClick={() => onOpenTenant(tenant.slug)}
                 role="button"
                 tabIndex={0}
+                aria-label={`مشاهده خدمات و رزرو نوبت در ${tenant.name}`}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
@@ -444,7 +445,7 @@ export function BusinessesDirectoryView({
                 <div className="relative aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-800 border-b border-slate-300/70 dark:border-slate-700/80">
                   <SafeImage
                     src={tenant.coverImage}
-                    alt={tenant.name}
+                    alt={`تصویر محیط و خدمات ${tenant.name} — ${category?.name ?? 'کسب‌وکار'} در ${tenant.city}`}
                     className="w-full h-full object-cover"
                     grayscaleHover
                     fallbackLabel={tenant.name}

@@ -1711,6 +1711,13 @@ test('Phase 3.4 & 3.5: contact manager tab, widened headings, locked Option 2 st
   assert.ok(css.includes('--kk-shop-h: 188px'));
   assert.ok(pedTsx.includes('kk-pixar-wrap-'));
   assert.ok(pedTsx.includes('scene.environmentIntensity = 0.72'));
+  assert.ok(streetTsx.includes('bottom-[14px] sm:bottom-[18px] lg:bottom-[22px]'));
+  assert.ok(streetTsx.includes('heightRatio: 0.195'));
+  assert.ok(streetTsx.includes('heightRatio: 0.23'));
+  assert.ok(streetTsx.includes('STREET_ASSET_REV'));
+  const swContent = read('public/sw.js');
+  assert.ok(swContent.includes("CACHE_VERSION = 'keykhalie-v5'"));
+  assert.ok(!swContent.includes('CACHE_VERSION = \'keykhalie-v4\''));
 
   // 8) Rule #7 WordPress/Next.js/TS parity + OWASP URL guard for customChannels
   const { sanitizeCustomChannels } = await import('../src/lib/wpRepository');
@@ -1726,3 +1733,120 @@ test('Phase 3.4 & 3.5: contact manager tab, widened headings, locked Option 2 st
   assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php').includes('_kk_custom_channels'));
   assert.ok(read('deploy/nextjs-blueprint/app/business/[slug]/page.tsx').includes('customChannels?:'));
 });
+
+test('Phase 3.11: site-wide technical, structural, text, link/button, image SEO & permanent SEO rule hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Crawling assets: robots.txt & sitemap.xml block private panels/APIs and expose core public routes
+  const robotsTxt = read('public/robots.txt');
+  assert.ok(robotsTxt.includes('Allow: /'));
+  assert.ok(robotsTxt.includes('Disallow: /panel/'));
+  assert.ok(robotsTxt.includes('Disallow: /api/'));
+  assert.ok(robotsTxt.includes('Sitemap: https://keykhalie.ir/sitemap.xml'));
+
+  const sitemapXml = read('public/sitemap.xml');
+  assert.ok(sitemapXml.includes('<urlset'));
+  assert.ok(sitemapXml.includes('<loc>https://keykhalie.ir/</loc>'));
+  assert.ok(sitemapXml.includes('<loc>https://keykhalie.ir/businesses</loc>'));
+  assert.ok(sitemapXml.includes('<loc>https://keykhalie.ir/businesses/barber</loc>'));
+
+  // 2) index.html includes canonical, og:image, twitter:image, concise title & JSON-LD container
+  const indexHtml = read('index.html');
+  assert.ok(indexHtml.includes('<link rel="canonical" href="https://keykhalie.ir/"'));
+  assert.ok(indexHtml.includes('property="og:image"'));
+  assert.ok(indexHtml.includes('name="twitter:image"'));
+  assert.ok(indexHtml.includes('id="kk-dynamic-jsonld"'));
+  assert.ok(indexHtml.includes('کی خالیه | رزرو آنلاین نوبت آرایشگاه، کافه و خدمات'));
+
+  // 3) Dynamic route metadata sets noindex on panels/unpublished pages and builds Schema.org graphs
+  const { resolveSeoMetadata, buildStructuredJsonLd } = await import('../src/lib/routing');
+  const db = createSeedDatabase();
+
+  const homeSeo = resolveSeoMetadata(db, { view: 'home' });
+  assert.equal(homeSeo.robots, 'index, follow');
+  assert.equal(homeSeo.canonicalPath, '/');
+  assert.ok(homeSeo.title.length >= 25 && homeSeo.title.length <= 65);
+  assert.ok(homeSeo.description.length >= 90 && homeSeo.description.length <= 165);
+
+  const panelSeo = resolveSeoMetadata(db, { view: 'admin' });
+  assert.equal(panelSeo.robots, 'noindex, nofollow');
+
+  const barberSeo = resolveSeoMetadata(db, { view: 'tenant', tenantSlug: 'barber' });
+  assert.equal(barberSeo.robots, 'index, follow');
+  assert.equal(barberSeo.ogType, 'profile');
+  assert.equal(barberSeo.canonicalPath, '/business/barber');
+
+  const baseSiteConfig = db.siteConfig!;
+  const dbWithDraft = {
+    ...db,
+    siteConfig: {
+      ...baseSiteConfig,
+      customPages: [
+        ...baseSiteConfig.customPages,
+        {
+          id: 'cp-draft',
+          slug: 'draft-seo-test',
+          title: 'پیش‌نویس',
+          subtitle: 'توضیح آزمایشی',
+          metaDescription: 'توضیح سئو آزمایشی پیش‌نویس',
+          body: 'متن پیش‌نویس',
+          showInHeader: false,
+          showInFooter: false,
+          isPublished: false,
+          sections: [],
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    },
+  };
+  assert.equal(
+    resolveSeoMetadata(dbWithDraft, { view: 'custom-page', customPageSlug: 'draft-seo-test' }).robots,
+    'noindex, nofollow',
+  );
+
+  const homeLd = buildStructuredJsonLd(db, { view: 'home' }) as { '@graph'?: Array<{ '@type': string }> };
+  const graphTypes = (homeLd['@graph'] ?? []).map((n) => n['@type']);
+  assert.ok(graphTypes.includes('WebApplication'));
+  assert.ok(graphTypes.includes('Organization'));
+  assert.ok(graphTypes.includes('FAQPage'));
+
+  const tenantLd = buildStructuredJsonLd(db, { view: 'tenant', tenantSlug: 'barber' }) as Record<string, unknown>;
+  assert.equal(tenantLd['@type'], 'LocalBusiness');
+  assert.ok(Boolean(tenantLd.hasOfferCatalog));
+
+  const dirLd = buildStructuredJsonLd(db, { view: 'businesses' }) as Record<string, unknown>;
+  assert.equal(dirLd['@type'], 'CollectionPage');
+
+  // 4) Structural heading hierarchy & accessibility polish across Footer, Navbar, Registration, Showcase, Directory & Profile
+  const footerTsx = read('src/components/Footer.tsx');
+  assert.ok(footerTsx.includes('<h2'));
+  assert.ok(!footerTsx.includes('<h3'));
+  assert.ok(read('src/components/Navbar.tsx').includes('aria-label="کی خالیه — بازگشت به صفحه اصلی"'));
+  assert.ok(!read('src/components/RegistrationSuccessScreen.tsx').includes('<h3'));
+  assert.ok(!read('src/components/PWAInstallButton.tsx').includes('<h3'));
+  assert.ok(read('src/components/ShowcaseTenantsSection.tsx').includes('aria-label={`مشاهده صفحه اختصاصی'));
+  assert.ok(read('src/pages/BusinessesDirectoryView.tsx').includes('aria-label={`مشاهده خدمات و رزرو نوبت در'));
+  assert.ok(read('src/pages/TenantProfileView.tsx').includes('priority'));
+  assert.ok(read('src/pages/AboutView.tsx').includes('نمای کسب‌وکار ${tenant.name} در ${tenant.city}'));
+
+  // 5) Safe runtime injection in App.tsx & SSR Next.js SEO parity without dangerouslySetInnerHTML
+  const appTsx = read('src/App.tsx');
+  assert.ok(appTsx.includes('buildStructuredJsonLd'));
+  assert.ok(appTsx.includes('kk-dynamic-jsonld'));
+  assert.ok(!appTsx.includes('dangerouslySetInnerHTML'));
+  const nextPage = read('deploy/nextjs-blueprint/app/page.tsx');
+  const nextSlug = read('deploy/nextjs-blueprint/app/business/[slug]/page.tsx');
+  assert.ok(nextPage.includes('application/ld+json'));
+  assert.ok(!nextPage.includes('dangerouslySetInnerHTML'));
+  assert.ok(nextSlug.includes('LocalBusiness'));
+  assert.ok(!nextSlug.includes('dangerouslySetInnerHTML'));
+  assert.ok(read('deploy/nextjs-blueprint/app/layout.tsx').includes('robots:'));
+
+  // 6) Permanent SEO rule strengthened across RULES.md, AGENTS.md, and .antigravity/skills/seo/SKILL.md
+  assert.ok(read('.antigravity/RULES.md').includes('رعایت دائمی بهترین ساختار سئو در متن، دکمه، تصویر و کد'));
+  assert.ok(read('AGENTS.md').includes('robots.txt'));
+  assert.ok(read('.antigravity/skills/seo/SKILL.md').includes('robots.txt'));
+});
+

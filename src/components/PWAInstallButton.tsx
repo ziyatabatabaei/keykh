@@ -163,9 +163,9 @@ export function PWAInstallButton({
               <div className="flex items-center justify-between border-b border-slate-300/70 dark:border-slate-700 pb-3">
                 <div className="flex items-center gap-2 min-w-0">
                   <Smartphone className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0" />
-                  <h3 className="text-sm font-black text-slate-900 dark:text-slate-50 truncate">
+                  <h2 className="text-sm font-black text-slate-900 dark:text-slate-50 truncate">
                     {appName ? `نصب مستقل «${appName}»` : 'نصب وب‌اپلیکیشن «کی خالیه»'}
-                  </h3>
+                  </h2>
                 </div>
                 <button
                   type="button"

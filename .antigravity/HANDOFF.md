@@ -1,8 +1,8 @@
 ## Handoff Summary
-- **Goal completed**: Completed pre-push full-repo compliance audit & **Phase 3.8** verification so every recent UI, 3D pedestrian, Channelium signboard, and `customChannels` feature satisfies all 8 rules (`RULES.md`) across TS, WordPress plugin, Next.js blueprint, and tests — ready for clean GitHub repository sync via the inline GitHub action button.
+- **Goal completed**: Audited and upgraded technical, structural, text, link/button, and image SEO across the site + Next.js blueprint, and strengthened permanent SEO Rule #5 across project rules (**Phase 3.11**).
 - **Key updates**:
-  - **WordPress & Next.js Parity (`customChannels`)**: Added OWASP-strict `sanitizeCustomChannels` in `src/lib/wpRepository.ts` & `src/lib/apiClient.ts`, `sanitize_custom_channels` + `_kk_custom_channels` serialization/persistence in `class-kk-wp-sync.php` & `class-kk-rest-api.php`, `https?://` runtime guard in `src/App.tsx`, and `customChannels` contract in `deploy/nextjs-blueprint/app/business/[slug]/page.tsx`.
-  - **Street & Channelium Polish**: Bespoke category storefront WebPs (`< 75KB` each), zero-truncation container-query Channelium signboards (`ArchitecturalSignboard` + `kk-channelium-text`), and cohesive Pixar 3D diorama `StreetPedestrian3D`.
-  - **Asset Hygiene**: Removed unreferenced draft `.jpg` assets from `src/assets/images/` so production builds (`dist/`) stay lean.
-  - **Full Verification**: Verified `npm test` (34/34 passing), `npm run lint` (`tsc --noEmit`), and `npm run build` cleanly.
-- **Exact next step**: User clicks the inline GitHub action button rendered below to push/sync changes cleanly to the main GitHub repository.
+  - **Technical & Dynamic SEO (`public/robots.txt`, `public/sitemap.xml`, `index.html`, `src/lib/routing.ts`, `src/App.tsx`, `src/data/landingContent.ts`)**: Added `robots.txt` + `sitemap.xml`, dynamic canonicals, `noindex, nofollow` on private panels/unpublished pages, OG/Twitter images, and Schema.org JSON-LD (`WebApplication` + `FAQPage`, `LocalBusiness` + `OfferCatalog` + `AggregateRating`, `CollectionPage`).
+  - **Heading Hierarchy, Links & Images (`Footer.tsx`, `Navbar.tsx`, `ShowcaseTenantsSection.tsx`, `BusinessesDirectoryView.tsx`, `TenantProfileView.tsx`, `AboutView.tsx`, `BusinessStreetShowcase.tsx`, `RegistrationSuccessScreen.tsx`, `PWAInstallButton.tsx`)**: Fixed skipped `h3` headings to `h2`, enriched `alt` & card/logo `aria-label`s, and added eager cover loading (`priority`).
+  - **Rule #7/#8 Parity (`deploy/nextjs-blueprint/app/*`, `RULES.md`, `AGENTS.md`, `skills/seo/SKILL.md`, `tests/core.test.ts`)**: Added Next.js SSR JSON-LD + `robots` metadata and merged strict SEO standards into Rule #5.
+- **Exact next step**: Run `npm test`, `npm run lint`, and `npm run build` before reporting completion.
+

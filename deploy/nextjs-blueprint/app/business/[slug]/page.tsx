@@ -57,11 +57,30 @@ export async function generateMetadata({
   const { slug } = await params;
   const { tenant } = await fetchTenantPageData(slug);
   if (!tenant) {
-    return { title: 'صفحه کسب‌وکار | کی خالیه' };
+    return {
+      title: 'صفحه کسب‌وکار پیدا نشد | کی خالیه',
+      robots: { index: false, follow: false },
+    };
   }
+  const title = `${tenant.name} | رزرو آنلاین نوبت در کی خالیه`;
+  const description = `${tenant.tagline || ''} — ${tenant.city || ''} ${tenant.neighborhood || ''}`.trim();
   return {
-    title: `${tenant.name} | رزرو آنلاین نوبت در کی خالیه`,
-    description: `${tenant.tagline || ''} — ${tenant.city || ''} ${tenant.neighborhood || ''}`.trim(),
+    title,
+    description,
+    alternates: {
+      canonical: `/business/${tenant.slug}`,
+    },
+    robots: {
+      index: true,
+      follow: true,
+    },
+    openGraph: {
+      title,
+      description,
+      type: 'profile',
+      locale: 'fa_IR',
+      url: `/business/${tenant.slug}`,
+    },
     manifest: `/api/manifest/${tenant.slug}`,
     appleWebApp: {
       capable: true,
@@ -88,8 +107,49 @@ export default async function BusinessSlugPage({
     );
   }
 
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    'https://keykhalie.ir'
+  ).replace(/\/+$/, '');
+
+  const localBusinessSchema: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'LocalBusiness',
+    name: tenant.name,
+    description: tenant.description || tenant.tagline || tenant.name,
+    url: `${siteUrl}/business/${tenant.slug}`,
+    ...(tenant.phone ? { telephone: tenant.phone } : {}),
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: tenant.city || '',
+      streetAddress: tenant.address || tenant.neighborhood || '',
+      addressCountry: 'IR',
+    },
+    ...(services.length > 0
+      ? {
+          hasOfferCatalog: {
+            '@type': 'OfferCatalog',
+            name: `خدمات ${tenant.name}`,
+            itemListElement: services.slice(0, 12).map((svc) => ({
+              '@type': 'Offer',
+              itemOffered: {
+                '@type': 'Service',
+                name: svc.name,
+              },
+              price: String(svc.price),
+              priceCurrency: 'IRR',
+            })),
+          },
+        }
+      : {}),
+  };
+
   return (
     <main className="max-w-5xl mx-auto px-4 py-10 space-y-8" dir="rtl">
+      <script type="application/ld+json">
+        {JSON.stringify(localBusinessSchema).replace(/</g, '\\u003c')}
+      </script>
       <header className="rounded-2xl border border-slate-200 bg-white p-6 space-y-2">
         <div className="text-xs text-teal-700 font-semibold">{tenant.slug}.keykhalie.ir</div>
         <h1 className="text-2xl font-extrabold text-slate-900">{tenant.name}</h1>

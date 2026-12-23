@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /panel/
+Disallow: /api/
+Disallow: /wp-json/
+
+Sitemap: https://keykhalie.ir/sitemap.xml

@@ -236,6 +236,7 @@ export function Navbar({
                 setMobileOpen(false);
                 onNavigate('home');
               }}
+              aria-label="کی خالیه — بازگشت به صفحه اصلی"
               className="cursor-pointer focus-visible:outline-2 focus-visible:outline-teal-600 rounded-lg py-1"
             >
               <Logotype
