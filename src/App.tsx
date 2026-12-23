@@ -57,10 +57,18 @@ import {
 } from '@/src/lib/tickets';
 import { Navbar } from '@/src/components/Navbar';
 import { Footer } from '@/src/components/Footer';
-import { FloatingQuickAction } from '@/src/components/FloatingQuickAction';
+import {
+  FloatingQuickAction,
+  TenantFloatingChannel,
+  TenantFloatingContactContext,
+} from '@/src/components/FloatingQuickAction';
 import { AuthModal } from '@/src/components/AuthModal';
 import { ToastHost, ToastMessage, ToastType } from '@/src/components/ToastHost';
 import { MobileBottomTabBar } from '@/src/components/MobileBottomTabBar';
+import {
+  normalizeInstagramHandle,
+  resolveTenantAccentHex,
+} from '@/src/lib/categoryDecor';
 import { OfflineIndicator } from '@/src/components/OfflineIndicator';
 import {
   cacheCustomerAppointments,
@@ -564,6 +572,7 @@ export default function App() {
     neighborhood?: string;
     address?: string;
     tagline?: string;
+    skipRedirect?: boolean;
   }): { error?: string } => {
     // Strictly enforce least-privilege allowlist; self-registration can never grant admin role
     const safeRole: 'customer' | 'manager' =
@@ -651,8 +660,10 @@ export default function App() {
         resources: [...(prev.resources ?? []), defaultResource],
       }));
       setCurrentUserId(userId);
-      setActiveView('manager');
-      syncBrowserUrl({ view: 'manager' });
+      if (!payload.skipRedirect) {
+        setActiveView('manager');
+        syncBrowserUrl({ view: 'manager' });
+      }
       pushToast(`کسب‌وکار «${newTenant.name}» روی ${slug}.keykhalie.ir ساخته شد.`);
       return {};
     }
@@ -1077,6 +1088,7 @@ export default function App() {
           : t,
       ),
     }));
+    pushToast('ساعات کاری و تنظیمات تقویم با موفقیت ذخیره شد.', 'success');
     if (isWordPressApiEnabled()) {
       void apiClient
         .updateWorkingDays(
@@ -1683,6 +1695,77 @@ export default function App() {
   const activeCustomPage = (db.siteConfig?.customPages ?? []).find(
     (p) => p.slug === activeCustomPageSlug,
   );
+  const activeTenant =
+    activeView === 'tenant'
+      ? db.tenants.find((t) => t.slug === activeTenantSlug)
+      : undefined;
+  const activeTenantCategory = activeTenant
+    ? db.categories.find((c) => c.id === activeTenant.categoryId)
+    : undefined;
+  const activeTenantAccentHex = activeTenant
+    ? resolveTenantAccentHex(
+        activeTenant.accentOverride,
+        activeTenant.themePresetOverride,
+        activeTenantCategory?.themePreset,
+      )
+    : undefined;
+  const activeTenantContact: TenantFloatingContactContext | undefined = activeTenant
+    ? (() => {
+        const allowContact =
+          Boolean(activeTenant.visibleSections?.showContact) &&
+          hasFeature(db, activeTenant, 'direct_contact');
+        const list: TenantFloatingChannel[] = [];
+        if (allowContact) {
+          if (activeTenant.phone) {
+            list.push({
+              id: 'tenant-phone',
+              type: 'phone',
+              label: 'تماس مستقیم',
+              href: `tel:${activeTenant.phone.replace(/[^\d+]/g, '')}`,
+            });
+          }
+          const igHandle = normalizeInstagramHandle(activeTenant.instagram);
+          if (igHandle) {
+            list.push({
+              id: 'tenant-instagram',
+              type: 'instagram',
+              label: 'اینستاگرام',
+              href: `https://instagram.com/${igHandle}`,
+              external: true,
+            });
+          }
+          (activeTenant.customChannels ?? []).forEach((ch) => {
+            const safeUrl = typeof ch.url === 'string' ? ch.url.trim() : '';
+            if (!safeUrl || !/^https?:\/\/\S+$/i.test(safeUrl)) return;
+            const channelType: TenantFloatingChannel['type'] =
+              ch.platform === 'instagram'
+                ? 'instagram'
+                : ch.platform === 'whatsapp'
+                  ? 'whatsapp'
+                  : ch.platform === 'telegram'
+                    ? 'telegram'
+                    : 'link';
+            list.push({
+              id: `tenant-ch-${ch.id}`,
+              type: channelType,
+              label: ch.label || 'ارتباط آنلاین',
+              href: ch.url,
+              external: true,
+            });
+          });
+          if (typeof activeTenant.lat === 'number' && typeof activeTenant.lng === 'number') {
+            list.push({
+              id: 'tenant-directions',
+              type: 'navigation',
+              label: 'مسیریابی روی نقشه',
+              href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${activeTenant.lat},${activeTenant.lng}`)}`,
+              external: true,
+            });
+          }
+        }
+        return { name: activeTenant.name, channels: list };
+      })()
+    : undefined;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F6F9] text-slate-900 dark:bg-[#080C16] dark:text-slate-100 transition-colors duration-200">
@@ -1765,6 +1848,7 @@ export default function App() {
             onBack={() => navigate('home')}
             onGoPlans={() => navigate('plans')}
             onRegisterBusiness={handleRegister}
+            onEnterManagerPanel={() => navigate('manager')}
           />
         )}
 
@@ -1916,6 +2000,7 @@ export default function App() {
         onLogin={handleLogin}
         onClaimAdmin={handleClaimAdmin}
         onRegister={handleRegister}
+        onEnterPanel={(nextRole) => navigate(nextRole === 'manager' ? 'manager' : 'customer')}
       />
 
       {locationModalOpen && (
@@ -1934,6 +2019,8 @@ export default function App() {
       <FloatingQuickAction
         supportChannels={db.siteConfig?.supportChannels}
         hasStickyBookingBar={activeView === 'tenant'}
+        accentHex={activeTenantAccentHex}
+        tenantContact={activeTenantContact}
         onJumpToMap={() => handleJumpToSection('kk-nearby-map')}
         onOpenManagerTicket={handleOpenManagerTickets}
       />
@@ -1942,6 +2029,7 @@ export default function App() {
         items={db.siteConfig?.mobileNav}
         activeView={activeView}
         currentUser={currentUser}
+        accentHex={activeTenantAccentHex}
         onNavigate={navigate}
         onJumpToMap={() => handleJumpToSection('kk-nearby-map')}
         onJumpToSection={handleJumpToSection}

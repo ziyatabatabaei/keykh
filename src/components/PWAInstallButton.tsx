@@ -7,6 +7,7 @@ import { formatShortAppName, getAppScopeKey, sanitizeManifestSlug } from '@/src/
 
 interface PWAInstallButtonProps {
   variant?: 'compact' | 'full';
+  appearance?: 'bordered' | 'minimal';
   className?: string;
   /** Optional business slug isolating this install prompt strictly to that business (`tenant:<slug>`) */
   tenantSlug?: string;
@@ -31,6 +32,7 @@ interface PWAInstallButtonProps {
  */
 export function PWAInstallButton({
   variant = 'compact',
+  appearance = 'bordered',
   className = '',
   tenantSlug,
   appName,
@@ -76,17 +78,21 @@ export function PWAInstallButton({
 
   const isFull = variant === 'full';
   const shortName = appName ? formatShortAppName(appName) : 'کی خالیه';
-  const fullLabel = appName ? `نصب وب‌اپ ${appName}` : 'نصب اپلیکیشن کی خالیه';
-  const compactLabel = appName ? `نصب اپ ${shortName}` : 'نصب اپ';
+  const fullLabel = appName ? 'نصب اپ این کسب‌وکار' : 'نصب اپلیکیشن کی خالیه';
+  const compactLabel = appName ? 'نصب اپ این کسب‌وکار' : 'نصب اپ';
   const buttonLabel = isFull ? fullLabel : compactLabel;
 
   const needsStandaloneReload = Boolean(
     cleanSlug && !isIOS && !isInstallable && (isScopeMismatch || isBootedInDifferentScope),
   );
 
+  const isMinimal = appearance === 'minimal' && !isFull;
   const customHex = isValidHexColor(accentColor) ? accentColor : undefined;
-  const customStyle =
-    customHex && isFull
+  const customStyle = isMinimal
+    ? customHex
+      ? { color: customHex }
+      : undefined
+    : customHex && isFull
       ? {
           backgroundColor: `${customHex}14`,
           borderColor: `${customHex}55`,
@@ -102,7 +108,9 @@ export function PWAInstallButton({
 
   const baseBtnClass = isFull
     ? 'w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-teal-700/35 dark:border-teal-400/45 bg-teal-50 dark:bg-teal-950/45 px-4 py-2.5 text-sm font-bold text-teal-800 dark:text-teal-200 hover:border-teal-700/70 transition-colors cursor-pointer'
-    : 'inline-flex items-center justify-center gap-1.5 min-h-[36px] rounded-xl border border-teal-700/35 dark:border-teal-400/45 bg-teal-50 dark:bg-teal-950/45 px-3 py-1.5 text-xs font-bold text-teal-800 dark:text-teal-200 hover:border-teal-700/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer';
+    : isMinimal
+      ? 'inline-flex items-center justify-center gap-1.5 min-h-[34px] rounded-lg px-2.5 py-1.5 text-xs font-bold text-teal-800 dark:text-teal-200 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+      : 'inline-flex items-center justify-center gap-1.5 min-h-[36px] rounded-xl border border-teal-700/35 dark:border-teal-400/45 bg-teal-50 dark:bg-teal-950/45 px-3 py-1.5 text-xs font-bold text-teal-800 dark:text-teal-200 hover:border-teal-700/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer';
 
   const handleAction = async () => {
     onTrigger?.();
@@ -236,10 +244,10 @@ export function PWAInstallButton({
                 </div>
               )}
 
-              <ol className="space-y-2.5 text-xs leading-6 text-slate-700 dark:text-slate-300">
+              <ol className="divide-y divide-slate-200 dark:divide-slate-800 text-xs leading-6 text-slate-700 dark:text-slate-300">
                 {isIOS ? (
                   <>
-                    <li className="kk-box-sub rounded-xl p-3 flex items-start gap-2.5">
+                    <li className="py-3 flex items-start gap-2.5">
                       <span className="w-6 h-6 rounded-lg bg-teal-700/15 dark:bg-teal-400/20 text-teal-800 dark:text-teal-200 font-black inline-flex items-center justify-center shrink-0">
                         ۱
                       </span>
@@ -251,7 +259,7 @@ export function PWAInstallButton({
                         را لمس کنید.
                       </span>
                     </li>
-                    <li className="kk-box-sub rounded-xl p-3 flex items-start gap-2.5">
+                    <li className="py-3 flex items-start gap-2.5">
                       <span className="w-6 h-6 rounded-lg bg-teal-700/15 dark:bg-teal-400/20 text-teal-800 dark:text-teal-200 font-black inline-flex items-center justify-center shrink-0">
                         ۲
                       </span>
@@ -262,7 +270,7 @@ export function PWAInstallButton({
                   </>
                 ) : (
                   <>
-                    <li className="kk-box-sub rounded-xl p-3 flex items-start gap-2.5">
+                    <li className="py-3 flex items-start gap-2.5">
                       <span className="w-6 h-6 rounded-lg bg-teal-700/15 dark:bg-teal-400/20 text-teal-800 dark:text-teal-200 font-black inline-flex items-center justify-center shrink-0">
                         ۱
                       </span>
@@ -274,7 +282,7 @@ export function PWAInstallButton({
                         یا آیکون نصب در نوار آدرس را بزنید.
                       </span>
                     </li>
-                    <li className="kk-box-sub rounded-xl p-3 flex items-start gap-2.5">
+                    <li className="py-3 flex items-start gap-2.5">
                       <span className="w-6 h-6 rounded-lg bg-teal-700/15 dark:bg-teal-400/20 text-teal-800 dark:text-teal-200 font-black inline-flex items-center justify-center shrink-0">
                         ۲
                       </span>
@@ -306,10 +314,10 @@ export function PWAInstallButton({
         type="button"
         onClick={() => void handleAction()}
         style={customStyle}
-        className={`${baseBtnClass} ${className}`}
+        className={`${baseBtnClass} whitespace-nowrap shrink-0 ${className}`}
       >
         <Download className="w-4 h-4 shrink-0" strokeWidth={2} />
-        <span>{buttonLabel}</span>
+        <span className="whitespace-nowrap text-[11px] sm:text-xs">{buttonLabel}</span>
       </button>
       {guideModal}
     </>

@@ -51,14 +51,9 @@ export function GuidesSection({ articles, title, subtitle }: GuidesSectionProps)
       aria-labelledby="kk-guides-heading"
       className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4"
     >
-      <div className="kk-reveal kk-surface rounded-2xl px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span
-            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${TOPIC_STYLES.teal.iconBox}`}
-            aria-hidden="true"
-          >
-            <Newspaper className="w-5 h-5" />
-          </span>
+      <div className="kk-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-2.5">
+          <Newspaper className="w-5 h-5 text-teal-700 dark:text-teal-400 shrink-0 mt-1 sm:mt-0" aria-hidden="true" />
           <div className="space-y-0.5">
             <h2
               id="kk-guides-heading"
@@ -72,15 +67,15 @@ export function GuidesSection({ articles, title, subtitle }: GuidesSectionProps)
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-          <span className="kk-box-sub px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 dark:text-slate-200 tabular-nums">
+        <div className="flex items-center gap-2.5 self-end sm:self-auto shrink-0">
+          <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
             {toPersianDigits(visibleArticles.length)} مقاله
           </span>
           <button
             type="button"
             onClick={() => scrollTrack('prev')}
             aria-label="مقاله قبلی"
-            className="kk-box-sub w-9 h-9 rounded-xl flex items-center justify-center text-slate-700 dark:text-slate-200 hover:border-teal-700/60 dark:hover:border-teal-400/60 transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:border-teal-700/60 dark:hover:border-teal-400/60 transition-colors cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -88,7 +83,7 @@ export function GuidesSection({ articles, title, subtitle }: GuidesSectionProps)
             type="button"
             onClick={() => scrollTrack('next')}
             aria-label="مقاله بعدی"
-            className="kk-box-sub w-9 h-9 rounded-xl flex items-center justify-center text-slate-700 dark:text-slate-200 hover:border-teal-700/60 dark:hover:border-teal-400/60 transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:border-teal-700/60 dark:hover:border-teal-400/60 transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>

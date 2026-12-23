@@ -655,6 +655,10 @@ class KK_REST_API {
 			$raw_accent = isset( $body['accentOverride'] ) ? (string) $body['accentOverride'] : (string) $body['accentColor'];
 			update_post_meta( $tenant_id, '_kk_accent_color', sanitize_hex_color( $raw_accent ) ?: '' );
 		}
+		if ( array_key_exists( 'heroBgColor', $body ) ) {
+			$raw_hero_bg = is_string( $body['heroBgColor'] ) ? $body['heroBgColor'] : '';
+			update_post_meta( $tenant_id, '_kk_hero_bg_color', sanitize_hex_color( $raw_hero_bg ) ?: '' );
+		}
 		if ( isset( $body['slotIntervalMinutes'] ) ) {
 			update_post_meta( $tenant_id, '_kk_slot_interval', max( 10, absint( $body['slotIntervalMinutes'] ) ) );
 		}
@@ -683,6 +687,14 @@ class KK_REST_API {
 		}
 		if ( isset( $body['visibleSections'] ) && is_array( $body['visibleSections'] ) ) {
 			update_post_meta( $tenant_id, '_kk_visible_sections', wp_json_encode( self::sanitize_recursive_text( $body['visibleSections'] ) ) );
+		}
+		if ( isset( $body['profileSectionOrder'] ) && is_array( $body['profileSectionOrder'] ) ) {
+			$clean_order = KK_WP_Sync::sanitize_profile_section_order( $body['profileSectionOrder'] );
+			update_post_meta( $tenant_id, '_kk_profile_section_order', wp_json_encode( $clean_order ) );
+		}
+		if ( isset( $body['customChannels'] ) && is_array( $body['customChannels'] ) ) {
+			$clean_channels = KK_WP_Sync::sanitize_custom_channels( $body['customChannels'] );
+			update_post_meta( $tenant_id, '_kk_custom_channels', wp_json_encode( $clean_channels, JSON_UNESCAPED_UNICODE ) );
 		}
 		if ( isset( $body['workingDays'] ) && is_array( $body['workingDays'] ) ) {
 			update_post_meta( $tenant_id, '_kk_working_days', wp_json_encode( self::sanitize_recursive_text( $body['workingDays'] ), JSON_UNESCAPED_UNICODE ) );

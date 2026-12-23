@@ -7,6 +7,7 @@ import { createDefaultSiteConfig, DEFAULT_ARTICLE_IMAGE } from '@/src/data/landi
 import { createSeedDatabase } from '@/src/data/seed';
 import { isSafeImageSrc } from '@/src/components/SafeImage';
 import { sanitizeUrlSlug } from '@/src/lib/routing';
+import { normalizeProfileSectionOrder } from '@/src/lib/profileLayout';
 import { getPublicWpBaseUrl } from './env';
 
 export interface RawWpPostPayload {
@@ -170,6 +171,37 @@ export function mapWpPageToCustomPage(raw: RawWpPagePayload): CustomPage {
   };
 }
 
+const ALLOWED_CHANNEL_PLATFORMS = new Set([
+  'eitaa',
+  'rubika',
+  'whatsapp',
+  'telegram',
+  'instagram',
+  'custom',
+]);
+
+/**
+ * Sanitizes custom business communication channels with strict platform allowlist and safe URL scheme checks.
+ */
+export function sanitizeCustomChannels(raw: unknown): NonNullable<import('@/src/types/contracts').Tenant['customChannels']> {
+  if (!Array.isArray(raw)) return [];
+  const result: NonNullable<import('@/src/types/contracts').Tenant['customChannels']> = [];
+  for (const item of raw.slice(0, 12)) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const url = typeof rec.url === 'string' ? rec.url.trim() : '';
+    if (!url || !/^https?:\/\/\S+$/i.test(url)) continue;
+    const platformRaw = typeof rec.platform === 'string' ? rec.platform.trim() : 'custom';
+    const platform = (
+      ALLOWED_CHANNEL_PLATFORMS.has(platformRaw) ? platformRaw : 'custom'
+    ) as NonNullable<import('@/src/types/contracts').Tenant['customChannels']>[number]['platform'];
+    const label = (typeof rec.label === 'string' ? rec.label : '').trim().slice(0, 40) || 'ارتباط آنلاین';
+    const id = (typeof rec.id === 'string' ? rec.id : '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || `ch-${result.length + 1}`;
+    result.push({ id, platform, label, url });
+  }
+  return result;
+}
+
 /**
  * Merges a Headless WordPress `/wp-json/kk/v1/bootstrap` response cleanly onto baseline seed defaults.
  */
@@ -237,7 +269,19 @@ export function mergeWpBootstrapWithFallback(payload: WpBootstrapPayload): KeyKh
         : fallback.plans,
     tenants:
       Array.isArray(payload.tenants) && payload.tenants.length > 0
-        ? payload.tenants
+        ? payload.tenants.map((t) => ({
+            ...t,
+            heroBgColor:
+              typeof t.heroBgColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(t.heroBgColor.trim())
+                ? t.heroBgColor.trim()
+                : undefined,
+            ...(t.profileSectionOrder
+              ? { profileSectionOrder: normalizeProfileSectionOrder(t.profileSectionOrder) }
+              : {}),
+            ...(Array.isArray(t.customChannels)
+              ? { customChannels: sanitizeCustomChannels(t.customChannels) }
+              : {}),
+          }))
         : fallback.tenants,
     services:
       Array.isArray(payload.services) && payload.services.length > 0

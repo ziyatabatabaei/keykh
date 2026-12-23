@@ -92,17 +92,193 @@ export const SUGGESTED_HEX_SWATCHES: { hex: string; label: string }[] = [
   { hex: '#B45309', label: 'کهربایی گرم' },
 ];
 
+export const HERO_BG_SWATCHES: { hex: string; label: string }[] = [
+  { hex: '#FDF2F8', label: 'صورتی ملایم' },
+  { hex: '#BE185D', label: 'رز عمیق' },
+  { hex: '#0F172A', label: 'سرمه‌ای تیره' },
+  { hex: '#EFF6FF', label: 'آبی یخی' },
+  { hex: '#064E3B', label: 'سبز یشمی' },
+  { hex: '#ECFDF5', label: 'نعنایی روشن' },
+  { hex: '#FFFBEB', label: 'کرم گرم' },
+  { hex: '#18181B', label: 'ذغالی مدرن' },
+  { hex: '#F5F3FF', label: 'یاسی روشن' },
+];
+
 export function isValidHexColor(value?: string | null): value is string {
   if (!value) return false;
   return /^#(?:[0-9a-fA-F]{6})$/.test(value.trim());
 }
 
+/** Strips URL prefix / `@` and keeps only valid Instagram username characters. */
+export function normalizeInstagramHandle(raw?: string | null): string | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .trim()
+    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+    .split(/[/?#]/)[0]
+    .replace(/^@+/, '')
+    .replace(/[^a-zA-Z0-9._]/g, '');
+  if (cleaned.length < 1 || cleaned.length > 30) return null;
+  return cleaned;
+}
+
+/** WCAG 2.1 relative luminance for `#RRGGBB` colors. */
+export function getRelativeLuminance(hex: string): number {
+  const clean = hex.trim().replace('#', '');
+  const toLinear = (channel: number) => {
+    const s = channel / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const r = toLinear(parseInt(clean.slice(0, 2), 16) || 0);
+  const g = toLinear(parseInt(clean.slice(2, 4), 16) || 0);
+  const b = toLinear(parseInt(clean.slice(4, 6), 16) || 0);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function getContrastRatio(hexA: string, hexB: string): number {
+  if (!isValidHexColor(hexA) || !isValidHexColor(hexB)) return 1;
+  const lumA = getRelativeLuminance(hexA);
+  const lumB = getRelativeLuminance(hexB);
+  const bright = Math.max(lumA, lumB);
+  const dark = Math.min(lumA, lumB);
+  return (bright + 0.05) / (dark + 0.05);
+}
+
 /** Computes a readable white/dark text color for any custom `#RRGGBB` brand accent button. */
 export function getContrastTextForHex(hex: string): '#FFFFFF' | '#0F172A' {
-  const clean = hex.replace('#', '');
+  if (!isValidHexColor(hex)) return '#FFFFFF';
+  const whiteRatio = getContrastRatio('#FFFFFF', hex);
+  const darkRatio = getContrastRatio('#0F172A', hex);
+  return darkRatio > whiteRatio ? '#0F172A' : '#FFFFFF';
+}
+
+export function hexToRgba(hex: string, alpha: number): string {
+  if (!isValidHexColor(hex)) return `rgba(15, 118, 110, ${alpha})`;
+  const clean = hex.trim().replace('#', '');
   const r = parseInt(clean.slice(0, 2), 16) || 0;
   const g = parseInt(clean.slice(2, 4), 16) || 0;
   const b = parseInt(clean.slice(4, 6), 16) || 0;
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.62 ? '#0F172A' : '#FFFFFF';
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export function resolveTenantAccentHex(
+  accentOverride?: string | null,
+  themePresetOverride?: ThemePresetId | null,
+  fallbackPreset?: ThemePresetId | null,
+): string {
+  if (isValidHexColor(accentOverride)) return accentOverride.trim();
+  const preset = themePresetOverride ?? fallbackPreset ?? 'neutral';
+  return CATEGORY_DECOR_MAP[preset]?.recommendedHex ?? '#0F766E';
+}
+
+export interface SafeHeroPalette {
+  isCustomBg: boolean;
+  bgHex?: string;
+  isDarkBg: boolean;
+  headingColor: string;
+  bodyColor: string;
+  mutedColor: string;
+  iconColor: string;
+  dividerColor: string;
+  avatarRingColor: string;
+  actionLinkColor: string;
+  primaryBtn: {
+    backgroundColor: string;
+    color: string;
+    borderColor: string;
+  };
+  secondaryBtn: {
+    backgroundColor: string;
+    color: string;
+    borderColor: string;
+  };
+}
+
+/**
+ * Resolves WCAG-safe colors for the business profile hero section so custom
+ * background colors (e.g., deep pink, navy, pastel rose) never clash with
+ * headings, metadata links, or CTA buttons.
+ */
+export function getSafeHeroPalette(
+  heroBgHex: string | null | undefined,
+  accentHex: string,
+): SafeHeroPalette {
+  const safeAccent = isValidHexColor(accentHex) ? accentHex.trim() : '#0F766E';
+  if (!isValidHexColor(heroBgHex)) {
+    const accentText = getContrastTextForHex(safeAccent);
+    return {
+      isCustomBg: false,
+      isDarkBg: false,
+      headingColor: '',
+      bodyColor: '',
+      mutedColor: '',
+      iconColor: safeAccent,
+      dividerColor: '',
+      avatarRingColor: '',
+      actionLinkColor: safeAccent,
+      primaryBtn: {
+        backgroundColor: safeAccent,
+        color: accentText,
+        borderColor: safeAccent,
+      },
+      secondaryBtn: {
+        backgroundColor: hexToRgba(safeAccent, 0.1),
+        color: safeAccent,
+        borderColor: hexToRgba(safeAccent, 0.42),
+      },
+    };
+  }
+
+  const bg = heroBgHex.trim();
+  const isDarkBg = getRelativeLuminance(bg) < 0.42;
+  const accentVsBg = getContrastRatio(safeAccent, bg);
+  const accentIsReadable = accentVsBg >= 3.0;
+
+  let primaryBg = safeAccent;
+  let primaryText: string = getContrastTextForHex(safeAccent);
+  let primaryBorder = safeAccent;
+
+  // If the brand button blends into the hero background, flip to crisp white/dark high-contrast fill
+  if (!accentIsReadable) {
+    if (isDarkBg) {
+      primaryBg = '#FFFFFF';
+      primaryText = getContrastRatio(safeAccent, '#FFFFFF') >= 4.5 ? safeAccent : '#0F172A';
+      primaryBorder = 'rgba(255,255,255,0.9)';
+    } else {
+      primaryBg = '#0F172A';
+      primaryText = '#FFFFFF';
+      primaryBorder = '#0F172A';
+    }
+  } else if (isDarkBg && accentVsBg < 4.5) {
+    primaryBorder = 'rgba(255,255,255,0.65)';
+  }
+
+  return {
+    isCustomBg: true,
+    bgHex: bg,
+    isDarkBg,
+    headingColor: isDarkBg ? '#FFFFFF' : '#0F172A',
+    bodyColor: isDarkBg ? 'rgba(255,255,255,0.92)' : '#1E293B',
+    mutedColor: isDarkBg ? 'rgba(255,255,255,0.82)' : '#334155',
+    iconColor: isDarkBg ? '#FFFFFF' : accentIsReadable ? safeAccent : '#0F172A',
+    dividerColor: isDarkBg ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.18)',
+    avatarRingColor: bg,
+    actionLinkColor: isDarkBg ? '#FFFFFF' : accentIsReadable ? safeAccent : '#0F172A',
+    primaryBtn: {
+      backgroundColor: primaryBg,
+      color: primaryText,
+      borderColor: primaryBorder,
+    },
+    secondaryBtn: isDarkBg
+      ? {
+          backgroundColor: 'rgba(255,255,255,0.16)',
+          color: '#FFFFFF',
+          borderColor: 'rgba(255,255,255,0.42)',
+        }
+      : {
+          backgroundColor: 'rgba(255,255,255,0.88)',
+          color: getContrastRatio(safeAccent, '#FFFFFF') >= 4.5 ? safeAccent : '#0F172A',
+          borderColor: hexToRgba(accentIsReadable ? safeAccent : '#0F172A', 0.35),
+        },
+  };
 }

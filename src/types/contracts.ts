@@ -135,6 +135,12 @@ export interface TenantVisibleSections {
   showContact: boolean;
 }
 
+export type ProfileSectionKey =
+  | 'services'
+  | 'gallery'
+  | 'hours'
+  | 'reviews';
+
 export interface Tenant {
   id: string;
   slug: string; // username.keykhalie.ir or /business/username
@@ -161,8 +167,10 @@ export interface Tenant {
   workingDays: WorkingDay[];
   holidayDates?: string[]; // Calendar exception dates ["YYYY-MM-DD"]
   visibleSections: TenantVisibleSections;
+  profileSectionOrder?: ProfileSectionKey[]; // Drag-and-drop order of public profile sections
   staffMembers?: string[];
   accentOverride?: string;
+  heroBgColor?: string;
   customChannels?: {
     id: string;
     platform: 'eitaa' | 'rubika' | 'whatsapp' | 'telegram' | 'instagram' | 'custom';

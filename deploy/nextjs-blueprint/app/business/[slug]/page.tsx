@@ -13,6 +13,9 @@ interface TenantBootstrapRecord {
   neighborhood?: string;
   address?: string;
   phone?: string;
+  heroBgColor?: string;
+  profileSectionOrder?: string[];
+  customChannels?: { id: string; platform: string; label: string; url: string }[];
 }
 
 interface ServiceBootstrapRecord {

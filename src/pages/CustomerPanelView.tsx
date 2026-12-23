@@ -1,6 +1,21 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, BellRing, CalendarDays, CalendarPlus, Check, Copy, RefreshCw, Star, WifiOff } from 'lucide-react';
-import { Appointment, AppointmentStatus, KeyKhalieDatabase, User } from '@/src/types/contracts';
+import { createPortal } from 'react-dom';
+import {
+  BellRing,
+  CalendarDays,
+  CalendarPlus,
+  Check,
+  Copy,
+  ExternalLink,
+  Pencil,
+  Phone,
+  RefreshCw,
+  Star,
+  Trash2,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import { Appointment, AppointmentStatus, KeyKhalieDatabase, Tenant, User } from '@/src/types/contracts';
 import {
   formatJalaliDate,
   formatPersianPrice,
@@ -14,6 +29,55 @@ import { useOnlineStatus } from '@/src/hooks/useOnlineStatus';
 import { loadCachedCustomerAppointments } from '@/src/lib/offlineCache';
 import { hasFeature } from '@/src/lib/access';
 import { downloadAppointmentIcs } from '@/src/lib/calendarExport';
+import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
+import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
+import { hexToRgba, resolveTenantAccentHex } from '@/src/lib/categoryDecor';
+import { sanitizeSafeHref } from '@/src/lib/security';
+
+function TenantThumb({
+  tenant,
+  accentHex,
+  size = 'md',
+}: {
+  tenant?: Tenant;
+  accentHex: string;
+  size?: 'sm' | 'md' | 'lg';
+}) {
+  const dim =
+    size === 'sm' ? 'w-9 h-9 rounded-lg text-xs' : size === 'lg' ? 'w-12 h-12 rounded-xl text-sm' : 'w-11 h-11 rounded-xl text-xs';
+  const imgSrc = tenant?.logoImage && isSafeImageSrc(tenant.logoImage)
+    ? tenant.logoImage
+    : tenant?.coverImage && isSafeImageSrc(tenant.coverImage)
+      ? tenant.coverImage
+      : '';
+
+  if (imgSrc) {
+    return (
+      <div
+        className={`${dim} shrink-0 overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800`}
+      >
+        <SafeImage
+          src={imgSrc}
+          alt={tenant?.name ?? 'لوگوی کسب‌وکار'}
+          className="w-full h-full object-cover"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`${dim} shrink-0 flex items-center justify-center font-extrabold border`}
+      style={{
+        backgroundColor: hexToRgba(accentHex, 0.14),
+        borderColor: hexToRgba(accentHex, 0.35),
+        color: accentHex,
+      }}
+    >
+      {(tenant?.logoText || tenant?.name?.slice(0, 2) || 'ک').slice(0, 2)}
+    </div>
+  );
+}
 
 interface CustomerPanelViewProps {
   db: KeyKhalieDatabase;
@@ -61,11 +125,33 @@ export function CustomerPanelView({
   const [rescheduleDate, setRescheduleDate] = useState<string>(upcomingDates[0]?.iso ?? '');
   const [rescheduleSlot, setRescheduleSlot] = useState<{ startTime: string; endTime: string } | null>(null);
   const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
+  const [editModalAppt, setEditModalAppt] = useState<Appointment | null>(null);
+  const [showReschedulePicker, setShowReschedulePicker] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const isOnline = useOnlineStatus();
   const cachedOffline = useMemo(
     () => (currentUser ? loadCachedCustomerAppointments(currentUser.id) : null),
     [currentUser, isOnline],
   );
+
+  const openEditModal = (appt: Appointment) => {
+    setEditModalAppt(appt);
+    setRescheduleTarget(appt);
+    setRescheduleDate(
+      upcomingDates.some((d) => d.iso === appt.date)
+        ? appt.date
+        : upcomingDates[0]?.iso ?? appt.date,
+    );
+    setRescheduleSlot(null);
+    setShowReschedulePicker(false);
+  };
+
+  const closeEditModal = () => {
+    setEditModalAppt(null);
+    setRescheduleTarget(null);
+    setRescheduleSlot(null);
+    setShowReschedulePicker(false);
+  };
 
   const handleCopyCode = (id: string, code: string) => {
     if (typeof navigator === 'undefined' || !navigator.clipboard) return;
@@ -286,408 +372,480 @@ export function CustomerPanelView({
         </div>
       ) : (
         <>
-          {/* Mobile 2-column compact appointment cards */}
+          {/* Mobile 2-column graphical appointment cards */}
           <div className="grid grid-cols-2 gap-2.5 md:hidden">
             {filtered.map((appt) => {
               const tenant = db.tenants.find((t) => t.id === appt.tenantId);
+              const cat = tenant ? db.categories.find((c) => c.id === tenant.categoryId) : undefined;
+              const accentHex = resolveTenantAccentHex(
+                tenant?.accentOverride,
+                tenant?.themePresetOverride,
+                cat?.themePreset,
+              );
               const statusMeta = getAppointmentStatusMeta(appt.status as AppointmentStatus);
-              const alreadyReviewed = (db.reviews ?? []).some(
-                (r) => r.appointmentId === appt.id,
-              );
-              const canCancel =
-                appt.status === 'confirmed' ||
-                appt.status === 'pending' ||
-                appt.status === 'pending_payment';
-              const canExportCalendar = Boolean(
-                tenant && hasFeature(db, tenant, 'offline_calendar') && appt.status !== 'cancelled',
-              );
 
               return (
                 <article
                   key={`mob-${appt.id}`}
-                  className="kk-surface rounded-xl p-3 flex flex-col justify-between gap-2.5 text-xs"
+                  className="kk-surface rounded-xl overflow-hidden flex flex-col justify-between text-xs"
+                  style={{ borderTopWidth: '3px', borderTopColor: accentHex }}
                 >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-mono-num text-[10px] font-bold text-slate-700 dark:text-slate-200 truncate">
-                        {appt.trackingCode}
-                      </span>
+                  <div className="p-2.5 space-y-2">
+                    <div className="flex items-start justify-between gap-1.5">
+                      <TenantThumb tenant={tenant} accentHex={accentHex} size="sm" />
                       <button
                         type="button"
-                        onClick={() => handleCopyCode(appt.id, appt.trackingCode)}
-                        aria-label={`کپی کد ${appt.trackingCode}`}
-                        className="w-6 h-6 rounded-md border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-teal-700 dark:text-teal-300 shrink-0 cursor-pointer"
+                        onClick={() => openEditModal(appt)}
+                        aria-label={`ویرایش و جزئیات نوبت ${appt.trackingCode}`}
+                        className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 inline-flex items-center justify-center text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer shrink-0"
                       >
-                        {copiedCodeId === appt.id ? (
-                          <Check className="w-3 h-3" />
-                        ) : (
-                          <Copy className="w-3 h-3" />
-                        )}
+                        <Pencil className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div className="font-extrabold text-slate-900 dark:text-slate-50 truncate">
-                      {tenant?.name ?? 'کسب‌وکار'}
+
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                        {tenant?.name ?? 'کسب‌وکار'}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {appt.serviceName}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      {appt.serviceName}
-                    </div>
-                    <div className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                      {formatJalaliDate(appt.date)} ·{' '}
-                      <span className="font-mono-num">{toPersianDigits(appt.startTime)}</span>
-                    </div>
-                    <div className={`text-[11px] font-bold ${statusMeta.className}`}>
-                      {statusMeta.label}
+
+                    <div className="rounded-lg bg-slate-100/80 dark:bg-slate-800/70 px-2 py-1.5 text-center">
+                      <div className="text-[11px] font-black text-slate-900 dark:text-slate-50 truncate">
+                        {formatJalaliDate(appt.date)}
+                      </div>
+                      <div
+                        className="text-sm font-black font-mono-num tabular-nums mt-0.5"
+                        style={{ color: accentHex }}
+                      >
+                        {toPersianDigits(appt.startTime)}
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-                    {appt.status === 'completed' && !alreadyReviewed && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setReviewTarget({
-                            appointmentId: appt.id,
-                            tenantId: appt.tenantId,
-                            label: `${tenant?.name ?? 'کسب‌وکار'} · ${appt.serviceName}`,
-                          });
-                          setRatingDraft(5);
-                          setCommentDraft('');
-                          setReviewError(null);
-                        }}
-                        className="font-semibold text-amber-600 dark:text-amber-400 cursor-pointer"
-                      >
-                        ثبت نظر
-                      </button>
-                    )}
-                    {tenant && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenTenant(tenant.slug)}
-                        className="font-semibold text-teal-700 dark:text-teal-400 cursor-pointer"
-                      >
-                        صفحه
-                      </button>
-                    )}
-                    {canExportCalendar && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          downloadAppointmentIcs({
-                            appointment: appt,
-                            tenant,
-                          })
-                        }
-                        className="font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                      >
-                        تقویم (.ics)
-                      </button>
-                    )}
-                    {canCancel && onRescheduleAppointment && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRescheduleTarget(appt);
-                          setRescheduleDate(
-                            upcomingDates.some((d) => d.iso === appt.date)
-                              ? appt.date
-                              : upcomingDates[0]?.iso ?? appt.date,
-                          );
-                          setRescheduleSlot(null);
-                        }}
-                        className="font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
-                      >
-                        تغییر
-                      </button>
-                    )}
-                    {canCancel && (
-                      <button
-                        type="button"
-                        onClick={() => onCancelAppointment(appt.id)}
-                        className="font-medium text-rose-600 dark:text-rose-400 cursor-pointer"
-                      >
-                        لغو
-                      </button>
-                    )}
+                  <div className="px-2.5 py-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1">
+                    <span className={`text-[10px] font-bold truncate ${statusMeta.className}`}>
+                      {statusMeta.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyCode(appt.id, appt.trackingCode)}
+                      aria-label={`کپی کد ${appt.trackingCode}`}
+                      className="inline-flex items-center gap-1 text-[10px] font-mono-num text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+                    >
+                      <span>{appt.trackingCode.slice(-4)}</span>
+                      {copiedCodeId === appt.id ? (
+                        <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                    </button>
                   </div>
                 </article>
               );
             })}
           </div>
 
-          <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-right">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  <th className="py-3 px-5">کد پیگیری</th>
-                  <th className="py-3 px-4">کسب‌وکار و خدمت</th>
-                  <th className="py-3 px-4">تاریخ و ساعت</th>
-                  <th className="py-3 px-4">مبلغ و پرداخت</th>
-                  <th className="py-3 px-4">وضعیت</th>
-                  <th className="py-3 px-5 text-left">اقدام</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filtered.map((appt) => {
-                  const tenant = db.tenants.find((t) => t.id === appt.tenantId);
-                  const statusMeta = getAppointmentStatusMeta(appt.status as AppointmentStatus);
-                  const payMeta = getPaymentStatusMeta(appt.paymentStatus);
-                  const queueAhead = getQueueAheadCount(db.appointments, appt);
-                  const alreadyReviewed = (db.reviews ?? []).some(
-                    (r) => r.appointmentId === appt.id,
-                  );
-                  const canCancel =
-                    appt.status === 'confirmed' ||
-                    appt.status === 'pending' ||
-                    appt.status === 'pending_payment';
-                  const canExportCalendar = Boolean(
-                    tenant && hasFeature(db, tenant, 'offline_calendar') && appt.status !== 'cancelled',
-                  );
+          {/* Desktop graphical appointment cards */}
+          <div className="hidden md:grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {filtered.map((appt) => {
+              const tenant = db.tenants.find((t) => t.id === appt.tenantId);
+              const cat = tenant ? db.categories.find((c) => c.id === tenant.categoryId) : undefined;
+              const accentHex = resolveTenantAccentHex(
+                tenant?.accentOverride,
+                tenant?.themePresetOverride,
+                cat?.themePreset,
+              );
+              const statusMeta = getAppointmentStatusMeta(appt.status as AppointmentStatus);
+              const payMeta = getPaymentStatusMeta(appt.paymentStatus);
+              const queueAhead = getQueueAheadCount(db.appointments, appt);
+              const canExportCalendar = Boolean(
+                tenant && hasFeature(db, tenant, 'offline_calendar') && appt.status !== 'cancelled',
+              );
 
-                  return (
-                    <tr
-                      key={appt.id}
-                      className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors"
-                    >
-                      <td className="py-3.5 px-5 font-mono-num text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          <span>{appt.trackingCode}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyCode(appt.id, appt.trackingCode)}
-                            aria-label={`کپی کد پیگیری ${appt.trackingCode}`}
-                            title="کپی کد پیگیری"
-                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-teal-700 dark:text-teal-300 hover:border-teal-600/60 cursor-pointer"
-                          >
-                            {copiedCodeId === appt.id ? (
-                              <Check className="w-3.5 h-3.5" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900 dark:text-slate-100">
+              return (
+                <article
+                  key={appt.id}
+                  className="kk-surface rounded-2xl overflow-hidden flex flex-col justify-between transition-transform hover:-translate-y-0.5"
+                  style={{ borderRightWidth: '4px', borderRightColor: accentHex }}
+                >
+                  <div className="p-4 sm:p-5 flex items-start justify-between gap-4">
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      <TenantThumb tenant={tenant} accentHex={accentHex} size="lg" />
+                      <div className="space-y-1 min-w-0">
+                        <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
                           {tenant?.name ?? 'کسب‌وکار'}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                        </h3>
+                        <div className="text-xs text-slate-600 dark:text-slate-300 truncate">
                           {appt.serviceName}
                           {appt.resourceName || appt.staffName
                             ? ` · ${appt.resourceName || appt.staffName}`
                             : ''}
                         </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs whitespace-nowrap">
-                        <div className="text-slate-800 dark:text-slate-200">
-                          {formatJalaliDate(appt.date)}
-                        </div>
-                        <div className="text-slate-500 dark:text-slate-400 font-mono-num mt-0.5">
-                          {toPersianDigits(appt.startTime)} – {toPersianDigits(appt.endTime)}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs whitespace-nowrap">
-                        <div className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
-                          {formatPersianPrice(appt.price)}
-                        </div>
-                        <div className={`mt-0.5 ${payMeta.className}`}>{payMeta.label}</div>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs whitespace-nowrap">
-                        <div className={`font-semibold ${statusMeta.className}`}>
-                          {statusMeta.label}
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs">
+                          <span className={`font-bold ${statusMeta.className}`}>
+                            {statusMeta.label}
+                          </span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                            {formatPersianPrice(appt.price)}
+                          </span>
+                          <span className={payMeta.className}>{payMeta.label}</span>
                         </div>
                         {queueAhead !== null && (
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
                             {queueAhead === 0
                               ? 'نوبت اول صف این روز'
                               : `${toPersianDigits(queueAhead)} نفر جلوتر در صف`}
                           </div>
                         )}
-                      </td>
-                      <td className="py-3.5 px-5 text-left whitespace-nowrap">
-                        <div className="inline-flex items-center gap-3">
-                          {appt.status === 'completed' && !alreadyReviewed && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setReviewTarget({
-                                  appointmentId: appt.id,
-                                  tenantId: appt.tenantId,
-                                  label: `${tenant?.name ?? 'کسب‌وکار'} · ${appt.serviceName}`,
-                                });
-                                setRatingDraft(5);
-                                setCommentDraft('');
-                                setReviewError(null);
-                              }}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
-                            >
-                              <Star className="w-3.5 h-3.5" />
-                              <span>ثبت نظر</span>
-                            </button>
-                          )}
-                          {tenant && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenTenant(tenant.slug)}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
-                            >
-                              <span>صفحه</span>
-                              <ArrowLeft className="w-3 h-3" />
-                            </button>
-                          )}
-                          {canExportCalendar && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                downloadAppointmentIcs({
-                                  appointment: appt,
-                                  tenant,
-                                })
-                              }
-                              className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-teal-700 dark:hover:text-blue-400 hover:underline cursor-pointer"
-                            >
-                              <CalendarPlus className="w-3.5 h-3.5" />
-                              <span>تقویم (.ics)</span>
-                            </button>
-                          )}
-                          {canCancel && onRescheduleAppointment && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setRescheduleTarget(appt);
-                                setRescheduleDate(
-                                  upcomingDates.some((d) => d.iso === appt.date)
-                                    ? appt.date
-                                    : upcomingDates[0]?.iso ?? appt.date,
-                                );
-                                setRescheduleSlot(null);
-                              }}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-400 hover:underline cursor-pointer"
-                            >
-                              <RefreshCw className="w-3 h-3" />
-                              <span>تغییر زمان</span>
-                            </button>
-                          )}
-                          {canCancel && (
-                            <button
-                              type="button"
-                              onClick={() => onCancelAppointment(appt.id)}
-                              className="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                            >
-                              لغو نوبت
-                            </button>
-                          )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-2 shrink-0">
+                      <div
+                        className="rounded-xl px-3.5 py-2 text-center border min-w-[116px]"
+                        style={{
+                          backgroundColor: hexToRgba(accentHex, 0.08),
+                          borderColor: hexToRgba(accentHex, 0.28),
+                        }}
+                      >
+                        <div className="text-xs font-black text-slate-900 dark:text-slate-50 whitespace-nowrap">
+                          {formatJalaliDate(appt.date)}
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <div
+                          className="text-base font-black font-mono-num tabular-nums mt-0.5 whitespace-nowrap"
+                          style={{ color: accentHex }}
+                        >
+                          {toPersianDigits(appt.startTime)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/35 flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyCode(appt.id, appt.trackingCode)}
+                      aria-label={`کپی کد پیگیری ${appt.trackingCode}`}
+                      className="inline-flex items-center gap-1.5 text-xs font-mono-num font-bold text-slate-700 dark:text-slate-200 hover:text-teal-700 dark:hover:text-blue-400 cursor-pointer"
+                    >
+                      <span>کد: {appt.trackingCode}</span>
+                      {copiedCodeId === appt.id ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+
+                    <div className="flex items-center gap-2">
+                      {canExportCalendar && (
+                        <button
+                          type="button"
+                          onClick={() => downloadAppointmentIcs({ appointment: appt, tenant })}
+                          title="افزودن به تقویم"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-600 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                        >
+                          <CalendarPlus className="w-3.5 h-3.5" />
+                          <span>تقویم</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(appt)}
+                        aria-label={`ویرایش و مدیریت نوبت ${appt.trackingCode}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer min-h-[36px]"
+                        style={{ backgroundColor: accentHex }}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>مدیریت نوبت</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
-        </div>
         </>
       )}
 
-      {/* Inline reschedule box */}
-      {rescheduleTarget && rescheduleTenant && onRescheduleAppointment && (
-        <div className="kk-surface rounded-2xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-sm font-bold text-slate-900 dark:text-slate-50">
-                تغییر زمان نوبت {rescheduleTarget.trackingCode} · {rescheduleTenant.name}
-              </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {rescheduleTarget.serviceName} ({toPersianDigits(rescheduleTarget.durationMinutes)} دقیقه)
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setRescheduleTarget(null);
-                setRescheduleSlot(null);
-              }}
-              className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
-            >
-              انصراف
-            </button>
-          </div>
+      {/* Graphical Appointment Edit / Action Popup Modal */}
+      {editModalAppt && typeof document !== 'undefined' && (() => {
+        const appt = db.appointments.find((a) => a.id === editModalAppt.id) ?? editModalAppt;
+        const tenant = db.tenants.find((t) => t.id === appt.tenantId);
+        const cat = tenant ? db.categories.find((c) => c.id === tenant.categoryId) : undefined;
+        const accentHex = resolveTenantAccentHex(
+          tenant?.accentOverride,
+          tenant?.themePresetOverride,
+          cat?.themePreset,
+        );
+        const statusMeta = getAppointmentStatusMeta(appt.status as AppointmentStatus);
+        const alreadyReviewed = (db.reviews ?? []).some((r) => r.appointmentId === appt.id);
+        const canModify =
+          appt.status === 'confirmed' ||
+          appt.status === 'pending' ||
+          appt.status === 'pending_payment';
+        const canExportCalendar = Boolean(
+          tenant && hasFeature(db, tenant, 'offline_calendar') && appt.status !== 'cancelled',
+        );
+        const telHref = tenant?.phone ? sanitizeSafeHref(`tel:${tenant.phone.replace(/[^+\d]/g, '')}`) : '#';
 
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {upcomingDates.map((d) => (
-              <button
-                key={d.iso}
-                type="button"
-                onClick={() => {
-                  setRescheduleDate(d.iso);
-                  setRescheduleSlot(null);
-                }}
-                className={`flex flex-col items-center rounded-xl border px-3 py-1.5 min-w-[70px] shrink-0 text-xs cursor-pointer ${
-                  rescheduleDate === d.iso
-                    ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950 font-bold'
-                    : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                }`}
-              >
-                <span className="text-[11px]">{d.weekdayLabel}</span>
-                <span className="tabular-nums">{d.shortDateLabel}</span>
-              </button>
-            ))}
-          </div>
-
-          {rescheduleSlots.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-500 dark:text-slate-400">
-              در این روز بازه خالی وجود ندارد. روز دیگری را انتخاب کنید.
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-              {rescheduleSlots
-                .filter((s) => s.available)
-                .map((slot) => {
-                  const active = rescheduleSlot?.startTime === slot.startTime;
-                  return (
-                    <button
-                      key={slot.startTime}
-                      type="button"
-                      onClick={() =>
-                        setRescheduleSlot({ startTime: slot.startTime, endTime: slot.endTime })
-                      }
-                      className={`rounded-lg border py-2 text-xs font-mono-num font-semibold cursor-pointer ${
-                        active
-                          ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-teal-600'
-                      }`}
-                    >
-                      {toPersianDigits(slot.startTime)}
-                    </button>
-                  );
-                })}
-            </div>
-          )}
-
-          <button
-            type="button"
-            disabled={!rescheduleSlot}
-            onClick={() => {
-              if (!rescheduleSlot) return;
-              const ok = onRescheduleAppointment({
-                appointmentId: rescheduleTarget.id,
-                date: rescheduleDate,
-                startTime: rescheduleSlot.startTime,
-                endTime: rescheduleSlot.endTime,
-                resourceId: rescheduleTarget.resourceId,
-                resourceName: rescheduleTarget.resourceName,
-              });
-              if (ok) {
-                setRescheduleTarget(null);
-                setRescheduleSlot(null);
-              }
-            }}
-            className="rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 disabled:opacity-45 text-white dark:text-slate-950 px-5 py-2 text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
+        return createPortal(
+          <div
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+            onClick={closeEditModal}
+            role="dialog"
+            aria-modal="true"
+            aria-label="ویرایش و مدیریت نوبت"
           >
-            ثبت زمان جدید نوبت
-          </button>
-        </div>
-      )}
+            <div
+              className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-5 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <TenantThumb tenant={tenant} accentHex={accentHex} size="lg" />
+                  <div className="min-w-0 space-y-0.5">
+                    <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                      {tenant?.name ?? 'کسب‌وکار'}
+                    </h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
+                      {appt.serviceName} ({toPersianDigits(appt.durationMinutes)} دقیقه)
+                    </p>
+                    <span className={`text-[11px] font-bold block ${statusMeta.className}`}>
+                      {statusMeta.label}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  aria-label="بستن پنجره"
+                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div
+                className="rounded-xl p-3.5 border flex items-center justify-between gap-3"
+                style={{
+                  backgroundColor: hexToRgba(accentHex, 0.08),
+                  borderColor: hexToRgba(accentHex, 0.3),
+                }}
+              >
+                <div>
+                  <div className="text-[11px] text-slate-600 dark:text-slate-300">زمان ثبت‌شده</div>
+                  <div className="text-sm font-black text-slate-900 dark:text-slate-50 mt-0.5">
+                    {formatJalaliDate(appt.date)} ·{' '}
+                    <span className="font-mono-num" style={{ color: accentHex }}>
+                      {toPersianDigits(appt.startTime)} تا {toPersianDigits(appt.endTime)}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCopyCode(appt.id, appt.trackingCode)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-mono-num font-bold text-slate-800 dark:text-slate-100 cursor-pointer shrink-0"
+                >
+                  <span>{appt.trackingCode}</span>
+                  {copiedCodeId === appt.id ? (
+                    <Check className="w-3 h-3 text-emerald-600" />
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
+                </button>
+              </div>
+
+              {/* Action Buttons Grid */}
+              <div className="grid grid-cols-2 gap-2.5">
+                {canModify && onRescheduleAppointment && (
+                  <button
+                    type="button"
+                    onClick={() => setShowReschedulePicker((v) => !v)}
+                    className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-teal-600 px-3 py-2 text-xs font-bold text-slate-900 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" style={{ color: accentHex }} />
+                    <span>تغییر تاریخ و ساعت</span>
+                  </button>
+                )}
+
+                {canExportCalendar && (
+                  <button
+                    type="button"
+                    onClick={() => downloadAppointmentIcs({ appointment: appt, tenant })}
+                    className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-teal-600 px-3 py-2 text-xs font-bold text-slate-900 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5" style={{ color: accentHex }} />
+                    <span>افزودن به تقویم</span>
+                  </button>
+                )}
+
+                {tenant?.phone && (
+                  <a
+                    href={telHref}
+                    className="min-h-[42px] rounded-xl px-3 py-2 text-xs font-bold text-white inline-flex items-center justify-center gap-1.5"
+                    style={{ backgroundColor: accentHex }}
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                    <span>تماس با کسب‌وکار</span>
+                  </a>
+                )}
+
+                {tenant && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeEditModal();
+                      onOpenTenant(tenant.slug);
+                    }}
+                    className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>مشاهده صفحه</span>
+                  </button>
+                )}
+
+                {appt.status === 'completed' && !alreadyReviewed && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeEditModal();
+                      setReviewTarget({
+                        appointmentId: appt.id,
+                        tenantId: appt.tenantId,
+                        label: `${tenant?.name ?? 'کسب‌وکار'} · ${appt.serviceName}`,
+                      });
+                      setRatingDraft(5);
+                      setCommentDraft('');
+                      setReviewError(null);
+                    }}
+                    className="col-span-2 min-h-[42px] rounded-xl border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-300 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
+                    <span>ثبت امتیاز و نظر</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Reschedule picker inside modal */}
+              {showReschedulePicker && canModify && rescheduleTenant && onRescheduleAppointment && (
+                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="text-xs font-bold text-slate-900 dark:text-slate-50">
+                    انتخاب روز و ساعت جدید:
+                  </div>
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {upcomingDates.map((d) => (
+                      <button
+                        key={d.iso}
+                        type="button"
+                        onClick={() => {
+                          setRescheduleDate(d.iso);
+                          setRescheduleSlot(null);
+                        }}
+                        className={`flex flex-col items-center rounded-xl border px-3 py-1.5 min-w-[66px] shrink-0 text-xs cursor-pointer ${
+                          rescheduleDate === d.iso
+                            ? 'text-white font-bold border-transparent'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                        }`}
+                        style={rescheduleDate === d.iso ? { backgroundColor: accentHex } : undefined}
+                      >
+                        <span className="text-[10px]">{d.weekdayLabel}</span>
+                        <span className="tabular-nums">{d.shortDateLabel}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {rescheduleSlots.filter((s) => s.available).length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-3 text-center text-xs text-slate-500 dark:text-slate-400">
+                      در این روز ساعت خالی موجود نیست.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-4 gap-2 max-h-40 overflow-y-auto">
+                      {rescheduleSlots
+                        .filter((s) => s.available)
+                        .map((slot) => {
+                          const active = rescheduleSlot?.startTime === slot.startTime;
+                          return (
+                            <button
+                              key={slot.startTime}
+                              type="button"
+                              onClick={() =>
+                                setRescheduleSlot({ startTime: slot.startTime, endTime: slot.endTime })
+                              }
+                              className={`rounded-lg border py-2 text-xs font-mono-num font-bold cursor-pointer ${
+                                active
+                                  ? 'text-white border-transparent'
+                                  : 'border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
+                              }`}
+                              style={active ? { backgroundColor: accentHex } : undefined}
+                            >
+                              {toPersianDigits(slot.startTime)}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={!rescheduleSlot}
+                    onClick={() => {
+                      if (!rescheduleSlot) return;
+                      setConfirmDialog({
+                        title: 'تایید تغییر زمان نوبت',
+                        message: `زمان نوبت به ${formatJalaliDate(rescheduleDate)} ساعت ${toPersianDigits(rescheduleSlot.startTime)} تغییر کند؟`,
+                        confirmLabel: 'ثبت زمان جدید',
+                        onConfirm: () => {
+                          const ok = onRescheduleAppointment({
+                            appointmentId: appt.id,
+                            date: rescheduleDate,
+                            startTime: rescheduleSlot.startTime,
+                            endTime: rescheduleSlot.endTime,
+                            resourceId: appt.resourceId,
+                            resourceName: appt.resourceName,
+                          });
+                          if (ok) closeEditModal();
+                        },
+                      });
+                    }}
+                    className="w-full min-h-[42px] rounded-xl disabled:opacity-45 text-white px-4 py-2 text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
+                    style={{ backgroundColor: accentHex }}
+                  >
+                    ثبت زمان جدید نوبت
+                  </button>
+                </div>
+              )}
+
+              {canModify && (
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfirmDialog({
+                        title: 'لغو نوبت ثبت‌شده',
+                        message: `آیا از لغو نوبت «${appt.serviceName}» در ${tenant?.name ?? 'این کسب‌وکار'} مطمئن هستید؟`,
+                        confirmLabel: 'بله، لغو نوبت',
+                        tone: 'danger',
+                        onConfirm: () => {
+                          onCancelAppointment(appt.id);
+                          closeEditModal();
+                        },
+                      })
+                    }
+                    className="w-full min-h-[40px] rounded-xl border border-rose-300 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>لغو این نوبت</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body,
+        );
+      })()}
 
       {/* Inline review submission box */}
       {reviewTarget && (
@@ -800,6 +958,7 @@ export function CustomerPanelView({
           </div>
         </div>
       )}
+      <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
     </div>
   );
 }

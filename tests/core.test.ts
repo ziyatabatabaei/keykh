@@ -1242,16 +1242,16 @@ test('Offline QR poster, ICS calendar export, plan feature parity & living day/n
   assert.ok(streetTsx.includes('StreetPedestrian3D'));
   assert.ok(streetTsx.includes('autoStrollDirRef'));
   assert.ok(streetTsx.includes('virtualScrollLeftRef'));
-  assert.ok(streetTsx.includes('autoStrollDirRef.current < 0 && nextLeft <= -maxScroll'));
+  assert.ok(streetTsx.includes('autoStrollDirRef.current < 0 && nextLeft <= -m.maxScroll'));
   assert.ok(streetTsx.includes('autoStrollDirRef.current > 0 && nextLeft >= 0'));
-  assert.ok(streetTsx.includes('isLookingAtShop={Boolean(hoveredId) && !isPedestrianWalking}'));
+  assert.ok(streetTsx.includes('isLookingAtShop={Boolean(litShopId) && !isPedestrianWalking}'));
   assert.ok(streetTsx.includes('seamPropSequence'));
   assert.ok(streetTsx.includes('kind="planter"'));
   assert.ok(streetTsx.includes("kind: 'bike'"));
   assert.ok(streetTsx.includes("kind: 'bench'"));
   assert.ok(streetTsx.includes("kind: 'tree'"));
   assert.ok(streetTsx.includes("kind: 'bistro'"));
-  assert.ok(streetTsx.includes('translate-y-[40px] sm:translate-y-[48px] lg:translate-y-[54px] z-30'));
+  assert.ok(streetTsx.includes('translate-y-[38px] sm:translate-y-[44px] lg:translate-y-[50px] z-30'));
   assert.ok(streetTsx.includes('min-w-full w-max'));
   assert.ok(!streetTsx.includes('scrollBy'));
   assert.ok(streetTsx.includes('startHoldWalk'));
@@ -1357,4 +1357,372 @@ test('Comprehensive security hardening across WordPress, Next.js BFF, Nginx, and
   const authModal = read('src/components/AuthModal.tsx');
   assert.ok(authModal.includes('if (!isPreviewSandbox)'));
   assert.ok(authModal.includes('{isPreviewSandbox && ('));
+});
+
+test('Phase 1 UX fixes: working hours save UX, unified tenant theme accents, ConfirmDialog, graphical booking cards & collapsible FAQ hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Shared ConfirmDialog wired across Manager, Customer & Admin panels
+  const confirmTsx = read('src/components/ConfirmDialog.tsx');
+  assert.ok(confirmTsx.includes('role="alertdialog"'));
+  assert.ok(confirmTsx.includes('createPortal'));
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('<ConfirmDialog'));
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('<ConfirmDialog'));
+  assert.ok(read('src/pages/AdminPanelView.tsx').includes('<ConfirmDialog'));
+
+  // 2) Working hours editor supports draft save, copy-to-all & dark-mode color-scheme
+  const mgrTsx = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(mgrTsx.includes('hoursDraft'));
+  assert.ok(mgrTsx.includes('onUpdateWorkingDays'));
+  assert.ok(mgrTsx.includes('[color-scheme:dark]'));
+  assert.ok(read('src/App.tsx').includes('ساعات کاری و تنظیمات تقویم با موفقیت ذخیره شد.'));
+
+  // 3) Tenant theme color helper applied to QR poster and profile contact/directions/QR actions
+  const { resolveTenantAccentHex, hexToRgba } = await import('../src/lib/categoryDecor');
+  assert.equal(resolveTenantAccentHex('#123456', 'barber', 'neutral'), '#123456');
+  assert.equal(hexToRgba('#0F766E', 0.2), 'rgba(15, 118, 110, 0.2)');
+  assert.ok(read('src/components/TenantQrPosterCard.tsx').includes('fallbackPreset'));
+  assert.ok(read('src/pages/TenantProfileView.tsx').includes('resolveTenantAccentHex'));
+
+  // 4) Customer panel graphical cards & pencil edit popup modal
+  const custTsx = read('src/pages/CustomerPanelView.tsx');
+  assert.ok(custTsx.includes('TenantThumb'));
+  assert.ok(custTsx.includes('openEditModal'));
+  assert.ok(custTsx.includes('role="dialog"'));
+  assert.ok(custTsx.includes('tel:'));
+
+  // 5) FAQ section starts collapsed and compact
+  const faqTsx = read('src/components/FaqSection.tsx');
+  assert.ok(faqTsx.includes('const [isSectionExpanded, setIsSectionExpanded] = useState<boolean>(false)'));
+  assert.ok(faqTsx.includes('مشاهده سوالات'));
+});
+
+test('Phase 2 UX & parity: drag-and-drop profile layout builder, social header, multi-step registration wizard & reduced nested boxes hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) normalizeProfileSectionOrder strips invalid/duplicate keys and appends missing defaults
+  const { normalizeProfileSectionOrder, DEFAULT_PROFILE_SECTION_ORDER } = await import('../src/lib/profileLayout');
+  assert.deepEqual(
+    normalizeProfileSectionOrder(['reviews', 'invalid', 'hours', 'reviews']),
+    ['reviews', 'hours', 'services', 'gallery']
+  );
+  assert.deepEqual(normalizeProfileSectionOrder(undefined), DEFAULT_PROFILE_SECTION_ORDER);
+
+  // 2) Rule #7 parity across TS contracts, repositories, WordPress plugin & Next.js blueprint
+  assert.ok(read('src/types/contracts.ts').includes('profileSectionOrder?: ProfileSectionKey[]'));
+  assert.ok(read('src/lib/wpRepository.ts').includes('normalizeProfileSectionOrder'));
+  assert.ok(read('src/lib/apiClient.ts').includes('normalizeProfileSectionOrder'));
+  const wpSync = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  assert.ok(wpSync.includes('sanitize_profile_section_order'));
+  assert.ok(wpSync.includes('_kk_profile_section_order'));
+  assert.ok(wpSync.includes('profileSectionOrder'));
+  const wpRest = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(wpRest.includes('profileSectionOrder'));
+  assert.ok(wpRest.includes('sanitize_profile_section_order'));
+  assert.ok(read('deploy/nextjs-blueprint/app/business/[slug]/page.tsx').includes('profileSectionOrder?: string[]'));
+
+  // 3) Graphical drag-and-drop builder wired in ManagerPanel & rendered dynamically in TenantProfileView
+  const builderTsx = read('src/components/ProfileLayoutBuilder.tsx');
+  assert.ok(builderTsx.includes('draggable'));
+  assert.ok(builderTsx.includes('ArrowUp'));
+  assert.ok(builderTsx.includes('ArrowDown'));
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('<ProfileLayoutBuilder'));
+  const profileTsx = read('src/pages/TenantProfileView.tsx');
+  assert.ok(profileTsx.includes('normalizeProfileSectionOrder'));
+
+  // 4) Social-media-style header with overlapping rounded logo in TenantProfileView
+  assert.ok(profileTsx.includes('-mt-10 sm:-mt-12'));
+  assert.ok(profileTsx.includes('ring-4'));
+
+  // 5) Shared animated success screen wired into multi-step AuthModal & RegisterBusinessView with skipRedirect
+  const successTsx = read('src/components/RegistrationSuccessScreen.tsx');
+  assert.ok(successTsx.includes('kk-check-path'));
+  assert.ok(read('src/components/AuthModal.tsx').includes('<RegistrationSuccessScreen'));
+  assert.ok(read('src/pages/RegisterBusinessView.tsx').includes('<RegistrationSuccessScreen'));
+  assert.ok(read('src/App.tsx').includes('skipRedirect'));
+
+  // 6) Footer list rows no longer use nested kk-box-sub wrappers
+  assert.ok(!read('src/components/Footer.tsx').includes('kk-box-sub'));
+});
+
+test('Phase 2.5 UX polish: unboxed headings, reduced box-in-box nesting, mobile profile spacing & floating service picker hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Floating mobile booking bar in TenantProfileView includes interactive service selector
+  const profileTsx = read('src/pages/TenantProfileView.tsx');
+  assert.ok(profileTsx.includes('aria-label="انتخاب نوع خدمت"'));
+  assert.ok(profileTsx.includes('setSelectedServiceId(e.target.value)'));
+
+  // 2) PWAInstallButton uses consistent non-truncating single-line business install label
+  const pwaTsx = read('src/components/PWAInstallButton.tsx');
+  assert.ok(pwaTsx.includes('نصب اپ این کسب‌وکار'));
+  assert.ok(pwaTsx.includes('whitespace-nowrap shrink-0'));
+
+  // 3) Unboxed headings & flattened nesting across key public components
+  assert.ok(read('src/components/FeaturesTabShowcase.tsx').includes('kk-surface rounded-2xl overflow-hidden grid'));
+  assert.ok(!read('src/components/FeaturesTabShowcase.tsx').includes('kk-box-sub'));
+  assert.ok(!read('src/components/ShowcaseTenantsSection.tsx').includes('kk-surface'));
+  assert.ok(!read('src/components/ShowcaseTenantsSection.tsx').includes('kk-box-sub'));
+  assert.ok(!read('src/components/Footer.tsx').includes('kk-card-interactive'));
+  assert.ok(!read('src/pages/BusinessesDirectoryView.tsx').includes('kk-box-sub'));
+  assert.ok(!read('src/pages/PlansView.tsx').includes('kk-box-sub'));
+  assert.ok(!read('src/pages/ContactView.tsx').includes('kk-box-sub'));
+  assert.ok(!read('src/pages/HomeView.tsx').includes('kk-box-sub'));
+});
+
+test('Phase 3: street auto-theme sync, clean 3D prop grounding, scroll-synced auto-lighting, and Navbar/panel unboxing hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Navbar dropdowns, account menu, and mobile drawer have zero nested kk-box-sub boxes
+  const navTsx = read('src/components/Navbar.tsx');
+  assert.ok(!navTsx.includes('kk-box-sub'));
+
+  // 2) BusinessStreetShowcase removes manual day/night toggle and syncs automatically with html.dark via MutationObserver
+  const streetTsx = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(!streetTsx.includes('حالت روز و شب خیابان'));
+  assert.ok(streetTsx.includes('MutationObserver'));
+  assert.ok(streetTsx.includes("attributeFilter: ['class']"));
+
+  // 3) Two-phase pedestrian walk lights ONLY the shop behind the pedestrian (no hover lighting, no blank end void)
+  assert.ok(streetTsx.includes('shopButtonRefs'));
+  assert.ok(streetTsx.includes('computeClosestShopToPedestrian'));
+  assert.ok(streetTsx.includes('activeScrollShopId'));
+  assert.ok(streetTsx.includes('const litShopId = activeScrollShopId ?? activeCategories[0]?.id ?? null;'));
+  assert.ok(!streetTsx.includes('hoveredId'));
+  assert.ok(!streetTsx.includes('onPointerEnter'));
+  assert.ok(!streetTsx.includes('paddingInline'));
+  assert.ok(!streetTsx.includes('!opacity-75'));
+  assert.ok(!streetTsx.includes('!opacity-70'));
+
+  // 4) Clean 3D prop grounding: pedestal-free 3D tree scaled proportionally via --kk-shop-h and grounded in cast-iron collar
+  assert.ok(!streetTsx.includes("clipPath: 'inset(0 0 21.5% 0)'"));
+  assert.ok(streetTsx.includes('heightRatio: 0.86'));
+  assert.ok(streetTsx.includes('kk-street-night'));
+
+  // 5) CSS includes GPU-only 3D elevation depth cue, no hover lamp lighting, and balanced desktop shop heights
+  const css = read('src/index.css');
+  assert.ok(css.includes('perspective(1100px)'));
+  assert.ok(!css.includes('.kk-shop-elevation:hover .kk-shop-lamp-glow'));
+  assert.ok(css.includes('--kk-shop-h: 214px'));
+  assert.ok(css.includes('--kk-shop-h: 224px'));
+});
+
+test('Phase 3.1: unified split map/features containers, auto-rotation fix, minimal QR/PWA profile actions, floating two-row bar & anti-box rule', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Permanent no-duplicate-boxes rule recorded in both RULES.md and AGENTS.md
+  assert.ok(read('.antigravity/RULES.md').includes('عدم تکرر باکس و باکس‌های تو در تو'));
+  assert.ok(read('AGENTS.md').includes('no-duplicate-boxes'));
+
+  // 2) PWAInstallButton supports minimal borderless appearance and TenantProfileView uses it with QR hairline divider
+  assert.ok(read('src/components/PWAInstallButton.tsx').includes("appearance?: 'bordered' | 'minimal'"));
+  const profileTsx = read('src/pages/TenantProfileView.tsx');
+  assert.ok(profileTsx.includes('appearance="minimal"'));
+  assert.ok(profileTsx.includes('مدت خدمت:'));
+
+  // 3) NearbyMapSection unifies map + list inside one outer kk-surface box with hairline-divided rows (no floating kk-card-interactive)
+  const mapTsx = read('src/components/NearbyMapSection.tsx');
+  assert.ok(mapTsx.includes('kk-surface rounded-2xl overflow-hidden grid'));
+  assert.ok(!mapTsx.includes('kk-card-interactive'));
+
+  // 4) FeaturesTabShowcase wraps tabs + preview in one unified kk-surface box, never pauses on hover, and locks fixed height (zero jump)
+  const featTsx = read('src/components/FeaturesTabShowcase.tsx');
+  assert.ok(featTsx.includes('kk-surface rounded-2xl overflow-hidden grid'));
+  assert.ok(featTsx.includes('window.setInterval'));
+  assert.ok(featTsx.includes("animationDuration: '4200ms'"));
+  assert.ok(!featTsx.includes('isPaused'));
+  assert.ok(!featTsx.includes('onMouseEnter'));
+  assert.ok(featTsx.includes('h-[390px] sm:h-[405px] lg:h-[420px] overflow-hidden'));
+});
+
+test('Phase 3.3: strict tenant accent color, safe hero background palette, tenant-scoped floating contact, Instagram link, 2-col compact services & orphan-wrap fixes', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const {
+    getContrastRatio,
+    getSafeHeroPalette,
+    normalizeInstagramHandle,
+  } = await import('../src/lib/categoryDecor');
+
+  // 1) Safe Instagram handle normalization rejects URL noise and XSS characters
+  assert.equal(normalizeInstagramHandle('@Salon_Ziba'), 'Salon_Ziba');
+  assert.equal(normalizeInstagramHandle('https://www.instagram.com/key.khalie/?hl=fa'), 'key.khalie');
+  assert.equal(normalizeInstagramHandle('javascript:alert(1)'), 'javascriptalert1');
+
+  // 2) Safe hero background palette auto-flips button fill to crisp contrast when accent clashes with bg
+  const pinkOnPink = getSafeHeroPalette('#BE185D', '#BE185D');
+  assert.equal(pinkOnPink.isDarkBg, true);
+  assert.equal(pinkOnPink.headingColor, '#FFFFFF');
+  assert.equal(pinkOnPink.primaryBtn.backgroundColor, '#FFFFFF');
+  assert.ok(getContrastRatio(pinkOnPink.primaryBtn.backgroundColor, '#BE185D') >= 4.5);
+
+  const darkOnDark = getSafeHeroPalette('#0F172A', '#0F172A');
+  assert.equal(darkOnDark.primaryBtn.backgroundColor, '#FFFFFF');
+  assert.ok(getContrastRatio(darkOnDark.primaryBtn.backgroundColor, '#0F172A') >= 4.5);
+
+  const lightPastel = getSafeHeroPalette('#FDF2F8', '#BE185D');
+  assert.equal(lightPastel.isDarkBg, false);
+  assert.equal(lightPastel.headingColor, '#0F172A');
+  assert.equal(lightPastel.primaryBtn.backgroundColor, '#BE185D');
+
+  // 3) Rule #7 parity for heroBgColor across TS contracts, repos, WordPress plugin & Next.js blueprint
+  assert.ok(read('src/types/contracts.ts').includes('heroBgColor?: string;'));
+  assert.ok(read('src/lib/wpRepository.ts').includes('heroBgColor'));
+  assert.ok(read('src/lib/apiClient.ts').includes('heroBgColor'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php').includes('_kk_hero_bg_color'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php').includes('_kk_hero_bg_color'));
+  assert.ok(read('deploy/nextjs-blueprint/app/business/[slug]/page.tsx').includes('heroBgColor?: string;'));
+
+  // 4) Strict resolvedAccentHex usage, clickable Instagram, 2-col desktop / compact mobile services in TenantProfileView
+  const profileTsx = read('src/pages/TenantProfileView.tsx');
+  assert.ok(profileTsx.includes('--kk-tenant-accent'));
+  assert.ok(profileTsx.includes('getSafeHeroPalette'));
+  assert.ok(profileTsx.includes('https://instagram.com/${instagramHandle}'));
+  assert.ok(profileTsx.includes('grid grid-cols-1 sm:grid-cols-2'));
+  assert.ok(profileTsx.includes('showAllServicesMobile'));
+  assert.ok(!profileTsx.includes('border-teal-700 bg-teal-700 text-white'));
+
+  // 5) Tenant-scoped FloatingQuickAction and tenant-colored MobileBottomTabBar wired from App.tsx
+  const appTsx = read('src/App.tsx');
+  assert.ok(appTsx.includes('tenantContact={activeTenantContact}'));
+  assert.ok(appTsx.includes('accentHex={activeTenantAccentHex}'));
+  assert.ok(read('src/components/FloatingQuickAction.tsx').includes('tenantContact'));
+  assert.ok(read('src/components/MobileBottomTabBar.tsx').includes('accentHex'));
+
+  // 6) ManagerPanelView includes hero background color editor with Persian helper caption
+  const mgrTsx = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(mgrTsx.includes('HERO_BG_SWATCHES'));
+  assert.ok(mgrTsx.includes('رنگ پس‌زمینه کارت معرفی بالای صفحه (هیرو)'));
+
+  // 7) Global orphan-wrapping polish across CSS, HowItWorksStrip, HomeView & Navbar
+  assert.ok(read('src/index.css').includes('text-wrap: pretty;'));
+  assert.ok(read('src/components/HowItWorksStrip.tsx').includes('max-w-md'));
+  assert.ok(read('src/pages/HomeView.tsx').includes('text-pretty'));
+  assert.ok(read('src/components/Navbar.tsx').includes('w-[560px]'));
+});
+
+test('Phase 3.4 & 3.5: contact manager tab, widened headings, locked Option 2 street, dual-layer shadows, detailed 3D character & symmetric return', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Widened headings & subtitles prevent orphan word line wraps
+  assert.ok(read('src/components/NearbyMapSection.tsx').includes('max-w-4xl'));
+  assert.ok(read('src/components/HowItWorksStrip.tsx').includes('max-w-3xl text-balance'));
+  assert.ok(read('src/pages/BusinessesDirectoryView.tsx').includes('max-w-3xl text-pretty'));
+  assert.ok(read('src/pages/PlansView.tsx').includes('max-w-3xl'));
+  assert.ok(read('src/pages/ContactView.tsx').includes('max-w-3xl'));
+
+  // 2) Dedicated Manager Panel contact tab (`راه‌های ارتباطی`) with phone, Instagram, and customChannels
+  const mgrTsx = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(mgrTsx.includes("| 'contact'"));
+  assert.ok(mgrTsx.includes("label: 'راه‌های ارتباطی'"));
+  assert.ok(mgrTsx.includes("tab === 'contact' && currentDraft"));
+  assert.ok(mgrTsx.includes('مدیریت راه‌های ارتباطی کسب‌وکار'));
+  assert.ok(mgrTsx.includes('آیدی یا لینک اینستاگرام'));
+  assert.ok(mgrTsx.includes('مدیریت شماره و راه‌های ارتباطی'));
+
+  // 3) Upgraded 3D street props exist under 120KB
+  for (const name of ['street-prop-bench.webp', 'street-prop-bike.webp', 'street-prop-tree.webp', 'street-prop-lamp.webp']) {
+    const stat = fs.statSync(path.resolve(process.cwd(), 'public/images', name));
+    assert.ok(stat.size > 2000 && stat.size < 120 * 1024, `${name} should be between 2KB and 120KB`);
+  }
+
+  // 4) Locked Option 2 street stage, dual-layer shadows, zero-jump elevation, symmetric return & hover directional controls
+  const streetTsx = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(streetTsx.includes('kk-street-stage-two-half'));
+  assert.ok(!streetTsx.includes('گزینه ۱: یک‌ونیم مغازه'));
+  assert.ok(streetTsx.includes('PropGroundShadow'));
+  assert.ok(streetTsx.includes('solveScrollPos'));
+  assert.ok(streetTsx.includes('returnPhase1Dist'));
+  assert.ok(streetTsx.includes('stepSingleShop'));
+  assert.ok(streetTsx.includes('triggerAutoStrollInDir'));
+  assert.ok(streetTsx.includes('قدم زدن خودکار'));
+  assert.ok(streetTsx.includes('قدم تا مغازه بعدی'));
+  assert.ok(streetTsx.includes('قدم تا مغازه قبلی'));
+  assert.ok(streetTsx.includes('turnPauseUntilRef'));
+  assert.ok(streetTsx.includes('IntersectionObserver'));
+  assert.ok(streetTsx.includes('kk-swipe-guide-hand'));
+
+  const css = read('src/index.css');
+  assert.ok(css.includes('.kk-street-stage-two-half'));
+  assert.ok(!css.includes('scale(1.018)'));
+  assert.ok(css.includes('@keyframes kk-swipe-guide-hand'));
+
+  // 5) High-detail 3D pedestrian with LatheGeometry garments, woven painterly textures, ink contour outlines, speed-synced walk gait, dual foot contact shadows, blink/front-turnaround logic & cursor hover prompt
+  assert.ok(streetTsx.includes('singleStepTargetRef'));
+  assert.ok(streetTsx.includes('walkSpeedPx={walkSpeedPx}'));
+  assert.ok(streetTsx.includes('0.092 * dt'));
+  assert.ok(streetTsx.includes('0.158 * dt'));
+  assert.ok(streetTsx.includes('برای دیدن کسب‌وکار کلیک کنید'));
+  assert.ok(streetTsx.includes('cursorHintRef'));
+  const pedTsx = read('src/components/StreetPedestrian3D.tsx');
+  assert.ok(pedTsx.includes('THREE.LatheGeometry'));
+  assert.ok(pedTsx.includes('createWovenTexture'));
+  assert.ok(pedTsx.includes('createSculptedHeadGeometry'));
+  assert.ok(pedTsx.includes('applyArchitecturalInkShader'));
+  assert.ok(pedTsx.includes('matInkOutline'));
+  assert.ok(pedTsx.includes('walkSpeedPx'));
+  assert.ok(pedTsx.includes('leftFootShadow'));
+  assert.ok(pedTsx.includes('rightFootShadow'));
+  assert.ok(pedTsx.includes('webglcontextlost'));
+  assert.ok(pedTsx.includes('headTurnLead'));
+
+  // 6) FeaturesTabShowcase non-desktop smooth tab scroll & icon -> orderLabel -> title layout order
+  const featTsx = read('src/components/FeaturesTabShowcase.tsx');
+  assert.ok(featTsx.includes('tabListRef'));
+  assert.ok(featTsx.includes('listEl.scrollTo'));
+  const iconIdx = featTsx.indexOf('<TabIcon');
+  const orderIdx = featTsx.indexOf('{tab.orderLabel}');
+  const titleIdx = featTsx.indexOf('{tab.title}');
+  assert.ok(iconIdx > 0 && orderIdx > iconIdx && titleIdx > orderIdx, 'Tab order number must appear after icon and before title');
+
+  // 7) Bespoke architectural storefront WebPs (< 120KB) with asymmetric signboard coordinates & Pixar matte 3D pedestrian cohesion
+  for (const name of [
+    'street-elev-barber.webp',
+    'street-elev-beauty.webp',
+    'street-elev-gamenet.webp',
+    'street-elev-mechanic.webp',
+    'street-elev-cafe.webp',
+  ]) {
+    const stat = fs.statSync(path.resolve(process.cwd(), 'public/images', name));
+    assert.ok(stat.size > 15_000 && stat.size < 120 * 1024, `${name} should be between 15KB and 120KB`);
+  }
+  assert.ok(streetTsx.includes('signLeft: number'));
+  assert.ok(streetTsx.includes('signRight: number'));
+  assert.ok(streetTsx.includes("aspect: '998 / 500'"));
+  assert.ok(streetTsx.includes("containerType: 'size'"));
+  assert.ok(streetTsx.includes('kk-channelium-text'));
+  assert.ok(!streetTsx.includes('kk-shop-sign-text text-'));
+  assert.ok(css.includes('.kk-channelium-text'));
+  assert.ok(css.includes('paint-order: stroke fill'));
+  assert.ok(css.includes('--kk-shop-h: 188px'));
+  assert.ok(pedTsx.includes('kk-pixar-wrap-'));
+  assert.ok(pedTsx.includes('scene.environmentIntensity = 0.72'));
+
+  // 8) Rule #7 WordPress/Next.js/TS parity + OWASP URL guard for customChannels
+  const { sanitizeCustomChannels } = await import('../src/lib/wpRepository');
+  const sanitizedChannels = sanitizeCustomChannels([
+    { id: 'c1', platform: 'whatsapp', label: 'واتساپ رزرو', url: 'https://wa.me/989120000000' },
+    { id: 'c2', platform: 'eitaa', label: 'XSS Test', url: 'javascript:alert(1)' },
+  ]);
+  assert.equal(sanitizedChannels.length, 1);
+  assert.equal(sanitizedChannels[0].platform, 'whatsapp');
+  assert.ok(read('src/lib/apiClient.ts').includes('sanitizeCustomChannels'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php').includes('_kk_custom_channels'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php').includes('sanitize_custom_channels'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php').includes('_kk_custom_channels'));
+  assert.ok(read('deploy/nextjs-blueprint/app/business/[slug]/page.tsx').includes('customChannels?:'));
 });

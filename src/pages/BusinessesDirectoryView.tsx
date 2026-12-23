@@ -214,27 +214,27 @@ export function BusinessesDirectoryView({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-6">
-      {/* Header Box */}
-      <div className="kk-surface rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Open Editorial Header */}
+      <div className="pb-5 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1.5">
-          <span className={`inline-flex px-2.5 py-0.5 rounded-lg text-xs font-bold ${TOPIC_STYLES.sky.numberBox}`}>
+          <span className="text-xs font-bold text-teal-700 dark:text-teal-400">
             دایرکتوری جامع کی خالیه
           </span>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50">
             مشاهده و فیلتر کسب‌وکارها
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
+          <p className="text-sm text-slate-600 dark:text-slate-300 max-w-3xl text-pretty">
             بر اساس صنف، استان، شهر یا موقعیت روی نقشه جستجو کن، جزئیات و ساعات کاری را ببین و آنلاین نوبت بگیر.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onOpenLocationModal}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold cursor-pointer whitespace-nowrap ${TOPIC_STYLES.sky.softBox}`}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-teal-600/60 cursor-pointer whitespace-nowrap"
           >
-            <MapPin className="w-4 h-4 text-sky-700 dark:text-sky-300" />
+            <MapPin className="w-4 h-4 text-teal-700 dark:text-teal-400" />
             <span>جستجو روی نقشه</span>
           </button>
           <button
@@ -345,7 +345,7 @@ export function BusinessesDirectoryView({
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <label className="kk-box-sub px-3 py-1.5 rounded-xl inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer select-none">
+            <label className="px-1 py-1.5 inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={openOnly}
@@ -399,7 +399,7 @@ export function BusinessesDirectoryView({
 
       {/* Results count */}
       <div className="flex items-center justify-between text-xs">
-        <span className="kk-surface inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
           <SlidersHorizontal className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
           <span>{toPersianDigits(results.length)} کسب‌وکار پیدا شد</span>
         </span>
@@ -479,7 +479,7 @@ export function BusinessesDirectoryView({
                     </p>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-300/60 dark:border-slate-700/75 flex items-center justify-between gap-2 text-xs">
+                  <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
                     <span
                       className={`inline-flex items-center gap-1 tabular-nums ${
                         isOpenToday
@@ -491,7 +491,7 @@ export function BusinessesDirectoryView({
                       <span>{getTodayHoursLabel(tenant)}</span>
                     </span>
 
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold whitespace-nowrap shrink-0 tabular-nums ${tone.softBox}`}>
+                    <span className={`inline-flex items-center gap-1 font-bold whitespace-nowrap shrink-0 tabular-nums ${tone.text}`}>
                       <span>
                         {toPersianDigits(serviceCount)} {category?.serviceLabel ?? 'خدمت'}
                       </span>

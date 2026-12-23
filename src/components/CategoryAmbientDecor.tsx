@@ -80,19 +80,19 @@ export function CategoryAmbientBackdrop({
       className="pointer-events-none select-none absolute inset-0 overflow-hidden"
     >
       <div
-        className="kk-ambient-drift-a absolute -top-4 -left-4 opacity-[0.07] dark:opacity-[0.095] text-slate-900 dark:text-slate-100"
+        className="kk-ambient-drift-a absolute -top-4 -left-4 opacity-[0.03] dark:opacity-[0.05] text-slate-900 dark:text-slate-100"
         style={colorStyle}
       >
         {renderAmbientGlyph(g1, 'w-24 h-24 sm:w-28 sm:h-28 -rotate-12')}
       </div>
       <div
-        className="kk-ambient-drift-b absolute bottom-2 left-10 opacity-[0.055] dark:opacity-[0.08] text-slate-900 dark:text-slate-100"
+        className="kk-ambient-drift-b absolute bottom-2 left-10 opacity-[0.025] dark:opacity-[0.045] text-slate-900 dark:text-slate-100"
         style={colorStyle}
       >
         {renderAmbientGlyph(g2, 'w-14 h-14 sm:w-16 sm:h-16 rotate-12')}
       </div>
       <div
-        className="kk-ambient-drift-c absolute top-1/2 -translate-y-1/2 -right-3 opacity-[0.05] dark:opacity-[0.075] text-slate-900 dark:text-slate-100"
+        className="kk-ambient-drift-c absolute top-1/2 -translate-y-1/2 -right-3 opacity-[0.025] dark:opacity-[0.04] text-slate-900 dark:text-slate-100"
         style={colorStyle}
       >
         {renderAmbientGlyph(g3, 'w-20 h-20 sm:w-24 sm:h-24 rotate-6')}

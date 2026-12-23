@@ -65,6 +65,7 @@ import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { formatJalaliDate, formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { formatLimitValue } from '@/src/lib/access';
 import { AdminMenusAndRoadmapEditor } from '@/src/components/AdminMenusAndRoadmapEditor';
+import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
 
 type AdminTab =
   | 'overview'
@@ -155,6 +156,7 @@ export function AdminPanelView({
   const [expandedTenantOverrideId, setExpandedTenantOverrideId] = useState<string | null>(null);
   const [ticketStatusFilter, setTicketStatusFilter] = useState<'all' | TicketStatus>('all');
   const [adminReplyDrafts, setAdminReplyDrafts] = useState<Record<string, string>>({});
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
 
   // CMS forms state
   const [cmsUploadError, setCmsUploadError] = useState<string | null>(null);
@@ -1059,7 +1061,15 @@ export function AdminPanelView({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => onDeleteNavItem(menu.id)}
+                                onClick={() =>
+                                  setConfirmDialog({
+                                    title: 'حذف منوی هدر',
+                                    message: `آیا از حذف آیتم «${menu.label}» و زیرمنوهای آن مطمئن هستید؟`,
+                                    confirmLabel: 'حذف منو',
+                                    tone: 'danger',
+                                    onConfirm: () => onDeleteNavItem(menu.id),
+                                  })
+                                }
                                 aria-label="حذف منو"
                                 className="text-rose-600 dark:text-rose-400 hover:opacity-80 cursor-pointer"
                               >
@@ -1088,7 +1098,15 @@ export function AdminPanelView({
                               </div>
                               <button
                                 type="button"
-                                onClick={() => onDeleteSubMenuItem(menu.id, sub.id)}
+                                onClick={() =>
+                                  setConfirmDialog({
+                                    title: 'حذف زیرمنو',
+                                    message: `آیا از حذف زیرمنوی «${sub.label}» مطمئن هستید؟`,
+                                    confirmLabel: 'حذف زیرمنو',
+                                    tone: 'danger',
+                                    onConfirm: () => onDeleteSubMenuItem(menu.id, sub.id),
+                                  })
+                                }
                                 className="text-rose-600 dark:text-rose-400 hover:underline shrink-0 cursor-pointer"
                               >
                                 حذف
@@ -1257,7 +1275,17 @@ export function AdminPanelView({
                     </div>
                     <button
                       type="button"
-                      onClick={() => onToggleGlobalFeature(feat.key)}
+                      onClick={() =>
+                        setConfirmDialog({
+                          title: feat.globallyEnabled ? 'غیرفعال‌سازی سراسری قابلیت' : 'فعال‌سازی سراسری قابلیت',
+                          message: feat.globallyEnabled
+                            ? `قابلیت «${feat.name}» برای تمام کسب‌وکارها خاموش می‌شود. ادامه می‌دهید؟`
+                            : `قابلیت «${feat.name}» در کل سیستم فعال می‌شود. ادامه می‌دهید؟`,
+                          confirmLabel: feat.globallyEnabled ? 'خاموش کردن' : 'فعال‌سازی',
+                          tone: feat.globallyEnabled ? 'danger' : 'default',
+                          onConfirm: () => onToggleGlobalFeature(feat.key),
+                        })
+                      }
                       className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                         feat.globallyEnabled
                           ? 'border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/25'
@@ -1336,7 +1364,17 @@ export function AdminPanelView({
                               <td className="py-3.5 px-4">
                                 <button
                                   type="button"
-                                  onClick={() => onToggleTenantActive(t.id)}
+                                  onClick={() =>
+                                    setConfirmDialog({
+                                      title: t.isActive ? 'غیرفعال‌سازی کسب‌وکار' : 'فعال‌سازی کسب‌وکار',
+                                      message: t.isActive
+                                        ? `صفحه نوبت‌دهی «${t.name}» موقتاً مسدود می‌شود. مطمئن هستید؟`
+                                        : `صفحه نوبت‌دهی «${t.name}» دوباره فعال می‌شود. ادامه می‌دهید؟`,
+                                      confirmLabel: t.isActive ? 'مسدودسازی' : 'فعال‌سازی',
+                                      tone: t.isActive ? 'danger' : 'default',
+                                      onConfirm: () => onToggleTenantActive(t.id),
+                                    })
+                                  }
                                   className={`text-xs font-semibold cursor-pointer ${
                                     t.isActive
                                       ? 'text-emerald-700 dark:text-emerald-400 hover:underline'
@@ -1388,7 +1426,15 @@ export function AdminPanelView({
                                     </div>
                                     <button
                                       type="button"
-                                      onClick={() => onUpdateTenantOverrides(t.id, {}, {})}
+                                      onClick={() =>
+                                        setConfirmDialog({
+                                          title: 'بازگردانی سهمیه به پیش‌فرض پلن',
+                                          message: `تمام تنظیمات اختصاصی «${t.name}» حذف شده و به مقادیر پلن بازمی‌گردد. ادامه می‌دهید؟`,
+                                          confirmLabel: 'بازگردانی',
+                                          tone: 'danger',
+                                          onConfirm: () => onUpdateTenantOverrides(t.id, {}, {}),
+                                        })
+                                      }
                                       className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
                                     >
                                       بازگردانی همه به پیش‌فرض پلن
@@ -1740,7 +1786,17 @@ export function AdminPanelView({
 
                         <button
                           type="button"
-                          onClick={() => onToggleCategoryActive(cat.id)}
+                          onClick={() =>
+                            setConfirmDialog({
+                              title: cat.isActive ? 'مخفی کردن صنف' : 'فعال‌سازی صنف',
+                              message: cat.isActive
+                                ? `صنف «${cat.name}» در فهرست عمومی مخفی می‌شود. ادامه می‌دهید؟`
+                                : `صنف «${cat.name}» دوباره نمایش داده می‌شود. ادامه می‌دهید؟`,
+                              confirmLabel: cat.isActive ? 'مخفی کردن' : 'فعال‌سازی',
+                              tone: cat.isActive ? 'danger' : 'default',
+                              onConfirm: () => onToggleCategoryActive(cat.id),
+                            })
+                          }
                           className={`text-xs font-semibold cursor-pointer px-2 py-1 ${
                             cat.isActive
                               ? 'text-emerald-700 dark:text-emerald-400'
@@ -1848,7 +1904,15 @@ export function AdminPanelView({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onUpdateSiteConfig(createDefaultSiteConfig())}
+                  onClick={() =>
+                    setConfirmDialog({
+                      title: 'بازنشانی کل متن‌های سایت',
+                      message: 'تمام تغییرات متنی و تنظیمات پیش‌فرض سایت بازنشانی می‌شوند. این کار قابل برگشت نیست.',
+                      confirmLabel: 'بازنشانی به پیش‌فرض',
+                      tone: 'danger',
+                      onConfirm: () => onUpdateSiteConfig(createDefaultSiteConfig()),
+                    })
+                  }
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-rose-500 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -2141,11 +2205,11 @@ export function AdminPanelView({
                             className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-bold"
                           />
                         </div>
-                        <div className="space-y-2">
+                        <div className="divide-y divide-slate-200 dark:divide-slate-800">
                           {siteConfig.footer[col.key].map((item, idx) => (
                             <div
                               key={item.id}
-                              className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center kk-box-sub rounded-xl p-2.5"
+                              className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center py-2.5"
                             >
                               <input
                                 type="checkbox"
@@ -2611,11 +2675,11 @@ export function AdminPanelView({
                     <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50">
                       مقالات موجود در کروسل ({toPersianDigits(siteConfig.articles.length)})
                     </h3>
-                    <div className="space-y-2.5">
+                    <div className="divide-y divide-slate-200 dark:divide-slate-800">
                       {siteConfig.articles.map((art) => (
                         <div
                           key={art.id}
-                          className="kk-box-sub rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
+                          className="py-3 flex flex-wrap items-center justify-between gap-3"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-16 aspect-[16/10] rounded-lg overflow-hidden border border-slate-300 dark:border-slate-700 shrink-0">
@@ -2661,10 +2725,17 @@ export function AdminPanelView({
                             <button
                               type="button"
                               onClick={() =>
-                                patchSiteConfig((prev) => ({
-                                  ...prev,
-                                  articles: prev.articles.filter((a) => a.id !== art.id),
-                                }))
+                                setConfirmDialog({
+                                  title: 'حذف مقاله',
+                                  message: `آیا از حذف مقاله «${art.title}» مطمئن هستید؟`,
+                                  confirmLabel: 'حذف مقاله',
+                                  tone: 'danger',
+                                  onConfirm: () =>
+                                    patchSiteConfig((prev) => ({
+                                      ...prev,
+                                      articles: prev.articles.filter((a) => a.id !== art.id),
+                                    })),
+                                })
                               }
                               className="text-rose-600 dark:text-rose-400 text-xs font-semibold cursor-pointer"
                             >
@@ -2682,8 +2753,9 @@ export function AdminPanelView({
                       <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50">
                         نظرات مدیران کسب‌وکار (نمایش در درباره ما)
                       </h3>
+                      <div className="divide-y divide-slate-200 dark:divide-slate-800">
                       {siteConfig.testimonials.map((tm, idx) => (
-                        <div key={tm.id} className="kk-box-sub rounded-xl p-3 space-y-2">
+                        <div key={tm.id} className="py-3 first:pt-1 space-y-2">
                           <div className="flex items-center justify-between gap-2">
                             <input
                               type="text"
@@ -2730,6 +2802,7 @@ export function AdminPanelView({
                           />
                         </div>
                       ))}
+                      </div>
                     </div>
 
                     <div className="kk-surface rounded-2xl p-6 space-y-3">
@@ -2737,7 +2810,7 @@ export function AdminPanelView({
                         راه‌های ارتباطی سایت (تماس با ما و دسترسی سریع)
                       </h3>
                       {siteConfig.supportChannels.map((ch, idx) => (
-                        <div key={ch.id} className="kk-box-sub rounded-xl p-3 space-y-2">
+                        <div key={ch.id} className="py-3 first:pt-1 border-b border-slate-200 dark:border-slate-800 last:border-b-0 space-y-2">
                           <div className="flex items-center justify-between gap-2">
                             <input
                               type="text"
@@ -2966,10 +3039,17 @@ export function AdminPanelView({
                             <button
                               type="button"
                               onClick={() =>
-                                patchSiteConfig((prev) => ({
-                                  ...prev,
-                                  customPages: prev.customPages.filter((item) => item.id !== pg.id),
-                                }))
+                                setConfirmDialog({
+                                  title: 'حذف صفحه سفارشی',
+                                  message: `آیا از حذف صفحه «${pg.title}» مطمئن هستید؟`,
+                                  confirmLabel: 'حذف صفحه',
+                                  tone: 'danger',
+                                  onConfirm: () =>
+                                    patchSiteConfig((prev) => ({
+                                      ...prev,
+                                      customPages: prev.customPages.filter((item) => item.id !== pg.id),
+                                    })),
+                                })
                               }
                               className="text-rose-600 dark:text-rose-400 font-semibold px-2 cursor-pointer"
                             >
@@ -3217,6 +3297,8 @@ export function AdminPanelView({
           )}
         </div>
       </div>
+
+      <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
     </div>
   );
 }

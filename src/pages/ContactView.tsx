@@ -104,27 +104,27 @@ export function ContactView({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      {/* Header Banner */}
-      <section className="kk-surface rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="space-y-2.5 max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-xl border border-teal-700/25 dark:border-teal-400/35 bg-teal-50/75 dark:bg-teal-950/40 px-3 py-1 text-xs font-bold text-teal-800 dark:text-teal-200">
+      {/* Open Editorial Header */}
+      <section className="pb-6 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div className="space-y-2 max-w-3xl">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-400">
             <MessageSquare className="w-3.5 h-3.5" />
             <span>{cfg.kicker}</span>
           </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 dark:text-slate-50">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 dark:text-slate-50 text-balance">
             {cfg.title}
           </h1>
-          <p className="text-sm leading-7 text-slate-700 dark:text-slate-300">
+          <p className="text-sm leading-7 text-slate-700 dark:text-slate-300 text-pretty">
             {cfg.subtitle}
           </p>
         </div>
 
-        <div className="kk-box-sub rounded-2xl p-4 sm:p-5 space-y-2.5 lg:w-[340px] shrink-0">
-          <div className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200">
+        <div className="space-y-2 lg:w-[320px] shrink-0 text-xs text-slate-700 dark:text-slate-300">
+          <div className="flex items-start gap-2">
             <MapPin className="w-4 h-4 text-teal-700 dark:text-teal-300 shrink-0 mt-0.5" />
             <span className="leading-5">{cfg.officeAddress}</span>
           </div>
-          <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
+          <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
             <Clock className="w-4 h-4 text-teal-700 dark:text-teal-300 shrink-0" />
             <span>{cfg.workingHoursText}</span>
           </div>
@@ -143,7 +143,7 @@ export function ContactView({
             </p>
           </div>
 
-          <div className="space-y-3">
+          <div className="divide-y divide-slate-200/80 dark:divide-slate-800 border-t border-slate-200/80 dark:border-slate-800">
             {channels.map((ch) => {
               if (ch.type === 'ticket') {
                 return (
@@ -151,9 +151,9 @@ export function ContactView({
                     key={ch.id}
                     type="button"
                     onClick={onOpenManagerTicket}
-                    className="kk-box-sub w-full rounded-2xl p-4 text-right hover:border-teal-700/60 dark:hover:border-teal-400/60 transition-colors cursor-pointer flex items-start gap-3"
+                    className="w-full py-3.5 text-right hover:bg-slate-50/70 dark:hover:bg-slate-800/35 rounded-lg transition-colors cursor-pointer flex items-start gap-3"
                   >
-                    <span className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/70 border border-teal-700/25 dark:border-teal-400/35 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
+                    <span className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
                       {renderChannelIcon(ch.type)}
                     </span>
                     <div className="min-w-0 space-y-0.5">
@@ -177,9 +177,9 @@ export function ContactView({
                 <a
                   key={ch.id}
                   href={safeHref}
-                  className="kk-box-sub w-full rounded-2xl p-4 text-right hover:border-teal-700/60 dark:hover:border-teal-400/60 transition-colors flex items-start gap-3"
+                  className="w-full py-3.5 text-right hover:bg-slate-50/70 dark:hover:bg-slate-800/35 rounded-lg transition-colors flex items-start gap-3"
                 >
-                  <span className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 flex items-center justify-center shrink-0">
                     {renderChannelIcon(ch.type)}
                   </span>
                   <div className="min-w-0 space-y-0.5">
@@ -197,9 +197,9 @@ export function ContactView({
               ) : (
                 <div
                   key={ch.id}
-                  className="kk-box-sub w-full rounded-2xl p-4 flex items-start gap-3"
+                  className="w-full py-3.5 flex items-start gap-3"
                 >
-                  <span className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 flex items-center justify-center shrink-0">
                     {renderChannelIcon(ch.type)}
                   </span>
                   <div className="min-w-0 space-y-0.5">

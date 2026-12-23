@@ -36,16 +36,14 @@ export function PlansView({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-8">
-      <div className="kk-surface rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5 max-w-2xl">
-          <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${TOPIC_STYLES.teal.iconBox}`}>
-            <Layers className="w-5 h-5" />
-          </span>
+      <div className="pb-5 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="flex items-start gap-3 max-w-3xl">
+          <Layers className="w-6 h-6 text-teal-700 dark:text-teal-400 shrink-0 mt-1" aria-hidden="true" />
           <div className="space-y-1.5">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50">
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 text-balance">
               پلن‌های اشتراک و ماتریس امکانات
             </h1>
-            <p className="text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300">
+            <p className="text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300 text-pretty">
               تمامی ویژگی‌ها و محدودیت‌های این صفحه مستقیماً از کاتالوگ مرکزی خوانده می‌شوند و هر تغییری در پنل ادمین کل به‌صورت زنده روی این جدول اعمال می‌شود.
             </p>
           </div>
@@ -54,7 +52,7 @@ export function PlansView({
           <button
             type="button"
             onClick={() => onNavigate('admin')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${TOPIC_STYLES.teal.softBox}`}
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-teal-700 dark:text-teal-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>ویرایش پلن‌ها در ادمین کل</span>
             <ArrowLeft className="w-4 h-4" />
@@ -93,7 +91,7 @@ export function PlansView({
                 <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">
                   {plan.audience}
                 </p>
-                <div className="kk-box-sub rounded-xl p-3.5">
+                <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
                   <div className="text-2xl font-black text-slate-900 dark:text-slate-50 tabular-nums">
                     {formatPersianPrice(plan.monthlyPrice)}
                   </div>
@@ -103,20 +101,20 @@ export function PlansView({
                     </div>
                   )}
                 </div>
-                <div className="space-y-2 text-xs sm:text-sm">
-                  <div className="kk-box-sub rounded-xl px-3.5 py-2.5 flex items-center justify-between text-slate-800 dark:text-slate-200">
+                <div className="divide-y divide-slate-200/80 dark:divide-slate-800 text-xs sm:text-sm border-t border-slate-200/80 dark:border-slate-800">
+                  <div className="py-2.5 flex items-center justify-between text-slate-800 dark:text-slate-200">
                     <span>تعداد خدمات مجاز</span>
                     <span className="font-bold tabular-nums text-teal-700 dark:text-teal-300">
                       {formatLimitValue(plan.limits.maxServices)}
                     </span>
                   </div>
-                  <div className="kk-box-sub rounded-xl px-3.5 py-2.5 flex items-center justify-between text-slate-800 dark:text-slate-200">
+                  <div className="py-2.5 flex items-center justify-between text-slate-800 dark:text-slate-200">
                     <span>تعداد تصاویر گالری</span>
                     <span className="font-bold tabular-nums text-teal-700 dark:text-teal-300">
                       {formatLimitValue(plan.limits.maxGalleryItems)}
                     </span>
                   </div>
-                  <div className="kk-box-sub rounded-xl px-3.5 py-2.5 flex items-center justify-between text-slate-800 dark:text-slate-200">
+                  <div className="py-2.5 flex items-center justify-between text-slate-800 dark:text-slate-200">
                     <span>سقف نوبت ماهانه</span>
                     <span className="font-bold tabular-nums text-teal-700 dark:text-teal-300">
                       {formatLimitValue(plan.limits.maxMonthlyBookings)}

@@ -327,8 +327,10 @@ class KK_WP_Sync {
 		}
 
 		$working_days      = json_decode( (string) get_post_meta( $post->ID, '_kk_working_days', true ), true );
-		$visible_sections  = json_decode( (string) get_post_meta( $post->ID, '_kk_visible_sections', true ), true );
-		$staff_members     = json_decode( (string) get_post_meta( $post->ID, '_kk_staff_members', true ), true );
+		$visible_sections       = json_decode( (string) get_post_meta( $post->ID, '_kk_visible_sections', true ), true );
+		$profile_section_order  = json_decode( (string) get_post_meta( $post->ID, '_kk_profile_section_order', true ), true );
+		$custom_channels        = json_decode( (string) get_post_meta( $post->ID, '_kk_custom_channels', true ), true );
+		$staff_members          = json_decode( (string) get_post_meta( $post->ID, '_kk_staff_members', true ), true );
 		$holiday_dates     = json_decode( (string) get_post_meta( $post->ID, '_kk_holiday_dates', true ), true );
 		$feature_overrides = json_decode( (string) get_post_meta( $post->ID, '_kk_feature_overrides', true ), true );
 		$limit_overrides   = json_decode( (string) get_post_meta( $post->ID, '_kk_limit_overrides', true ), true );
@@ -362,6 +364,7 @@ class KK_WP_Sync {
 			'themePresetOverride' => sanitize_key( (string) get_post_meta( $post->ID, '_kk_theme_preset_override', true ) ) ?: null,
 			'accentColor'         => sanitize_hex_color( (string) get_post_meta( $post->ID, '_kk_accent_color', true ) ) ?: null,
 			'accentOverride'      => sanitize_hex_color( (string) get_post_meta( $post->ID, '_kk_accent_color', true ) ) ?: null,
+			'heroBgColor'         => sanitize_hex_color( (string) get_post_meta( $post->ID, '_kk_hero_bg_color', true ) ) ?: null,
 			'slotIntervalMinutes' => max( 10, absint( get_post_meta( $post->ID, '_kk_slot_interval', true ) ?: 30 ) ),
 			'bufferMinutes'       => max( 0, absint( get_post_meta( $post->ID, '_kk_buffer_minutes', true ) ?: 0 ) ),
 			'holidayDates'        => is_array( $holiday_dates ) ? array_values( array_map( 'sanitize_text_field', $holiday_dates ) ) : array(),
@@ -372,12 +375,69 @@ class KK_WP_Sync {
 				'showHours'       => true,
 				'showContact'     => true,
 			),
+			'profileSectionOrder' => self::sanitize_profile_section_order( is_array( $profile_section_order ) ? $profile_section_order : array() ),
+			'customChannels'      => self::sanitize_custom_channels( is_array( $custom_channels ) ? $custom_channels : array() ),
 			'staffMembers'        => is_array( $staff_members ) ? $staff_members : array(),
 			'featureOverrides'    => is_array( $feature_overrides ) ? $feature_overrides : new stdClass(),
 			'limitOverrides'      => is_array( $limit_overrides ) ? $limit_overrides : new stdClass(),
 			'isActive'            => '0' !== (string) get_post_meta( $post->ID, '_kk_is_active', true ),
 			'createdAt'           => get_post_time( 'c', true, $post ) ?: gmdate( 'c' ),
 		);
+	}
+
+	/**
+	 * Strictly sanitize and validate custom communication channels.
+	 *
+	 * @param array<int, mixed> $raw
+	 * @return array<int, array<string, string>>
+	 */
+	public static function sanitize_custom_channels( array $raw ): array {
+		$allowed = array( 'eitaa', 'rubika', 'whatsapp', 'telegram', 'instagram', 'custom' );
+		$clean   = array();
+		foreach ( array_slice( $raw, 0, 12 ) as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$url = esc_url_raw( trim( (string) ( $item['url'] ?? '' ) ), array( 'http', 'https' ) );
+			if ( '' === $url ) {
+				continue;
+			}
+			$platform = sanitize_key( (string) ( $item['platform'] ?? 'custom' ) );
+			if ( ! in_array( $platform, $allowed, true ) ) {
+				$platform = 'custom';
+			}
+			$label = mb_substr( sanitize_text_field( (string) ( $item['label'] ?? 'ارتباط آنلاین' ) ), 0, 40 );
+			$id    = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) ( $item['id'] ?? '' ) );
+			$clean[] = array(
+				'id'       => $id ?: 'ch-' . ( count( $clean ) + 1 ),
+				'platform' => $platform,
+				'label'    => '' !== $label ? $label : 'ارتباط آنلاین',
+				'url'      => $url,
+			);
+		}
+		return $clean;
+	}
+
+	/**
+	 * Strictly sanitize and complete profileSectionOrder against the allowlist.
+	 *
+	 * @param array<int, mixed> $raw
+	 * @return array<int, string>
+	 */
+	public static function sanitize_profile_section_order( array $raw ): array {
+		$defaults = array( 'services', 'gallery', 'hours', 'reviews' );
+		$result   = array();
+		foreach ( $raw as $item ) {
+			if ( is_string( $item ) && in_array( $item, $defaults, true ) && ! in_array( $item, $result, true ) ) {
+				$result[] = $item;
+			}
+		}
+		foreach ( $defaults as $key ) {
+			if ( ! in_array( $key, $result, true ) ) {
+				$result[] = $key;
+			}
+		}
+		return $result;
 	}
 
 	/**

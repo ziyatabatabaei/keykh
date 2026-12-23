@@ -18,11 +18,13 @@ import {
 } from '@/src/types/contracts';
 import { DEFAULT_MOBILE_NAV } from '@/src/data/landingContent';
 import { isSafeImageSrc } from '@/src/components/SafeImage';
+import { getContrastTextForHex, hexToRgba, isValidHexColor } from '@/src/lib/categoryDecor';
 
 interface MobileBottomTabBarProps {
   items?: MobileNavItem[];
   activeView: AppView;
   currentUser: User | null;
+  accentHex?: string;
   onNavigate: (view: AppView) => void;
   onJumpToMap: () => void;
   onJumpToSection: (sectionId: string) => void;
@@ -107,6 +109,7 @@ export function MobileBottomTabBar({
   items,
   activeView,
   currentUser,
+  accentHex,
   onNavigate,
   onJumpToMap,
   onJumpToSection,
@@ -114,6 +117,8 @@ export function MobileBottomTabBar({
   onOpenManagerTicket,
   onOpenPanelOrAuth,
 }: MobileBottomTabBarProps) {
+  const safeAccent = isValidHexColor(accentHex) ? accentHex.trim() : undefined;
+  const accentText = safeAccent ? getContrastTextForHex(safeAccent) : undefined;
   const visibleItems = (items && items.length > 0 ? items : DEFAULT_MOBILE_NAV)
     .filter((item) => item.isVisible)
     .slice(0, 5);
@@ -195,10 +200,23 @@ export function MobileBottomTabBar({
                   className="relative min-h-[52px] flex flex-col items-center justify-end gap-1.5 min-w-0 cursor-pointer pb-1 pt-0.5 -mt-4 group"
                 >
                   <span
-                    className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-200 group-active:scale-95 ring-[3px] ring-[#F4F6F9] dark:ring-[#080C16] shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)] dark:shadow-[0_8px_20px_-6px_rgba(59,130,246,0.52)] shrink-0 ${
-                      active
-                        ? 'bg-teal-800 dark:bg-blue-400 text-white dark:text-slate-950 scale-[1.03]'
-                        : 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
+                    style={
+                      safeAccent
+                        ? {
+                            backgroundColor: safeAccent,
+                            color: accentText,
+                            boxShadow: `0 8px 20px -6px ${hexToRgba(safeAccent, 0.56)}`,
+                          }
+                        : undefined
+                    }
+                    className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-200 group-active:scale-95 ring-[3px] ring-[#F4F6F9] dark:ring-[#080C16] shrink-0 ${
+                      safeAccent
+                        ? active
+                          ? 'scale-[1.03]'
+                          : ''
+                        : active
+                          ? 'bg-teal-800 dark:bg-blue-400 text-white dark:text-slate-950 scale-[1.03] shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)] dark:shadow-[0_8px_20px_-6px_rgba(59,130,246,0.52)]'
+                          : 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)] dark:shadow-[0_8px_20px_-6px_rgba(59,130,246,0.52)]'
                     }`}
                   >
                     {renderMenuGlyph(
@@ -209,10 +227,13 @@ export function MobileBottomTabBar({
                     )}
                   </span>
                   <span
+                    style={safeAccent && active ? { color: safeAccent } : undefined}
                     className={`text-[10.5px] font-extrabold truncate max-w-full leading-none ${
-                      active
-                        ? 'text-teal-800 dark:text-blue-300'
-                        : 'text-slate-800 dark:text-slate-100'
+                      safeAccent && active
+                        ? ''
+                        : active
+                          ? 'text-teal-800 dark:text-blue-300'
+                          : 'text-slate-800 dark:text-slate-100'
                     }`}
                   >
                     {resolveLabel(item)}
@@ -227,16 +248,29 @@ export function MobileBottomTabBar({
                 type="button"
                 onClick={() => handleAction(item)}
                 aria-current={active ? 'page' : undefined}
+                style={
+                  safeAccent && active
+                    ? {
+                        color: safeAccent,
+                        backgroundColor: hexToRgba(safeAccent, 0.12),
+                      }
+                    : undefined
+                }
                 className={`relative min-h-[50px] flex-1 flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
-                  active
-                    ? 'text-teal-800 dark:text-blue-300 bg-teal-50/90 dark:bg-blue-950/55'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                  safeAccent && active
+                    ? ''
+                    : active
+                      ? 'text-teal-800 dark:text-blue-300 bg-teal-50/90 dark:bg-blue-950/55'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 inset-x-3 h-[2.5px] rounded-full bg-teal-700 dark:bg-blue-400"
+                    style={safeAccent ? { backgroundColor: safeAccent } : undefined}
+                    className={`absolute top-0 inset-x-3 h-[2.5px] rounded-full ${
+                      safeAccent ? '' : 'bg-teal-700 dark:bg-blue-400'
+                    }`}
                   />
                 )}
                 {renderMenuGlyph(item.iconName, active, item.customIconUrl)}

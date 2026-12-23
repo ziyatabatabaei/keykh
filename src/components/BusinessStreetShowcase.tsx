@@ -4,9 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Footprints,
-  Moon,
   Pause,
-  Sun,
 } from 'lucide-react';
 import { BusinessCategory, ThemePresetId } from '@/src/types/contracts';
 import { STREET_ELEVATION_IMAGES, STREET_PROP_IMAGES } from '@/src/data/seed';
@@ -36,7 +34,8 @@ interface ShopBlueprint {
   ratio: number;
   signTop: number;
   signHeight: number;
-  signInsetX: number;
+  signLeft: number;
+  signRight: number;
   lamps: LampCoord[];
   ambientPoints?: { x: number; y: number; r: number }[];
 }
@@ -44,77 +43,97 @@ interface ShopBlueprint {
 const BUILTIN_SHOP_BLUEPRINTS: Record<string, ShopBlueprint> = {
   barber: {
     src: STREET_ELEVATION_IMAGES.barber,
-    aspect: '745 / 500',
-    ratio: 745 / 500,
-    signTop: 7.4,
-    signHeight: 18.8,
-    signInsetX: 5.0,
+    aspect: '704 / 500',
+    ratio: 704 / 500,
+    signTop: 9.2,
+    signHeight: 12.2,
+    signLeft: 12.9,
+    signRight: 12.8,
     lamps: [
-      { x: 24.6, y: 56.2, spread: 19, length: 30 },
-      { x: 28.3, y: 58.6, spread: 18, length: 28 },
-      { x: 50.9, y: 58.6, spread: 16, length: 28 },
-      { x: 71.7, y: 58.6, spread: 19, length: 28 },
-      { x: 74.9, y: 56.2, spread: 18, length: 30 },
+      { x: 6.4, y: 34.0, spread: 14, length: 24 },
+      { x: 35.1, y: 40.5, spread: 15, length: 28 },
+      { x: 64.9, y: 40.5, spread: 15, length: 28 },
+      { x: 94.3, y: 40.5, spread: 14, length: 28 },
+    ],
+    ambientPoints: [
+      { x: 21.5, y: 58.0, r: 22 },
+      { x: 78.5, y: 58.0, r: 22 },
     ],
   },
   beauty: {
     src: STREET_ELEVATION_IMAGES.beauty,
-    aspect: '735 / 500',
-    ratio: 735 / 500,
-    signTop: 7.4,
-    signHeight: 16.5,
-    signInsetX: 5.0,
+    aspect: '830 / 500',
+    ratio: 830 / 500,
+    signTop: 12.4,
+    signHeight: 10.8,
+    signLeft: 28.2,
+    signRight: 28.2,
     lamps: [
-      { x: 20.5, y: 53.0, spread: 17, length: 30 },
-      { x: 23.7, y: 54.4, spread: 17, length: 29 },
-      { x: 70.3, y: 65.5, spread: 15, length: 21 },
-      { x: 79.8, y: 53.2, spread: 18, length: 30 },
+      { x: 5.7, y: 50.5, spread: 12, length: 25 },
+      { x: 94.3, y: 50.5, spread: 12, length: 25 },
     ],
     ambientPoints: [
-      { x: 63.0, y: 66.0, r: 13 },
-      { x: 75.8, y: 66.0, r: 13 },
+      { x: 22.0, y: 60.0, r: 22 },
+      { x: 50.0, y: 58.0, r: 18 },
+      { x: 78.0, y: 60.0, r: 22 },
     ],
   },
   gamenet: {
     src: STREET_ELEVATION_IMAGES.gamenet,
-    aspect: '754 / 500',
-    ratio: 754 / 500,
-    signTop: 7.2,
+    aspect: '798 / 500',
+    ratio: 798 / 500,
+    signTop: 6.6,
     signHeight: 19.6,
-    signInsetX: 5.0,
-    lamps: [
-      { x: 16.8, y: 57.2, spread: 18, length: 29 },
-      { x: 32.5, y: 57.2, spread: 18, length: 29 },
-      { x: 67.5, y: 57.2, spread: 18, length: 29 },
-      { x: 83.2, y: 57.2, spread: 18, length: 29 },
+    signLeft: 23.8,
+    signRight: 24.1,
+    lamps: [{ x: 35.0, y: 50.5, spread: 22, length: 28 }],
+    ambientPoints: [
+      { x: 45.0, y: 74.0, r: 20 },
+      { x: 64.0, y: 74.0, r: 20 },
+      { x: 83.0, y: 74.0, r: 18 },
     ],
   },
   mechanic: {
     src: STREET_ELEVATION_IMAGES.mechanic,
-    aspect: '765 / 500',
-    ratio: 765 / 500,
-    signTop: 6.4,
-    signHeight: 19.6,
-    signInsetX: 5.5,
+    aspect: '998 / 500',
+    ratio: 998 / 500,
+    signTop: 2.6,
+    signHeight: 21.4,
+    signLeft: 26.0,
+    signRight: 44.3,
     lamps: [
-      { x: 20.3, y: 52.8, spread: 18, length: 34 },
-      { x: 24.7, y: 55.2, spread: 17, length: 32 },
-      { x: 41.8, y: 52.8, spread: 19, length: 34 },
+      { x: 17.0, y: 58.0, spread: 13, length: 24 },
+      { x: 31.8, y: 35.5, spread: 12, length: 24 },
+      { x: 40.3, y: 35.5, spread: 12, length: 24 },
+      { x: 48.8, y: 35.5, spread: 12, length: 24 },
     ],
-    ambientPoints: [{ x: 69.2, y: 70.0, r: 12 }],
+    ambientPoints: [
+      { x: 75.0, y: 46.0, r: 24 },
+      { x: 75.0, y: 68.0, r: 22 },
+    ],
   },
   cafe: {
     src: STREET_ELEVATION_IMAGES.cafe,
-    aspect: '770 / 500',
-    ratio: 770 / 500,
-    signTop: 6.6,
-    signHeight: 18.6,
-    signInsetX: 4.5,
+    aspect: '845 / 500',
+    ratio: 845 / 500,
+    signTop: 7.0,
+    signHeight: 13.8,
+    signLeft: 5.3,
+    signRight: 5.1,
     lamps: [
-      { x: 31.4, y: 55.8, spread: 18, length: 29 },
-      { x: 68.7, y: 55.8, spread: 17, length: 29 },
-      { x: 75.5, y: 55.2, spread: 16, length: 29 },
-      { x: 81.8, y: 55.8, spread: 17, length: 29 },
+      { x: 2.1, y: 40.5, spread: 11, length: 24 },
+      { x: 15.5, y: 48.0, spread: 12, length: 25 },
+      { x: 21.0, y: 48.0, spread: 12, length: 25 },
+      { x: 28.2, y: 48.0, spread: 12, length: 25 },
+      { x: 35.8, y: 40.5, spread: 11, length: 24 },
+      { x: 64.2, y: 40.5, spread: 11, length: 24 },
+      { x: 74.5, y: 48.0, spread: 11, length: 25 },
+      { x: 78.6, y: 48.0, spread: 11, length: 25 },
+      { x: 97.9, y: 40.5, spread: 11, length: 24 },
+    ],
+    ambientPoints: [
+      { x: 19.0, y: 62.0, r: 22 },
+      { x: 81.0, y: 62.0, r: 22 },
     ],
   },
 };
@@ -125,48 +144,68 @@ function resolvePresetFromCategory(cat: BusinessCategory): ThemePresetId {
 }
 
 /**
- * Clean architectural signboard inside the shop fascia with warm perimeter bulbs.
+ * Authentic Persian 3D Channelium (چلنیوم) fascia signboard:
+ * - Raised metallic rim + pearl-white acrylic letters + SMD LED halo when lit
+ * - Container-query width/height scaling so every category title renders completely with zero ellipsis truncation
  */
 function ArchitecturalSignboard({
   name,
   presetId,
   accentHex,
   isLit,
-  isNight,
 }: {
   name: string;
   presetId: ThemePresetId;
   accentHex: string;
   isLit: boolean;
-  isNight: boolean;
 }) {
-  const bulbsOn = isLit || isNight;
+  const charCount = Math.max(6, name.trim().length);
+  // Estimated total inline footprint in em (connected Persian text ~0.49em/char + 3D icon & spacing ~1.85em)
+  const estUnitsEm = charCount * 0.49 + 1.85;
+  const maxCqi = (89 / estUnitsEm).toFixed(2);
+  const channelFontSize = `clamp(8px, min(52cqh, ${maxCqi}cqi), 21px)`;
+
   return (
-    <div className="relative w-full h-full flex items-center justify-center">
+    <div
+      style={{
+        containerType: 'size',
+        ['--kk-sign-accent' as string]: accentHex,
+      }}
+      className="relative w-full h-full flex items-center justify-center"
+    >
       <div
-        className={`relative w-full h-full rounded-[5px] border-[1.5px] flex items-center justify-center px-3 shadow-[0_3px_10px_rgba(15,23,42,0.34)] transition-all duration-300 ${
+        className={`relative w-full h-full rounded-[3px] flex items-center justify-center px-1.5 sm:px-2 transition-all duration-300 ${
           isLit
-            ? 'border-amber-300 bg-gradient-to-b from-[#253042] via-[#1b2432] to-[#131924]'
-            : isNight
-              ? 'border-amber-400/70 bg-gradient-to-b from-[#202a3b] via-[#171f2d] to-[#101622]'
-              : 'border-[#64748b] dark:border-slate-500 bg-gradient-to-b from-[#2a3444] via-[#1e2736] to-[#161e2b]'
+            ? 'bg-gradient-to-b from-[#171c25]/92 via-[#0f131a]/95 to-[#0b0e14]/96 shadow-[inset_0_0_20px_rgba(253,224,71,0.18),0_0_16px_rgba(253,224,71,0.22)]'
+            : 'bg-gradient-to-b from-[#191f29]/82 via-[#12161e]/88 to-[#0c1016]/90'
         }`}
       >
-        <div
-          className="pointer-events-none absolute inset-[2px] rounded-[3px] border"
+        {/* Subtle backlit SMD channelium wash behind letters */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-[8%] inset-y-[16%] rounded-full blur-md transition-opacity duration-300"
           style={{
-            borderColor: bulbsOn ? 'rgba(253, 224, 71, 0.45)' : 'rgba(203, 213, 225, 0.25)',
+            opacity: isLit ? 0.48 : 0.14,
+            background: `radial-gradient(ellipse at 50% 50%, ${accentHex}88 0%, rgba(254, 240, 138, 0.35) 45%, transparent 78%)`,
           }}
         />
 
-        <div className="relative z-10 flex items-center justify-center gap-1.5 min-w-0">
+        <div
+          style={{ fontSize: channelFontSize }}
+          className="relative z-10 flex items-center justify-center gap-[0.34em] leading-none"
+        >
           <span
-            className="w-4 h-4 sm:w-5 sm:h-5 rounded-[4px] flex items-center justify-center shrink-0 text-white shadow-xs border border-white/25"
-            style={{ backgroundColor: accentHex }}
+            className="w-[1.32em] h-[1.32em] rounded-[0.26em] flex items-center justify-center shrink-0 text-white border border-white/65 transition-shadow duration-300"
+            style={{
+              backgroundColor: accentHex,
+              boxShadow: isLit
+                ? `0 0.08em 0 #1e293b, 0 0.16em 0 #0f172a, 0 0 12px ${accentHex}, 0 0 16px rgba(254,240,138,0.55)`
+                : '0 0.08em 0 #334155, 0 0.16em 0 #0f172a, 0 2px 5px rgba(0,0,0,0.6)',
+            }}
           >
-            <CategoryActionIcon presetId={presetId} className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+            <CategoryActionIcon presetId={presetId} className="w-[0.78em] h-[0.78em]" />
           </span>
-          <span className="kk-shop-sign-text text-[11px] sm:text-[13px] lg:text-[14px] font-black leading-none tracking-tight whitespace-nowrap truncate">
+          <span className="kk-shop-sign-text kk-channelium-text font-black leading-none tracking-[-0.015em] whitespace-nowrap select-none">
             {name}
           </span>
         </div>
@@ -176,8 +215,7 @@ function ArchitecturalSignboard({
 }
 
 /**
- * Pure optical lighting atmosphere layered inside shop interiors (zero cartoon SVG shapes)
- * so the realistic architectural storefront artwork stays crisp and cohesive.
+ * Pure optical lighting atmosphere layered inside the active lit shop interior at night.
  */
 function ShopLivingDetails({
   presetId,
@@ -190,16 +228,15 @@ function ShopLivingDetails({
 }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      {/* Subtle night window interior warmth across display glazing */}
-      {isNight && (
+      {isNight && isLit && (
         <div
           className="absolute inset-x-[9%] top-[49%] bottom-[10%] rounded-sm transition-opacity duration-300"
           style={{
-            opacity: isLit ? 0.52 : 0.32,
+            opacity: 0.62,
             background:
               presetId === 'gamenet'
-                ? 'radial-gradient(circle at 28% 62%, rgba(56,189,248,0.48), transparent 45%), radial-gradient(circle at 72% 62%, rgba(168,85,247,0.45), transparent 45%)'
-                : 'radial-gradient(ellipse at 50% 48%, rgba(254,240,138,0.46), rgba(245,158,11,0.12) 62%, transparent 82%)',
+                ? 'radial-gradient(circle at 28% 62%, rgba(56,189,248,0.52), transparent 46%), radial-gradient(circle at 72% 62%, rgba(168,85,247,0.48), transparent 46%)'
+                : 'radial-gradient(ellipse at 50% 48%, rgba(254,240,138,0.52), rgba(245,158,11,0.18) 62%, transparent 82%)',
             mixBlendMode: 'screen',
           }}
         />
@@ -211,15 +248,124 @@ function ShopLivingDetails({
 export type StreetPropKind = 'tree' | 'bistro' | 'bench' | 'planter' | 'bike';
 
 /**
- * Realistically proportioned architectural street furniture & nature illustrations
- * generated via image-generation to match storefront art style and human scale.
- * Relative to a ~3.8m single-story storefront height (~234px desktop):
- * - Tree: ~4.3m (109% of storefront height)
- * - Bistro set w/ parasol: ~2.35m (62% of storefront height)
- * - Bicycle on rack: ~1.05m (28% of storefront height)
- * - Park bench: ~0.90m (24% of storefront height)
- * - Stone planter: ~0.82m (22% of storefront height)
+ * Physically grounded two-layer architectural shadows for every sidewalk prop:
+ * - Tight dark contact AO strictly under actual legs, wheels, trunk grate, or pot foot
+ * - Directional skewed ground cast shadow falling diagonally along the sidewalk slabs
+ * Synced with upper-left outdoor key light (same direction as the 3D pedestrian).
  */
+function PropGroundShadow({
+  kind,
+  isNight,
+}: {
+  kind: StreetPropKind;
+  isNight: boolean;
+}) {
+  const aoTone = isNight ? 'rgba(2, 6, 23, 0.85)' : 'rgba(15, 23, 42, 0.52)';
+  const castTone = isNight ? 'rgba(2, 6, 23, 0.58)' : 'rgba(15, 23, 42, 0.24)';
+
+  if (kind === 'bench') {
+    return (
+      <>
+        {/* Diagonal cast shadow behind bench slats onto sidewalk slabs */}
+        <span
+          className="absolute bottom-[1px] left-[54%] -translate-x-1/2 w-[108%] h-3.5 rounded-[50%] blur-[2.5px] -skew-x-[34deg]"
+          style={{
+            background: `linear-gradient(90deg, transparent 4%, ${castTone} 22%, ${castTone} 78%, transparent 96%)`,
+          }}
+        />
+        {/* Crisp left & right iron leg contact AO footprints */}
+        <span
+          className="absolute bottom-[-2px] left-[6%] w-[20%] h-2 rounded-full blur-[1px]"
+          style={{ backgroundColor: aoTone }}
+        />
+        <span
+          className="absolute bottom-[-2px] right-[4%] w-[20%] h-2 rounded-full blur-[1px]"
+          style={{ backgroundColor: aoTone }}
+        />
+      </>
+    );
+  }
+
+  if (kind === 'bike') {
+    return (
+      <>
+        {/* Angled frame cast shadow along sidewalk */}
+        <span
+          className="absolute bottom-[1px] left-[55%] -translate-x-1/2 w-[92%] h-2.5 rounded-full blur-[2px] -skew-x-[32deg]"
+          style={{ backgroundColor: castTone }}
+        />
+        {/* Distinct rear & front tire contact shadows */}
+        <span
+          className="absolute bottom-[-2px] left-[13%] w-[26%] h-2 rounded-full blur-[1px]"
+          style={{ backgroundColor: aoTone }}
+        />
+        <span
+          className="absolute bottom-[-2px] right-[12%] w-[26%] h-2 rounded-full blur-[1px]"
+          style={{ backgroundColor: aoTone }}
+        />
+      </>
+    );
+  }
+
+  if (kind === 'tree') {
+    return (
+      <>
+        {/* Wide dappled canopy shadow projected back-right onto paving slabs */}
+        <span
+          className="absolute bottom-[1px] left-[62%] -translate-x-1/2 w-[112%] h-5 rounded-full blur-[4px] -skew-x-[30deg]"
+          style={{
+            background: `radial-gradient(ellipse at 50% 50%, ${castTone} 0%, transparent 74%)`,
+          }}
+        />
+        {/* Tight dark ambient occlusion hugging cast-iron tree grate */}
+        <span
+          className="absolute bottom-[-3px] left-1/2 -translate-x-1/2 w-12 sm:w-14 h-2.5 rounded-full blur-[1.5px]"
+          style={{ backgroundColor: aoTone }}
+        />
+      </>
+    );
+  }
+
+  if (kind === 'bistro') {
+    return (
+      <>
+        {/* Soft circular parasol canopy shade on sidewalk */}
+        <span
+          className="absolute bottom-[1px] left-[56%] -translate-x-1/2 w-[104%] h-4 rounded-full blur-[3px] -skew-x-[28deg]"
+          style={{ backgroundColor: castTone }}
+        />
+        {/* Left chair, center table pedestal, right chair contact AO points */}
+        <span
+          className="absolute bottom-[-2px] left-[14%] w-[16%] h-1.5 rounded-full blur-[1px]"
+          style={{ backgroundColor: aoTone }}
+        />
+        <span
+          className="absolute bottom-[-2px] left-1/2 -translate-x-1/2 w-[22%] h-2 rounded-full blur-[1px]"
+          style={{ backgroundColor: aoTone }}
+        />
+        <span
+          className="absolute bottom-[-2px] right-[14%] w-[16%] h-1.5 rounded-full blur-[1px]"
+          style={{ backgroundColor: aoTone }}
+        />
+      </>
+    );
+  }
+
+  // Terracotta planter
+  return (
+    <>
+      <span
+        className="absolute bottom-[0px] left-[60%] -translate-x-1/2 w-[98%] h-2.5 rounded-full blur-[2px] -skew-x-[32deg]"
+        style={{ backgroundColor: castTone }}
+      />
+      <span
+        className="absolute bottom-[-2px] left-1/2 -translate-x-1/2 w-[62%] h-2 rounded-full blur-[1px]"
+        style={{ backgroundColor: aoTone }}
+      />
+    </>
+  );
+}
+
 function StreetPropIllustration({
   kind,
   isNight,
@@ -227,45 +373,44 @@ function StreetPropIllustration({
   kind: StreetPropKind;
   isNight: boolean;
 }) {
-  const specs: Record<StreetPropKind, { src: string; sizeClass: string }> = {
-    tree: {
-      src: STREET_PROP_IMAGES.tree,
-      sizeClass: 'h-[148px] sm:h-[164px] lg:h-[178px] xl:h-[188px] w-auto',
-    },
-    bistro: {
-      src: STREET_PROP_IMAGES.bistro,
-      sizeClass: 'h-[78px] sm:h-[88px] lg:h-[96px] xl:h-[102px] w-auto',
-    },
-    bike: {
-      src: STREET_PROP_IMAGES.bike,
-      sizeClass: 'h-[42px] sm:h-[46px] lg:h-[50px] xl:h-[54px] w-auto',
-    },
-    bench: {
-      src: STREET_PROP_IMAGES.bench,
-      sizeClass: 'h-[38px] sm:h-[42px] lg:h-[46px] xl:h-[48px] w-auto',
-    },
-    planter: {
-      src: STREET_PROP_IMAGES.planter,
-      sizeClass: 'h-[34px] sm:h-[38px] lg:h-[42px] xl:h-[44px] w-auto',
-    },
+  const specs: Record<StreetPropKind, { src: string; heightRatio: number }> = {
+    tree: { src: STREET_PROP_IMAGES.tree, heightRatio: 0.86 },
+    bistro: { src: STREET_PROP_IMAGES.bistro, heightRatio: 0.48 },
+    bike: { src: STREET_PROP_IMAGES.bike, heightRatio: 0.28 },
+    bench: { src: STREET_PROP_IMAGES.bench, heightRatio: 0.25 },
+    planter: { src: STREET_PROP_IMAGES.planter, heightRatio: 0.23 },
   };
 
   const spec = specs[kind];
+  const isTree = kind === 'tree';
 
   return (
     <div
       aria-hidden="true"
       className="relative flex flex-col items-center justify-end pointer-events-none select-none shrink-0"
     >
+      <PropGroundShadow kind={kind} isNight={isNight} />
+
+      {isTree && (
+        <span
+          className={`absolute bottom-[-2px] left-1/2 -translate-x-1/2 z-10 w-10 sm:w-12 h-2.5 rounded-full border ${
+            isNight
+              ? 'bg-gradient-to-b from-slate-800 to-slate-950 border-slate-700/90 shadow-[0_2px_6px_rgba(2,6,23,0.85)]'
+              : 'bg-gradient-to-b from-slate-600 to-slate-800 border-slate-700/80 shadow-[0_2px_4px_rgba(15,23,42,0.35)]'
+          }`}
+        />
+      )}
+
       <img
         src={spec.src}
         alt=""
         draggable={false}
         referrerPolicy="no-referrer"
-        className={`${spec.sizeClass} object-contain transition-[filter] duration-500 ${
+        style={{ height: `calc(var(--kk-shop-h) * ${spec.heightRatio})` }}
+        className={`relative z-0 w-auto object-contain transition-[filter] duration-500 ${
           isNight
-            ? 'brightness-[0.84] contrast-[1.06] drop-shadow-[0_4px_5px_rgba(2,6,23,0.62)]'
-            : 'drop-shadow-[0_3px_3px_rgba(15,23,42,0.34)]'
+            ? 'brightness-[0.72] contrast-[1.06] saturate-[0.86]'
+            : 'brightness-[0.99] contrast-[1.02]'
         }`}
       />
     </div>
@@ -273,8 +418,8 @@ function StreetPropIllustration({
 }
 
 /**
- * Generated classic cast-iron boulevard streetlamp post planted directly onto the curb sidewalk,
- * scaled proportionally to single-story storefront height with warm night light cone onto sidewalk & asphalt.
+ * Cast-iron boulevard streetlamp post with octagonal plinth AO, diagonal daytime shadow,
+ * and warm golden night pool resting naturally across sidewalk slabs.
  */
 function StreetLampPost({ isNight }: { isNight: boolean }) {
   return (
@@ -282,23 +427,41 @@ function StreetLampPost({ isNight }: { isNight: boolean }) {
       aria-hidden="true"
       className="relative flex flex-col items-center justify-end pointer-events-none select-none shrink-0"
     >
-      {/* Warm night lantern halo & wide light cone falling over sidewalk & asphalt street */}
+      {/* Daytime diagonal cast shadow across sidewalk */}
+      {!isNight && (
+        <span
+          className="absolute bottom-[1px] left-[110%] w-20 sm:w-24 h-2.5 rounded-full blur-[2px] -skew-x-[42deg]"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(15,23,42,0.28) 0%, rgba(15,23,42,0.12) 58%, transparent 100%)',
+          }}
+        />
+      )}
+
+      {/* Plinth ground contact AO ring */}
+      <span
+        className="absolute bottom-[-2px] left-1/2 -translate-x-1/2 w-9 sm:w-11 h-2 rounded-full blur-[1.2px]"
+        style={{
+          backgroundColor: isNight ? 'rgba(2,6,23,0.88)' : 'rgba(15,23,42,0.52)',
+        }}
+      />
+
       {isNight && (
         <>
           <div
-            className="absolute top-[6%] left-1/2 -translate-x-1/2 w-10 h-10 rounded-full pointer-events-none"
+            className="absolute top-[5%] left-1/2 -translate-x-1/2 w-10 h-10 rounded-full pointer-events-none"
             style={{
               background:
-                'radial-gradient(circle, rgba(254,249,195,0.92) 0%, rgba(253,224,71,0.45) 45%, rgba(245,158,11,0) 78%)',
+                'radial-gradient(circle, rgba(254,249,195,0.94) 0%, rgba(253,224,71,0.42) 45%, rgba(245,158,11,0) 78%)',
               mixBlendMode: 'screen',
             }}
           />
           <div
-            className="absolute top-[14%] left-1/2 -translate-x-1/2 w-28 sm:w-36 h-[165px] sm:h-[195px] pointer-events-none"
+            className="absolute top-[13%] left-1/2 -translate-x-1/2 w-24 sm:w-28 h-[155px] sm:h-[185px] pointer-events-none"
             style={{
               clipPath: 'polygon(44% 0%, 56% 0%, 100% 100%, 0% 100%)',
               background:
-                'linear-gradient(180deg, rgba(254,240,138,0.44) 0%, rgba(251,191,36,0.18) 46%, rgba(245,158,11,0.04) 84%, rgba(245,158,11,0) 100%)',
+                'linear-gradient(180deg, rgba(254,240,138,0.34) 0%, rgba(251,191,36,0.12) 48%, rgba(245,158,11,0) 100%)',
               mixBlendMode: 'screen',
             }}
           />
@@ -310,10 +473,9 @@ function StreetLampPost({ isNight }: { isNight: boolean }) {
         alt=""
         draggable={false}
         referrerPolicy="no-referrer"
-        className={`h-[144px] sm:h-[160px] lg:h-[174px] xl:h-[182px] w-auto object-contain transition-[filter] duration-500 ${
-          isNight
-            ? 'brightness-95 drop-shadow-[0_0_8px_rgba(253,224,71,0.3)]'
-            : 'drop-shadow-[0_2px_2px_rgba(15,23,42,0.28)]'
+        style={{ height: 'calc(var(--kk-shop-h) * 0.84)' }}
+        className={`relative z-0 w-auto object-contain transition-[filter] duration-500 ${
+          isNight ? 'brightness-[0.94] drop-shadow-[0_0_8px_rgba(253,224,71,0.32)]' : ''
         }`}
       />
     </div>
@@ -326,11 +488,9 @@ function StreetLampPost({ isNight }: { isNight: boolean }) {
 function DynamicCategoryShop({
   category,
   isLit,
-  isNight,
 }: {
   category: BusinessCategory;
   isLit: boolean;
-  isNight: boolean;
 }) {
   const tone = getCategoryTone(category.id);
   const presetId = resolvePresetFromCategory(category);
@@ -339,18 +499,15 @@ function DynamicCategoryShop({
   const lamps = [22, 50, 78];
 
   return (
-    <div
-      className="relative w-full h-full shrink-0 flex flex-col justify-end"
-    >
+    <div className="relative w-full h-full shrink-0 flex flex-col justify-end">
       <div className="h-[6.5%] w-full bg-[#e6e3d8] dark:bg-[#2a3140] border-t-2 border-x border-slate-700/80 dark:border-slate-500/80 rounded-t-[2px]" />
 
-      <div className="relative h-[19%] mx-[4%] flex items-center justify-center">
+      <div className="relative h-[19%] mx-[4%] rounded-[4px] border border-slate-500/70 bg-[#151a22] flex items-center justify-center shadow-sm">
         <ArchitecturalSignboard
           name={category.name}
           presetId={presetId}
           accentHex={tone.accentHex}
           isLit={isLit}
-          isNight={isNight}
         />
       </div>
 
@@ -387,7 +544,7 @@ function DynamicCategoryShop({
               <span className="w-4 h-2 sm:w-5 sm:h-2.5 rounded-t-full bg-slate-800 border-b border-slate-600" />
               <span
                 className={`kk-shop-lamp-glow absolute top-5 sm:top-6 w-20 h-24 sm:w-28 sm:h-32 -translate-y-1 ${
-                  isLit ? 'opacity-100' : isNight ? 'opacity-80' : ''
+                  isLit ? 'opacity-100' : 'opacity-0'
                 }`}
                 style={{
                   background:
@@ -405,11 +562,21 @@ function DynamicCategoryShop({
   );
 }
 
+interface StreetMetrics {
+  shopWorldW: number[];
+  firstCenterAtZero: number;
+  lastCenterAtEnd: number;
+  forwardPhase1Dist: number;
+  returnPhase1Dist: number;
+  maxScroll: number;
+  totalSpan: number;
+}
+
 /**
- * Continuous Pedestrian-Walk Street Showcase (Day & Night):
- * - Zero slide snapping: smooth drag-to-walk, hold arrows, and optional auto-stroll toggle.
- * - Cohesive generated architectural street furniture & tall streetlamps scaled realistically to storefront height.
- * - Wide limestone-slab sidewalk holding props, granite curb blocks, and dark asphalt road with white lane markings & zebra crosswalk.
+ * Interactive 3D Pedestrian Street Showcase (Day & Night reactive):
+ * - Full-width 2.5-shop architectural framing with zero scale/layout jump when storefronts illuminate
+ * - Silky subpixel-interpolated walk & symmetric two-phase forward/return path with 180-degree 3D turnaround
+ * - Hover-revealed left/right directional controls (`قدم زدن خودکار` & single-shop `قدم تا مغازه بعدی/قبلی`)
  */
 export function BusinessStreetShowcase({
   categories,
@@ -421,213 +588,610 @@ export function BusinessStreetShowcase({
     [categories],
   );
 
+  const sectionRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const cursorHintRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const trackInnerRef = useRef<HTMLDivElement>(null);
+  const pedestrianWrapRef = useRef<HTMLDivElement>(null);
+  const progressBarRef = useRef<HTMLDivElement>(null);
+  const shopButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
   const dragStateRef = useRef<{
     active: boolean;
     startX: number;
-    startScrollLeft: number;
+    startWalk: number;
     moved: boolean;
-  }>({ active: false, startX: 0, startScrollLeft: 0, moved: false });
+  }>({ active: false, startX: 0, startWalk: 0, moved: false });
   const suppressClickRef = useRef(false);
 
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [activeScrollShopId, setActiveScrollShopId] = useState<string | null>(
+    () => activeCategories[0]?.id ?? null,
+  );
   const [gazeYawOffset, setGazeYawOffset] = useState(0);
-  const [isScrollable, setIsScrollable] = useState(false);
+  const [isWalkable, setIsWalkable] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [isStageHovered, setIsStageHovered] = useState(false);
   const [isNight, setIsNight] = useState<boolean>(() =>
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark'),
   );
   const [autoStroll, setAutoStroll] = useState(false);
+  const [autoStrollDir, setAutoStrollDir] = useState<-1 | 1>(-1);
   const [holdScrollDir, setHoldScrollDir] = useState<'prev' | 'next' | null>(null);
-  const [walkProgress, setWalkProgress] = useState(0);
   const [isPedestrianWalking, setIsPedestrianWalking] = useState(false);
   const [walkHeading, setWalkHeading] = useState<-1 | 1>(-1);
+  const [walkSpeedPx, setWalkSpeedPx] = useState(0);
+  const [canMoveLeft, setCanMoveLeft] = useState(true);
+  const [canMoveRight, setCanMoveRight] = useState(false);
+  const [showScrollGuide, setShowScrollGuide] = useState(false);
 
+  const hasShownGuideRef = useRef(false);
+  const autoStrollRef = useRef(false);
   const autoStrollDirRef = useRef<-1 | 1>(-1);
-  const virtualScrollLeftRef = useRef(0);
-  const prevScrollLeftRef = useRef(0);
-  const walkIdleTimerRef = useRef<number | null>(null);
-  const stepAnimRafRef = useRef<number>(0);
-  const holdDelayTimerRef = useRef<number | null>(null);
-  const holdActivatedRef = useRef(false);
+  const holdScrollDirRef = useRef<'prev' | 'next' | null>(null);
+  const singleStepTargetRef = useRef<number | null>(null);
+  const singleStepStartRef = useRef(0);
+  const turnPauseUntilRef = useRef(0);
+  const activeShopIdRef = useRef<string | null>(activeCategories[0]?.id ?? null);
+  const walkHeadingRef = useRef<-1 | 1>(-1);
+  const walkSpeedPxRef = useRef(0);
+  const isWalkingRef = useRef(false);
+  const canMoveLeftRef = useRef(true);
+  const canMoveRightRef = useRef(false);
 
-  const cancelStepAnim = useCallback(() => {
-    if (stepAnimRafRef.current) {
-      window.cancelAnimationFrame(stepAnimRafRef.current);
-      stepAnimRafRef.current = 0;
+  const emitWalkSpeed = useCallback((speed: number) => {
+    if (walkSpeedPxRef.current !== speed) {
+      walkSpeedPxRef.current = speed;
+      setWalkSpeedPx(speed);
     }
   }, []);
 
-  const updateScrollState = useCallback(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-    setIsScrollable(maxScroll > 6);
-    if (maxScroll > 0) {
-      const ratio = Math.min(1, Math.max(0, Math.abs(el.scrollLeft) / maxScroll));
-      setWalkProgress(ratio);
-    } else {
-      setWalkProgress(0);
+  const currentWalkRef = useRef(0);
+  const targetWalkRef = useRef(0);
+  const virtualScrollLeftRef = useRef(0);
+  const scrollPosRef = useRef(0);
+  const pedXRef = useRef(0);
+  const idleTimerRef = useRef<number | null>(null);
+  const holdDelayTimerRef = useRef<number | null>(null);
+  const holdActivatedRef = useRef(false);
+
+  const metricsRef = useRef<StreetMetrics>({
+    shopWorldW: [],
+    firstCenterAtZero: 0,
+    lastCenterAtEnd: 0,
+    forwardPhase1Dist: 0,
+    returnPhase1Dist: 0,
+    maxScroll: 0,
+    totalSpan: 0,
+  });
+
+  useEffect(() => {
+    autoStrollRef.current = autoStroll;
+  }, [autoStroll]);
+
+  useEffect(() => {
+    holdScrollDirRef.current = holdScrollDir;
+  }, [holdScrollDir]);
+
+  // Sync Day/Night mode automatically with site light/dark theme
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const syncTheme = () => {
+      setIsNight(document.documentElement.classList.contains('dark'));
+    };
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  // Solve symmetric two-phase scroll position using directional hysteresis bounds
+  const solveScrollPos = useCallback((w: number, prevScroll: number): number => {
+    const m = metricsRef.current;
+    if (m.maxScroll <= 2 || m.totalSpan <= 2) return 0;
+
+    const fwdRemain = Math.max(1, m.totalSpan - m.forwardPhase1Dist);
+    const sForward =
+      w <= m.forwardPhase1Dist
+        ? 0
+        : ((w - m.forwardPhase1Dist) / fwdRemain) * m.maxScroll;
+
+    const retRemain = Math.max(1, m.totalSpan - m.returnPhase1Dist);
+    const sReturn =
+      w >= m.totalSpan - m.returnPhase1Dist
+        ? m.maxScroll
+        : (w / retRemain) * m.maxScroll;
+
+    return Math.max(sForward, Math.min(sReturn, prevScroll));
+  }, []);
+
+  const syncDomFromState = useCallback(
+    (nextWalk: number, nextScroll: number, nextHeading?: -1 | 1, emitWalkPulse = false) => {
+      const scroller = scrollContainerRef.current;
+      const trackInner = trackInnerRef.current;
+      const pedWrap = pedestrianWrapRef.current;
+      const progressBar = progressBarRef.current;
+      const m = metricsRef.current;
+      if (!scroller) return;
+
+      currentWalkRef.current = nextWalk;
+      scrollPosRef.current = nextScroll;
+      virtualScrollLeftRef.current = -nextScroll;
+
+      // Subpixel-exact horizontal street pan: integer native scrollLeft + GPU fractional remainder
+      const intScroll = Math.round(nextScroll);
+      const fracPx = nextScroll - intScroll;
+      scroller.scrollLeft = -intScroll;
+      if (trackInner) {
+        trackInner.style.transform = `translate3d(${fracPx.toFixed(3)}px, 0, 0)`;
+      }
+
+      const nextPedX = m.firstCenterAtZero - nextWalk + nextScroll;
+      pedXRef.current = nextPedX;
+      if (pedWrap) {
+        pedWrap.style.left = '0px';
+        pedWrap.style.transform = `translate3d(${nextPedX.toFixed(2)}px, 0, 0) translateX(-50%)`;
+      }
+
+      if (progressBar) {
+        const pct = m.totalSpan > 0 ? Math.max(0.1, Math.min(1, nextWalk / m.totalSpan)) : 0.1;
+        progressBar.style.transform = `scaleX(${pct.toFixed(4)})`;
+      }
+
+      // Discrete availability toggles for left/right hover buttons (zero extra re-renders during walk)
+      const nextCanLeft = nextWalk < m.totalSpan - 4;
+      const nextCanRight = nextWalk > 4;
+      if (nextCanLeft !== canMoveLeftRef.current) {
+        canMoveLeftRef.current = nextCanLeft;
+        setCanMoveLeft(nextCanLeft);
+      }
+      if (nextCanRight !== canMoveRightRef.current) {
+        canMoveRightRef.current = nextCanRight;
+        setCanMoveRight(nextCanRight);
+      }
+
+      // Find closest shop in world coordinates (rock-solid zero DOM layout thrash!)
+      if (m.shopWorldW.length === activeCategories.length && activeCategories.length > 0) {
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        let bestDiff = 0;
+        for (let i = 0; i < m.shopWorldW.length; i += 1) {
+          const d = nextWalk - m.shopWorldW[i];
+          const abs = Math.abs(d);
+          if (abs < bestDist) {
+            bestDist = abs;
+            bestIdx = i;
+            bestDiff = d;
+          }
+        }
+        const closestCat = activeCategories[bestIdx];
+        if (closestCat && closestCat.id !== activeShopIdRef.current) {
+          activeShopIdRef.current = closestCat.id;
+          setActiveScrollShopId(closestCat.id);
+        }
+        const nextYaw = Math.round(Math.max(-0.28, Math.min(0.28, bestDiff / 750)) * 20) / 20;
+        setGazeYawOffset((prev) => (Math.abs(prev - nextYaw) >= 0.05 ? nextYaw : prev));
+      }
+
+      if (nextHeading && nextHeading !== walkHeadingRef.current) {
+        walkHeadingRef.current = nextHeading;
+        setWalkHeading(nextHeading);
+      }
+
+      if (emitWalkPulse) {
+        if (!isWalkingRef.current) {
+          isWalkingRef.current = true;
+          setIsPedestrianWalking(true);
+        }
+        if (idleTimerRef.current !== null) {
+          window.clearTimeout(idleTimerRef.current);
+        }
+        idleTimerRef.current = window.setTimeout(() => {
+          isWalkingRef.current = false;
+          setIsPedestrianWalking(false);
+          emitWalkSpeed(0);
+        }, 180);
+      }
+    },
+    [activeCategories, emitWalkSpeed],
+  );
+
+  // Compatibility hook kept clean & zero-thrash for closest shop inspection
+  const computeClosestShopToPedestrian = useCallback(
+    (pedX: number) => {
+      const m = metricsRef.current;
+      const scroller = scrollContainerRef.current;
+      if (!scroller || activeCategories.length === 0) return null;
+      const worldOffset = m.firstCenterAtZero + scrollPosRef.current - pedX;
+      let bestId: string | null = null;
+      let bestDist = Infinity;
+      let bestNorm = 0;
+      for (let i = 0; i < activeCategories.length; i += 1) {
+        const wPos = m.shopWorldW[i] ?? 0;
+        const dist = Math.abs(worldOffset - wPos);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestId = activeCategories[i].id;
+          bestNorm = Math.max(-1, Math.min(1, (worldOffset - wPos) / 220));
+        }
+      }
+      return bestId ? { id: bestId, norm: bestNorm } : null;
+    },
+    [activeCategories],
+  );
+  void computeClosestShopToPedestrian;
+
+  // Measure geometric world coordinates cleanly without reading transformed children
+  const measureWalkMetrics = useCallback(() => {
+    const scroller = scrollContainerRef.current;
+    const trackInner = trackInnerRef.current;
+    if (!scroller || activeCategories.length === 0) return;
+
+    const prevTransform = trackInner ? trackInner.style.transform : '';
+    if (trackInner) trackInner.style.transform = 'translate3d(0, 0, 0)';
+
+    const scrollerRect = scroller.getBoundingClientRect();
+    const viewW = scroller.clientWidth;
+    const maxScroll = Math.max(0, scroller.scrollWidth - viewW);
+    const currentScrollLeft = scroller.scrollLeft;
+
+    const centersAtZero: number[] = [];
+    for (const cat of activeCategories) {
+      const btn = shopButtonRefs.current[cat.id];
+      if (!btn) continue;
+      const r = btn.getBoundingClientRect();
+      centersAtZero.push(r.left + r.width / 2 - scrollerRect.left + currentScrollLeft);
     }
 
-    const delta = el.scrollLeft - prevScrollLeftRef.current;
-    prevScrollLeftRef.current = el.scrollLeft;
-    if (Math.abs(delta) > 0.35) {
-      setWalkHeading(delta < 0 ? -1 : 1);
-      setIsPedestrianWalking(true);
-      if (walkIdleTimerRef.current !== null) {
-        window.clearTimeout(walkIdleTimerRef.current);
+    if (trackInner) trackInner.style.transform = prevTransform;
+    if (centersAtZero.length === 0) return;
+
+    const firstCenterAtZero = centersAtZero[0];
+    const lastCenterAtZero = centersAtZero[centersAtZero.length - 1];
+    const lastCenterAtEnd = lastCenterAtZero + maxScroll;
+    const shopWorldW = centersAtZero.map((cx) => Math.max(0, firstCenterAtZero - cx));
+    const totalSpan = Math.max(0, firstCenterAtZero - lastCenterAtZero);
+
+    // Forward Phase 1 stop: leftmost comfortably-visible shop at scrollLeft = 0
+    const minComfortLeft = Math.min(viewW * 0.42, 130);
+    const visibleAtStart = centersAtZero.filter((cx) => cx >= minComfortLeft && cx <= viewW - 24);
+    const forwardAnchorX =
+      maxScroll <= 2
+        ? lastCenterAtEnd
+        : visibleAtStart.length > 0
+          ? Math.min(...visibleAtStart)
+          : Math.max(76, Math.min(firstCenterAtZero, viewW * 0.34));
+
+    // Symmetric Return Phase 1 stop: rightmost comfortably-visible shop at scrollLeft = -maxScroll
+    const centersAtEnd = centersAtZero.map((cx) => cx + maxScroll);
+    const maxComfortRight = viewW - Math.min(viewW * 0.42, 130);
+    const visibleAtEnd = centersAtEnd.filter((cx) => cx <= maxComfortRight && cx >= lastCenterAtEnd + 40);
+    const returnAnchorX =
+      maxScroll <= 2
+        ? firstCenterAtZero
+        : visibleAtEnd.length > 0
+          ? Math.max(...visibleAtEnd)
+          : Math.min(viewW - 76, Math.max(lastCenterAtEnd, viewW * 0.66));
+
+    const forwardPhase1Dist = Math.max(0, firstCenterAtZero - forwardAnchorX);
+    const returnPhase1Dist = Math.max(0, returnAnchorX - lastCenterAtEnd);
+
+    const prevSpan = metricsRef.current.totalSpan;
+    const prevRatio = prevSpan > 0 ? Math.min(1, Math.max(0, currentWalkRef.current / prevSpan)) : 0;
+
+    metricsRef.current = {
+      shopWorldW,
+      firstCenterAtZero,
+      lastCenterAtEnd,
+      forwardPhase1Dist,
+      returnPhase1Dist,
+      maxScroll,
+      totalSpan,
+    };
+
+    const nextWalk = prevRatio * totalSpan;
+    targetWalkRef.current = nextWalk;
+    const nextScroll = solveScrollPos(nextWalk, prevRatio * maxScroll);
+    setIsWalkable(totalSpan > 6);
+    syncDomFromState(nextWalk, nextScroll, walkHeadingRef.current, false);
+  }, [activeCategories, solveScrollPos, syncDomFromState]);
+
+  useEffect(() => {
+    measureWalkMetrics();
+    const el = scrollContainerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measureWalkMetrics);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [activeCategories.length, measureWalkMetrics]);
+
+  // Show dismissible translucent scroll guide overlay once when section enters desktop viewport
+  useEffect(() => {
+    const sectionEl = sectionRef.current;
+    if (!sectionEl || typeof IntersectionObserver === 'undefined') return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry || !entry.isIntersecting) return;
+        if (window.innerWidth < 1024) return;
+        if (hasShownGuideRef.current) return;
+        hasShownGuideRef.current = true;
+        setShowScrollGuide(true);
+      },
+      { threshold: 0.45 },
+    );
+
+    io.observe(sectionEl);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!showScrollGuide) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowScrollGuide(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showScrollGuide]);
+
+  // Single buttery 60fps+ subpixel loop driving damped target tracking, auto-stroll & 3D 180-degree turnaround
+  useEffect(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const loop = (ts: number) => {
+      const dt = Math.min(40, Math.max(1, ts - lastTs));
+      lastTs = ts;
+      const m = metricsRef.current;
+
+      if (m.totalSpan > 2 && !dragStateRef.current.active) {
+        const now = ts;
+
+        if (holdScrollDirRef.current) {
+          singleStepTargetRef.current = null;
+          const sign = holdScrollDirRef.current === 'next' ? 1 : -1;
+          const nextTarget = Math.max(
+            0,
+            Math.min(m.totalSpan, currentWalkRef.current + sign * 0.24 * dt),
+          );
+          targetWalkRef.current = nextTarget;
+          const nextScroll = solveScrollPos(nextTarget, scrollPosRef.current);
+          emitWalkSpeed(210);
+          syncDomFromState(nextTarget, nextScroll, sign > 0 ? -1 : 1, true);
+        } else if (autoStrollRef.current) {
+          singleStepTargetRef.current = null;
+          if (now < turnPauseUntilRef.current) {
+            // Smooth 3D 180-degree turnaround pause right at end/start before walking back
+            if (isWalkingRef.current) {
+              isWalkingRef.current = false;
+              setIsPedestrianWalking(false);
+            }
+            emitWalkSpeed(0);
+          } else {
+            // Lively, comfortable auto-stroll speed (~92 px/s)
+            const speed = 0.092 * dt;
+            const nextLeft = virtualScrollLeftRef.current + autoStrollDirRef.current * speed;
+            const nextWalk =
+              currentWalkRef.current + (autoStrollDirRef.current < 0 ? speed : -speed);
+
+            if (autoStrollDirRef.current < 0 && nextWalk >= m.totalSpan) {
+              const s = solveScrollPos(m.totalSpan, scrollPosRef.current);
+              targetWalkRef.current = m.totalSpan;
+              syncDomFromState(m.totalSpan, s, 1, false);
+              autoStrollDirRef.current = 1;
+              setAutoStrollDir(1);
+              turnPauseUntilRef.current = now + 520;
+              isWalkingRef.current = false;
+              setIsPedestrianWalking(false);
+              emitWalkSpeed(0);
+            } else if (autoStrollDirRef.current > 0 && nextWalk <= 0) {
+              const s = solveScrollPos(0, scrollPosRef.current);
+              targetWalkRef.current = 0;
+              syncDomFromState(0, s, -1, false);
+              autoStrollDirRef.current = -1;
+              setAutoStrollDir(-1);
+              turnPauseUntilRef.current = now + 520;
+              isWalkingRef.current = false;
+              setIsPedestrianWalking(false);
+              emitWalkSpeed(0);
+            } else if (autoStrollDirRef.current < 0 && nextLeft <= -m.maxScroll && nextWalk >= m.totalSpan) {
+              targetWalkRef.current = m.totalSpan;
+              syncDomFromState(m.totalSpan, m.maxScroll, 1, false);
+              autoStrollDirRef.current = 1;
+              setAutoStrollDir(1);
+              turnPauseUntilRef.current = now + 520;
+              isWalkingRef.current = false;
+              setIsPedestrianWalking(false);
+              emitWalkSpeed(0);
+            } else if (autoStrollDirRef.current > 0 && nextLeft >= 0 && nextWalk <= 0) {
+              targetWalkRef.current = 0;
+              syncDomFromState(0, 0, -1, false);
+              autoStrollDirRef.current = -1;
+              setAutoStrollDir(-1);
+              turnPauseUntilRef.current = now + 520;
+              isWalkingRef.current = false;
+              setIsPedestrianWalking(false);
+              emitWalkSpeed(0);
+            } else {
+              const nextScroll = solveScrollPos(nextWalk, scrollPosRef.current);
+              targetWalkRef.current = nextWalk;
+              emitWalkSpeed(92);
+              syncDomFromState(
+                nextWalk,
+                nextScroll,
+                autoStrollDirRef.current < 0 ? -1 : 1,
+                true,
+              );
+            }
+          }
+        } else if (singleStepTargetRef.current !== null) {
+          if (now < turnPauseUntilRef.current) {
+            if (isWalkingRef.current) {
+              isWalkingRef.current = false;
+              setIsPedestrianWalking(false);
+            }
+            emitWalkSpeed(0);
+          } else {
+            // Controlled brisk step walk (~158 px/s, notably faster than auto-stroll) to destination storefront
+            const destW = singleStepTargetRef.current;
+            const diff = destW - currentWalkRef.current;
+            if (Math.abs(diff) <= 0.8) {
+              const nextScroll = solveScrollPos(destW, scrollPosRef.current);
+              targetWalkRef.current = destW;
+              singleStepTargetRef.current = null;
+              syncDomFromState(destW, nextScroll, undefined, false);
+              if (idleTimerRef.current !== null) {
+                window.clearTimeout(idleTimerRef.current);
+                idleTimerRef.current = null;
+              }
+              isWalkingRef.current = false;
+              setIsPedestrianWalking(false);
+              emitWalkSpeed(0);
+            } else {
+              const traveled = Math.abs(currentWalkRef.current - singleStepStartRef.current);
+              const edgeFactor = Math.min(
+                1,
+                Math.max(0.45, Math.min(traveled + 8, Math.abs(diff)) / 30),
+              );
+              const stepMag = Math.min(Math.abs(diff), 0.158 * dt * edgeFactor);
+              const nextWalk = currentWalkRef.current + Math.sign(diff) * stepMag;
+              const nextScroll = solveScrollPos(nextWalk, scrollPosRef.current);
+              targetWalkRef.current = nextWalk;
+              emitWalkSpeed(158);
+              syncDomFromState(nextWalk, nextScroll, diff > 0 ? -1 : 1, true);
+            }
+          }
+        } else {
+          // Smooth exponential glide toward targetWalk (wheel / inertia)
+          const diff = targetWalkRef.current - currentWalkRef.current;
+          if (Math.abs(diff) > 0.12) {
+            const factor = 1 - Math.exp(-0.0085 * dt);
+            const step = diff * factor;
+            const nextWalk = currentWalkRef.current + step;
+            const nextScroll = solveScrollPos(nextWalk, scrollPosRef.current);
+            const isMoving = Math.abs(diff) > 1.5;
+            emitWalkSpeed(isMoving ? 130 : 0);
+            syncDomFromState(nextWalk, nextScroll, diff > 0 ? -1 : 1, isMoving);
+          } else if (Math.abs(diff) > 0) {
+            const nextWalk = targetWalkRef.current;
+            const nextScroll = solveScrollPos(nextWalk, scrollPosRef.current);
+            emitWalkSpeed(0);
+            syncDomFromState(nextWalk, nextScroll, undefined, false);
+          }
+        }
       }
-      walkIdleTimerRef.current = window.setTimeout(() => {
-        setIsPedestrianWalking(false);
-      }, 220);
-    }
+
+      rafId = window.requestAnimationFrame(loop);
+    };
+
+    rafId = window.requestAnimationFrame(loop);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [emitWalkSpeed, solveScrollPos, syncDomFromState]);
+
+  // Smooth horizontal trackpad / Shift+wheel walking without blocking vertical page scroll
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const horizDelta =
+        Math.abs(e.deltaX) > Math.abs(e.deltaY)
+          ? e.deltaX
+          : e.shiftKey
+            ? e.deltaY
+            : 0;
+      if (Math.abs(horizDelta) < 0.5 || metricsRef.current.totalSpan <= 2) return;
+      e.preventDefault();
+      singleStepTargetRef.current = null;
+      setShowScrollGuide(false);
+      setAutoStroll(false);
+      const step = horizDelta > 0 ? Math.abs(horizDelta) : -Math.abs(horizDelta);
+      targetWalkRef.current = Math.max(
+        0,
+        Math.min(metricsRef.current.totalSpan, targetWalkRef.current + step),
+      );
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
   useEffect(() => {
     return () => {
-      cancelStepAnim();
-      if (walkIdleTimerRef.current !== null) {
-        window.clearTimeout(walkIdleTimerRef.current);
-      }
-      if (holdDelayTimerRef.current !== null) {
-        window.clearTimeout(holdDelayTimerRef.current);
-      }
+      if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
+      if (holdDelayTimerRef.current !== null) window.clearTimeout(holdDelayTimerRef.current);
     };
-  }, [cancelStepAnim]);
+  }, []);
 
-  const handleShopFocusOrHover = useCallback(
-    (categoryId: string, element: HTMLElement | null) => {
-      setHoveredId(categoryId);
-      const scroller = scrollContainerRef.current;
-      if (!scroller || !element) {
-        setGazeYawOffset(0);
-        return;
+  // Brisk controlled step walk ONCE to the next ('next' = leftward) or previous ('prev' = rightward) shop center
+  const stepSingleShop = useCallback(
+    (direction: 'prev' | 'next') => {
+      const m = metricsRef.current;
+      if (m.shopWorldW.length === 0 || m.totalSpan <= 2) return;
+      setShowScrollGuide(false);
+      setAutoStroll(false);
+      setHoldScrollDir(null);
+
+      const curW = currentWalkRef.current;
+      const targetHeading: -1 | 1 = direction === 'next' ? -1 : 1;
+      let destW = curW;
+
+      if (direction === 'next') {
+        const nextShopW = m.shopWorldW.find((w) => w > curW + 24);
+        destW = nextShopW !== undefined ? nextShopW : m.totalSpan;
+      } else {
+        const prevCandidates = m.shopWorldW.filter((w) => w < curW - 24);
+        destW = prevCandidates.length > 0 ? prevCandidates[prevCandidates.length - 1] : 0;
       }
-      const scrollerRect = scroller.getBoundingClientRect();
-      const shopRect = element.getBoundingClientRect();
-      const stageCenterX = scrollerRect.left + scrollerRect.width / 2;
-      const shopCenterX = shopRect.left + shopRect.width / 2;
-      const norm = Math.max(-1, Math.min(1, (shopCenterX - stageCenterX) / 280));
-      // Negative norm shifts gaze leftward toward shops on the left, positive toward right
-      setGazeYawOffset(-norm * 0.32);
+
+      if (targetHeading !== walkHeadingRef.current) {
+        walkHeadingRef.current = targetHeading;
+        setWalkHeading(targetHeading);
+        turnPauseUntilRef.current = performance.now() + 280;
+      } else {
+        turnPauseUntilRef.current = 0;
+      }
+
+      if (Math.abs(destW - curW) < 2) return;
+
+      singleStepStartRef.current = curW;
+      singleStepTargetRef.current = destW;
+      targetWalkRef.current = destW;
+      emitWalkSpeed(158);
     },
-    [],
+    [emitWalkSpeed],
   );
 
-  useEffect(() => {
-    updateScrollState();
-    const el = scrollContainerRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(updateScrollState);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [activeCategories.length, updateScrollState]);
+  // Start lively auto-stroll explicitly in the requested travel direction (-1 = left, +1 = right)
+  const triggerAutoStrollInDir = useCallback((dir: -1 | 1) => {
+    setShowScrollGuide(false);
+    setHoldScrollDir(null);
+    singleStepTargetRef.current = null;
+    turnPauseUntilRef.current = 0;
 
-  useEffect(() => {
-    if (!autoStroll && !holdScrollDir) return;
-
-    const initialEl = scrollContainerRef.current;
-    if (initialEl) {
-      virtualScrollLeftRef.current = initialEl.scrollLeft;
-      const initialMax = Math.max(0, initialEl.scrollWidth - initialEl.clientWidth);
-      if (initialEl.scrollLeft >= -1) {
-        autoStrollDirRef.current = -1;
-      } else if (initialMax > 0 && initialEl.scrollLeft <= -(initialMax - 1)) {
-        autoStrollDirRef.current = 1;
-      }
+    if (autoStrollRef.current && autoStrollDirRef.current === dir) {
+      setAutoStroll(false);
+      emitWalkSpeed(0);
+      return;
     }
 
-    let rafId = 0;
-    let lastTs = performance.now();
-
-    const step = (ts: number) => {
-      const el = scrollContainerRef.current;
-      const dt = Math.min(48, Math.max(1, ts - lastTs));
-      lastTs = ts;
-
-      if (el && !dragStateRef.current.active) {
-        const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-        // Re-sync virtual float position only if DOM scroll jumped externally (manual wheel/drag/arrow)
-        if (Math.abs(virtualScrollLeftRef.current - el.scrollLeft) > 2.5) {
-          virtualScrollLeftRef.current = el.scrollLeft;
-        }
-
-        if (holdScrollDir && maxScroll > 0) {
-          const nextHold = Math.max(
-            -maxScroll,
-            Math.min(0, virtualScrollLeftRef.current + (holdScrollDir === 'next' ? -0.26 : 0.26) * dt),
-          );
-          virtualScrollLeftRef.current = nextHold;
-          el.scrollLeft = nextHold;
-        } else if (autoStroll && !hoveredId && maxScroll > 2) {
-          // Ping-pong bidirectional stroll using floating-point accumulator (avoids <1px DOM truncation & start trap)
-          const nextLeft = virtualScrollLeftRef.current + autoStrollDirRef.current * 0.085 * dt;
-          if (autoStrollDirRef.current < 0 && nextLeft <= -maxScroll) {
-            virtualScrollLeftRef.current = -maxScroll;
-            el.scrollLeft = -maxScroll;
-            autoStrollDirRef.current = 1;
-          } else if (autoStrollDirRef.current > 0 && nextLeft >= 0) {
-            virtualScrollLeftRef.current = 0;
-            el.scrollLeft = 0;
-            autoStrollDirRef.current = -1;
-          } else {
-            virtualScrollLeftRef.current = nextLeft;
-            el.scrollLeft = nextLeft;
-          }
-        }
-      }
-      rafId = window.requestAnimationFrame(step);
-    };
-
-    rafId = window.requestAnimationFrame(step);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [autoStroll, holdScrollDir, hoveredId]);
-
-  const nudgeWalk = useCallback(
-    (direction: 'prev' | 'next') => {
-      const el = scrollContainerRef.current;
-      if (!el) return;
-      setAutoStroll(false);
-      cancelStepAnim();
-
-      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-      if (maxScroll <= 0) return;
-
-      // Single short pedestrian step (~110px) strictly clamped inside [-maxScroll, 0]
-      const delta = direction === 'next' ? -110 : 110;
-      const startLeft = el.scrollLeft;
-      const targetLeft = Math.max(-maxScroll, Math.min(0, startLeft + delta));
-      if (Math.abs(targetLeft - startLeft) < 0.5) return;
-
-      const startTs = performance.now();
-      const duration = 240;
-
-      const animateStep = (now: number) => {
-        const t = Math.min(1, (now - startTs) / duration);
-        const eased = 1 - Math.pow(1 - t, 3);
-        el.scrollLeft = startLeft + (targetLeft - startLeft) * eased;
-        if (t < 1) {
-          stepAnimRafRef.current = window.requestAnimationFrame(animateStep);
-        } else {
-          stepAnimRafRef.current = 0;
-        }
-      };
-
-      stepAnimRafRef.current = window.requestAnimationFrame(animateStep);
-    },
-    [cancelStepAnim],
-  );
+    autoStrollDirRef.current = dir;
+    setAutoStrollDir(dir);
+    walkHeadingRef.current = dir < 0 ? -1 : 1;
+    setWalkHeading(dir < 0 ? -1 : 1);
+    emitWalkSpeed(92);
+    setAutoStroll(true);
+  }, [emitWalkSpeed]);
 
   const startHoldWalk = (dir: 'prev' | 'next') => {
     holdActivatedRef.current = false;
-    if (holdDelayTimerRef.current !== null) {
-      window.clearTimeout(holdDelayTimerRef.current);
-    }
+    if (holdDelayTimerRef.current !== null) window.clearTimeout(holdDelayTimerRef.current);
     holdDelayTimerRef.current = window.setTimeout(() => {
       holdActivatedRef.current = true;
+      singleStepTargetRef.current = null;
       setAutoStroll(false);
-      cancelStepAnim();
       setHoldScrollDir(dir);
     }, 180);
   };
@@ -640,16 +1204,52 @@ export function BusinessStreetShowcase({
     setHoldScrollDir(null);
   };
 
+  const hideCursorHint = useCallback(() => {
+    if (cursorHintRef.current) {
+      cursorHintRef.current.style.opacity = '0';
+    }
+  }, []);
+
+  const handleStageMouseMove = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      const hint = cursorHintRef.current;
+      const stage = stageRef.current;
+      if (!hint || !stage) return;
+
+      if (dragStateRef.current.active || showScrollGuide) {
+        hint.style.opacity = '0';
+        return;
+      }
+
+      const shopEl = (e.target as HTMLElement | null)?.closest('[data-street-shop]');
+      if (!shopEl) {
+        hint.style.opacity = '0';
+        return;
+      }
+
+      const rect = stage.getBoundingClientRect();
+      const hw = Math.round((hint.offsetWidth || 180) / 2);
+      const hh = Math.round(hint.offsetHeight || 34);
+      const x = Math.round(Math.max(hw + 12, Math.min(rect.width - hw - 12, e.clientX - rect.left)));
+      const y = Math.round(Math.max(hh + 18, e.clientY - rect.top));
+      const tx = Math.round(x - hw);
+      const ty = Math.round(y - hh - 14);
+      hint.style.transform = `translate(${tx}px, ${ty}px)`;
+      hint.style.opacity = '1';
+    },
+    [showScrollGuide],
+  );
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    const el = scrollContainerRef.current;
-    if (!el) return;
+    hideCursorHint();
+    singleStepTargetRef.current = null;
+    setShowScrollGuide(false);
     setAutoStroll(false);
-    cancelStepAnim();
     dragStateRef.current = {
       active: true,
       startX: e.clientX,
-      startScrollLeft: el.scrollLeft,
+      startWalk: currentWalkRef.current,
       moved: false,
     };
     suppressClickRef.current = false;
@@ -658,36 +1258,50 @@ export function BusinessStreetShowcase({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragStateRef.current.active) return;
-    const el = scrollContainerRef.current;
-    if (!el) return;
     const dx = e.clientX - dragStateRef.current.startX;
     if (Math.abs(dx) > 6) {
       dragStateRef.current.moved = true;
       suppressClickRef.current = true;
     }
-    el.scrollLeft = dragStateRef.current.startScrollLeft - dx;
+    const nextWalk = Math.max(
+      0,
+      Math.min(metricsRef.current.totalSpan, dragStateRef.current.startWalk + dx),
+    );
+    const delta = nextWalk - currentWalkRef.current;
+    const nextScroll = solveScrollPos(nextWalk, scrollPosRef.current);
+    targetWalkRef.current = nextWalk;
+    const moving = Math.abs(delta) > 0.35;
+    emitWalkSpeed(moving ? 130 : 0);
+    syncDomFromState(
+      nextWalk,
+      nextScroll,
+      moving ? (delta > 0 ? -1 : 1) : undefined,
+      moving,
+    );
   };
 
   const handlePointerUpOrCancel = () => {
     if (!dragStateRef.current.active) return;
     dragStateRef.current.active = false;
     setIsDragging(false);
+    emitWalkSpeed(0);
     window.setTimeout(() => {
       suppressClickRef.current = false;
     }, 60);
   };
 
+  const litShopId = activeScrollShopId ?? activeCategories[0]?.id ?? null;
+
   const activeCategory = useMemo(
     () =>
-      activeCategories.find((c) => c.id === hoveredId) ??
+      activeCategories.find((c) => c.id === litShopId) ??
       activeCategories[0] ??
       null,
-    [activeCategories, hoveredId],
+    [activeCategories, litShopId],
   );
 
   if (activeCategories.length === 0) return null;
 
-  // Seam-aligned curbside furniture sequence (4 seams between 5 built-in shops show lamp, tree, bench, bike; extra shops cycle lamp & bistro)
   const seamPropSequence: Array<{ type: 'lamp' } | { type: 'prop'; kind: StreetPropKind }> = [
     { type: 'lamp' },
     { type: 'prop', kind: 'tree' },
@@ -697,132 +1311,105 @@ export function BusinessStreetShowcase({
     { type: 'prop', kind: 'bistro' },
   ];
 
+  const showLeftDock = isWalkable && canMoveLeft && (isStageHovered || (autoStroll && autoStrollDir === -1));
+  const showRightDock = isWalkable && canMoveRight && (isStageHovered || (autoStroll && autoStrollDir === 1));
+
   return (
     <section
+      ref={sectionRef}
       id="kk-street-showcase"
       aria-labelledby="kk-street-heading"
       className="w-full scroll-mt-20 space-y-4 overflow-x-clip"
     >
-      {/* Header row with Day/Night & Pedestrian Walk controls */}
+      {/* Clean Editorial header + touch-friendly fallback controls ONLY on mobile (< lg) */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div className="space-y-1 max-w-2xl">
+        <div className="space-y-1 max-w-3xl">
           <h2
             id="kk-street-heading"
-            className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 leading-tight"
+            className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 leading-tight text-balance"
           >
             هر کسب‌وکاری که بخوای، توی یه خیابون
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-            آزادانه در پیاده‌رو قدم بزن، نمای واقعی هر مغازه را ببین، شب و روز خیابان را تغییر بده و وارد صنف دلخواه شو.
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 text-pretty">
+            با پیاده‌روی در خیابان، هر مغازه‌ای که جلوی چشم قرار بگیرد روشن می‌شود؛ روی نمای دلخواه بزن و وارد آن صنف شو.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
-          {/* Day / Night toggle */}
-          <div
-            role="group"
-            aria-label="حالت روز و شب خیابان"
-            className="inline-flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-1"
-          >
+        {/* Mobile / tablet touch navigation (hidden on desktop where edge hover controls take over) */}
+        {isWalkable && (
+          <div className="flex lg:hidden flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
             <button
               type="button"
-              onClick={() => setIsNight(false)}
-              aria-pressed={!isNight}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                !isNight
-                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              onClick={() => triggerAutoStrollInDir(-1)}
+              aria-pressed={autoStroll}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                autoStroll
+                  ? 'border-teal-700 bg-teal-700 text-white dark:border-blue-500 dark:bg-blue-500 dark:text-slate-950'
+                  : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200'
               }`}
             >
-              <Sun className="w-3.5 h-3.5" />
-              <span>روز</span>
+              {autoStroll ? <Pause className="w-3.5 h-3.5" /> : <Footprints className="w-3.5 h-3.5" />}
+              <span>{autoStroll ? 'توقف قدم‌زدن' : 'قدم زدن خودکار'}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setIsNight(true)}
-              aria-pressed={isNight}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                isNight
-                  ? 'bg-slate-900 text-amber-200 dark:bg-blue-500/25 dark:text-blue-200'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Moon className="w-3.5 h-3.5" />
-              <span>شب</span>
-            </button>
-          </div>
 
-          {isScrollable && (
-            <>
+            <div className="flex items-center gap-1">
               <button
                 type="button"
+                onPointerDown={() => startHoldWalk('prev')}
+                onPointerUp={stopHoldWalk}
+                onPointerLeave={stopHoldWalk}
+                onPointerCancel={stopHoldWalk}
                 onClick={() => {
-                  setHoveredId(null);
-                  setAutoStroll((v) => !v);
+                  if (holdActivatedRef.current) {
+                    holdActivatedRef.current = false;
+                    return;
+                  }
+                  stepSingleShop('prev');
                 }}
-                aria-pressed={autoStroll}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
-                  autoStroll
-                    ? 'border-teal-700 bg-teal-700 text-white dark:border-blue-500 dark:bg-blue-500 dark:text-slate-950'
-                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-teal-600'
-                }`}
+                aria-label="قدم تا مغازه قبلی"
+                className="w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
               >
-                {autoStroll ? <Pause className="w-3.5 h-3.5" /> : <Footprints className="w-3.5 h-3.5" />}
-                <span>{autoStroll ? 'توقف قدم‌زدن' : 'قدم‌زدن خودکار'}</span>
+                <ChevronRight className="w-4 h-4" />
               </button>
-
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onPointerDown={() => startHoldWalk('prev')}
-                  onPointerUp={stopHoldWalk}
-                  onPointerLeave={stopHoldWalk}
-                  onPointerCancel={stopHoldWalk}
-                  onClick={() => {
-                    if (holdActivatedRef.current) {
-                      holdActivatedRef.current = false;
-                      return;
-                    }
-                    nudgeWalk('prev');
-                  }}
-                  aria-label="حرکت به مغازه‌های قبلی"
-                  className="w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center justify-center text-slate-700 dark:text-slate-200 hover:border-teal-600 dark:hover:border-blue-400 cursor-pointer transition-colors"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onPointerDown={() => startHoldWalk('next')}
-                  onPointerUp={stopHoldWalk}
-                  onPointerLeave={stopHoldWalk}
-                  onPointerCancel={stopHoldWalk}
-                  onClick={() => {
-                    if (holdActivatedRef.current) {
-                      holdActivatedRef.current = false;
-                      return;
-                    }
-                    nudgeWalk('next');
-                  }}
-                  aria-label="حرکت به مغازه‌های بعدی"
-                  className="w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center justify-center text-slate-700 dark:text-slate-200 hover:border-teal-600 dark:hover:border-blue-400 cursor-pointer transition-colors"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-              </div>
-            </>
-          )}
-        </div>
+              <button
+                type="button"
+                onPointerDown={() => startHoldWalk('next')}
+                onPointerUp={stopHoldWalk}
+                onPointerLeave={stopHoldWalk}
+                onPointerCancel={stopHoldWalk}
+                onClick={() => {
+                  if (holdActivatedRef.current) {
+                    holdActivatedRef.current = false;
+                    return;
+                  }
+                  stepSingleShop('next');
+                }}
+                aria-label="قدم تا مغازه بعدی"
+                className="w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Sky + Living Avenue Stage (Day & Night reactive) */}
+      {/* Sky + Full-Width Living Avenue Stage (Locked Option 2 + Hover Edge Walk Controls) */}
       <div
-        className={`relative w-full overflow-hidden border-y transition-colors duration-500 ${
+        ref={stageRef}
+        onMouseEnter={() => setIsStageHovered(true)}
+        onMouseMove={handleStageMouseMove}
+        onMouseLeave={() => {
+          setIsStageHovered(false);
+          hideCursorHint();
+        }}
+        className={`kk-street-stage-two-half relative w-full overflow-hidden border-y transition-colors duration-500 ${
           isNight
             ? 'kk-street-night border-slate-800 bg-gradient-to-b from-[#070d1b] via-[#101c34] to-[#1a2742]'
             : 'border-slate-300/80 dark:border-slate-800 bg-gradient-to-b from-[#dceaf7] via-[#ecf3fa] to-[#e4e9ef] dark:from-[#0c1425] dark:via-[#121d33] dark:to-[#192438]'
         }`}
       >
-        {/* Celestial Sky Backdrop (Soft sun glow in Day, Crescent Moon & stars in Night) */}
+        {/* Celestial Sky Backdrop */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-28 overflow-hidden">
           {isNight ? (
             <>
@@ -861,36 +1448,31 @@ export function BusinessStreetShowcase({
           )}
         </div>
 
-        {/* Non-snapping continuous pedestrian scroll track */}
+        {/* Non-snapping smooth subpixel pedestrian-walk track */}
         <div
           ref={scrollContainerRef}
-          onScroll={updateScrollState}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUpOrCancel}
           onPointerCancel={handlePointerUpOrCancel}
-          onMouseLeave={() => {
-            setHoveredId(null);
-            handlePointerUpOrCancel();
-          }}
-          className={`kk-street-track kk-scrollbar-none overflow-x-auto select-none pt-4 sm:pt-5 ${
+          onMouseLeave={handlePointerUpOrCancel}
+          style={{ touchAction: 'pan-y' }}
+          className={`kk-street-track kk-scrollbar-none overflow-x-hidden select-none pt-4 sm:pt-6 ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab'
           }`}
         >
-          {/* Full-bleed min-w-full wrapper ensures sidewalk & street span 100% across ultrawide displays */}
-          <div className="min-w-full w-max relative flex flex-col">
-            {/* Plane 1 & 2: Centered Storefront Terrace Block + Boulevard Perimeter Parapet */}
+          <div ref={trackInnerRef} className="min-w-full w-max relative flex flex-col will-change-transform">
+            {/* Plane 1 & 2: Storefront Terrace Block + Boulevard Perimeter Parapet */}
             <div className="relative w-full flex items-end justify-center">
-              {/* Continuous low stone boulevard wall behind sidewalk flanking shops on wide screens */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-[20px] sm:h-[24px] z-0 border-t border-slate-500/35 bg-[#e2dfd5] dark:bg-[#1e2636]"
               />
 
-              <div className="mx-auto flex items-end justify-center relative z-20">
+              <div className="flex items-end justify-start px-3 sm:px-4 lg:px-5 relative z-20">
                 {activeCategories.map((cat, idx) => {
                   const blueprint = BUILTIN_SHOP_BLUEPRINTS[cat.slug];
-                  const isLit = hoveredId === cat.id;
+                  const isLit = litShopId === cat.id;
                   const tone = getCategoryTone(cat.id);
                   const presetId = resolvePresetFromCategory(cat);
                   const seamProp = seamPropSequence[idx % seamPropSequence.length];
@@ -904,18 +1486,18 @@ export function BusinessStreetShowcase({
                       {isFirstShop && (
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute bottom-0 right-1.5 sm:right-2 translate-y-[40px] sm:translate-y-[48px] lg:translate-y-[54px] z-30"
+                          className="pointer-events-none absolute bottom-0 right-1 sm:right-1.5 translate-y-[38px] sm:translate-y-[44px] lg:translate-y-[50px] z-30"
                         >
                           <StreetPropIllustration kind="planter" isNight={isNight} />
                         </div>
                       )}
 
                       <button
+                        ref={(node) => {
+                          shopButtonRefs.current[cat.id] = node;
+                        }}
                         type="button"
-                        onPointerEnter={(e) => handleShopFocusOrHover(cat.id, e.currentTarget)}
-                        onPointerLeave={() => setHoveredId(null)}
-                        onFocus={(e) => handleShopFocusOrHover(cat.id, e.currentTarget)}
-                        onBlur={() => setHoveredId(null)}
+                        data-street-shop={cat.id}
                         onClick={(e) => {
                           if (suppressClickRef.current) {
                             e.preventDefault();
@@ -928,127 +1510,115 @@ export function BusinessStreetShowcase({
                           height: 'var(--kk-shop-h)',
                           width: `calc(var(--kk-shop-h) * ${shopRatio})`,
                         }}
-                        className={`kk-shop-elevation relative block shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-teal-600 focus-visible:outline-offset-2 text-center select-none ${
+                        className={`kk-shop-elevation relative block shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-teal-600 focus-visible:outline-offset-2 text-center select-none drop-shadow-[0_6px_12px_rgba(15,23,42,0.2)] ${
                           isLit ? 'is-lit z-10' : 'z-0'
                         }`}
                       >
-                      {blueprint ? (
-                        <div className="relative w-full h-full">
-                          <img
-                            src={blueprint.src}
-                            alt={`نمای مغازه ${cat.name}`}
-                            draggable={false}
-                            decoding="async"
-                            referrerPolicy="no-referrer"
-                            className={`kk-shop-art h-full w-full block object-fill pointer-events-none select-none transition-[filter] duration-300 ${
-                              isNight && !isLit ? 'brightness-90 contrast-105' : ''
-                            }`}
-                          />
+                        {blueprint ? (
+                          <div className="relative w-full h-full">
+                            <img
+                              src={blueprint.src}
+                              alt={`نمای مغازه ${cat.name}`}
+                              draggable={false}
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              className="kk-shop-art h-full w-full block object-fill pointer-events-none select-none transition-[filter] duration-300"
+                            />
 
-                          <ShopLivingDetails
-                            presetId={presetId}
-                            isLit={isLit}
-                            isNight={isNight}
-                          />
-
-                          <div
-                            style={{
-                              top: `${blueprint.signTop}%`,
-                              height: `${blueprint.signHeight}%`,
-                              left: `${blueprint.signInsetX}%`,
-                              right: `${blueprint.signInsetX}%`,
-                            }}
-                            className="absolute pointer-events-none"
-                          >
-                            <ArchitecturalSignboard
-                              name={cat.name}
+                            <ShopLivingDetails
                               presetId={presetId}
-                              accentHex={tone.accentHex}
                               isLit={isLit}
                               isNight={isNight}
                             />
-                          </div>
 
-                          {/* Warm interior pendant lamp glow beams strictly at fixture coordinates */}
-                          {blueprint.lamps.map((lamp, lIdx) => (
                             <div
-                              key={lIdx}
-                              aria-hidden="true"
-                              className={`kk-shop-lamp-glow absolute pointer-events-none ${
-                                isNight && !isLit ? '!opacity-75' : ''
-                              }`}
                               style={{
-                                left: `${lamp.x}%`,
-                                top: `${lamp.y}%`,
-                                width: `${lamp.spread}%`,
-                                height: `${lamp.length}%`,
-                                transform: 'translateX(-50%)',
+                                top: `${blueprint.signTop}%`,
+                                height: `${blueprint.signHeight}%`,
+                                left: `${blueprint.signLeft}%`,
+                                right: `${blueprint.signRight}%`,
                               }}
+                              className="absolute pointer-events-none"
                             >
+                              <ArchitecturalSignboard
+                                name={cat.name}
+                                presetId={presetId}
+                                accentHex={tone.accentHex}
+                                isLit={isLit}
+                              />
+                            </div>
+
+                            {blueprint.lamps.map((lamp, lIdx) => (
                               <div
-                                className="absolute inset-0"
+                                key={lIdx}
+                                aria-hidden="true"
+                                className="kk-shop-lamp-glow absolute pointer-events-none"
                                 style={{
-                                  clipPath: 'polygon(36% 0%, 64% 0%, 100% 100%, 0% 100%)',
+                                  left: `${lamp.x}%`,
+                                  top: `${lamp.y}%`,
+                                  width: `${lamp.spread}%`,
+                                  height: `${lamp.length}%`,
+                                  transform: 'translateX(-50%)',
+                                }}
+                              >
+                                <div
+                                  className="absolute inset-0"
+                                  style={{
+                                    clipPath: 'polygon(36% 0%, 64% 0%, 100% 100%, 0% 100%)',
+                                    background:
+                                      'linear-gradient(180deg, rgba(254,240,138,0.68) 0%, rgba(251,191,36,0.34) 42%, rgba(245,158,11,0.06) 100%)',
+                                    mixBlendMode: 'screen',
+                                  }}
+                                />
+                                <div
+                                  className="absolute left-1/2 -top-[2px] -translate-x-1/2 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full"
+                                  style={{
+                                    background:
+                                      'radial-gradient(circle, #FFFFFF 0%, #FEF08A 45%, rgba(245,158,11,0) 80%)',
+                                    boxShadow: '0 0 12px 3px rgba(253,224,71,0.85)',
+                                  }}
+                                />
+                              </div>
+                            ))}
+
+                            {blueprint.ambientPoints?.map((pt, pIdx) => (
+                              <div
+                                key={pIdx}
+                                aria-hidden="true"
+                                className="kk-shop-lamp-glow absolute -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none"
+                                style={{
+                                  left: `${pt.x}%`,
+                                  top: `${pt.y}%`,
+                                  width: `${pt.r}%`,
+                                  height: `${pt.r * 1.45}%`,
                                   background:
-                                    'linear-gradient(180deg, rgba(254,240,138,0.68) 0%, rgba(251,191,36,0.34) 42%, rgba(245,158,11,0.06) 100%)',
+                                    'radial-gradient(circle, rgba(254,243,199,0.52) 0%, rgba(251,191,36,0.16) 55%, rgba(245,158,11,0) 80%)',
                                   mixBlendMode: 'screen',
                                 }}
                               />
-                              <div
-                                className="absolute left-1/2 -top-[2px] -translate-x-1/2 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full"
-                                style={{
-                                  background:
-                                    'radial-gradient(circle, #FFFFFF 0%, #FEF08A 45%, rgba(245,158,11,0) 80%)',
-                                  boxShadow: '0 0 12px 3px rgba(253,224,71,0.85)',
-                                }}
-                              />
-                            </div>
-                          ))}
-
-                          {blueprint.ambientPoints?.map((pt, pIdx) => (
-                            <div
-                              key={pIdx}
-                              aria-hidden="true"
-                              className={`kk-shop-lamp-glow absolute -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none ${
-                                isNight && !isLit ? '!opacity-70' : ''
-                              }`}
-                              style={{
-                                left: `${pt.x}%`,
-                                top: `${pt.y}%`,
-                                width: `${pt.r}%`,
-                                height: `${pt.r * 1.45}%`,
-                                background:
-                                  'radial-gradient(circle, rgba(254,243,199,0.52) 0%, rgba(251,191,36,0.16) 55%, rgba(245,158,11,0) 80%)',
-                                mixBlendMode: 'screen',
-                              }}
-                            />
-                          ))}
-                        </div>
-                      ) : (
-                        <DynamicCategoryShop
-                          category={cat}
-                          isLit={isLit}
-                          isNight={isNight}
-                        />
-                      )}
-                    </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <DynamicCategoryShop category={cat} isLit={isLit} />
+                        )}
+                      </button>
 
                       {isLastShop && activeCategories.length > 1 && (
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute bottom-0 left-1.5 sm:left-2 translate-y-[40px] sm:translate-y-[48px] lg:translate-y-[54px] z-30"
+                          className="pointer-events-none absolute bottom-0 left-1 sm:left-1.5 translate-y-[38px] sm:translate-y-[44px] lg:translate-y-[50px] z-30"
                         >
                           <StreetLampPost isNight={isNight} />
                         </div>
                       )}
 
-                      {/* Flush architectural masonry seam + 3D curbside props planted along the border between sidewalk & street */}
                       {idx < activeCategories.length - 1 && (
                         <div
                           aria-hidden="true"
-                          className="relative w-[4px] sm:w-[6px] h-[142px] sm:h-[160px] lg:h-[172px] xl:h-[182px] bg-[#e2dfd5] dark:bg-slate-800 border-x border-slate-600/35 shrink-0 pointer-events-none overflow-visible"
+                          className="relative w-[12px] sm:w-[18px] lg:w-[24px] bg-[#e2dfd5] dark:bg-slate-800 border-x border-slate-600/35 shrink-0 pointer-events-none overflow-visible"
+                          style={{ height: 'calc(var(--kk-shop-h) * 0.94)' }}
                         >
-                          <div className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-max translate-y-[40px] sm:translate-y-[48px] lg:translate-y-[54px] z-30">
+                          <div className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-max translate-y-[38px] sm:translate-y-[44px] lg:translate-y-[50px] z-30">
                             {seamProp.type === 'lamp' ? (
                               <StreetLampPost isNight={isNight} />
                             ) : (
@@ -1065,9 +1635,8 @@ export function BusinessStreetShowcase({
 
             {/* Plane 2 & 3 & 4 Base: Full-Width Limestone Sidewalk, Granite Curb, and Dark Asphalt Street */}
             <div aria-hidden="true" className="w-full -mt-[3px] relative z-10 pointer-events-none">
-              <div className="kk-cobblestone-sidewalk relative h-[46px] sm:h-[54px] lg:h-[60px] w-full border-t border-slate-500/50 dark:border-slate-700" />
+              <div className="kk-cobblestone-sidewalk relative h-[48px] sm:h-[56px] lg:h-[64px] w-full border-t border-slate-500/50 dark:border-slate-700" />
 
-              {/* Granite Curb Stones separating sidewalk from street */}
               <div
                 className="relative h-2 sm:h-2.5 w-full border-y border-slate-600/75"
                 style={{
@@ -1077,7 +1646,6 @@ export function BusinessStreetShowcase({
                 }}
               />
 
-              {/* Plane 4: Full-Width Compact Dark Asphalt Roadway */}
               <div className="kk-asphalt-road relative h-[56px] sm:h-[64px] lg:h-[72px] w-full overflow-hidden flex items-center justify-center">
                 <div className="absolute inset-x-0 top-1 h-[2px] bg-white/40" />
 
@@ -1099,44 +1667,209 @@ export function BusinessStreetShowcase({
           </div>
         </div>
 
-        {/* Plane 4 Foreground Actor: Compact 3D Pedestrian walking inside street lane; peeks into hovered shop ONLY when not scrolling */}
+        {/* Plane 4 Foreground Actor: High-Detail 3D Pedestrian positioned directly via GPU transform */}
         <div
+          ref={pedestrianWrapRef}
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-[10px] sm:bottom-[12px] lg:bottom-[14px] z-40 w-[96px] h-[118px] sm:w-[108px] sm:h-[132px] lg:w-[118px] lg:h-[144px]"
+          style={{ left: '0px', transform: 'translate3d(0px, 0, 0)' }}
+          className="pointer-events-none absolute bottom-[12px] sm:bottom-[14px] lg:bottom-[18px] z-40 w-[104px] h-[130px] sm:w-[120px] sm:h-[150px] lg:w-[144px] lg:h-[176px] will-change-transform"
         >
           <StreetPedestrian3D
             isWalking={isPedestrianWalking}
             walkHeading={walkHeading}
-            isLookingAtShop={Boolean(hoveredId) && !isPedestrianWalking}
+            isLookingAtShop={Boolean(litShopId) && !isPedestrianWalking}
             isNight={isNight}
             gazeYawOffset={gazeYawOffset}
+            walkSpeedPx={walkSpeedPx}
           />
         </div>
 
-        {/* Minimal pedestrian walk progress bar */}
-        {isScrollable && (
+        {/* Desktop Hover Left-Edge Dock (shown when hovering street stage & pedestrian can advance left) */}
+        <div
+          className={`hidden lg:flex flex-col gap-1.5 absolute left-4 top-1/2 -translate-y-1/2 z-40 transition-all duration-200 ${
+            showLeftDock
+              ? 'opacity-100 translate-x-0 pointer-events-auto'
+              : 'opacity-0 -translate-x-2 pointer-events-none'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => triggerAutoStrollInDir(-1)}
+            aria-pressed={autoStroll && autoStrollDir === -1}
+            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold shadow-lg backdrop-blur-md border transition-colors cursor-pointer whitespace-nowrap ${
+              autoStroll && autoStrollDir === -1
+                ? 'bg-teal-700/95 border-teal-500 text-white dark:bg-blue-500/95 dark:border-blue-300 dark:text-slate-950'
+                : 'bg-slate-900/78 border-white/20 text-white hover:bg-slate-900/92'
+            }`}
+          >
+            {autoStroll && autoStrollDir === -1 ? (
+              <Pause className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <Footprints className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>
+              {autoStroll && autoStrollDir === -1 ? 'توقف قدم‌زدن' : 'قدم زدن خودکار'}
+            </span>
+            <ChevronLeft className="w-3.5 h-3.5 opacity-80 shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => stepSingleShop('next')}
+            title="با زدن این دکمه آدمک یک‌بار بین مغازه‌ها قدم می‌زند و به مغازه بعدی می‌رود"
+            className="flex flex-col items-start gap-0.5 rounded-xl px-3.5 py-2 bg-white/92 dark:bg-slate-900/88 hover:bg-white dark:hover:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300/80 dark:border-slate-700 shadow-lg backdrop-blur-md cursor-pointer transition-colors text-right"
+          >
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
+              <span>قدم تا مغازه بعدی</span>
+              <ChevronLeft className="w-3.5 h-3.5 text-teal-700 dark:text-blue-300 shrink-0" />
+            </span>
+            <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
+              یک‌بار بین مغازه‌ها جابجا می‌شود
+            </span>
+          </button>
+        </div>
+
+        {/* Desktop Hover Right-Edge Dock (shown when hovering street stage & pedestrian can return right) */}
+        <div
+          className={`hidden lg:flex flex-col gap-1.5 absolute right-4 top-1/2 -translate-y-1/2 z-40 transition-all duration-200 ${
+            showRightDock
+              ? 'opacity-100 translate-x-0 pointer-events-auto'
+              : 'opacity-0 translate-x-2 pointer-events-none'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => triggerAutoStrollInDir(1)}
+            aria-pressed={autoStroll && autoStrollDir === 1}
+            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold shadow-lg backdrop-blur-md border transition-colors cursor-pointer whitespace-nowrap ${
+              autoStroll && autoStrollDir === 1
+                ? 'bg-teal-700/95 border-teal-500 text-white dark:bg-blue-500/95 dark:border-blue-300 dark:text-slate-950'
+                : 'bg-slate-900/78 border-white/20 text-white hover:bg-slate-900/92'
+            }`}
+          >
+            <ChevronRight className="w-3.5 h-3.5 opacity-80 shrink-0" />
+            {autoStroll && autoStrollDir === 1 ? (
+              <Pause className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <Footprints className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>
+              {autoStroll && autoStrollDir === 1 ? 'توقف قدم‌زدن' : 'قدم زدن خودکار'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => stepSingleShop('prev')}
+            title="با زدن این دکمه آدمک یک‌بار بین مغازه‌ها برمی‌گردد و به مغازه قبلی می‌رود"
+            className="flex flex-col items-start gap-0.5 rounded-xl px-3.5 py-2 bg-white/92 dark:bg-slate-900/88 hover:bg-white dark:hover:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300/80 dark:border-slate-700 shadow-lg backdrop-blur-md cursor-pointer transition-colors text-right"
+          >
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
+              <ChevronRight className="w-3.5 h-3.5 text-teal-700 dark:text-blue-300 shrink-0" />
+              <span>قدم تا مغازه قبلی</span>
+            </span>
+            <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
+              یک‌بار بین مغازه‌ها برمی‌گردد
+            </span>
+          </button>
+        </div>
+
+        {/* Mouse-following shop click prompt positioned cleanly above the cursor (integer pixels for razor-sharp text) */}
+        <div
+          ref={cursorHintRef}
+          aria-hidden="true"
+          style={{
+            top: '0px',
+            left: '0px',
+            opacity: 0,
+            transform: 'translate(0px, 0px)',
+          }}
+          className="pointer-events-none hidden sm:flex items-center justify-center absolute z-50 rounded-lg px-3.5 py-2 text-xs font-bold leading-none antialiased whitespace-nowrap shadow-[0_8px_20px_rgba(15,23,42,0.32)] transition-opacity duration-150 bg-[#0F172A] text-white border border-slate-700 dark:bg-[#020617] dark:text-slate-50 dark:border-blue-400/75"
+        >
+          <span>برای دیدن کسب‌وکار کلیک کنید</span>
+          <span
+            className="absolute -bottom-[5px] left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-[#0F172A] dark:bg-[#020617] border-r border-b border-slate-700 dark:border-blue-400/75"
+          />
+        </div>
+
+        {/* One-time dismissible desktop scroll guide overlay with animated hand vector */}
+        {showScrollGuide && (
+          <div
+            role="dialog"
+            aria-label="راهنمای اسکرول افقی خیابان"
+            onClick={() => setShowScrollGuide(false)}
+            className="hidden lg:flex absolute inset-0 z-50 flex-col items-center justify-center gap-4 bg-slate-950/65 backdrop-blur-[2px] text-white px-6 text-center cursor-pointer transition-opacity duration-300"
+          >
+            <div className="relative flex items-center justify-center gap-4">
+              <ChevronRight className="w-7 h-7 text-teal-300 dark:text-blue-300 opacity-85" aria-hidden="true" />
+              <div className="kk-swipe-guide-hand">
+                <svg
+                  width="56"
+                  height="56"
+                  viewBox="0 0 64 64"
+                  fill="none"
+                  aria-hidden="true"
+                  className="drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]"
+                >
+                  <path
+                    d="M27 33V16a4 4 0 0 1 8 0v14m0-4a4 4 0 0 1 8 0v5m0-3a4 4 0 0 1 8 0v14c0 9-6.5 16-16 16h-4c-7.5 0-12.5-4.5-15.5-11l-4.2-8.8a3.8 3.8 0 0 1 6.7-3.5L27 41V33Z"
+                    fill="#f8fafc"
+                    stroke="#0f172a"
+                    strokeWidth="2.4"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+              <ChevronLeft className="w-7 h-7 text-teal-300 dark:text-blue-300 opacity-85" aria-hidden="true" />
+            </div>
+
+            <div className="space-y-1.5 max-w-md">
+              <div className="text-base font-black tracking-tight">
+                برای دیدن همه کسب‌وکارها به چپ و راست بکشید
+              </div>
+              <p className="text-xs leading-6 text-slate-200/95">
+                با کشیدن ماوس، چرخ افقی یا دکمه‌های قدم‌زدن کنار خیابان به آرامی حرکت کنید و هر مغازه را باز کنید.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowScrollGuide(false);
+              }}
+              className="rounded-xl bg-teal-600 hover:bg-teal-500 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-5 py-2 text-xs font-bold cursor-pointer shadow-lg transition-colors"
+            >
+              متوجه شدم
+            </button>
+          </div>
+        )}
+
+        {/* GPU-scaled pedestrian walk progress bar (zero layout reflow) */}
+        {isWalkable && (
           <div
             aria-hidden="true"
-            className="h-[3px] w-full bg-slate-900/20 dark:bg-slate-950/60"
+            className="h-[3px] w-full bg-slate-900/20 dark:bg-slate-950/60 overflow-hidden"
           >
             <div
-              className="h-full bg-teal-600 dark:bg-blue-400 transition-[width] duration-75"
-              style={{ width: `${Math.max(18, Math.round(walkProgress * 100))}%` }}
+              ref={progressBarRef}
+              style={{ transformOrigin: 'right center', transform: 'scaleX(0.12)' }}
+              className="h-full w-full bg-teal-600 dark:bg-blue-400 will-change-transform"
             />
           </div>
         )}
       </div>
 
-      {/* Quiet interactive readout bar below the street */}
+      {/* Quiet rock-solid interactive readout bar below street (fixed min-h prevents vertical shift) */}
       {activeCategory && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 pb-2 border-b border-slate-300/80 dark:border-slate-800">
+          <div className="min-h-[42px] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 pt-1 pb-2 border-b border-slate-300/80 dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm min-w-0">
-              <span className="font-black text-slate-900 dark:text-slate-50">
+              <span className="font-black text-slate-900 dark:text-slate-50 whitespace-nowrap">
                 {activeCategory.name}
               </span>
               <span className="text-slate-400" aria-hidden="true">·</span>
-              <span className="text-slate-600 dark:text-slate-300 tabular-nums">
+              <span className="text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
                 {toPersianDigits(businessCountByCategory[activeCategory.id] ?? 0)} مرکز فعال
               </span>
               <span className="hidden md:inline text-slate-400" aria-hidden="true">·</span>

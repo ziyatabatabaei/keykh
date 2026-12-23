@@ -301,7 +301,7 @@ export function Navbar({
                     <div
                       ref={dropdownRef}
                       className={`kk-dropdown-enter absolute top-full right-0 pt-2.5 z-50 ${
-                        visibleChildren.length >= 4 ? 'w-[470px]' : 'w-[310px]'
+                        visibleChildren.length >= 4 ? 'w-[560px]' : 'w-[340px]'
                       }`}
                     >
                       <div className="kk-surface-elevated rounded-2xl bg-white dark:bg-slate-900 p-2.5">
@@ -318,7 +318,7 @@ export function Navbar({
                                 setOpenMenuId(null);
                                 onExecuteNavAction(sub.actionType, sub.target);
                               }}
-                              className="kk-box-sub group/sub flex items-start gap-3 rounded-xl p-2.5 text-right transition-colors cursor-pointer hover:border-teal-700/50 dark:hover:border-teal-400/55"
+                              className="group/sub flex items-start gap-3 rounded-xl p-2.5 text-right transition-colors cursor-pointer hover:bg-slate-100/85 dark:hover:bg-slate-800/75"
                             >
                               <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-200 group-hover/sub:scale-105 ${TOPIC_STYLES.teal.iconBox}`}>
                                 {renderSubIcon(sub.iconName)}
@@ -328,7 +328,7 @@ export function Navbar({
                                   {sub.label}
                                 </span>
                                 {sub.description && (
-                                  <span className="block text-[11px] leading-4 text-slate-600 dark:text-slate-300 line-clamp-1">
+                                  <span className="block text-[11px] leading-5 text-slate-600 dark:text-slate-300 text-pretty">
                                     {sub.description}
                                   </span>
                                 )}
@@ -422,8 +422,8 @@ export function Navbar({
 
               {currentUser && accountMenuOpen && (
                 <div className="absolute top-full left-0 pt-2.5 w-64 z-50">
-                  <div className="kk-surface-elevated rounded-2xl bg-white dark:bg-slate-900 p-2.5 space-y-1.5">
-                    <div className="kk-box-sub rounded-xl px-3 py-2">
+                  <div className="kk-surface-elevated rounded-2xl bg-white dark:bg-slate-900 p-2 space-y-0.5">
+                    <div className="px-3 py-2 mb-1 border-b border-slate-200 dark:border-slate-800">
                       <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                         {currentUser.name}
                       </div>
@@ -444,7 +444,7 @@ export function Navbar({
                             setAccountMenuOpen(false);
                             onNavigate('admin');
                           }}
-                          className="kk-box-sub w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-teal-600/60 cursor-pointer"
+                          className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         >
                           <ShieldCheck className="w-4 h-4 text-teal-700 dark:text-teal-300" />
                           <span>پیشخوان پنل ادمین</span>
@@ -455,7 +455,7 @@ export function Navbar({
                             setAccountMenuOpen(false);
                             onViewBusinesses();
                           }}
-                          className="kk-box-sub w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600/60 cursor-pointer"
+                          className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         >
                           <Store className="w-4 h-4 text-teal-700 dark:text-teal-300" />
                           <span>مدیریت کسب‌وکارها</span>
@@ -466,7 +466,7 @@ export function Navbar({
                             setAccountMenuOpen(false);
                             onNavigate('plans');
                           }}
-                          className="kk-box-sub w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600/60 cursor-pointer"
+                          className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         >
                           <Layers className="w-4 h-4 text-slate-700 dark:text-slate-300" />
                           <span>مدیریت پلن‌ها و تعرفه</span>
@@ -477,7 +477,7 @@ export function Navbar({
                             setAccountMenuOpen(false);
                             onNavigate('register-business');
                           }}
-                          className="kk-box-sub w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600/60 cursor-pointer"
+                          className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         >
                           <LayoutGrid className="w-4 h-4 text-teal-700 dark:text-teal-300" />
                           <span>ثبت کسب‌وکار جدید</span>
@@ -493,7 +493,7 @@ export function Navbar({
                             setAccountMenuOpen(false);
                             onNavigate('manager');
                           }}
-                          className="kk-box-sub w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-teal-600/60 cursor-pointer"
+                          className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         >
                           <Store className="w-4 h-4 text-teal-700 dark:text-teal-300" />
                           <span>پنل مدیر کسب‌وکار</span>
@@ -504,7 +504,7 @@ export function Navbar({
                             setAccountMenuOpen(false);
                             onNavigate('plans');
                           }}
-                          className="kk-box-sub w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600/60 cursor-pointer"
+                          className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         >
                           <Layers className="w-4 h-4 text-slate-700 dark:text-slate-300" />
                           <span>پلن‌ها و امکانات</span>
@@ -520,7 +520,7 @@ export function Navbar({
                             setAccountMenuOpen(false);
                             onNavigate('customer');
                           }}
-                          className="kk-box-sub w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-teal-600/60 cursor-pointer"
+                          className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         >
                           <CalendarCheck className="w-4 h-4 text-teal-700 dark:text-teal-300" />
                           <span>نوبت‌های من</span>
@@ -531,7 +531,7 @@ export function Navbar({
                             setAccountMenuOpen(false);
                             onViewBusinesses();
                           }}
-                          className="kk-box-sub w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600/60 cursor-pointer"
+                          className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                         >
                           <Store className="w-4 h-4 text-slate-700 dark:text-slate-300" />
                           <span>مشاهده کسب‌وکارها</span>
@@ -539,14 +539,14 @@ export function Navbar({
                       </>
                     )}
 
-                    <div className="pt-1">
+                    <div className="pt-1 mt-1 border-t border-slate-200 dark:border-slate-800">
                       <button
                         type="button"
                         onClick={() => {
                           setAccountMenuOpen(false);
                           onLogout();
                         }}
-                        className="w-full flex items-center gap-2.5 rounded-xl border border-rose-500/35 bg-rose-50/70 dark:bg-rose-950/35 px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-300 hover:border-rose-500/70 cursor-pointer"
+                        className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                       >
                         <LogOut className="w-4 h-4" />
                         <span>خروج از حساب</span>
@@ -602,14 +602,14 @@ export function Navbar({
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2">
+          <div className="flex-1 overflow-y-auto px-4 py-3 divide-y divide-slate-200/85 dark:divide-slate-800">
             {visibleMenus.map((item) => {
               const visibleChildren = item.children.filter((c) => c.isVisible);
               const hasSubs = visibleChildren.length > 0;
               const expanded = expandedMobileId === item.id;
 
               return (
-                <div key={item.id} className="kk-surface rounded-xl p-1.5">
+                <div key={item.id} className="py-1.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -620,7 +620,7 @@ export function Navbar({
                         onExecuteNavAction(item.actionType, item.target);
                       }
                     }}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-2">
                       {(item.iconName || item.customIconUrl) ? (
@@ -642,7 +642,7 @@ export function Navbar({
                   </button>
 
                   {hasSubs && expanded && (
-                    <div className="mt-1.5 space-y-1.5 px-1 pb-1">
+                    <div className="mt-1 space-y-0.5 pr-3 pb-1 border-r border-slate-200 dark:border-slate-700 mr-3">
                       {visibleChildren.map((sub) => (
                         <button
                           key={sub.id}
@@ -651,9 +651,9 @@ export function Navbar({
                             setMobileOpen(false);
                             onExecuteNavAction(sub.actionType, sub.target);
                           }}
-                          className="kk-box-sub w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-right text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-right text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
                         >
-                          <span className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${TOPIC_STYLES.teal.iconBox}`}>
+                          <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${TOPIC_STYLES.teal.iconBox}`}>
                             {renderSubIcon(sub.iconName)}
                           </span>
                           <span>{sub.label}</span>

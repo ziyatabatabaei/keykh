@@ -20,8 +20,14 @@ import {
   UserRole,
   WorkingDay,
 } from '@/src/types/contracts';
+import { normalizeProfileSectionOrder } from '@/src/lib/profileLayout';
 import { getPublicUseNextBff } from './env';
-import { getConfiguredWpBaseUrl, mergeWpBootstrapWithFallback, WpBootstrapPayload } from './wpRepository';
+import {
+  getConfiguredWpBaseUrl,
+  mergeWpBootstrapWithFallback,
+  sanitizeCustomChannels,
+  WpBootstrapPayload,
+} from './wpRepository';
 import { loadDatabase } from './repository';
 
 export type ApiDriverMode = 'wordpress-bff' | 'preview-sandbox';
@@ -329,7 +335,19 @@ export const apiClient = {
     if (!isWordPressApiEnabled()) return;
     await requestJson(`/tenants/${encodeURIComponent(tenant.id)}`, {
       method: 'PATCH',
-      body: JSON.stringify(tenant),
+      body: JSON.stringify({
+        ...tenant,
+        heroBgColor:
+          typeof tenant.heroBgColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(tenant.heroBgColor.trim())
+            ? tenant.heroBgColor.trim()
+            : '',
+        ...(tenant.profileSectionOrder
+          ? { profileSectionOrder: normalizeProfileSectionOrder(tenant.profileSectionOrder) }
+          : {}),
+        ...(Array.isArray(tenant.customChannels)
+          ? { customChannels: sanitizeCustomChannels(tenant.customChannels) }
+          : {}),
+      }),
     });
   },
 

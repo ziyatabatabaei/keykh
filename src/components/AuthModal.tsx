@@ -7,6 +7,8 @@ import {
   isBlockedDefaultIdentifier,
   isWeakOrDefaultPassword,
 } from '@/src/lib/security';
+import { toPersianDigits } from '@/src/lib/booking';
+import { RegistrationSuccessScreen } from '@/src/components/RegistrationSuccessScreen';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -28,7 +30,9 @@ interface AuthModalProps {
     role: Exclude<UserRole, 'admin'>;
     businessName?: string;
     businessSlug?: string;
+    skipRedirect?: boolean;
   }) => { error?: string };
+  onEnterPanel?: (role: Exclude<UserRole, 'admin'>) => void;
 }
 
 export function AuthModal({
@@ -40,6 +44,7 @@ export function AuthModal({
   onLogin,
   onClaimAdmin,
   onRegister,
+  onEnterPanel,
 }: AuthModalProps) {
   const [mode, setMode] = useState<'login' | 'register' | 'claim-admin'>(initialMode);
   const [phone, setPhone] = useState('');
@@ -49,6 +54,8 @@ export function AuthModal({
   const [role, setRole] = useState<'customer' | 'manager'>('customer');
   const [businessName, setBusinessName] = useState('');
   const [businessSlug, setBusinessSlug] = useState('');
+  const [registerStep, setRegisterStep] = useState(1);
+  const [registeredRole, setRegisteredRole] = useState<'customer' | 'manager' | null>(null);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -62,6 +69,8 @@ export function AuthModal({
     setRole('customer');
     setBusinessName('');
     setBusinessSlug('');
+    setRegisterStep(1);
+    setRegisteredRole(null);
     setError('');
     setIsSubmitting(false);
   }, [isOpen, initialMode]);
@@ -140,18 +149,43 @@ export function AuthModal({
     }
   };
 
+  const totalRegisterSteps = role === 'manager' ? 3 : 2;
+
+  const handleRegisterNextStep = () => {
+    setError('');
+    if (registerStep === 1) {
+      if (name.trim().length < 2) {
+        setError('لطفاً نام و نام خانوادگی را کامل وارد کنید.');
+        return;
+      }
+      if (!/^09\d{9}$/.test(phone.trim())) {
+        setError('شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.');
+        return;
+      }
+      setRegisterStep(2);
+      return;
+    }
+    if (registerStep === 2 && role === 'manager') {
+      if (password.trim().length < 8) {
+        setError('رمز عبور باید حداقل ۸ کاراکتر باشد.');
+        return;
+      }
+      if (isWeakOrDefaultPassword(password)) {
+        setError('این رمز عبور بیش از حد ساده یا پیش‌فرض است. یک رمز قوی‌تر انتخاب کنید.');
+        return;
+      }
+      setRegisterStep(3);
+    }
+  };
+
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
+    if (registerStep < totalRegisterSteps) {
+      handleRegisterNextStep();
+      return;
+    }
     setError('');
-    if (name.trim().length < 2) {
-      setError('لطفاً نام و نام خانوادگی را کامل وارد کنید.');
-      return;
-    }
-    if (!/^09\d{9}$/.test(phone.trim())) {
-      setError('شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.');
-      return;
-    }
     if (password.trim().length < 8) {
       setError('رمز عبور باید حداقل ۸ کاراکتر باشد.');
       return;
@@ -184,12 +218,13 @@ export function AuthModal({
         role,
         businessName: businessName.trim(),
         businessSlug: businessSlug.trim().toLowerCase(),
+        skipRedirect: true,
       });
       if (result.error) {
         setError(result.error);
         return;
       }
-      onClose();
+      setRegisteredRole(role);
     } finally {
       setIsSubmitting(false);
     }
@@ -374,96 +409,159 @@ export function AuthModal({
             </form>
           )}
 
-          {mode === 'register' && (
+          {mode === 'register' && registeredRole ? (
+            <RegistrationSuccessScreen
+              title={
+                registeredRole === 'manager'
+                  ? 'صفحه کسب‌وکار شما ساخته شد!'
+                  : 'حساب کاربری شما آماده است!'
+              }
+              subtitle={
+                registeredRole === 'manager'
+                  ? `آدرس اختصاصی ${businessSlug.trim().toLowerCase()}.keykhalie.ir فعال شد.`
+                  : 'اکنون می‌توانید در چند ثانیه نوبت خود را رزرو و پیگیری کنید.'
+              }
+              hint={
+                registeredRole === 'manager'
+                  ? 'سایر اطلاعات تکمیلی مثل لوگو، گالری تصاویر، ساعات کاری و چیدمان صفحه را هر زمان خواستید داخل پنل مدیریت کامل کنید.'
+                  : 'اطلاعات تکمیلی حساب شما همیشه از داخل پنل مشتری قابل ویرایش است.'
+              }
+              buttonLabel={
+                registeredRole === 'manager' ? 'ورود به پنل مدیریت' : 'ورود به پنل مشتری'
+              }
+              onContinue={() => {
+                const next = registeredRole;
+                onClose();
+                onEnterPanel?.(next);
+              }}
+            />
+          ) : mode === 'register' ? (
             <form onSubmit={handleRegisterSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRole('customer')}
-                  className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                    role === 'customer'
-                      ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  حساب مشتری
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRole('manager')}
-                  className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                    role === 'manager'
-                      ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  مدیر کسب‌وکار
-                </button>
-              </div>
-
+              {/* Step progress bar */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  نام و نام خانوادگی
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="مثال: علی حسینی"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
-                />
+                <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  <span>
+                    مرحله {toPersianDigits(registerStep)} از {toPersianDigits(totalRegisterSteps)}
+                  </span>
+                  <span className="text-teal-700 dark:text-blue-400">
+                    {registerStep === 1
+                      ? 'مشخصات پایه'
+                      : registerStep === 2
+                        ? 'تنظیم رمز عبور'
+                        : 'اطلاعات کسب‌وکار'}
+                  </span>
+                </div>
+                <div className="flex gap-1.5">
+                  {Array.from({ length: totalRegisterSteps }).map((_, i) => (
+                    <span
+                      key={i}
+                      className={`h-1.5 flex-1 rounded-full transition-colors ${
+                        i < registerStep
+                          ? 'bg-teal-700 dark:bg-blue-500'
+                          : 'bg-slate-200 dark:bg-slate-700'
+                      }`}
+                    />
+                  ))}
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  شماره موبایل
-                </label>
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="09xxxxxxxxx"
-                  dir="ltr"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
-                />
-              </div>
+              {registerStep === 1 && (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRole('customer')}
+                      className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors cursor-pointer ${
+                        role === 'customer'
+                          ? 'border-teal-600 bg-teal-50 dark:bg-blue-950/40 text-teal-800 dark:text-blue-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      حساب مشتری
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRole('manager')}
+                      className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors cursor-pointer ${
+                        role === 'manager'
+                          ? 'border-teal-600 bg-teal-50 dark:bg-blue-950/40 text-teal-800 dark:text-blue-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      مدیر کسب‌وکار
+                    </button>
+                  </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  رمز عبور
-                </label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="new-password"
-                  placeholder="حداقل ۸ کاراکتر غیرساده"
-                  dir="ltr"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
-                />
-              </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      نام و نام خانوادگی (الزامی)
+                    </label>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="مثال: علی حسینی"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                    />
+                  </div>
 
-              {role === 'manager' && (
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      شماره موبایل (الزامی)
+                    </label>
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="09xxxxxxxxx"
+                      dir="ltr"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                    />
+                  </div>
+                </>
+              )}
+
+              {registerStep === 2 && (
+                <div className="space-y-2">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                    رمز عبور مطمئن انتخاب کنید (الزامی)
+                  </label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="new-password"
+                    placeholder="حداقل ۸ کاراکتر غیرساده"
+                    dir="ltr"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                  />
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    بقیه تنظیمات را پس از ساخت حساب داخل پنل تکمیل می‌کنید.
+                  </p>
+                </div>
+              )}
+
+              {registerStep === 3 && role === 'manager' && (
                 <>
                   <div className="space-y-1.5">
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                      نام کسب‌وکار
+                      نام کسب‌وکار (الزامی)
                     </label>
                     <input
                       type="text"
                       value={businessName}
                       onChange={(e) => setBusinessName(e.target.value)}
                       placeholder="مثال: سالن مدرن آرمان"
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
                     />
                   </div>
                   <div className="space-y-1.5">
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                      آدرس اختصاصی ساب‌دامین
+                      آدرس اختصاصی ساب‌دامین (الزامی)
                     </label>
-                    <div className="flex items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 overflow-hidden" dir="ltr">
+                    <div className="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 overflow-hidden" dir="ltr">
                       <input
                         type="text"
                         value={businessSlug}
@@ -479,19 +577,35 @@ export function AuthModal({
                 </>
               )}
 
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 disabled:opacity-60 text-white dark:text-slate-950 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
-              >
-                {isSubmitting
-                  ? 'در حال رمزنگاری و ثبت...'
-                  : role === 'manager'
-                    ? 'ثبت‌نام و ساخت پروفایل کسب‌وکار'
-                    : 'ثبت‌نام حساب مشتری'}
-              </button>
+              <div className="flex items-center gap-2 pt-1">
+                {registerStep > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setRegisterStep((s) => Math.max(1, s - 1));
+                    }}
+                    className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    مرحله قبل
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="flex-1 min-h-[42px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 disabled:opacity-60 text-white dark:text-slate-950 py-2.5 text-sm font-bold transition-colors cursor-pointer"
+                >
+                  {isSubmitting
+                    ? 'در حال ثبت...'
+                    : registerStep < totalRegisterSteps
+                      ? 'مرحله بعد'
+                      : role === 'manager'
+                        ? 'ثبت‌نام و ساخت صفحه'
+                        : 'تکمیل ثبت‌نام'}
+                </button>
+              </div>
             </form>
-          )}
+          ) : null}
 
           {mode === 'claim-admin' && canClaimInitialAdmin && (
             <form onSubmit={handleClaimAdminSubmit} className="space-y-4">

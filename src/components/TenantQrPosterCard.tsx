@@ -6,12 +6,18 @@ import {
   downloadQrSvgFile,
   encodeQrMatrix,
 } from '@/src/lib/qrCode';
-import { isValidHexColor } from '@/src/lib/categoryDecor';
+import {
+  getContrastTextForHex,
+  hexToRgba,
+  resolveTenantAccentHex,
+} from '@/src/lib/categoryDecor';
+import { ThemePresetId } from '@/src/types/contracts';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 
 interface TenantQrPosterCardProps {
   tenant: Tenant;
   categoryName?: string;
+  fallbackPreset?: ThemePresetId;
   isFeatureEnabled: boolean;
   onUpgradePlan?: () => void;
   compact?: boolean;
@@ -20,6 +26,7 @@ interface TenantQrPosterCardProps {
 export function TenantQrPosterCard({
   tenant,
   categoryName,
+  fallbackPreset,
   isFeatureEnabled,
   onUpgradePlan,
   compact = false,
@@ -28,9 +35,22 @@ export function TenantQrPosterCard({
 
   const subdomainLabel = `${tenant.slug}.keykhalie.ir`;
   const targetUrl = `https://${subdomainLabel}`;
-  const accentHex = isValidHexColor(tenant.accentOverride)
-    ? tenant.accentOverride.trim()
-    : '#0F766E';
+  const accentHex = resolveTenantAccentHex(
+    tenant.accentOverride,
+    tenant.themePresetOverride,
+    fallbackPreset,
+  );
+  const accentTextHex = getContrastTextForHex(accentHex);
+  const solidAccentStyle = {
+    backgroundColor: accentHex,
+    color: accentTextHex,
+    borderColor: accentHex,
+  };
+  const softAccentStyle = {
+    backgroundColor: hexToRgba(accentHex, 0.1),
+    borderColor: hexToRgba(accentHex, 0.4),
+    color: accentHex,
+  };
 
   const qr = useMemo(() => encodeQrMatrix(targetUrl), [targetUrl]);
 
@@ -65,7 +85,8 @@ export function TenantQrPosterCard({
           <button
             type="button"
             onClick={onUpgradePlan}
-            className="rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-5 py-2.5 text-xs font-bold cursor-pointer"
+            style={solidAccentStyle}
+            className="rounded-xl px-5 py-2.5 text-xs font-bold cursor-pointer hover:opacity-90 transition-opacity"
           >
             مشاهده و ارتقای پلن برای فعال‌سازی کد QR
           </button>
@@ -82,8 +103,8 @@ export function TenantQrPosterCard({
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div className="flex items-start gap-3">
             <span
-              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-white"
-              style={{ backgroundColor: accentHex }}
+              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+              style={solidAccentStyle}
             >
               <QrCode className="w-5 h-5" />
             </span>
@@ -105,8 +126,8 @@ export function TenantQrPosterCard({
           className={`${compact ? '' : 'md:col-span-5'} rounded-2xl border border-slate-200 dark:border-slate-700 bg-white text-slate-900 overflow-hidden shadow-sm`}
         >
           <div
-            className="px-4 py-3 text-center text-white"
-            style={{ backgroundColor: accentHex }}
+            className="px-4 py-3 text-center"
+            style={solidAccentStyle}
           >
             <div className="text-sm font-black truncate">{tenant.name}</div>
             {categoryName && (
@@ -159,18 +180,23 @@ export function TenantQrPosterCard({
 
         {/* Actions & Guide */}
         <div className={`${compact ? '' : 'md:col-span-7'} space-y-4`}>
-          <div className="kk-box-sub rounded-xl p-3.5 space-y-2">
+          <div className="space-y-2">
             <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
               لینک مستقیم مقصد QR
             </div>
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
               <span className="font-mono-num text-slate-800 dark:text-slate-200 truncate" dir="ltr">
                 {targetUrl}
               </span>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 dark:text-blue-300 shrink-0 cursor-pointer"
+                style={copiedUrl ? undefined : softAccentStyle}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold shrink-0 cursor-pointer transition-opacity hover:opacity-85 ${
+                  copiedUrl
+                    ? 'border-emerald-500/50 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                    : ''
+                }`}
               >
                 {copiedUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedUrl ? 'کپی شد' : 'کپی لینک'}</span>
@@ -191,7 +217,8 @@ export function TenantQrPosterCard({
                   accentHex,
                 })
               }
-              className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-4 py-2.5 text-xs font-bold cursor-pointer"
+              style={solidAccentStyle}
+              className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold cursor-pointer hover:opacity-90 transition-opacity"
             >
               <FileImage className="w-4 h-4 shrink-0" />
               <span>دانلود پوستر چاپی (PNG)</span>
@@ -200,7 +227,8 @@ export function TenantQrPosterCard({
             <button
               type="button"
               onClick={() => downloadQrSvgFile(targetUrl, tenant.slug)}
-              className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-600 dark:hover:border-blue-400 text-slate-800 dark:text-slate-100 px-4 py-2.5 text-xs font-bold cursor-pointer"
+              style={softAccentStyle}
+              className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold cursor-pointer hover:opacity-85 transition-opacity"
             >
               <Download className="w-4 h-4 shrink-0" />
               <span>دانلود وکتور (SVG)</span>
@@ -212,9 +240,10 @@ export function TenantQrPosterCard({
                 onClick={() => {
                   if (typeof window !== 'undefined') window.print();
                 }}
-                className="sm:col-span-2 min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-slate-400 text-slate-700 dark:text-slate-200 px-4 py-2 text-xs font-semibold cursor-pointer"
+                style={{ borderColor: hexToRgba(accentHex, 0.3) }}
+                className="sm:col-span-2 min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl border bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 px-4 py-2 text-xs font-semibold cursor-pointer transition-colors"
               >
-                <Printer className="w-4 h-4 shrink-0" />
+                <Printer className="w-4 h-4 shrink-0" style={{ color: accentHex }} />
                 <span>چاپ مستقیم کارت میز پذیرش</span>
               </button>
             )}

@@ -4,11 +4,14 @@ import { BusinessCategory, UserRole } from '@/src/types/contracts';
 import { hashPassword } from '@/src/lib/crypto';
 import { isWeakOrDefaultPassword } from '@/src/lib/security';
 import { IRAN_PROVINCES } from '@/src/lib/geo';
+import { toPersianDigits } from '@/src/lib/booking';
+import { RegistrationSuccessScreen } from '@/src/components/RegistrationSuccessScreen';
 
 interface RegisterBusinessViewProps {
   categories: BusinessCategory[];
   onBack: () => void;
   onGoPlans: () => void;
+  onEnterManagerPanel?: () => void;
   onRegisterBusiness: (payload: {
     name: string;
     phone: string;
@@ -22,6 +25,7 @@ interface RegisterBusinessViewProps {
     neighborhood: string;
     address: string;
     tagline: string;
+    skipRedirect?: boolean;
   }) => { error?: string };
 }
 
@@ -29,11 +33,13 @@ export function RegisterBusinessView({
   categories,
   onBack,
   onGoPlans,
+  onEnterManagerPanel,
   onRegisterBusiness,
 }: RegisterBusinessViewProps) {
   const activeCats = categories.filter((c) => c.isActive);
   const provinceNames = Object.keys(IRAN_PROVINCES);
 
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -43,37 +49,36 @@ export function RegisterBusinessView({
   const [province, setProvince] = useState('تهران');
   const [city, setCity] = useState('تهران');
   const [neighborhood, setNeighborhood] = useState('');
-  const [address, setAddress] = useState('');
-  const [tagline, setTagline] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDone, setIsDone] = useState(false);
 
   const citiesForProvince = IRAN_PROVINCES[province] ?? [city];
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isSubmitting) return;
-    setError('');
-
+  const validateStep1 = () => {
     if (ownerName.trim().length < 2) {
       setError('نام و نام خانوادگی مدیر را کامل وارد کنید.');
-      return;
+      return false;
     }
     if (!/^09\d{9}$/.test(phone.trim())) {
       setError('شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.');
-      return;
+      return false;
     }
     if (password.trim().length < 8) {
       setError('رمز عبور باید حداقل ۸ کاراکتر باشد.');
-      return;
+      return false;
     }
     if (isWeakOrDefaultPassword(password)) {
       setError('این رمز عبور بیش از حد ساده یا پیش‌فرض است. یک رمز قوی‌تر انتخاب کنید.');
-      return;
+      return false;
     }
+    return true;
+  };
+
+  const validateStep2 = () => {
     if (businessName.trim().length < 2) {
       setError('نام کسب‌وکار را وارد کنید.');
-      return;
+      return false;
     }
     const cleanSlug = businessSlug.trim().toLowerCase();
     const reservedSlugs = new Set([
@@ -81,6 +86,22 @@ export function RegisterBusinessView({
     ]);
     if (!/^[a-z0-9][a-z0-9-]{2,23}$/.test(cleanSlug) || reservedSlugs.has(cleanSlug)) {
       setError('شناسه انگلیسی باید ۳ تا ۲۴ حرف انگلیسی کوچک، عدد یا خط تیره باشد و جزو نام‌های رزروشده نباشد.');
+      return false;
+    }
+    return true;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setError('');
+
+    if (step === 1) {
+      if (validateStep1()) setStep(2);
+      return;
+    }
+    if (step === 2) {
+      if (validateStep2()) setStep(3);
       return;
     }
     if (neighborhood.trim().length < 2) {
@@ -88,6 +109,7 @@ export function RegisterBusinessView({
       return;
     }
 
+    const cleanSlug = businessSlug.trim().toLowerCase();
     setIsSubmitting(true);
     try {
       const passwordHash = await hashPassword(password.trim());
@@ -102,12 +124,15 @@ export function RegisterBusinessView({
         province,
         city,
         neighborhood: neighborhood.trim(),
-        address: address.trim() || `${province}، ${city}، ${neighborhood.trim()}`,
-        tagline: tagline.trim() || 'رزرو آنلاین سریع و بدون معطلی',
+        address: `${province}، ${city}، ${neighborhood.trim()}`,
+        tagline: 'رزرو آنلاین سریع و بدون معطلی',
+        skipRedirect: true,
       });
       if (result.error) {
         setError(result.error);
+        return;
       }
+      setIsDone(true);
     } finally {
       setIsSubmitting(false);
     }
@@ -118,262 +143,286 @@ export function RegisterBusinessView({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-teal-700 dark:hover:text-teal-400 cursor-pointer"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-teal-700 dark:hover:text-blue-400 cursor-pointer"
       >
         <ArrowRight className="w-4 h-4" />
         <span>بازگشت به صفحه اصلی</span>
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Info Side */}
         <div className="lg:col-span-4 space-y-6">
           <div className="space-y-3">
-            <span className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-400 flex items-center justify-center">
+            <span className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-blue-950/60 text-teal-700 dark:text-blue-400 flex items-center justify-center">
               <Store className="w-5 h-5" />
             </span>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 leading-[1.35]">
               کسب‌وکار خودت رو آنلاین کن
             </h1>
             <p className="text-sm leading-7 text-slate-600 dark:text-slate-400">
-              در چند دقیقه صفحه اختصاصی خودت را بساز، ساعات کاری و خدماتت را بچین و بدون تماس‌های تکراری نوبت بگیر.
+              فقط اطلاعات ضروری را در سه مرحله کوتاه وارد کن؛ بقیه جزئیات داخل پنل مدیریت آماده تکمیل است.
             </p>
           </div>
 
           <ul className="space-y-3 text-xs sm:text-sm text-slate-700 dark:text-slate-300 border-t border-slate-200 dark:border-slate-800 pt-5">
             <li className="flex items-start gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0 mt-0.5" />
               <span>شروع با پلن رایگان بدون نیاز به پرداخت اولیه</span>
             </li>
             <li className="flex items-start gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0 mt-0.5" />
-              <span>تقویم دقیق و جلوگیری خودکار از تداخل نوبت‌ها</span>
+              <CheckCircle2 className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0 mt-0.5" />
+              <span>تکمیل لوگو، گالری، آدرس دقیق و ساعات کاری داخل پنل</span>
             </li>
             <li className="flex items-start gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0 mt-0.5" />
-              <span>نمایش روی نقشه و جستجوی محلی برای جذب مشتری اطراف</span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0 mt-0.5" />
-              <span>امکان ارتقا به امکانات پیشرفته در هر زمان</span>
+              <CheckCircle2 className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0 mt-0.5" />
+              <span>چیدمان کشیدنی و رهاکردنی بخش‌های صفحه اختصاصی</span>
             </li>
           </ul>
 
           <button
             type="button"
             onClick={onGoPlans}
-            className="text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+            className="text-xs font-semibold text-teal-700 dark:text-blue-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
           >
             <span>مشاهده و مقایسه پلن‌های اشتراک</span>
             <ArrowLeft className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        {/* Form Side */}
-        <form
-          onSubmit={handleSubmit}
-          className="lg:col-span-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6"
-        >
-          {error && (
-            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/60 px-4 py-3 text-xs text-rose-700 dark:text-rose-300">
-              {error}
-            </div>
+        <div className="lg:col-span-8 kk-surface rounded-2xl p-6 sm:p-8">
+          {isDone ? (
+            <RegistrationSuccessScreen
+              title={`تبریک! صفحه «${businessName.trim()}» ساخته شد`}
+              subtitle={`لینک اختصاصی شما روی ${businessSlug.trim().toLowerCase()}.keykhalie.ir فعال است.`}
+              hint="اطلاعات اختیاری مثل نشانی دقیق، شعار صفحه، لوگو، گالری نمونه‌کارها، ساعات کاری و ترتیب نمایش بخش‌ها را می‌توانید در هر زمان داخل پنل مدیریت کامل کنید."
+              buttonLabel="ورود به پنل مدیریت"
+              onContinue={() => {
+                if (onEnterManagerPanel) onEnterManagerPanel();
+                else onBack();
+              }}
+            />
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Progress Indicator */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <span>مرحله {toPersianDigits(step)} از ۳</span>
+                  <span className="text-teal-700 dark:text-blue-400">
+                    {step === 1
+                      ? 'اطلاعات مدیر و ورود'
+                      : step === 2
+                        ? 'هویت و آدرس صفحه'
+                        : 'موقعیت کسب‌وکار'}
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  {[1, 2, 3].map((num) => (
+                    <span
+                      key={num}
+                      className={`h-2 flex-1 rounded-full transition-colors ${
+                        num <= step
+                          ? 'bg-teal-700 dark:bg-blue-500'
+                          : 'bg-slate-200 dark:bg-slate-700'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {error && (
+                <div className="rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/60 px-4 py-3 text-xs text-rose-700 dark:text-rose-300">
+                  {error}
+                </div>
+              )}
+
+              {step === 1 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        نام و نام خانوادگی (الزامی)
+                      </label>
+                      <input
+                        type="text"
+                        value={ownerName}
+                        onChange={(e) => setOwnerName(e.target.value)}
+                        autoComplete="name"
+                        placeholder="مثلاً علی رضایی"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        شماره موبایل (الزامی)
+                      </label>
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        autoComplete="tel"
+                        placeholder="09123456789"
+                        dir="ltr"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      رمز عبور مطمئن (حداقل ۸ کاراکتر)
+                    </label>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="new-password"
+                      placeholder="رمز عبور اختصاصی خود را بنویسید"
+                      dir="ltr"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {step === 2 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        نام کسب‌وکار (الزامی)
+                      </label>
+                      <input
+                        type="text"
+                        value={businessName}
+                        onChange={(e) => setBusinessName(e.target.value)}
+                        placeholder="مثلاً آرایشگاه مدرن آرش"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        دسته‌بندی شغلی (الزامی)
+                      </label>
+                      <select
+                        value={categoryId}
+                        onChange={(e) => setCategoryId(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none cursor-pointer"
+                      >
+                        {activeCats.map((cat) => (
+                          <option key={cat.id} value={cat.id}>
+                            {cat.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      شناسه انگلیسی لینک اختصاصی (الزامی)
+                    </label>
+                    <div className="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 overflow-hidden" dir="ltr">
+                      <input
+                        type="text"
+                        value={businessSlug}
+                        onChange={(e) => setBusinessSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                        placeholder="arash-studio"
+                        className="flex-1 bg-transparent px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none"
+                      />
+                      <span className="px-3 py-2.5 text-xs text-slate-500 border-l border-slate-200 dark:border-slate-700 font-mono-num">
+                        .keykhalie.ir
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {step === 3 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        استان (الزامی)
+                      </label>
+                      <select
+                        value={province}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setProvince(next);
+                          setCity(IRAN_PROVINCES[next]?.[0] ?? next);
+                        }}
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none cursor-pointer"
+                      >
+                        {provinceNames.map((p) => (
+                          <option key={p} value={p}>
+                            {p}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        شهر (الزامی)
+                      </label>
+                      <select
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none cursor-pointer"
+                      >
+                        {citiesForProvince.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        محله (الزامی)
+                      </label>
+                      <input
+                        type="text"
+                        value={neighborhood}
+                        onChange={(e) => setNeighborhood(e.target.value)}
+                        placeholder="مثلاً ونک"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    نشانی دقیق، شعار صفحه، لوگو و گالری را بعد از ساخت حساب می‌توانید داخل پنل مدیریت تکمیل کنید.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex items-center gap-3 pt-2">
+                {step > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setStep((prev) => (prev === 3 ? 2 : 1));
+                    }}
+                    className="min-h-[46px] rounded-xl border border-slate-300 dark:border-slate-700 px-5 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    مرحله قبل
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="flex-1 min-h-[46px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 disabled:opacity-60 text-white dark:text-slate-950 py-3 text-sm font-bold transition-colors cursor-pointer"
+                >
+                  {isSubmitting
+                    ? 'در حال ساخت صفحه کسب‌وکار...'
+                    : step < 3
+                      ? 'ادامه به مرحله بعد'
+                      : 'ساخت صفحه کسب‌وکار'}
+                </button>
+              </div>
+            </form>
           )}
-
-          <div className="space-y-4">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800 pb-2.5">
-              اطلاعات مدیر و حساب کاربری
-            </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  نام و نام خانوادگی
-                </label>
-                <input
-                  type="text"
-                  value={ownerName}
-                  onChange={(e) => setOwnerName(e.target.value)}
-                  autoComplete="name"
-                  placeholder="مثلاً علی رضایی"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  شماره موبایل
-                </label>
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  autoComplete="tel"
-                  placeholder="09123456789"
-                  dir="ltr"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                رمز عبور (حداقل ۸ کاراکتر)
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="new-password"
-                placeholder="رمز عبور مطمئن انتخاب کنید"
-                dir="ltr"
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800 pb-2.5">
-              مشخصات کسب‌وکار
-            </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  نام کسب‌وکار
-                </label>
-                <input
-                  type="text"
-                  value={businessName}
-                  onChange={(e) => setBusinessName(e.target.value)}
-                  placeholder="مثلاً آرایشگاه مدرن آرش"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  دسته‌بندی شغلی
-                </label>
-                <select
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none cursor-pointer"
-                >
-                  {activeCats.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  شناسه انگلیسی صفحه (برای لینک اختصاصی)
-                </label>
-                <input
-                  type="text"
-                  value={businessSlug}
-                  onChange={(e) => setBusinessSlug(e.target.value)}
-                  placeholder="مثلاً arash-studio"
-                  dir="ltr"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  توضیح کوتاه (شعار صفحه)
-                </label>
-                <input
-                  type="text"
-                  value={tagline}
-                  onChange={(e) => setTagline(e.target.value)}
-                  placeholder="مثلاً اصلاح دقیق بدون معطلی"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  استان
-                </label>
-                <select
-                  value={province}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setProvince(next);
-                    setCity(IRAN_PROVINCES[next]?.[0] ?? next);
-                  }}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none cursor-pointer"
-                >
-                  {provinceNames.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  شهر
-                </label>
-                <select
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none cursor-pointer"
-                >
-                  {citiesForProvince.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  محله
-                </label>
-                <input
-                  type="text"
-                  value={neighborhood}
-                  onChange={(e) => setNeighborhood(e.target.value)}
-                  placeholder="مثلاً ونک یا سعادت‌آباد"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                نشانی دقیق
-              </label>
-              <input
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="خیابان، کوچه، پلاک یا طبقه"
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 disabled:opacity-60 text-white dark:text-slate-950 py-3.5 text-sm font-bold transition-colors cursor-pointer"
-          >
-            {isSubmitting ? 'در حال ساخت صفحه کسب‌وکار...' : 'ثبت کسب‌وکار و ورود به پنل مدیریت'}
-          </button>
-        </form>
+        </div>
       </div>
     </div>
   );
 }
+

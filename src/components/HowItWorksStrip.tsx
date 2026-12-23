@@ -383,12 +383,12 @@ export function HowItWorksStrip({
             <span>{cfg.eyebrow}</span>
           </span>
 
-          <h2 className="text-2xl sm:text-3xl lg:text-[2.15rem] font-black text-slate-900 dark:text-slate-50 leading-tight max-w-2xl">
+          <h2 className="text-2xl sm:text-3xl lg:text-[2.15rem] font-black text-slate-900 dark:text-slate-50 leading-tight max-w-3xl text-balance">
             {title || 'در ۴ قدم ساده، نوبتت رو آنلاین ثبت کن'}
           </h2>
 
           {subtitle && (
-            <p className="text-xs sm:text-sm leading-7 text-slate-600 dark:text-slate-300 max-w-xl">
+            <p className="text-xs sm:text-sm leading-7 text-slate-600 dark:text-slate-300 max-w-2xl text-pretty">
               {subtitle}
             </p>
           )}
@@ -545,11 +545,11 @@ export function HowItWorksStrip({
                         : 'md:col-start-2 md:row-start-1 md:items-start md:text-right'
                     } ${highlighted ? 'md:translate-y-0' : 'md:translate-y-1'}`}
                   >
-                    <div className="space-y-1.5 max-w-sm">
+                    <div className="space-y-1.5 max-w-md">
                       <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-50">
                         {step.title}
                       </h3>
-                      <p className="text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300">
+                      <p className="text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300 text-pretty">
                         {step.description}
                       </p>
                     </div>
@@ -616,11 +616,11 @@ export function HowItWorksStrip({
             <span>{cfg.outcomeBadge}</span>
           </span>
 
-          <h3 className="text-xl sm:text-2xl lg:text-[1.7rem] font-black text-slate-900 dark:text-slate-50 max-w-2xl">
+          <h3 className="text-xl sm:text-2xl lg:text-[1.7rem] font-black text-slate-900 dark:text-slate-50 max-w-3xl text-balance">
             {cfg.outcomeTitle}
           </h3>
 
-          <p className="text-xs sm:text-sm leading-7 text-slate-600 dark:text-slate-300 max-w-xl">
+          <p className="text-xs sm:text-sm leading-7 text-slate-600 dark:text-slate-300 max-w-2xl text-pretty">
             {cfg.outcomeSubtitle}
           </p>
 

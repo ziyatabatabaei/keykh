@@ -1,8 +1,8 @@
 ## Handoff Summary
-- **Goal completed**: Completed full security hardening across WordPress plugin, Next.js BFF, Nginx, and AuthModal, verified 0 tracked secrets in git history and 0 npm audit vulnerabilities (local only, not pushed).
+- **Goal completed**: Completed pre-push full-repo compliance audit & **Phase 3.8** verification so every recent UI, 3D pedestrian, Channelium signboard, and `customChannels` feature satisfies all 8 rules (`RULES.md`) across TS, WordPress plugin, Next.js blueprint, and tests — ready for clean GitHub repository sync via the inline GitHub action button.
 - **Key updates**:
-  - **WordPress (`class-kk-security.php`, `class-kk-auth.php`, `class-kk-booking-engine.php`, `class-kk-rest-api.php`)**: Added `get_client_ip` (trusting `X-KK-Client-IP` only with `X-KK-Internal-Secret`), `check_rate_limit` on register/appointments/contact-messages, forced `paymentVerified = false` on client booking creation, and rejected invalid `serviceId` instead of falling back to client price.
-  - **Next.js BFF (`lib/requestSecurity.ts`, `api/kk/[...path]/route.ts`, `api/auth/{login,register}/route.ts`)**: Added strict `Origin`/`Referer`/`Sec-Fetch-Site` CSRF checks, query parameter allowlist, 4MB body cap, `X-KK-Client-IP` forwarding, and auth rate limiting.
-  - **Nginx & UI (`deploy/nginx/keykhalie.conf`, `src/components/AuthModal.tsx`, `tests/core.test.ts`)**: Added CSP, `Permissions-Policy`, `server_tokens off`, HSTS `preload`, gated simulated Google login to `isPreviewSandbox`, and added test #27.
-- **Always follow**: Rules in `.antigravity/RULES.md` & `AGENTS.md` (do not push to GitHub until user requests a versioned release).
-- **Exact next step**: Await user review/approval for a versioned GitHub release or next feature/Next.js migration task.
+  - **WordPress & Next.js Parity (`customChannels`)**: Added OWASP-strict `sanitizeCustomChannels` in `src/lib/wpRepository.ts` & `src/lib/apiClient.ts`, `sanitize_custom_channels` + `_kk_custom_channels` serialization/persistence in `class-kk-wp-sync.php` & `class-kk-rest-api.php`, `https?://` runtime guard in `src/App.tsx`, and `customChannels` contract in `deploy/nextjs-blueprint/app/business/[slug]/page.tsx`.
+  - **Street & Channelium Polish**: Bespoke category storefront WebPs (`< 75KB` each), zero-truncation container-query Channelium signboards (`ArchitecturalSignboard` + `kk-channelium-text`), and cohesive Pixar 3D diorama `StreetPedestrian3D`.
+  - **Asset Hygiene**: Removed unreferenced draft `.jpg` assets from `src/assets/images/` so production builds (`dist/`) stay lean.
+  - **Full Verification**: Verified `npm test` (34/34 passing), `npm run lint` (`tsc --noEmit`), and `npm run build` cleanly.
+- **Exact next step**: User clicks the inline GitHub action button rendered below to push/sync changes cleanly to the main GitHub repository.

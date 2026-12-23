@@ -47,14 +47,9 @@ export function ShowcaseTenantsSection({
       aria-labelledby="kk-showcase-tenants-heading"
       className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4"
     >
-      <div className="kk-reveal kk-surface rounded-2xl px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span
-            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${style.iconBox}`}
-            aria-hidden="true"
-          >
-            <LayoutTemplate className="w-5 h-5" />
-          </span>
+      <div className="kk-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-2.5">
+          <LayoutTemplate className="w-5 h-5 text-teal-700 dark:text-teal-400 shrink-0 mt-1 sm:mt-0" aria-hidden="true" />
           <div className="space-y-0.5">
             <h2
               id="kk-showcase-tenants-heading"
@@ -72,10 +67,10 @@ export function ShowcaseTenantsSection({
         <button
           type="button"
           onClick={onRegisterBusiness}
-          className="kk-btn-sweep kk-tactile self-start sm:self-auto inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-900 dark:text-slate-100 hover:border-teal-700/60 dark:hover:border-teal-400/60 cursor-pointer whitespace-nowrap min-h-[40px]"
+          className="kk-btn-sweep kk-tactile self-start sm:self-auto inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer whitespace-nowrap min-h-[36px]"
         >
           <span>ساخت صفحه اختصاصی شما</span>
-          <ArrowLeft className="w-3.5 h-3.5 kk-arrow-glide" />
+          <ArrowLeft className="w-4 h-4 kk-arrow-glide" />
         </button>
       </div>
 
@@ -138,8 +133,8 @@ export function ShowcaseTenantsSection({
                   </h3>
                 </div>
 
-                <div className="pt-2.5 border-t border-slate-300/60 dark:border-slate-700/70 flex items-center justify-between text-xs">
-                  <span className="kk-box-sub px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
                     {toPersianDigits(svcCount)} خدمت فعال
                   </span>
                   <span className={`inline-flex items-center gap-1 font-bold ${style.text}`}>

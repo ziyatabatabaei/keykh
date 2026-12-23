@@ -62,7 +62,7 @@ function ProfileStage() {
         <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">PWA</span>
       </div>
 
-      <div className="p-5 space-y-4">
+      <div className="p-4 sm:p-5 space-y-3 sm:space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700/80 pb-3.5">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 font-black text-lg flex items-center justify-center shadow-sm">
@@ -182,7 +182,7 @@ function CalendarStage() {
       </div>
 
       {/* Animated Visual Timeline Bars */}
-      <div className="kk-box-sub rounded-xl p-4 space-y-3">
+      <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 p-4 space-y-3">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-slate-800 dark:text-slate-100">تکمیل ظرفیت روز</span>
           <span className="text-teal-700 dark:text-teal-300 font-black tabular-nums">
@@ -357,7 +357,7 @@ function AnalyticsAccountingStage() {
   return (
     <div className="w-full max-w-lg mx-auto rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-lg space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <div className="kk-box-sub inline-flex rounded-lg p-0.5 text-[11px] font-bold">
+        <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
           <button
             type="button"
             onClick={() => setPeriod('week')}
@@ -389,13 +389,13 @@ function AnalyticsAccountingStage() {
       </div>
 
       <div className="grid grid-cols-12 gap-3 items-stretch">
-        <div className="col-span-7 kk-box-sub rounded-xl p-3.5 flex flex-col justify-between">
+        <div className="col-span-7 rounded-xl bg-slate-50 dark:bg-slate-950/70 p-3.5 flex flex-col justify-between">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">تراز درآمد</div>
           <div className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-50 tabular-nums">
             {data.revenue}
           </div>
         </div>
-        <div className="col-span-5 kk-box-sub rounded-xl p-3 flex items-center justify-center gap-2.5">
+        <div className="col-span-5 rounded-xl bg-slate-50 dark:bg-slate-950/70 p-3 flex items-center justify-center gap-2.5">
           <svg viewBox="0 0 46 46" className="w-11 h-11 -rotate-90 shrink-0" aria-hidden="true">
             <circle cx="23" cy="23" r={arcRadius} fill="none" stroke="currentColor" strokeWidth="4" className="text-slate-200 dark:text-slate-800" />
             <circle
@@ -422,7 +422,7 @@ function AnalyticsAccountingStage() {
 
       <div
         ref={barsRef}
-        className="kk-box-sub h-32 rounded-xl px-4 pt-4 pb-2.5 flex items-end justify-between gap-2.5"
+        className="h-32 rounded-xl bg-slate-50 dark:bg-slate-950/70 px-4 pt-4 pb-2.5 flex items-end justify-between gap-2.5"
       >
         {data.bars.map((bar, idx) => (
           <div key={bar.label} className="flex-1 h-full flex flex-col items-center justify-end gap-1.5">
@@ -518,7 +518,7 @@ function MapDiscoveryStage() {
 
   return (
     <div className="w-full max-w-lg mx-auto rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-lg space-y-3.5">
-      <div className="kk-box-sub h-48 rounded-xl relative overflow-hidden">
+      <div className="h-48 rounded-xl bg-slate-50 dark:bg-slate-950/70 relative overflow-hidden">
         {/* Stylized Vector Roads SVG */}
         <svg viewBox="0 0 360 180" className="absolute inset-0 w-full h-full opacity-45 dark:opacity-35" aria-hidden="true">
           <path d="M0 52 H360 M0 124 H360 M110 0 V180 M245 0 V180" stroke="currentColor" strokeWidth="6" className="text-slate-300 dark:text-slate-700" fill="none" />
@@ -630,43 +630,59 @@ function renderStageById(sceneId: FeatureSceneId) {
 export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProps) {
   const tabs = useMemo(() => PLATFORM_FEATURE_TABS.filter((t) => t.enabled), []);
   const [activeId, setActiveId] = useState<string>(tabs[0]?.id ?? '');
-  const [isPaused, setIsPaused] = useState(false);
   const [cycleKey, setCycleKey] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === activeId));
   const activeTab = tabs[activeIndex] ?? tabs[0];
 
   useEffect(() => {
-    if (tabs.length <= 1 || isPaused) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (tabs.length <= 1) return;
 
-    const timer = window.setTimeout(() => {
+    const timer = window.setInterval(() => {
       if (document.hidden) return;
-      const next = tabs[(activeIndex + 1) % tabs.length];
-      if (next) {
-        setActiveId(next.id);
-        setCycleKey((k) => k + 1);
-      }
-    }, 4800);
+      setActiveId((currentId) => {
+        const idx = Math.max(0, tabs.findIndex((t) => t.id === currentId));
+        return tabs[(idx + 1) % tabs.length]?.id ?? currentId;
+      });
+      setCycleKey((k) => k + 1);
+    }, 4200);
 
-    return () => window.clearTimeout(timer);
-  }, [activeIndex, isPaused, tabs, cycleKey]);
+    return () => window.clearInterval(timer);
+  }, [tabs]);
 
   useEffect(() => {
     if (!stageRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     gsap.fromTo(
       stageRef.current,
-      { opacity: 0, y: 10, scale: 0.985 },
+      { opacity: 0 },
       {
         opacity: 1,
-        y: 0,
-        scale: 1,
-        duration: 0.38,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
+        duration: 0.28,
+        ease: 'power2.out',
+        clearProps: 'opacity',
       },
     );
+  }, [activeId]);
+
+  // Smoothly scroll horizontal tab strip on mobile/tablet so active tab stays centered & visible
+  useEffect(() => {
+    const listEl = tabListRef.current;
+    const btnEl = tabButtonRefs.current[activeId];
+    if (!listEl || !btnEl || listEl.scrollWidth <= listEl.clientWidth + 4) return;
+
+    const listRect = listEl.getBoundingClientRect();
+    const btnRect = btnEl.getBoundingClientRect();
+    const btnCenterFromListLeft = btnRect.left - listRect.left + btnRect.width / 2;
+    const scrollDelta = btnCenterFromListLeft - listRect.width / 2;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    listEl.scrollTo({
+      left: listEl.scrollLeft + scrollDelta,
+      behavior: reduced ? 'auto' : 'smooth',
+    });
   }, [activeId]);
 
   if (!activeTab) return null;
@@ -674,14 +690,9 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
   const activeStyle = TOPIC_STYLES.teal;
 
   return (
-    <section id="kk-features-showcase" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-      <div className="kk-reveal kk-surface rounded-2xl px-4 sm:px-5 py-4 flex items-center gap-3">
-        <span
-          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${TOPIC_STYLES.teal.iconBox}`}
-          aria-hidden="true"
-        >
-          <Layers className="w-5 h-5" />
-        </span>
+    <section id="kk-features-showcase" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+      <div className="kk-reveal flex items-center gap-2.5">
+        <Layers className="w-5 h-5 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
         <div className="space-y-0.5">
           <h2 className="text-lg sm:text-xl lg:text-[1.45rem] font-extrabold text-slate-900 dark:text-slate-50">
             {title || 'ساده برای مشتری، دقیق برای صاحب کار'}
@@ -694,16 +705,12 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
         </div>
       </div>
 
-      <div
-        className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-stretch"
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-        onFocus={() => setIsPaused(true)}
-        onBlur={() => setIsPaused(false)}
-      >
-        {/* Compact Title-Only Tabs — Animation on stage explains the feature visually */}
+      {/* Unified Single Box containing both the 7-tab selector and the live animated stage */}
+      <div className="kk-surface rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
+        {/* Single hairline-divided tab list inside the unified box */}
         <div
-          className="lg:col-span-4 flex flex-row lg:flex-col gap-2 overflow-x-auto lg:overflow-visible kk-scrollbar-none pb-1 lg:pb-0 snap-x self-start w-full"
+          ref={tabListRef}
+          className="lg:col-span-4 flex flex-row lg:flex-col overflow-x-auto lg:overflow-visible kk-scrollbar-none border-b lg:border-b-0 lg:border-l border-slate-200 dark:border-slate-800 divide-x divide-x-reverse lg:divide-x-0 lg:divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900 w-full"
           role="tablist"
           aria-label="ویژگی‌های پلتفرم"
         >
@@ -714,6 +721,9 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
             return (
               <button
                 key={tab.id}
+                ref={(node) => {
+                  tabButtonRefs.current[tab.id] = node;
+                }}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
@@ -721,35 +731,43 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
                   setActiveId(tab.id);
                   setCycleKey((k) => k + 1);
                 }}
-                className={`relative shrink-0 snap-start min-w-[160px] lg:min-w-0 lg:w-full text-right rounded-xl border px-3 py-2.5 transition-all duration-200 cursor-pointer flex items-center gap-2.5 overflow-hidden ${
+                className={`relative shrink-0 min-w-[168px] lg:min-w-0 lg:w-full lg:flex-1 text-right px-4 py-3.5 transition-colors duration-200 cursor-pointer flex items-center gap-2 overflow-hidden ${
                   isActive
-                    ? activeStyle.cardActive
-                    : `kk-surface ${activeStyle.cardBorder}`
+                    ? 'bg-teal-50/90 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'
                 }`}
               >
-                <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${activeStyle.iconBox}`}>
-                  <TabIcon className="w-4 h-4" strokeWidth={2} />
+                <TabIcon
+                  className={`w-4 h-4 shrink-0 ${
+                    isActive ? 'text-teal-700 dark:text-teal-300' : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                  strokeWidth={2}
+                />
+
+                <span
+                  className={`text-[11px] font-black tabular-nums shrink-0 ${
+                    isActive
+                      ? 'text-teal-700/85 dark:text-teal-300/90'
+                      : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                >
+                  {tab.orderLabel}
                 </span>
 
                 <span
-                  className={`text-xs sm:text-sm font-bold truncate flex-1 transition-colors ${
-                    isActive ? activeStyle.text : 'text-slate-900 dark:text-slate-100'
+                  className={`text-xs sm:text-sm font-bold truncate flex-1 ${
+                    isActive ? 'text-teal-900 dark:text-teal-100' : 'text-slate-800 dark:text-slate-200'
                   }`}
                 >
                   {tab.title}
-                </span>
-
-                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums shrink-0 ${activeStyle.numberBox}`}>
-                  {tab.orderLabel}
                 </span>
 
                 {isActive && (
                   <span
                     key={`${tab.id}-${cycleKey}`}
                     aria-hidden="true"
-                    className={`kk-tab-progress pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] ${activeStyle.progressBg} ${
-                      isPaused ? 'is-paused' : ''
-                    }`}
+                    className={`kk-tab-progress pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] ${activeStyle.progressBg}`}
+                    style={{ animationDuration: '4200ms' }}
                   />
                 )}
               </button>
@@ -757,9 +775,9 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
           })}
         </div>
 
-        {/* Pure Graphical Interactive Animation Stage */}
-        <div className="lg:col-span-8 kk-surface rounded-2xl p-4 sm:p-6 flex flex-col justify-center min-h-[340px] lg:min-h-[395px]">
-          <div ref={stageRef} className="w-full py-1">
+        {/* Fixed-height Interactive Animation Stage prevents vertical layout jump between scenes */}
+        <div className="lg:col-span-8 bg-slate-50/85 dark:bg-slate-950/55 px-4 sm:px-8 flex items-center justify-center h-[390px] sm:h-[405px] lg:h-[420px] overflow-hidden">
+          <div ref={stageRef} className="w-full">
             {renderStageById(activeTab.sceneId)}
           </div>
         </div>

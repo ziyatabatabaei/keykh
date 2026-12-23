@@ -137,7 +137,7 @@ export function HomeView({
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-6 space-y-4 sm:space-y-6">
             <div className="space-y-2.5 sm:space-y-4">
-              <div className="kk-hero-stagger kk-surface inline-flex flex-wrap items-center gap-2 rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-sm font-semibold text-teal-800 dark:text-teal-200">
+              <div className="kk-hero-stagger inline-flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-teal-800 dark:text-teal-300">
                 <span className="h-2 w-2 rounded-full bg-teal-700 dark:bg-teal-400 shrink-0" aria-hidden="true" />
                 <span>{homeText.heroKickerPrefix}</span>
                 <span
@@ -183,48 +183,36 @@ export function HomeView({
               </button>
             </div>
 
-            {/* 3 Minimalist Boxed Static Core Platform Features (desktop inline; compact below preview on mobile) */}
-            <div className="hidden lg:grid kk-hero-stagger grid-cols-3 gap-3 pt-1">
-              <div className="kk-surface rounded-2xl p-3.5 flex sm:flex-col items-start gap-2.5">
-                <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${TOPIC_STYLES.teal.iconBox}`}>
-                  <MapPin className="w-4 h-4" strokeWidth={2} />
-                </span>
-                <div className="space-y-0.5 min-w-0">
-                  <div className="text-xs font-bold text-slate-900 dark:text-slate-50">
-                    جستجو روی نقشه و محله
-                  </div>
-                  <div className="text-[11px] leading-5 text-slate-600 dark:text-slate-300">
-                    نزدیک‌ترین مرکز آزاد اطرافت را سریع پیدا کن
-                  </div>
+            {/* 3 Minimalist Clean Value Props directly on page canvas (desktop inline) */}
+            <div className="hidden lg:grid kk-hero-stagger grid-cols-3 gap-4 pt-4 border-t border-slate-300/70 dark:border-slate-700/70">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
+                  <MapPin className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" strokeWidth={2} />
+                  <span>جستجو روی نقشه و محله</span>
                 </div>
+                <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 text-pretty">
+                  نزدیک‌ترین مرکز آزاد را سریع پیدا کن
+                </p>
               </div>
 
-              <div className="kk-surface rounded-2xl p-3.5 flex sm:flex-col items-start gap-2.5">
-                <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${TOPIC_STYLES.indigo.iconBox}`}>
-                  <BellRing className="w-4 h-4" strokeWidth={2} />
-                </span>
-                <div className="space-y-0.5 min-w-0">
-                  <div className="text-xs font-bold text-slate-900 dark:text-slate-50">
-                    یادآور خودکار نوبت
-                  </div>
-                  <div className="text-[11px] leading-5 text-slate-600 dark:text-slate-300">
-                    پیامک تایید و یادآوری قبل از ساعت رزرو
-                  </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
+                  <BellRing className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" strokeWidth={2} />
+                  <span>یادآور خودکار نوبت</span>
                 </div>
+                <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 text-pretty">
+                  پیامک تایید و یادآوری پیش از نوبت
+                </p>
               </div>
 
-              <div className="kk-surface rounded-2xl p-3.5 flex sm:flex-col items-start gap-2.5">
-                <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${TOPIC_STYLES.teal.iconBox}`}>
-                  <Headphones className="w-4 h-4" strokeWidth={2} />
-                </span>
-                <div className="space-y-0.5 min-w-0">
-                  <div className="text-xs font-bold text-slate-900 dark:text-slate-50">
-                    رزرو شبانه‌روزی و پشتیبانی
-                  </div>
-                  <div className="text-[11px] leading-5 text-slate-600 dark:text-slate-300">
-                    ثبت آنی ۲۴ ساعته با همراهی سریع تیم پشتیبانی
-                  </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
+                  <Headphones className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" strokeWidth={2} />
+                  <span>رزرو شبانه‌روزی و پشتیبانی</span>
                 </div>
+                <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 text-pretty">
+                  ثبت آنی ۲۴ ساعته با همراهی پشتیبانی
+                </p>
               </div>
             </div>
           </div>
@@ -334,9 +322,9 @@ export function HomeView({
       </div>
 
       {/* Final Dual Decision CTA in Minimalist Teal + Slate */}
-      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 mt-14 lg:mt-20 pb-6 space-y-4">
-        <div className="kk-reveal kk-surface rounded-2xl px-5 py-4 text-center space-y-1 max-w-2xl mx-auto">
-          <h2 className="text-xl sm:text-2xl lg:text-[1.7rem] font-black text-slate-900 dark:text-slate-50">
+      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 mt-14 lg:mt-20 pb-6 space-y-6">
+        <div className="kk-reveal text-center space-y-1.5 max-w-2xl mx-auto">
+          <h2 className="text-xl sm:text-2xl lg:text-[1.75rem] font-black text-slate-900 dark:text-slate-50">
             {homeText.finalCtaTitle}
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
@@ -348,7 +336,7 @@ export function HomeView({
           <button
             type="button"
             onClick={() => onOpenBusinesses()}
-            className={`kk-card-interactive group rounded-2xl p-5 sm:p-6 text-right flex flex-col justify-between gap-4 cursor-pointer ${TOPIC_STYLES.teal.softBox}`}
+            className={`kk-card-interactive group rounded-2xl p-6 text-right flex flex-col justify-between gap-5 cursor-pointer ${TOPIC_STYLES.teal.softBox}`}
           >
             <div className="space-y-2.5">
               <span className={`w-11 h-11 rounded-xl flex items-center justify-center shadow-sm ${TOPIC_STYLES.teal.solidBg}`}>
@@ -361,7 +349,7 @@ export function HomeView({
                 کسب‌وکارها را ببین، با فیلتر شهر و صنف مقایسه کن و در چند ثانیه ساعت آزاد را رزرو کن.
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 self-start rounded-xl border border-teal-700/30 dark:border-teal-400/35 bg-white/85 dark:bg-slate-900/85 px-3.5 py-2 text-xs font-bold text-teal-800 dark:text-teal-200">
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-teal-800 dark:text-teal-300">
               <span>مشاهده کسب‌وکارها</span>
               <ArrowLeft className="w-4 h-4 kk-arrow-glide" />
             </span>
@@ -370,7 +358,7 @@ export function HomeView({
           <button
             type="button"
             onClick={() => onNavigate('register-business')}
-            className="kk-card-interactive group rounded-2xl p-5 sm:p-6 text-right flex flex-col justify-between gap-4 cursor-pointer kk-surface hover:border-slate-500 dark:hover:border-slate-400"
+            className="kk-card-interactive group rounded-2xl p-6 text-right flex flex-col justify-between gap-5 cursor-pointer kk-surface hover:border-slate-500 dark:hover:border-slate-400"
           >
             <div className="space-y-2.5">
               <span className="w-11 h-11 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 flex items-center justify-center shadow-sm">
@@ -383,7 +371,7 @@ export function HomeView({
                 صفحه اختصاصی خودت را بساز، تقویم کاری و خدماتت را بچین و هر زمان نیاز بود از پنل مدیریت تیکت پشتیبانی بفرست.
               </p>
             </div>
-            <span className="kk-box-sub inline-flex items-center gap-1.5 self-start rounded-xl px-3.5 py-2 text-xs font-bold text-slate-900 dark:text-slate-100">
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
               <span>رفتن به صفحه ثبت کسب‌وکار</span>
               <ArrowLeft className="w-4 h-4 kk-arrow-glide" />
             </span>
