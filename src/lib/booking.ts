@@ -189,25 +189,38 @@ export function generateAvailableSlots(params: {
     excludeAppointmentId,
   } = params;
 
-  if (tenant.holidayDates?.includes(date)) {
+  const dateOverride = tenant.dateOverrides?.[date];
+  if (dateOverride && !dateOverride.isOpen) {
+    return [];
+  }
+  if (!dateOverride && tenant.holidayDates?.includes(date)) {
     return [];
   }
 
   const dayIndex = getIranDayIndex(date);
   const workingDay = tenant.workingDays.find((d) => d.dayIndex === dayIndex);
 
-  if (!workingDay || !workingDay.isOpen) {
+  if (!dateOverride && (!workingDay || !workingDay.isOpen)) {
     return [];
   }
 
-  const startMin = timeToMinutes(workingDay.startTime);
-  const endMin = timeToMinutes(workingDay.endTime);
+  const effectiveStartTime = dateOverride?.startTime || workingDay?.startTime || '09:00';
+  const effectiveEndTime = dateOverride?.endTime || workingDay?.endTime || '20:00';
+  const effectiveBreakStart = dateOverride
+    ? dateOverride.breakStart
+    : workingDay?.breakStart;
+  const effectiveBreakEnd = dateOverride
+    ? dateOverride.breakEnd
+    : workingDay?.breakEnd;
+
+  const startMin = timeToMinutes(effectiveStartTime);
+  const endMin = timeToMinutes(effectiveEndTime);
   const step = Math.max(15, tenant.slotIntervalMinutes || 30);
   const bufferMinutes = Math.max(0, tenant.bufferMinutes ?? 0);
 
-  const hasBreak = Boolean(workingDay.breakStart && workingDay.breakEnd);
-  const breakStartMin = hasBreak ? timeToMinutes(workingDay.breakStart as string) : 0;
-  const breakEndMin = hasBreak ? timeToMinutes(workingDay.breakEnd as string) : 0;
+  const hasBreak = Boolean(effectiveBreakStart && effectiveBreakEnd);
+  const breakStartMin = hasBreak ? timeToMinutes(effectiveBreakStart as string) : 0;
+  const breakEndMin = hasBreak ? timeToMinutes(effectiveBreakEnd as string) : 0;
 
   const activeBookings = appointments.filter(
     (a) =>

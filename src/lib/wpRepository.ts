@@ -12,11 +12,19 @@ import { getPublicWpBaseUrl } from './env';
 
 export interface RawWpPostPayload {
   id: number | string;
+  slug?: string;
   title?: string | { rendered?: string };
   excerpt?: string | { rendered?: string };
   content?: string | { rendered?: string };
   category?: string;
+  categories?: string[];
+  tags?: string[];
+  authorName?: string;
+  author_name?: string;
+  date?: string;
+  publishedAt?: string;
   readTime?: string;
+  readMinutes?: number;
   featuredImage?: string;
   featured_image_url?: string;
   enabled?: boolean;
@@ -45,6 +53,7 @@ export interface WpBootstrapPayload {
   memberships?: KeyKhalieDatabase['memberships'];
   gallery?: KeyKhalieDatabase['gallery'];
   reviews?: KeyKhalieDatabase['reviews'];
+  articleComments?: KeyKhalieDatabase['articleComments'];
   navMenu?: KeyKhalieDatabase['navMenu'];
   siteConfig?: Partial<KeyKhalieDatabase['siteConfig']>;
 }
@@ -123,10 +132,30 @@ export function mapWpPostToArticle(raw: RawWpPostPayload): GuideArticleRecord {
   const rawImg = (raw.featuredImage ?? raw.featured_image_url ?? '').trim();
   const safeImg = rawImg && isSafeImageSrc(rawImg) ? rawImg : undefined;
 
+  const rawCats = Array.isArray(raw.categories)
+    ? raw.categories.map((c) => String(c).trim()).filter(Boolean)
+    : [];
+  const primaryCat = (raw.category ?? rawCats[0] ?? 'راهنمای کاربردی').trim() || 'راهنمای کاربردی';
+  const rawTags = Array.isArray(raw.tags)
+    ? Array.from(new Set(raw.tags.map((t) => String(t).trim()).filter(Boolean)))
+    : [];
+  const rawSlug = raw.slug ? sanitizeUrlSlug(raw.slug) : '';
+  const words = paragraphs.join(' ').trim().split(/\s+/).filter(Boolean).length;
+  const computedReadMinutes =
+    typeof raw.readMinutes === 'number' && raw.readMinutes >= 1
+      ? Math.round(raw.readMinutes)
+      : Math.max(1, Math.round(words / 170));
+
   return {
     id: String(raw.id),
-    category: (raw.category ?? 'راهنمای کاربردی').trim() || 'راهنمای کاربردی',
-    readTime: (raw.readTime ?? '۳ دقیقه').trim() || '۳ دقیقه',
+    ...(rawSlug ? { slug: rawSlug } : {}),
+    category: primaryCat,
+    categories: rawCats.length > 0 ? rawCats : [primaryCat],
+    ...(rawTags.length > 0 ? { tags: rawTags } : {}),
+    authorName: (raw.authorName ?? raw.author_name ?? 'تحریریه کی خالیه').trim() || 'تحریریه کی خالیه',
+    ...(raw.publishedAt || raw.date ? { publishedAt: raw.publishedAt ?? raw.date } : {}),
+    readMinutes: computedReadMinutes,
+    readTime: (raw.readTime ?? `${computedReadMinutes} دقیقه مطالعه`).trim() || '۳ دقیقه مطالعه',
     title,
     excerpt,
     ...(safeImg ? { featuredImage: safeImg } : {}),
@@ -303,6 +332,10 @@ export function mergeWpBootstrapWithFallback(payload: WpBootstrapPayload): KeyKh
       Array.isArray(payload.reviews) && payload.reviews.length > 0
         ? payload.reviews
         : fallback.reviews,
+    articleComments:
+      Array.isArray(payload.articleComments) && payload.articleComments.length > 0
+        ? payload.articleComments
+        : fallback.articleComments,
     navMenu:
       Array.isArray(payload.navMenu) && payload.navMenu.length > 0
         ? payload.navMenu

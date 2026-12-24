@@ -24,6 +24,8 @@ export type AppView =
   | 'plans'
   | 'about'
   | 'contact'
+  | 'articles'
+  | 'article'
   | 'custom-page';
 
 export type AppointmentStatus =
@@ -36,6 +38,22 @@ export type AppointmentStatus =
 export type PaymentStatus = 'not_required' | 'pending' | 'paid' | 'failed';
 
 export type ResourceKind = 'staff' | 'system' | 'table' | 'bay' | 'room';
+
+export type SeatingZone = 'indoor' | 'outdoor';
+
+export interface SeatingLayoutConfig {
+  hasIndoor: boolean;
+  hasOutdoor: boolean;
+}
+
+export interface DateScheduleOverride {
+  isOpen: boolean;
+  startTime?: string; // "HH:MM"
+  endTime?: string; // "HH:MM"
+  breakStart?: string; // "HH:MM"
+  breakEnd?: string; // "HH:MM"
+  note?: string;
+}
 
 export interface User {
   id: string;
@@ -66,6 +84,9 @@ export interface BookingResource {
   capacity: number; // Concurrent bookings supported on this resource (>= 1)
   isActive: boolean;
   serviceIds?: string[]; // Optional restriction to specific services
+  zone?: SeatingZone; // Cafe/restaurant indoor or outdoor seating zone
+  seats?: number; // People per table (e.g., 2, 4, 6)
+  tableCode?: string; // Optional short display code (e.g., "A1", "T3")
 }
 
 export interface MediaAsset {
@@ -88,6 +109,7 @@ export interface BusinessCategory {
   themePreset: ThemePresetId;
   serviceLabel: string; // e.g., "خدمت", "پکیج بازی", "سرویس خودرو", "میز و فضا"
   bookingVerb: string; // e.g., "رزرو نوبت", "رزرو سیستم", "ثبت پذیرش", "رزرو میز"
+  bookingNoun?: string; // e.g., "نوبت" (default) or "رزرو" (cafe/restaurant/gamenet)
   coverImage: string;
   streetImage?: string;
   isActive: boolean;
@@ -166,6 +188,9 @@ export interface Tenant {
   bufferMinutes?: number; // Buffer gap between consecutive bookings on the same resource
   workingDays: WorkingDay[];
   holidayDates?: string[]; // Calendar exception dates ["YYYY-MM-DD"]
+  dateOverrides?: Record<string, DateScheduleOverride>; // Per-date custom hours / closures for upcoming weeks & month
+  bookingWindowDays?: number; // Days ahead customers can book (default 35)
+  seatingConfig?: SeatingLayoutConfig; // Cafe/restaurant indoor & outdoor floor toggle
   visibleSections: TenantVisibleSections;
   profileSectionOrder?: ProfileSectionKey[]; // Drag-and-drop order of public profile sections
   staffMembers?: string[];
@@ -189,6 +214,7 @@ export interface ServiceItem {
   name: string;
   description: string;
   durationMinutes: number;
+  durationNote?: string; // Optional explanation for long or flexible-duration services
   price: number;
   isActive: boolean;
 }
@@ -434,10 +460,26 @@ export interface ContactPageConfig {
   workingHoursText: string;
 }
 
+export interface ArticleComment {
+  id: string;
+  articleId: string;
+  authorName: string;
+  authorId?: string;
+  content: string;
+  status: 'approved' | 'pending';
+  createdAt: string;
+}
+
 export interface GuideArticleRecord {
   id: string;
-  category: string;
+  slug?: string; // WordPress post slug (/article/:slug)
+  category: string; // Primary display category
+  categories?: string[]; // Full WordPress categories list
+  tags?: string[]; // WordPress taxonomy tags
+  authorName?: string;
+  publishedAt?: string; // ISO date string
   readTime: string;
+  readMinutes?: number; // Numeric reading minutes for progress & badge
   title: string;
   excerpt: string;
   featuredImage?: string;
@@ -568,6 +610,7 @@ export interface KeyKhalieDatabase {
   notifications: NotificationLog[];
   navMenu: NavMenuItem[];
   reviews?: ReviewItem[];
+  articleComments?: ArticleComment[];
   waitlist?: WaitlistEntry[];
   tickets?: SupportTicket[];
   siteConfig?: SiteConfig;

@@ -19,6 +19,8 @@ interface PWAInstallButtonProps {
   tenantSubdomain?: string;
   /** When true, always show install button (falling back to browser/mobile install guide if prompt hasn't fired) */
   alwaysVisible?: boolean;
+  /** Optional short label override for compact variant on narrow mobile bars */
+  compactLabelText?: string;
   /** Optional callback fired before opening modal/install (e.g. to close mobile drawer cleanly) */
   onTrigger?: () => void;
   /** Optional async hook run right before navigating to standalone business install page */
@@ -39,6 +41,7 @@ export function PWAInstallButton({
   accentColor,
   tenantSubdomain,
   alwaysVisible = false,
+  compactLabelText,
   onTrigger,
   onPrepareStandaloneInstall,
 }: PWAInstallButtonProps) {
@@ -79,7 +82,7 @@ export function PWAInstallButton({
   const isFull = variant === 'full';
   const shortName = appName ? formatShortAppName(appName) : 'کی خالیه';
   const fullLabel = appName ? 'نصب اپ این کسب‌وکار' : 'نصب اپلیکیشن کی خالیه';
-  const compactLabel = appName ? 'نصب اپ این کسب‌وکار' : 'نصب اپ';
+  const compactLabel = compactLabelText ?? (appName ? 'نصب اپ این کسب‌وکار' : 'نصب اپ');
   const buttonLabel = isFull ? fullLabel : compactLabel;
 
   const needsStandaloneReload = Boolean(

@@ -1850,3 +1850,121 @@ test('Phase 3.11: site-wide technical, structural, text, link/button, image SEO 
   assert.ok(read('.antigravity/skills/seo/SKILL.md').includes('robots.txt'));
 });
 
+test('Terminology, Articles archive/detail, Jalali calendar, dateOverrides, Cafe floor plan & WP parity hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const { getCategoryTerms, isCafeCategory } = await import('../src/lib/terminology');
+  const {
+    estimateReadMinutes,
+    formatReadTime,
+    getAllArticleCategories,
+    getRelatedArticles,
+    resolveArticleSlug,
+  } = await import('../src/lib/articles');
+  const { buildJalaliMonthGrid } = await import('../src/lib/jalaliCalendar');
+  const { generateAvailableSlots } = await import('../src/lib/booking');
+  const { buildPermalinkPath, parsePathnameToRoute } = await import('../src/lib/routing');
+  const { createSeedDatabase } = await import('../src/data/seed');
+
+  const db = createSeedDatabase();
+
+  // 1) Category-aware terminology
+  const cafeCat = db.categories.find((c) => c.slug === 'cafe');
+  const barberCat = db.categories.find((c) => c.slug === 'barber');
+  assert.ok(isCafeCategory(cafeCat));
+  assert.equal(getCategoryTerms(cafeCat).noun, 'رزرو');
+  assert.equal(getCategoryTerms(cafeCat).isCafeOrRestaurant, true);
+  assert.equal(getCategoryTerms(barberCat).noun, 'نوبت');
+
+  // 2) Articles helpers & routing
+  const articles = db.siteConfig?.articles ?? [];
+  assert.ok(articles.length >= 2);
+  const firstSlug = resolveArticleSlug(articles[0]);
+  assert.ok(firstSlug.length > 0);
+  assert.ok(estimateReadMinutes(articles[0]) >= 1);
+  assert.ok(formatReadTime(articles[0]).includes('دقیقه'));
+  assert.ok(getAllArticleCategories(articles).length >= 1);
+  assert.ok(Array.isArray(getRelatedArticles(articles, articles[0])));
+  assert.equal(parsePathnameToRoute('/articles').view, 'articles');
+  assert.equal(parsePathnameToRoute('/article/test-slug').view, 'article');
+  assert.equal(parsePathnameToRoute('/article/test-slug').articleSlug, 'test-slug');
+  assert.equal(buildPermalinkPath({ view: 'articles' }), '/articles');
+  assert.equal(buildPermalinkPath({ view: 'article', articleSlug: 'test-slug' }), '/article/test-slug');
+
+  // 3) Jalali calendar month grid
+  const grid = buildJalaliMonthGrid(new Date('2026-03-25T12:00:00Z'), 0);
+  assert.ok(grid.cells.length >= 28 && grid.cells.length <= 42);
+  assert.equal(grid.cells.length % 7, 0);
+  assert.ok(grid.monthLabel.length > 2);
+
+  // 4) Flexible dateOverrides in booking engine
+  const cafeTenant = db.tenants.find((t) => t.id === 't-cafe');
+  assert.ok(cafeTenant);
+  const closedDaySlots = generateAvailableSlots({
+    tenant: {
+      ...cafeTenant,
+      dateOverrides: { '2099-05-01': { isOpen: false, note: 'تعطیل خاص' } },
+    },
+    date: '2099-05-01',
+    durationMinutes: 60,
+    appointments: [],
+  });
+  assert.equal(closedDaySlots.length, 0);
+
+  const customHourSlots = generateAvailableSlots({
+    tenant: {
+      ...cafeTenant,
+      slotIntervalMinutes: 60,
+      dateOverrides: { '2099-05-02': { isOpen: true, startTime: '14:00', endTime: '16:00' } },
+    },
+    date: '2099-05-02',
+    durationMinutes: 60,
+    appointments: [],
+  });
+  assert.equal(customHourSlots.length, 2);
+  assert.equal(customHourSlots[0].startTime, '14:00');
+
+  // 5) Cafe indoor/outdoor seeded tables
+  const cafeTables = (db.resources ?? []).filter((r) => r.tenantId === 't-cafe');
+  assert.ok(cafeTables.some((r) => r.zone === 'indoor'));
+  assert.ok(cafeTables.some((r) => r.zone === 'outdoor'));
+
+  // 6) UI & WordPress parity assertions
+  const profileSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(profileSrc.includes('sm:hidden flex flex-wrap items-center justify-between'));
+  assert.ok(profileSrc.includes('compactLabelText="نصب اپ"'));
+  assert.ok(profileSrc.includes('CafeFloorPlanPicker'));
+  assert.ok(profileSrc.includes('PersianCalendarPicker'));
+  assert.ok(profileSrc.includes('handleDirectReviewSubmit'));
+
+  const pwaSrc = read('src/components/PWAInstallButton.tsx');
+  assert.ok(pwaSrc.includes('compactLabelText'));
+
+  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(managerSrc.includes('Time24Select'));
+  assert.ok(!managerSrc.includes('type="time"'));
+  assert.ok(managerSrc.includes('onReplaceZoneTables'));
+  assert.ok(managerSrc.includes('اعمال چیدمان این فضا'));
+
+  const floorSrc = read('src/components/CafeFloorPlanPicker.tsx');
+  assert.ok(floorSrc.includes('floor-zone-${zone}'));
+  assert.ok(floorSrc.includes('distributeChairs'));
+  assert.ok(floorSrc.includes('فضای بسته (سالن داخلی)'));
+  assert.ok(floorSrc.includes('فضای باز (تراس / حیاط)'));
+
+  const wpSyncPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  assert.ok(wpSyncPhp.includes('OPT_ARTICLE_COMMENTS'));
+  assert.ok(wpSyncPhp.includes('_kk_duration_note'));
+  assert.ok(wpSyncPhp.includes("'bookingNoun'"));
+  assert.ok(wpSyncPhp.includes('kk_resource_seating_meta'));
+
+  const wpRestPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(wpRestPhp.includes('/article-comments'));
+  assert.ok(wpRestPhp.includes('_kk_date_overrides'));
+  assert.ok(wpRestPhp.includes('_kk_seating_config'));
+  assert.ok(wpRestPhp.includes('kk_resource_seating_meta'));
+});
+
+

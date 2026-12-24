@@ -1,39 +1,48 @@
 ---
 name: ui-ux-pro-max
-description: Structured UI/UX design intelligence protocol (Inspect → Analyze → Synthesize Master Design System → Implement & Verify) inspired by nextlevelbuilder/ui-ux-pro-max-skill, adapted for KeyKhalie.
+description: Structured 4-step UI/UX design workflow (Inspect → Analyze → Synthesize → Implement & Verify) that orchestrates visual, token, copy, RTL, and QA skills for KeyKhalie without duplicating them.
 ---
 
 # UI/UX Pro Max — KeyKhalie
 
-> Based on the 4-step workflow of `nextlevelbuilder/ui-ux-pro-max-skill`. After pushing this repo to GitHub, you can optionally install the full upstream Python BM25 style/palette dataset from `github.com/nextlevelbuilder/ui-ux-pro-max-skill` locally in Antigravity if desired.
+> Adapted from the 4-step workflow of `nextlevelbuilder/ui-ux-pro-max-skill`. Optional: after pushing to GitHub, you may install the upstream dataset locally in Antigravity if needed.
+
+## Scope & Ownership
+**Owns:** End-to-end UX process, information architecture, user-flow decomposition, and delegation across sibling skills.
+**Delegates to (do not duplicate here):**
+- Design tokens, colors, Light/Dark variables, radii, theme presets → `tailwind-design-system`
+- Visual composition, box hierarchy, typography, imagery craft → `frontend-design`
+- Authentic non-cliché layout patterns & natural Persian copy → `anti-slop-ui`
+- RTL alignment, BiDi numbers, Jalali dates, mobile/PWA readiness → `rtl-persian-webapp`
+- Pre-delivery audit (responsive, WCAG, states, code reuse, perf) → `web-design-guidelines`
+- GSAP choreography → `gsap-motion` | SEO/headings/meta → `seo` | CWV → `core-web-vitals-performance`
+- Component modularity → `frontend-ui-engineering` | Next.js migration → `react-next-best-practices`
 
 ## When to use
-Use when designing a new major page, creating category-specific Theme Packs, elevating visual polish, or solving complex UX flows (booking wizard, multi-role dashboards, mega menus, mobile web-app navigation).
+Use when designing a new major page, building or restructuring complex UX flows (booking wizard, multi-role dashboards, mega menus, mobile navigation), or introducing a new category theme preset.
 
 ## 4-Step Design Intelligence Workflow
 
 ### Step 1 — Inspect
-Before proposing or writing UI:
-- Check the active stack (React + Vite + Tailwind v4 + GSAP + Lucide Icons, moving to Next.js + Headless WP).
-- Check locked global palette (Light: Architectural Neutral + Deep Teal; Dark: Deep Slate + Cobalt Blue) and font stack (`Vazirmatn` + `IBM Plex Mono`).
-- Check target user role (`Customer`, `Business Manager`, `Platform Admin`) and device priority (responsive mobile-first Web App).
+Before proposing or editing UI:
+- Confirm the **active runtime stack** in Google AI Studio (`React 19` + `Vite` + `Tailwind CSS v4` + `GSAP` + `lucide-react`). The **definitive target framework** is **Next.js App Router** (`deploy/nextjs-blueprint/`), paired with **Headless WordPress (`kk.keykhalie.ir`)** as the backend architecture. **Do NOT migrate to Next.js or alter the current Vite structure** until explicitly instructed; keep new layout and state decoupled so a controlled migration later remains straightforward.
+- Identify existing reusable components and helpers before creating new ones (e.g., `SafeImage`, `ConfirmDialog`, `ToastHost`, `PWAInstallButton`, `src/lib/themes.ts`, `src/lib/topicColors.ts`, `src/lib/statusLabels.ts`, `src/lib/booking.ts`).
+- Check the target role (`Customer`, `Manager`, `Admin`), viewport priority (mobile-first responsive web app), and whether any new UI structure must stay data-driven and admin-editable (`src/data/landingContent.ts` + `src/types/contracts.ts`, per `AGENTS.md`).
 
-### Step 2 — Analyze (Domain & UX Fit)
-Evaluate each section against:
-- **Clarity & Hierarchy**: Primary action visually dominant (1 primary CTA per viewport band); secondary actions calm and distinct.
-- **Cognitive Load**: Hide advanced controls behind tabs, accordions, or modals; keep booking flows step-by-step and frictionless.
-- **Domain Style Match**: Choose visual cues appropriate for the business category (`barber` architectural monochrome/amber, `beauty` soft refined neutral/rose-plum, `gamenet` crisp slate/cyan-indigo, `mechanic` grounded steel/amber-orange, `cafe` warm stone/espresso) while keeping the core layout skeleton unified.
+### Step 2 — Analyze (UX & Domain Fit)
+- **Hierarchy & Focus:** Keep **1 primary CTA** visually dominant per viewport band; secondary actions calm and clearly subordinate.
+- **Cognitive Load:** Use progressive disclosure (tabs, accordions, drawers, modals) for advanced settings and keep booking flows step-by-step with minimal clicks.
+- **Category Fit:** Reuse the shared page skeleton across all businesses and apply only the verified `ThemePresetId` presets defined in `src/lib/themes.ts` (`neutral`, `barber`, `beauty`, `gamenet`, `mechanic`, `cafe`) — see `tailwind-design-system` for exact swatch values.
+- **Edge Cases First:** Plan upfront for empty states, filtered zero-result states, long Persian titles, slow/offline states, and `390px` mobile layouts.
 
-### Step 3 — Synthesize (Design System First)
-Write or confirm the exact tokens before implementing:
-- Surface hierarchy (`canvas`, `surface`, `elevated`, `hairline border`).
-- Text contrast ladder (`primary`, `secondary`, `muted` — WCAG AA verified in both modes).
-- Spacing scale & container widths (`max-w-7xl`, consistent section padding, `40–44px` minimum mobile touch targets).
-- Motion personality (easing, duration, reduced-motion fallback).
-- Explicit states: default, hover, active, focus-visible, disabled, loading, empty, error.
+### Step 3 — Synthesize (Contract Before Code)
+Confirm these decisions before writing JSX:
+- **Container & Surface Plan:** Choose the primary `.kk-surface` container and hairline separators; allow purposeful nested surfaces only where UX grouping justifies them (per `frontend-design` / `tailwind-design-system`).
+- **Component Reuse Plan:** List which existing components, hooks, and CSS classes are reused vs. newly introduced (avoid duplicating existing UI primitives).
+- **State Matrix:** Default, hover, active, focus-visible, disabled, loading, empty, error, and offline states.
+- **Motion Plan:** Keep default transitions CSS GPU-only (`transform`, `opacity`); invoke `gsap-motion` only for complex scroll/sequence choreography.
 
 ### Step 4 — Implement & Verify
-- Build cleanly with semantic Tailwind classes and reusable components.
-- Check both **Light** and **Dark** themes.
-- Check **RTL Persian** alignment, digits, dates, and arrow directions.
-- Run final UX audit (`web-design-guidelines`) and build/type checks before handoff.
+- Build cleanly with semantic Tailwind classes, self-hosted `Vazirmatn` typography, and modular typed props (`src/types/contracts.ts`).
+- Keep interactive/browser-only code (`window`, `localStorage`) isolated from SSR-compatible markup so components port cleanly to Next.js Server/Client boundaries.
+- Hand off to `web-design-guidelines` for the UI/UX, WCAG, reuse, and responsive audit, then run the project checks defined in `qa-testing-suite` (`npm test`, `npm run lint`, `npm run build`).

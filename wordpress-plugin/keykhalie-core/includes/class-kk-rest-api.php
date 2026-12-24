@@ -51,6 +51,42 @@ class KK_REST_API {
 
 		register_rest_route(
 			self::NAMESPACE,
+			'/article-comments',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => function () {
+						return rest_ensure_response( KK_WP_Sync::get_json_option( KK_WP_Sync::OPT_ARTICLE_COMMENTS, array() ) );
+					},
+					'permission_callback' => '__return_true',
+				),
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( __CLASS__, 'handle_create_article_comment' ),
+					'permission_callback' => '__return_true',
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/article-comments/(?P<id>[a-zA-Z0-9-]+)',
+			array(
+				array(
+					'methods'             => WP_REST_Server::EDITABLE,
+					'callback'            => array( __CLASS__, 'handle_moderate_article_comment' ),
+					'permission_callback' => array( 'KK_Security', 'can_manage_platform' ),
+				),
+				array(
+					'methods'             => WP_REST_Server::DELETABLE,
+					'callback'            => array( __CLASS__, 'handle_delete_article_comment' ),
+					'permission_callback' => array( 'KK_Security', 'can_manage_platform' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
 			'/pages',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
@@ -702,6 +738,15 @@ class KK_REST_API {
 		if ( isset( $body['staffMembers'] ) && is_array( $body['staffMembers'] ) ) {
 			update_post_meta( $tenant_id, '_kk_staff_members', wp_json_encode( self::sanitize_recursive_text( $body['staffMembers'] ), JSON_UNESCAPED_UNICODE ) );
 		}
+		if ( isset( $body['dateOverrides'] ) && is_array( $body['dateOverrides'] ) ) {
+			update_post_meta( $tenant_id, '_kk_date_overrides', wp_json_encode( self::sanitize_recursive_text( $body['dateOverrides'] ), JSON_UNESCAPED_UNICODE ) );
+		}
+		if ( isset( $body['bookingWindowDays'] ) ) {
+			update_post_meta( $tenant_id, '_kk_booking_window_days', max( 7, min( 90, absint( $body['bookingWindowDays'] ) ) ) );
+		}
+		if ( isset( $body['seatingConfig'] ) && is_array( $body['seatingConfig'] ) ) {
+			update_post_meta( $tenant_id, '_kk_seating_config', wp_json_encode( self::sanitize_recursive_text( $body['seatingConfig'] ), JSON_UNESCAPED_UNICODE ) );
+		}
 
 		KK_Security::write_audit_log( $actor, 'update_tenant', 'tenant', 'wp-tenant-' . $tenant_id, 'Tenant profile or schedule updated' );
 
@@ -814,10 +859,12 @@ class KK_REST_API {
 		}
 
 		$canonical_tid = 'wp-tenant-' . $post_tid;
-		$duration      = max( 5, absint( $body['durationMinutes'] ?? 30 ) );
+		$duration      = max( 5, min( 720, absint( $body['durationMinutes'] ?? 30 ) ) );
+		$duration_note = sanitize_text_field( (string) ( $body['durationNote'] ?? '' ) );
 		$price         = absint( $body['price'] ?? 0 );
 		update_post_meta( $svc_id, '_kk_tenant_id', $canonical_tid );
 		update_post_meta( $svc_id, '_kk_duration_minutes', $duration );
+		update_post_meta( $svc_id, '_kk_duration_note', $duration_note );
 		update_post_meta( $svc_id, '_kk_price', $price );
 		update_post_meta( $svc_id, '_kk_is_active', ! isset( $body['isActive'] ) || $body['isActive'] ? '1' : '0' );
 
@@ -830,6 +877,7 @@ class KK_REST_API {
 					'name'            => $name,
 					'description'     => sanitize_textarea_field( (string) ( $body['description'] ?? '' ) ),
 					'durationMinutes' => $duration,
+					'durationNote'    => '' !== $duration_note ? $duration_note : null,
 					'price'           => $price,
 					'isActive'        => true,
 				),
@@ -861,13 +909,69 @@ class KK_REST_API {
 			);
 		}
 		if ( isset( $body['durationMinutes'] ) ) {
-			update_post_meta( $svc_id, '_kk_duration_minutes', max( 5, absint( $body['durationMinutes'] ) ) );
+			update_post_meta( $svc_id, '_kk_duration_minutes', max( 5, min( 720, absint( $body['durationMinutes'] ) ) ) );
+		}
+		if ( array_key_exists( 'durationNote', $body ) ) {
+			update_post_meta( $svc_id, '_kk_duration_note', sanitize_text_field( (string) ( $body['durationNote'] ?? '' ) ) );
 		}
 		if ( isset( $body['price'] ) ) {
 			update_post_meta( $svc_id, '_kk_price', absint( $body['price'] ) );
 		}
 		if ( isset( $body['isActive'] ) ) {
 			update_post_meta( $svc_id, '_kk_is_active', $body['isActive'] ? '1' : '0' );
+		}
+		return rest_ensure_response( array( 'ok' => true ) );
+	}
+
+	public static function handle_create_article_comment( WP_REST_Request $request ) {
+		$body        = $request->get_json_params();
+		$article_id  = sanitize_text_field( (string) ( $body['articleId'] ?? '' ) );
+		$author_name = sanitize_text_field( (string) ( $body['authorName'] ?? '' ) );
+		$content     = sanitize_textarea_field( (string) ( $body['content'] ?? '' ) );
+		if ( '' === $article_id || mb_strlen( $author_name ) < 2 || mb_strlen( $content ) < 4 || mb_strlen( $content ) > 800 ) {
+			return new WP_Error( 'kk_validation', 'لطفاً نام و متن دیدگاه (۴ تا ۸۰۰ کاراکتر) را کامل وارد کنید.', array( 'status' => 422 ) );
+		}
+		$comments = KK_WP_Sync::get_json_option( KK_WP_Sync::OPT_ARTICLE_COMMENTS, array() );
+		if ( ! is_array( $comments ) ) {
+			$comments = array();
+		}
+		$entry = array(
+			'id'         => 'ac-' . wp_rand( 100000, 999999 ) . '-' . time(),
+			'articleId'  => $article_id,
+			'authorName' => $author_name,
+			'content'    => $content,
+			'createdAt'  => gmdate( 'c' ),
+			'status'     => 'pending',
+		);
+		array_unshift( $comments, $entry );
+		update_option( KK_WP_Sync::OPT_ARTICLE_COMMENTS, wp_json_encode( $comments, JSON_UNESCAPED_UNICODE ), false );
+		return new WP_REST_Response( array( 'ok' => true, 'comment' => $entry ), 201 );
+	}
+
+	public static function handle_moderate_article_comment( WP_REST_Request $request ) {
+		$id     = sanitize_text_field( (string) $request->get_param( 'id' ) );
+		$body   = $request->get_json_params();
+		$status = in_array( (string) ( $body['status'] ?? 'approved' ), array( 'approved', 'pending' ), true ) ? (string) $body['status'] : 'approved';
+		$comments = KK_WP_Sync::get_json_option( KK_WP_Sync::OPT_ARTICLE_COMMENTS, array() );
+		if ( is_array( $comments ) ) {
+			foreach ( $comments as &$cm ) {
+				if ( isset( $cm['id'] ) && $cm['id'] === $id ) {
+					$cm['status'] = $status;
+				}
+			}
+			update_option( KK_WP_Sync::OPT_ARTICLE_COMMENTS, wp_json_encode( $comments, JSON_UNESCAPED_UNICODE ), false );
+		}
+		return rest_ensure_response( array( 'ok' => true ) );
+	}
+
+	public static function handle_delete_article_comment( WP_REST_Request $request ) {
+		$id       = sanitize_text_field( (string) $request->get_param( 'id' ) );
+		$comments = KK_WP_Sync::get_json_option( KK_WP_Sync::OPT_ARTICLE_COMMENTS, array() );
+		if ( is_array( $comments ) ) {
+			$comments = array_values( array_filter( $comments, function ( $cm ) use ( $id ) {
+				return ( $cm['id'] ?? '' ) !== $id;
+			} ) );
+			update_option( KK_WP_Sync::OPT_ARTICLE_COMMENTS, wp_json_encode( $comments, JSON_UNESCAPED_UNICODE ), false );
 		}
 		return rest_ensure_response( array( 'ok' => true ) );
 	}
@@ -948,18 +1052,43 @@ class KK_REST_API {
 		);
 
 		$new_id = (int) $wpdb->insert_id;
+		$zone   = isset( $body['zone'] ) && in_array( (string) $body['zone'], array( 'indoor', 'outdoor' ), true ) ? (string) $body['zone'] : '';
+		$seats  = isset( $body['seats'] ) ? max( 1, min( 20, absint( $body['seats'] ) ) ) : 0;
+		$code   = isset( $body['tableCode'] ) ? sanitize_text_field( (string) $body['tableCode'] ) : '';
+		if ( $zone || $seats > 0 || $code !== '' ) {
+			$meta_map            = get_option( 'kk_resource_seating_meta', array() );
+			$meta_map            = is_array( $meta_map ) ? $meta_map : array();
+			$meta_map[ $new_id ] = array(
+				'zone'      => $zone,
+				'seats'     => $seats,
+				'tableCode' => $code,
+			);
+			update_option( 'kk_resource_seating_meta', $meta_map, false );
+		}
+
+		$response_resource = array(
+			'id'        => 'res-' . $new_id,
+			'tenantId'  => $canonical_tid,
+			'name'      => $name,
+			'kind'      => $kind,
+			'capacity'  => $capacity,
+			'specialty' => $specialty,
+			'isActive'  => true,
+		);
+		if ( $zone ) {
+			$response_resource['zone'] = $zone;
+		}
+		if ( $seats > 0 ) {
+			$response_resource['seats'] = $seats;
+		}
+		if ( $code !== '' ) {
+			$response_resource['tableCode'] = $code;
+		}
+
 		return new WP_REST_Response(
 			array(
 				'ok'       => true,
-				'resource' => array(
-					'id'        => 'res-' . $new_id,
-					'tenantId'  => $canonical_tid,
-					'name'      => $name,
-					'kind'      => $kind,
-					'capacity'  => $capacity,
-					'specialty' => $specialty,
-					'isActive'  => true,
-				),
+				'resource' => $response_resource,
 			),
 			201
 		);
@@ -999,6 +1128,24 @@ class KK_REST_API {
 		if ( ! empty( $update ) ) {
 			$wpdb->update( $tbl, $update, array( 'id' => $raw_id ) );
 		}
+
+		if ( isset( $body['zone'] ) || isset( $body['seats'] ) || isset( $body['tableCode'] ) ) {
+			$meta_map = get_option( 'kk_resource_seating_meta', array() );
+			$meta_map = is_array( $meta_map ) ? $meta_map : array();
+			$current  = isset( $meta_map[ $raw_id ] ) && is_array( $meta_map[ $raw_id ] ) ? $meta_map[ $raw_id ] : array();
+			if ( isset( $body['zone'] ) ) {
+				$current['zone'] = in_array( (string) $body['zone'], array( 'indoor', 'outdoor' ), true ) ? (string) $body['zone'] : '';
+			}
+			if ( isset( $body['seats'] ) ) {
+				$current['seats'] = max( 1, min( 20, absint( $body['seats'] ) ) );
+			}
+			if ( isset( $body['tableCode'] ) ) {
+				$current['tableCode'] = sanitize_text_field( (string) $body['tableCode'] );
+			}
+			$meta_map[ $raw_id ] = $current;
+			update_option( 'kk_resource_seating_meta', $meta_map, false );
+		}
+
 		return rest_ensure_response( array( 'ok' => true ) );
 	}
 
@@ -1016,6 +1163,11 @@ class KK_REST_API {
 			return new WP_Error( 'kk_forbidden', 'دسترسی غیرمجاز.', array( 'status' => 403 ) );
 		}
 		$wpdb->delete( $tbl, array( 'id' => $raw_id ), array( '%d' ) );
+		$meta_map = get_option( 'kk_resource_seating_meta', array() );
+		if ( is_array( $meta_map ) && isset( $meta_map[ $raw_id ] ) ) {
+			unset( $meta_map[ $raw_id ] );
+			update_option( 'kk_resource_seating_meta', $meta_map, false );
+		}
 		return rest_ensure_response( array( 'ok' => true ) );
 	}
 

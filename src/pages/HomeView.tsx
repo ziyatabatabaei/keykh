@@ -37,6 +37,8 @@ interface HomeViewProps {
   onOpenLocationModal: () => void;
   onClearLocationFilter: () => void;
   onOpenManagerTicket: () => void;
+  onOpenArticle?: (slug: string) => void;
+  onViewAllArticles?: () => void;
 }
 
 export function HomeView({
@@ -49,6 +51,8 @@ export function HomeView({
   onOpenLocationModal,
   onClearLocationFilter,
   onOpenManagerTicket,
+  onOpenArticle,
+  onViewAllArticles,
 }: HomeViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeWhisperIdx, setActiveWhisperIdx] = useState(0);
@@ -318,6 +322,8 @@ export function HomeView({
           articles={db.siteConfig?.articles}
           title={homeText.guidesTitle}
           subtitle={homeText.guidesSubtitle}
+          onOpenArticle={onOpenArticle}
+          onViewAllArticles={onViewAllArticles}
         />
       </div>
 

@@ -11,8 +11,11 @@ import {
   Copy,
   CreditCard,
   Globe,
+  Info,
   Instagram,
+  List,
   MapPin,
+  MessageSquareText,
   Navigation,
   Phone,
   QrCode,
@@ -39,9 +42,12 @@ import {
   toPersianDigits,
 } from '@/src/lib/booking';
 import { getPlanUsage, hasFeature } from '@/src/lib/access';
-import { getTenantBookingResources, getTenantRatingSummary } from '@/src/lib/reviews';
+import { getTenantBookingResources, getTenantRatingSummary, validateReviewInput } from '@/src/lib/reviews';
+import { getCategoryTerms } from '@/src/lib/terminology';
 import { isWordPressApiEnabled } from '@/src/lib/apiClient';
 import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
+import { PersianCalendarPicker } from '@/src/components/PersianCalendarPicker';
+import { CafeFloorPlanPicker } from '@/src/components/CafeFloorPlanPicker';
 import {
   CategoryActionIcon,
   CategoryAmbientBackdrop,
@@ -88,6 +94,12 @@ interface TenantProfileViewProps {
     date: string;
     desiredTime: string;
   }) => boolean;
+  onSubmitReview?: (payload: {
+    tenantId: string;
+    appointmentId?: string;
+    rating: number;
+    comment: string;
+  }) => boolean;
 }
 
 export function TenantProfileView({
@@ -98,6 +110,7 @@ export function TenantProfileView({
   onRequireAuth,
   onCreateAppointment,
   onJoinWaitlist,
+  onSubmitReview,
 }: TenantProfileViewProps) {
   const tenant = useMemo(
     () => db.tenants.find((t) => t.slug === tenantSlug),
@@ -129,7 +142,7 @@ export function TenantProfileView({
     [db.reviews, tenant],
   );
 
-  const upcomingDates = useMemo(() => getUpcomingDates(10), []);
+  const upcomingDates = useMemo(() => getUpcomingDates(14), []);
 
   const [selectedServiceId, setSelectedServiceId] = useState<string>('');
   const [selectedDate, setSelectedDate] = useState<string>(upcomingDates[0]?.iso ?? '');
@@ -145,6 +158,11 @@ export function TenantProfileView({
   const [copiedTracking, setCopiedTracking] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [showAllServicesMobile, setShowAllServicesMobile] = useState(false);
+  const [showCalendarView, setShowCalendarView] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewError, setReviewError] = useState('');
+  const [reviewSuccess, setReviewSuccess] = useState(false);
 
   const handleCopyTracking = (code: string) => {
     if (typeof navigator === 'undefined' || !navigator.clipboard) return;
@@ -231,14 +249,34 @@ export function TenantProfileView({
   const removeBranding = hasFeature(db, tenant, 'remove_branding');
   const usage = getPlanUsage(db, tenant);
 
+  const terms = getCategoryTerms(category);
   const selectedService = services.find((s) => s.id === selectedServiceId) ?? services[0];
   const bookingResources = getTenantBookingResources(db, tenant, category);
-  const selectedResource = specialistPickerEnabled
-    ? bookingResources.find((r) => r.id === selectedResourceId)
-    : undefined;
+  const hasFloorPlan = Boolean(
+    terms.isCafeOrRestaurant ||
+      tenant.seatingConfig?.hasIndoor ||
+      tenant.seatingConfig?.hasOutdoor ||
+      bookingResources.some((r) => r.zone === 'indoor' || r.zone === 'outdoor'),
+  );
+  const selectedResource =
+    specialistPickerEnabled || hasFloorPlan
+      ? bookingResources.find((r) => r.id === selectedResourceId)
+      : undefined;
   const ratingSummary = getTenantRatingSummary(db.reviews, tenant.id);
-  const isSelectedDateHoliday = Boolean(tenant.holidayDates?.includes(selectedDate));
+  const selectedDateOverride = tenant.dateOverrides?.[selectedDate];
+  const isSelectedDateHoliday = selectedDateOverride
+    ? !selectedDateOverride.isOpen
+    : Boolean(tenant.holidayDates?.includes(selectedDate));
   const isLiveBackend = isWordPressApiEnabled();
+  const eligibleCustomerBookings = currentUser
+    ? db.appointments.filter(
+        (a) =>
+          a.tenantId === tenant.id &&
+          a.customerId === currentUser.id &&
+          a.status !== 'cancelled',
+      )
+    : [];
+  const canReviewDirectly = Boolean(currentUser && eligibleCustomerBookings.length > 0 && onSubmitReview);
 
   const availableSlots = selectedService
     ? generateAvailableSlots({
@@ -252,13 +290,46 @@ export function TenantProfileView({
       })
     : [];
 
+  const handleDirectReviewSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setReviewError('');
+    setReviewSuccess(false);
+    if (!currentUser) {
+      onRequireAuth(`برای ثبت نظر درباره ${tenant.name} وارد حساب کاربری خود شوید.`);
+      return;
+    }
+    if (!onSubmitReview || eligibleCustomerBookings.length === 0) {
+      setReviewError(terms.requireBookingForReview);
+      return;
+    }
+    const err = validateReviewInput(reviewRating, reviewComment);
+    if (err) {
+      setReviewError(err);
+      return;
+    }
+    const latestBooking = [...eligibleCustomerBookings].sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    )[0];
+    const ok = onSubmitReview({
+      tenantId: tenant.id,
+      appointmentId: latestBooking?.id,
+      rating: reviewRating,
+      comment: reviewComment.trim(),
+    });
+    if (ok) {
+      setReviewComment('');
+      setReviewRating(5);
+      setReviewSuccess(true);
+    }
+  };
+
   const handleContinueBooking = () => {
     setPaymentError('');
     if (!tenant.isActive || !usage.canAcceptBooking || !selectedService || !selectedSlot) {
       return;
     }
     if (!currentUser) {
-      onRequireAuth('برای ثبت نهایی نوبت لازم است وارد حساب کاربری خود شوید یا ثبت‌نام کنید.');
+      onRequireAuth(`برای ثبت نهایی ${terms.noun} لازم است وارد حساب کاربری خود شوید یا ثبت‌نام کنید.`);
       return;
     }
     if (onlinePaymentEnabled && selectedService.price > 0) {
@@ -348,6 +419,84 @@ export function TenantProfileView({
           className="kk-surface relative rounded-2xl sm:rounded-3xl overflow-hidden"
           style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.bgHex } : undefined}
         >
+          {/* Mobile-only prominent top bar for QR & Install App buttons above cover image */}
+          <div
+            className="sm:hidden flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 border-b border-slate-200/80 dark:border-slate-800/80"
+            style={
+              heroPalette.isCustomBg
+                ? {
+                    backgroundColor: heroPalette.bgHex,
+                    borderColor: heroPalette.dividerColor,
+                  }
+                : undefined
+            }
+          >
+            <span
+              className="text-[11px] font-bold inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0"
+              style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
+            >
+              <CategoryActionIcon
+                presetId={presetId}
+                className="w-3.5 h-3.5 shrink-0"
+              />
+              <span>{category?.name ?? 'صفحه کسب‌وکار'}</span>
+            </span>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {qrPosterEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setShowQrModal(true)}
+                  aria-label="نمایش کد QR صفحه"
+                  style={
+                    heroPalette.isCustomBg
+                      ? {
+                          color: heroPalette.headingColor,
+                          borderColor: heroPalette.dividerColor,
+                          backgroundColor: 'rgba(255,255,255,0.08)',
+                        }
+                      : undefined
+                  }
+                  className={`min-h-[34px] inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    heroPalette.isCustomBg
+                      ? 'hover:bg-white/15'
+                      : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <QrCode className="w-3.5 h-3.5 shrink-0" style={{ color: heroPalette.actionLinkColor }} />
+                  <span>کد QR</span>
+                </button>
+              )}
+              <PWAInstallButton
+                variant="compact"
+                appearance="minimal"
+                compactLabelText="نصب اپ"
+                tenantSlug={tenant.slug}
+                appName={tenant.name}
+                accentColor={heroPalette.actionLinkColor}
+                tenantSubdomain={`${tenant.slug}.keykhalie.ir`}
+                alwaysVisible
+                className={
+                  heroPalette.isCustomBg
+                    ? 'min-h-[34px] rounded-lg border border-white/25 bg-white/10 hover:bg-white/20 px-2 py-1.5 gap-1'
+                    : 'min-h-[34px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 px-2 py-1.5 gap-1'
+                }
+                onPrepareStandaloneInstall={async () => {
+                  const manifest = buildTenantManifest({
+                    tenant,
+                    categoryName: category?.name,
+                    fallbackPreset: category?.themePreset,
+                    origin: window.location.origin,
+                    isDedicatedSubdomain: window.location.hostname
+                      .toLowerCase()
+                      .startsWith(`${tenant.slug.toLowerCase()}.`),
+                  });
+                  await cacheTenantManifestResponse(tenant.slug, manifest);
+                }}
+              />
+            </div>
+          </div>
+
           <div className="relative h-44 sm:h-56 lg:h-64 w-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
             <SafeImage
               src={tenant.coverImage}
@@ -391,7 +540,7 @@ export function TenantProfileView({
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-1 pb-1 shrink-0">
+              <div className="hidden sm:flex items-center justify-end gap-1 pb-1 shrink-0">
                 {qrPosterEnabled && (
                   <button
                     type="button"
@@ -559,7 +708,7 @@ export function TenantProfileView({
                   style={heroPalette.primaryBtn}
                 >
                   <CategoryActionIcon presetId={presetId} className="w-4 h-4 shrink-0" />
-                  <span>رزرو سریع نوبت</span>
+                  <span>{terms.quickCta}</span>
                 </button>
 
                 {tenant.visibleSections.showContact && showDirectContact && (
@@ -607,7 +756,7 @@ export function TenantProfileView({
         {!tenant.isActive && (
           <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4 flex items-center gap-3 text-sm text-amber-800 dark:text-amber-200">
             <ShieldAlert className="w-5 h-5 shrink-0" />
-            <span>این کسب‌وکار در حال حاضر توسط مدیریت پلتفرم غیرفعال شده و امکان ثبت نوبت جدید وجود ندارد.</span>
+            <span>این کسب‌وکار در حال حاضر توسط مدیریت پلتفرم غیرفعال شده و امکان ثبت {terms.noun} جدید وجود ندارد.</span>
           </div>
         )}
 
@@ -619,20 +768,20 @@ export function TenantProfileView({
               if (secKey === 'services') {
                 const mobileHasMore = services.length > 4;
                 return (
-                  <div key="services" className="space-y-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <CategoryHeadingBadge presetId={presetId} accentColor={resolvedAccentHex} glyphIndex={0} />
-                        <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
-                          لیست {category?.serviceLabel ?? 'خدمات'}
-                        </h2>
-                      </div>
-                      {!showPrices && (
-                        <span className="text-xs text-slate-500 dark:text-slate-400">
-                          نمایش قیمت در پلن فعلی غیرفعال است
-                        </span>
-                      )}
+                  <div key="services" className="space-y-3">
+                    <div className="flex items-center gap-2.5">
+                      <CategoryHeadingBadge presetId={presetId} accentColor={resolvedAccentHex} glyphIndex={0} />
+                      <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
+                        لیست {terms.serviceLabel}
+                      </h2>
                     </div>
+
+                    {!showPrices && (
+                      <div className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 px-3.5 py-2 text-xs text-slate-600 dark:text-slate-300">
+                        <Info className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
+                        <span>نمایش قیمت خدمات در پلن فعلی این کسب‌وکار غیرفعال است.</span>
+                      </div>
+                    )}
 
                     {services.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -700,6 +849,12 @@ export function TenantProfileView({
                                     <p className="text-[11.5px] sm:text-xs leading-5 text-slate-600 dark:text-slate-400 line-clamp-1 sm:line-clamp-2">
                                       {service.description}
                                     </p>
+                                    {service.durationNote && (
+                                      <p className="text-[11px] leading-5 font-medium text-teal-800 dark:text-teal-300 bg-teal-50/80 dark:bg-teal-950/35 rounded-md px-2 py-0.5 inline-flex items-start gap-1">
+                                        <Info className="w-3 h-3 shrink-0 mt-1" />
+                                        <span>{service.durationNote}</span>
+                                      </p>
+                                    )}
                                   </div>
                                 </div>
 
@@ -849,9 +1004,102 @@ export function TenantProfileView({
                       )}
                     </div>
 
+                    {/* Direct review form for logged-in customers with at least 1 booking */}
+                    {canReviewDirectly ? (
+                      <form
+                        onSubmit={handleDirectReviewSubmit}
+                        className="kk-surface rounded-2xl p-4 sm:p-5 space-y-3.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
+                            <MessageSquareText className="w-4 h-4 shrink-0" style={{ color: resolvedAccentHex }} />
+                            <span>تجربه خود را از {tenant.name} بنویسید</span>
+                          </div>
+                          <div className="inline-flex items-center gap-1" role="radiogroup" aria-label="امتیاز از ۱ تا ۵">
+                            {[1, 2, 3, 4, 5].map((starValue) => (
+                              <button
+                                key={starValue}
+                                type="button"
+                                onClick={() => setReviewRating(starValue)}
+                                aria-label={`امتیاز ${toPersianDigits(starValue)} ستاره`}
+                                aria-pressed={reviewRating === starValue}
+                                className="p-0.5 cursor-pointer transition-transform hover:scale-110"
+                              >
+                                <Star
+                                  className={`w-5 h-5 ${
+                                    starValue <= reviewRating
+                                      ? 'fill-amber-400 text-amber-400'
+                                      : 'text-slate-300 dark:text-slate-600'
+                                  }`}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <textarea
+                          rows={2}
+                          value={reviewComment}
+                          onChange={(e) => {
+                            setReviewComment(e.target.value);
+                            if (reviewError) setReviewError('');
+                            if (reviewSuccess) setReviewSuccess(false);
+                          }}
+                          maxLength={500}
+                          placeholder={`نظر کوتاه خود درباره کیفیت خدمات، زمان‌بندی یا برخورد پرسنل ${tenant.name}...`}
+                          className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none resize-none"
+                        />
+
+                        {reviewError && (
+                          <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{reviewError}</p>
+                        )}
+                        {reviewSuccess && (
+                          <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                            نظر شما با موفقیت ثبت و در همین بخش نمایش داده شد.
+                          </p>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            به‌عنوان مشتری دارای {terms.noun} ثبت‌شده نمایش داده می‌شود.
+                          </span>
+                          <button
+                            type="submit"
+                            style={accentBtnStyle}
+                            className="inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold hover:opacity-92 transition-opacity cursor-pointer whitespace-nowrap"
+                          >
+                            <span>ثبت نظر</span>
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Info className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+                          <span>
+                            {currentUser
+                              ? terms.requireBookingForReview
+                              : `برای ثبت نظر درباره ${tenant.name} وارد حساب شوید (${terms.noun} قبلی لازم است).`}
+                          </span>
+                        </span>
+                        {!currentUser && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onRequireAuth(`برای ثبت نظر و امتیازدهی درباره ${tenant.name} وارد حساب شوید.`)
+                            }
+                            style={softThemeBtnStyle}
+                            className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                          >
+                            <span>ورود به حساب</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     {tenantReviews.length === 0 ? (
                       <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-xs text-slate-500 dark:text-slate-400">
-                        هنوز نظری ثبت نشده است. پس از تکمیل نوبت می‌توانید از پنل مشتری امتیاز خود را ثبت کنید.
+                        {terms.afterBookingReviewHint}
                       </div>
                     ) : (
                       <div className="kk-surface rounded-2xl divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
@@ -896,7 +1144,7 @@ export function TenantProfileView({
                   <CheckCircle2 className="w-12 h-12 text-emerald-600 dark:text-emerald-400 mx-auto" />
                   <div className="space-y-2">
                     <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                      نوبت شما ثبت شد
+                      {terms.confirmedTitle}
                     </h2>
                     <div className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs">
                       <span className="text-slate-500 dark:text-slate-400">کد پیگیری:</span>
@@ -992,7 +1240,7 @@ export function TenantProfileView({
                     onClick={() => setConfirmedAppointment(null)}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                   >
-                    ثبت نوبت دیگر
+                    {terms.bookAnotherLabel}
                   </button>
                 </div>
               ) : paymentStep && selectedService && selectedSlot ? (
@@ -1000,7 +1248,7 @@ export function TenantProfileView({
                   <div className="flex items-center gap-2 text-slate-900 dark:text-slate-50">
                     <CreditCard className="w-5 h-5 shrink-0" style={{ color: resolvedAccentHex }} />
                     <h2 className="text-lg font-bold">
-                      {isLiveBackend ? 'پرداخت آنلاین نوبت' : 'پیش‌پرداخت آنلاین (شبیه‌ساز پیش‌نمایش)'}
+                      {isLiveBackend ? `پرداخت آنلاین ${terms.noun}` : 'پیش‌پرداخت آنلاین (شبیه‌ساز پیش‌نمایش)'}
                     </h2>
                   </div>
 
@@ -1068,61 +1316,125 @@ export function TenantProfileView({
                 <>
                   <div className="space-y-1">
                     <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
-                      {category?.bookingVerb ?? 'رزرو آنلاین نوبت'}
+                      {terms.bookingVerb}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {selectedService
                         ? `${selectedService.name} · ${toPersianDigits(selectedService.durationMinutes)} دقیقه`
-                        : 'ابتدا یک خدمت را انتخاب کنید'}
+                        : 'ابتدا یک گزینه را انتخاب کنید'}
                     </p>
+                    {selectedService?.durationNote && (
+                      <p className="text-[11px] font-medium text-teal-800 dark:text-teal-300 pt-0.5">
+                        {selectedService.durationNote}
+                      </p>
+                    )}
                   </div>
 
                   {!usage.canAcceptBooking && (
                     <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3.5 text-xs leading-6 text-amber-800 dark:text-amber-200">
-                      ظرفیت نوبت ماهانه این کسب‌وکار در پلن فعلی تکمیل شده است.
+                      {terms.monthlyQuotaLabel}
                     </div>
                   )}
 
-                  {/* Date picker */}
+                  {/* Date picker with quick strip and Jalali monthly calendar view */}
                   <div className="space-y-2.5">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      <CalendarDays className="w-4 h-4 text-slate-400" />
-                      <span>انتخاب روز</span>
+                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      <span className="inline-flex items-center gap-1.5">
+                        <CalendarDays className="w-4 h-4 text-slate-400" />
+                        <span>انتخاب روز ({formatJalaliDate(selectedDate)})</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowCalendarView((v) => !v)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                      >
+                        {showCalendarView ? (
+                          <>
+                            <List className="w-3.5 h-3.5" />
+                            <span>نمای سریع</span>
+                          </>
+                        ) : (
+                          <>
+                            <CalendarDays className="w-3.5 h-3.5" />
+                            <span>تقویم ماهانه</span>
+                          </>
+                        )}
+                      </button>
                     </div>
-                    <div className="flex gap-2 overflow-x-auto pb-1">
-                      {upcomingDates.map((d) => {
-                        const active = selectedDate === d.iso;
-                        return (
-                          <button
-                            key={d.iso}
-                            type="button"
-                            onClick={() => {
-                              setSelectedDate(d.iso);
-                              setSelectedSlot(null);
-                            }}
-                            className={`flex flex-col items-center justify-center rounded-xl border px-3 py-2 min-w-[70px] transition-colors shrink-0 cursor-pointer ${
-                              active
-                                ? ''
-                                : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[var(--kk-tenant-accent)]'
-                            }`}
-                            style={active ? accentBtnStyle : undefined}
-                          >
-                            <span className="text-[11px] font-medium">{d.weekdayLabel}</span>
-                            <span className="text-xs font-bold mt-0.5 tabular-nums whitespace-nowrap">
-                              {d.shortDateLabel}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+
+                    {showCalendarView ? (
+                      <PersianCalendarPicker
+                        selectedDate={selectedDate}
+                        onSelectDate={(iso) => {
+                          setSelectedDate(iso);
+                          setSelectedSlot(null);
+                          setWaitlistSlotTime(null);
+                        }}
+                        workingDays={tenant.workingDays}
+                        holidayDates={tenant.holidayDates}
+                        dateOverrides={tenant.dateOverrides}
+                        accentHex={resolvedAccentHex}
+                        accentTextHex={resolvedAccentTextHex}
+                        maxMonthOffset={Math.max(1, Math.ceil((tenant.bookingWindowDays ?? 35) / 30))}
+                      />
+                    ) : (
+                      <div className="flex gap-2 overflow-x-auto pb-1">
+                        {upcomingDates.map((d) => {
+                          const active = selectedDate === d.iso;
+                          return (
+                            <button
+                              key={d.iso}
+                              type="button"
+                              onClick={() => {
+                                setSelectedDate(d.iso);
+                                setSelectedSlot(null);
+                                setWaitlistSlotTime(null);
+                              }}
+                              className={`flex flex-col items-center justify-center rounded-xl border px-3 py-2 min-w-[70px] transition-colors shrink-0 cursor-pointer ${
+                                active
+                                  ? ''
+                                  : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[var(--kk-tenant-accent)]'
+                              }`}
+                              style={active ? accentBtnStyle : undefined}
+                            >
+                              <span className="text-[11px] font-medium">{d.weekdayLabel}</span>
+                              <span className="text-xs font-bold mt-0.5 tabular-nums whitespace-nowrap">
+                                {d.shortDateLabel}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {selectedDateOverride?.note && (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 rounded-lg px-2.5 py-1.5">
+                        یادداشت این روز: {selectedDateOverride.note}
+                      </p>
+                    )}
                   </div>
 
-                  {/* Specialist / Resource Picker (feature-gated) */}
-                  {specialistPickerEnabled && bookingResources.length > 0 && (
+                  {/* Cafe graphical indoor/outdoor seating selector OR regular specialist picker */}
+                  {hasFloorPlan && bookingResources.length > 0 && selectedService ? (
+                    <CafeFloorPlanPicker
+                      tenant={tenant}
+                      resources={bookingResources}
+                      appointments={db.appointments}
+                      selectedDate={selectedDate}
+                      selectedSlot={selectedSlot}
+                      durationMinutes={selectedService.durationMinutes}
+                      selectedResourceId={selectedResourceId}
+                      onSelectResource={(id) => {
+                        setSelectedResourceId(id);
+                        setWaitlistSlotTime(null);
+                      }}
+                      accentHex={resolvedAccentHex}
+                      accentTextHex={resolvedAccentTextHex}
+                    />
+                  ) : specialistPickerEnabled && bookingResources.length > 0 ? (
                     <div className="space-y-2">
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                         <UserRound className="w-4 h-4 text-slate-400" />
-                        <span>انتخاب متخصص / منبع رزرو (اختیاری)</span>
+                        <span>{terms.resourcePickerLabel}</span>
                       </div>
                       <select
                         value={selectedResourceId}
@@ -1142,7 +1454,7 @@ export function TenantProfileView({
                         ))}
                       </select>
                     </div>
-                  )}
+                  ) : null}
 
                   {/* Slots grid + smart waitlist trigger for full slots */}
                   <div className="space-y-2.5">
@@ -1272,16 +1584,16 @@ export function TenantProfileView({
                       <CategoryActionIcon presetId={presetId} className="w-4 h-4 shrink-0" />
                       <span>
                         {!currentUser
-                          ? 'ورود و ثبت نهایی نوبت'
+                          ? terms.loginSubmitLabel
                           : onlinePaymentEnabled && selectedService && selectedService.price > 0
                             ? `ادامه و پرداخت (${formatPersianPrice(selectedService.price)})`
-                            : 'ثبت نهایی نوبت'}
+                            : terms.submitLabel}
                       </span>
                     </button>
 
                     <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
                       {!currentUser
-                        ? 'مشاهده پروفایل آزاد است؛ برای ثبت نوبت باید وارد حساب شوید.'
+                        ? terms.loginHint
                         : onlinePaymentEnabled
                           ? isLiveBackend
                             ? 'پرداخت آنلاین قبل از ثبت نهایی انجام می‌شود.'
@@ -1346,7 +1658,7 @@ export function TenantProfileView({
                 style={accentBtnStyle}
               >
                 <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />
-                <span>{selectedSlot ? 'ثبت نهایی نوبت' : 'انتخاب ساعت'}</span>
+                <span>{selectedSlot ? terms.submitLabel : 'انتخاب ساعت'}</span>
               </button>
             </div>
 

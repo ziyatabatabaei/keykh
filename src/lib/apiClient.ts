@@ -1,9 +1,11 @@
 import {
   Appointment,
   AppointmentStatus,
+  ArticleComment,
   BookingResource,
   BusinessCategory,
   ContactMessage,
+  DateScheduleOverride,
   FeatureCatalogItem,
   GalleryItem,
   KeyKhalieDatabase,
@@ -357,6 +359,8 @@ export const apiClient = {
     slotIntervalMinutes: number,
     bufferMinutes?: number,
     holidayDates?: string[],
+    dateOverrides?: Record<string, DateScheduleOverride>,
+    bookingWindowDays?: number,
   ): Promise<void> {
     if (!isWordPressApiEnabled()) return;
     await requestJson(`/tenants/${encodeURIComponent(tenantId)}`, {
@@ -366,6 +370,8 @@ export const apiClient = {
         slotIntervalMinutes,
         ...(typeof bufferMinutes === 'number' ? { bufferMinutes } : {}),
         ...(Array.isArray(holidayDates) ? { holidayDates } : {}),
+        ...(dateOverrides ? { dateOverrides } : {}),
+        ...(typeof bookingWindowDays === 'number' ? { bookingWindowDays } : {}),
       }),
     });
   },
@@ -505,6 +511,35 @@ export const apiClient = {
     await requestJson('/feature-catalog', {
       method: 'PATCH',
       body: JSON.stringify(featureCatalog),
+    });
+  },
+
+  async submitArticleComment(payload: {
+    articleId: string;
+    authorName: string;
+    content: string;
+  }): Promise<{ comment?: ArticleComment } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ comment?: ArticleComment }>('/article-comments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async moderateArticleComment(
+    commentId: string,
+    action: 'approved' | 'pending' | 'delete',
+  ): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    if (action === 'delete') {
+      await requestJson(`/article-comments/${encodeURIComponent(commentId)}`, {
+        method: 'DELETE',
+      });
+      return;
+    }
+    await requestJson(`/article-comments/${encodeURIComponent(commentId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: action }),
     });
   },
 };

@@ -13,8 +13,9 @@ class KK_WP_Sync {
 	const OPT_SITE_CONFIG     = 'kk_site_config_json';
 	const OPT_FEATURE_CATALOG = 'kk_feature_catalog_json';
 	const OPT_PLANS           = 'kk_plans_json';
-	const OPT_CATEGORIES      = 'kk_categories_json';
-	const OPT_NAV_MENU        = 'kk_nav_menu_json';
+	const OPT_CATEGORIES       = 'kk_categories_json';
+	const OPT_NAV_MENU         = 'kk_nav_menu_json';
+	const OPT_ARTICLE_COMMENTS = 'kk_article_comments_json';
 
 	public static function init(): void {
 		// Hook kept lightweight; options seeded on activation or first read.
@@ -95,15 +96,19 @@ class KK_WP_Sync {
 				continue;
 			}
 
-			$cats      = get_the_category( $post->ID );
-			$cat_label = ! empty( $cats ) ? $cats[0]->name : 'راهنمای کاربردی';
-			$read_time = (string) get_post_meta( $post->ID, '_kk_read_time', true );
+			$cats       = get_the_category( $post->ID );
+			$cat_names  = ! empty( $cats ) ? array_values( array_map( function ( $c ) { return sanitize_text_field( $c->name ); }, $cats ) ) : array( 'راهنمای کاربردی' );
+			$cat_label  = $cat_names[0];
+			$tags       = get_the_tags( $post->ID );
+			$tag_names  = ( is_array( $tags ) && ! empty( $tags ) ) ? array_values( array_map( function ( $t ) { return sanitize_text_field( $t->name ); }, $tags ) ) : array();
+			$read_time  = (string) get_post_meta( $post->ID, '_kk_read_time', true );
+			$read_mins  = absint( get_post_meta( $post->ID, '_kk_read_minutes', true ) );
 			if ( '' === trim( $read_time ) ) {
-				$read_time = '۳ دقیقه';
+				$read_time = $read_mins > 0 ? $read_mins . ' دقیقه مطالعه' : '۳ دقیقه مطالعه';
 			}
 
-			$thumb_url = get_the_post_thumbnail_url( $post->ID, 'large' );
-			$safe_img  = is_string( $thumb_url ) ? KK_Security::sanitize_safe_image_src( $thumb_url, '' ) : '';
+			$thumb_url  = get_the_post_thumbnail_url( $post->ID, 'large' );
+			$safe_img   = is_string( $thumb_url ) ? KK_Security::sanitize_safe_image_src( $thumb_url, '' ) : '';
 
 			$paragraphs = KK_Security::html_to_plain_paragraphs( (string) $post->post_content );
 			$excerpt    = trim( wp_strip_all_tags( (string) $post->post_excerpt ) );
@@ -111,15 +116,25 @@ class KK_WP_Sync {
 				$excerpt = wp_html_excerpt( $paragraphs[0], 140, '…' );
 			}
 
+			$author_name = sanitize_text_field( (string) get_the_author_meta( 'display_name', (int) $post->post_author ) );
+
 			$record = array(
-				'id'         => 'wp-post-' . $post->ID,
-				'category'   => sanitize_text_field( $cat_label ),
-				'readTime'   => sanitize_text_field( $read_time ),
-				'title'      => sanitize_text_field( get_the_title( $post ) ),
-				'excerpt'    => sanitize_text_field( $excerpt ),
-				'paragraphs' => ! empty( $paragraphs ) ? $paragraphs : array( sanitize_text_field( $excerpt ) ),
-				'enabled'    => true,
+				'id'          => 'wp-post-' . $post->ID,
+				'slug'        => sanitize_title( (string) $post->post_name ),
+				'category'    => $cat_label,
+				'categories'  => $cat_names,
+				'tags'        => $tag_names,
+				'authorName'  => '' !== $author_name ? $author_name : 'تحریریه کی خالیه',
+				'publishedAt' => get_post_time( 'Y-m-d', true, $post ) ?: gmdate( 'Y-m-d' ),
+				'readTime'    => sanitize_text_field( $read_time ),
+				'title'       => sanitize_text_field( get_the_title( $post ) ),
+				'excerpt'     => sanitize_text_field( $excerpt ),
+				'paragraphs'  => ! empty( $paragraphs ) ? $paragraphs : array( sanitize_text_field( $excerpt ) ),
+				'enabled'     => true,
 			);
+			if ( $read_mins > 0 ) {
+				$record['readMinutes'] = $read_mins;
+			}
 			if ( '' !== $safe_img ) {
 				$record['featuredImage'] = $safe_img;
 			}
@@ -476,7 +491,8 @@ class KK_WP_Sync {
 			if ( ! $is_active ) {
 				continue;
 			}
-			$services[] = array(
+			$dur_note = sanitize_text_field( (string) get_post_meta( $sp->ID, '_kk_duration_note', true ) );
+			$svc_item = array(
 				'id'              => 'wp-service-' . $sp->ID,
 				'tenantId'        => sanitize_text_field( (string) get_post_meta( $sp->ID, '_kk_tenant_id', true ) ),
 				'name'            => sanitize_text_field( $sp->post_title ),
@@ -485,6 +501,10 @@ class KK_WP_Sync {
 				'price'           => absint( get_post_meta( $sp->ID, '_kk_price', true ) ),
 				'isActive'        => true,
 			);
+			if ( '' !== $dur_note ) {
+				$svc_item['durationNote'] = $dur_note;
+			}
+			$services[] = $svc_item;
 		}
 
 		$gallery_posts = get_posts(
@@ -539,11 +559,14 @@ class KK_WP_Sync {
 			"SELECT id, tenant_id, name, kind, capacity, specialty, is_active FROM {$tbl_resources} WHERE is_active = 1 ORDER BY id ASC",
 			ARRAY_A
 		);
+		$seating_meta  = get_option( 'kk_resource_seating_meta', array() );
+		$seating_meta  = is_array( $seating_meta ) ? $seating_meta : array();
 		$resources     = array();
 		if ( is_array( $res_rows ) ) {
 			foreach ( $res_rows as $r ) {
-				$resources[] = array(
-					'id'        => 'res-' . $r['id'],
+				$rid  = (int) $r['id'];
+				$item = array(
+					'id'        => 'res-' . $rid,
 					'tenantId'  => sanitize_text_field( (string) $r['tenant_id'] ),
 					'name'      => sanitize_text_field( (string) $r['name'] ),
 					'kind'      => sanitize_key( (string) $r['kind'] ),
@@ -551,6 +574,19 @@ class KK_WP_Sync {
 					'specialty' => sanitize_text_field( (string) ( $r['specialty'] ?? '' ) ),
 					'isActive'  => (bool) $r['is_active'],
 				);
+				if ( isset( $seating_meta[ $rid ] ) && is_array( $seating_meta[ $rid ] ) ) {
+					$sm = $seating_meta[ $rid ];
+					if ( isset( $sm['zone'] ) && in_array( (string) $sm['zone'], array( 'indoor', 'outdoor' ), true ) ) {
+						$item['zone'] = (string) $sm['zone'];
+					}
+					if ( isset( $sm['seats'] ) && absint( $sm['seats'] ) > 0 ) {
+						$item['seats'] = max( 1, min( 20, absint( $sm['seats'] ) ) );
+					}
+					if ( ! empty( $sm['tableCode'] ) ) {
+						$item['tableCode'] = sanitize_text_field( (string) $sm['tableCode'] );
+					}
+				}
+				$resources[] = $item;
 			}
 		}
 
@@ -562,10 +598,11 @@ class KK_WP_Sync {
 			'tenants'        => $tenants,
 			'services'       => $services,
 			'resources'      => $resources,
-			'gallery'        => $gallery,
-			'reviews'        => $reviews,
-			'navMenu'        => self::get_nav_menu(),
-			'siteConfig'     => self::get_merged_site_config(),
+			'gallery'         => $gallery,
+			'reviews'         => $reviews,
+			'articleComments' => self::get_json_option( self::OPT_ARTICLE_COMMENTS, array() ),
+			'navMenu'         => self::get_nav_menu(),
+			'siteConfig'      => self::get_merged_site_config(),
 		);
 	}
 
@@ -679,9 +716,9 @@ class KK_WP_Sync {
 		return array(
 			array( 'id' => 'cat-barber', 'name' => 'آرایشگاه مردانه', 'slug' => 'barber', 'description' => 'اصلاح مو، ریش و خدمات داماد بدون معطلی', 'themePreset' => 'barber', 'serviceLabel' => 'خدمت', 'bookingVerb' => 'رزرو نوبت', 'coverImage' => '/images/biz-barber.webp', 'streetImage' => '/images/street-barber.webp', 'isActive' => true ),
 			array( 'id' => 'cat-beauty', 'name' => 'سالن زیبایی بانوان', 'slug' => 'beauty', 'description' => 'میکاپ، رنگ و لایت، ناخن و مراقبت پوست', 'themePreset' => 'beauty', 'serviceLabel' => 'خدمت زیبایی', 'bookingVerb' => 'رزرو وقت', 'coverImage' => '/images/biz-beauty.webp', 'streetImage' => '/images/street-beauty.webp', 'isActive' => true ),
-			array( 'id' => 'cat-gamenet', 'name' => 'گیم‌نت و کلوپ بازی', 'slug' => 'gamenet', 'description' => 'کنسول PS5، سیستم‌های گیمینگ و اتاق VIP', 'themePreset' => 'gamenet', 'serviceLabel' => 'پکیج بازی', 'bookingVerb' => 'رزرو سیستم', 'coverImage' => '/images/biz-gamenet.webp', 'streetImage' => '/images/street-gamenet.webp', 'isActive' => true ),
-			array( 'id' => 'cat-mechanic', 'name' => 'تعمیرگاه و دیتیلینگ خودرو', 'slug' => 'mechanic', 'description' => 'سرویس دوره‌ای، دیاگ، کارواش نانو و سرامیک', 'themePreset' => 'mechanic', 'serviceLabel' => 'سرویس خودرو', 'bookingVerb' => 'ثبت پذیرش', 'coverImage' => '/images/biz-mechanic.webp', 'streetImage' => '/images/street-mechanic.webp', 'isActive' => true ),
-			array( 'id' => 'cat-cafe', 'name' => 'کافه و فضای کار اشتراکی', 'slug' => 'cafe', 'description' => 'رزرو میز مطالعه، اتاق جلسه و دورهمی', 'themePreset' => 'cafe', 'serviceLabel' => 'میز و فضا', 'bookingVerb' => 'رزرو میز', 'coverImage' => '/images/biz-cafe.webp', 'streetImage' => '/images/street-cafe.webp', 'isActive' => true ),
+			array( 'id' => 'cat-gamenet', 'name' => 'گیم‌نت و کلوپ بازی', 'slug' => 'gamenet', 'description' => 'کنسول PS5، سیستم‌های گیمینگ و اتاق VIP', 'themePreset' => 'gamenet', 'serviceLabel' => 'پکیج بازی', 'bookingNoun' => 'رزرو', 'bookingVerb' => 'رزرو سیستم', 'coverImage' => '/images/biz-gamenet.webp', 'streetImage' => '/images/street-gamenet.webp', 'isActive' => true ),
+			array( 'id' => 'cat-mechanic', 'name' => 'تعمیرگاه و دیتیلینگ خودرو', 'slug' => 'mechanic', 'description' => 'سرویس دوره‌ای، دیاگ، کارواش نانو و سرامیک', 'themePreset' => 'mechanic', 'serviceLabel' => 'سرویس خودرو', 'bookingNoun' => 'پذیرش', 'bookingVerb' => 'ثبت پذیرش', 'coverImage' => '/images/biz-mechanic.webp', 'streetImage' => '/images/street-mechanic.webp', 'isActive' => true ),
+			array( 'id' => 'cat-cafe', 'name' => 'کافه و فضای کار اشتراکی', 'slug' => 'cafe', 'description' => 'رزرو میز مطالعه، اتاق جلسه و دورهمی', 'themePreset' => 'cafe', 'serviceLabel' => 'میز و فضا', 'bookingNoun' => 'رزرو', 'bookingVerb' => 'رزرو میز', 'coverImage' => '/images/biz-cafe.webp', 'streetImage' => '/images/street-cafe.webp', 'isActive' => true ),
 		);
 	}
 
@@ -689,6 +726,7 @@ class KK_WP_Sync {
 		return array(
 			array( 'id' => 'nav-businesses', 'label' => 'کسب‌وکارها', 'actionType' => 'view', 'target' => 'businesses', 'isVisible' => true, 'children' => array() ),
 			array( 'id' => 'nav-plans', 'label' => 'پلن‌ها و امکانات', 'actionType' => 'view', 'target' => 'plans', 'isVisible' => true, 'children' => array() ),
+			array( 'id' => 'nav-articles', 'label' => 'مقالات', 'actionType' => 'view', 'target' => 'articles', 'isVisible' => true, 'children' => array() ),
 			array( 'id' => 'nav-register', 'label' => 'ثبت کسب‌وکار', 'actionType' => 'view', 'target' => 'register-business', 'isVisible' => true, 'children' => array() ),
 			array( 'id' => 'nav-about', 'label' => 'درباره ما', 'actionType' => 'view', 'target' => 'about', 'isVisible' => true, 'children' => array() ),
 			array( 'id' => 'nav-contact', 'label' => 'تماس با ما', 'actionType' => 'view', 'target' => 'contact', 'isVisible' => true, 'children' => array() ),

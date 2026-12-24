@@ -94,6 +94,10 @@ interface AdminPanelViewProps {
     limitOverrides: Partial<PlanLimits>,
   ) => void;
   onAddCategory: (cat: Omit<BusinessCategory, 'id'>) => void;
+  onUpdateCategory?: (
+    catId: string,
+    patch: Partial<Pick<BusinessCategory, 'bookingNoun' | 'bookingVerb' | 'serviceLabel' | 'name'>>,
+  ) => void;
   onToggleCategoryActive: (catId: string) => void;
   onUpdateCategoryImage: (catId: string, streetImage: string | undefined) => void;
   onToggleGlobalFeature: (featureKey: string) => void;
@@ -120,6 +124,8 @@ interface AdminPanelViewProps {
   onAddSubMenuItem: (menuId: string, sub: Omit<NavSubMenuItem, 'id' | 'isVisible'>) => void;
   onDeleteSubMenuItem: (menuId: string, subId: string) => void;
   onUpdateSiteConfig: (siteConfig: SiteConfig) => void;
+  onModerateArticleComment?: (commentId: string, action: 'approved' | 'pending' | 'delete') => void;
+  onDeleteReview?: (reviewId: string) => void;
   onMarkContactMessageReviewed: (messageId: string) => void;
   onReplyTicket: (ticketId: string, message: string) => boolean;
   onUpdateTicketStatus: (ticketId: string, status: TicketStatus) => void;
@@ -135,6 +141,7 @@ export function AdminPanelView({
   onToggleTenantActive,
   onUpdateTenantOverrides,
   onAddCategory,
+  onUpdateCategory,
   onToggleCategoryActive,
   onUpdateCategoryImage,
   onToggleGlobalFeature,
@@ -147,6 +154,8 @@ export function AdminPanelView({
   onAddSubMenuItem,
   onDeleteSubMenuItem,
   onUpdateSiteConfig,
+  onModerateArticleComment,
+  onDeleteReview,
   onMarkContactMessageReviewed,
   onReplyTicket,
   onUpdateTicketStatus,
@@ -161,8 +170,13 @@ export function AdminPanelView({
   // CMS forms state
   const [cmsUploadError, setCmsUploadError] = useState<string | null>(null);
   const [newArtTitle, setNewArtTitle] = useState('');
+  const [newArtSlug, setNewArtSlug] = useState('');
   const [newArtCategory, setNewArtCategory] = useState('مدیریت نوبت');
+  const [newArtCategories, setNewArtCategories] = useState('');
+  const [newArtTags, setNewArtTags] = useState('');
+  const [newArtAuthor, setNewArtAuthor] = useState('تحریریه کی خالیه');
   const [newArtReadTime, setNewArtReadTime] = useState('۳ دقیقه مطالعه');
+  const [newArtReadMinutes, setNewArtReadMinutes] = useState('');
   const [newArtImage, setNewArtImage] = useState('');
   const [newArtExcerpt, setNewArtExcerpt] = useState('');
   const [newArtBody, setNewArtBody] = useState('');
@@ -179,6 +193,7 @@ export function AdminPanelView({
   const [catName, setCatName] = useState('');
   const [catSlug, setCatSlug] = useState('');
   const [catServiceLabel, setCatServiceLabel] = useState('خدمت');
+  const [catBookingNoun, setCatBookingNoun] = useState('نوبت');
   const [catBookingVerb, setCatBookingVerb] = useState('رزرو نوبت');
   const [catTheme, setCatTheme] = useState<ThemePresetId>('neutral');
   const [catImageDraft, setCatImageDraft] = useState<string>('');
@@ -358,6 +373,7 @@ export function AdminPanelView({
       description: `خدمات تخصصی ${catName.trim()}`,
       themePreset: catTheme,
       serviceLabel: catServiceLabel.trim() || 'خدمت',
+      bookingNoun: catBookingNoun.trim() || 'نوبت',
       bookingVerb: catBookingVerb.trim() || 'رزرو نوبت',
       coverImage: finalStreetImage || db.categories[0]?.coverImage || '',
       streetImage: finalStreetImage || undefined,
@@ -365,6 +381,7 @@ export function AdminPanelView({
     });
     setCatName('');
     setCatSlug('');
+    setCatBookingNoun('نوبت');
     setCatImageDraft('');
     setCatVariantSeed(0);
     setCatImageError(null);
@@ -1341,6 +1358,24 @@ export function AdminPanelView({
                                 <div className="text-[11px] text-slate-500 font-mono-num">
                                   /business/{t.slug}
                                 </div>
+                                <div className="flex flex-wrap gap-1.5 mt-1 text-[10.5px] text-slate-500 dark:text-slate-400">
+                                  {Object.keys(t.dateOverrides ?? {}).length > 0 && (
+                                    <span>
+                                      {toPersianDigits(Object.keys(t.dateOverrides ?? {}).length)} روز خاص
+                                    </span>
+                                  )}
+                                  {(t.seatingConfig?.hasIndoor || t.seatingConfig?.hasOutdoor) && (
+                                    <span>
+                                      نقشه سالن:
+                                      {t.seatingConfig.hasIndoor ? ' بسته' : ''}
+                                      {t.seatingConfig.hasIndoor && t.seatingConfig.hasOutdoor ? ' +' : ''}
+                                      {t.seatingConfig.hasOutdoor ? ' باز' : ''}
+                                    </span>
+                                  )}
+                                  <span>
+                                    {toPersianDigits((db.reviews ?? []).filter((r) => r.tenantId === t.id).length)} نظر
+                                  </span>
+                                </div>
                               </td>
                               <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
                                 {cat?.name ?? '—'}
@@ -1614,13 +1649,25 @@ export function AdminPanelView({
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                      واژه اصلی (نوبت / رزرو / پذیرش)
+                    </label>
+                    <input
+                      type="text"
+                      value={catBookingNoun}
+                      onChange={(e) => setCatBookingNoun(e.target.value)}
+                      placeholder="مثلاً: رزرو"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
                       فعل دکمه رزرو
                     </label>
                     <input
                       type="text"
                       value={catBookingVerb}
                       onChange={(e) => setCatBookingVerb(e.target.value)}
-                      placeholder="رزرو نوبت"
+                      placeholder="رزرو نوبت یا رزرو میز"
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                     />
                   </div>
@@ -1730,13 +1777,32 @@ export function AdminPanelView({
                             fallbackLabel={cat.name}
                           />
                         </div>
-                        <div className="min-w-0 space-y-0.5">
+                        <div className="min-w-0 space-y-1">
                           <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
                             {cat.name}
                           </div>
                           <div className="text-xs text-slate-500 truncate">
-                            اسلاگ: {cat.slug} · خدمت: {cat.serviceLabel} · رزرو: {cat.bookingVerb}
+                            اسلاگ: {cat.slug} · خدمت: {cat.serviceLabel} · واژه: {cat.bookingNoun ?? 'نوبت'} · دکمه: {cat.bookingVerb}
                           </div>
+                          {onUpdateCategory && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+                              <span className="text-slate-500">واژه نمایشی:</span>
+                              {(['نوبت', 'رزرو', 'پذیرش'] as const).map((nounOption) => (
+                                <button
+                                  key={nounOption}
+                                  type="button"
+                                  onClick={() => onUpdateCategory(cat.id, { bookingNoun: nounOption })}
+                                  className={`rounded-md border px-2 py-0.5 font-semibold cursor-pointer ${
+                                    (cat.bookingNoun ?? 'نوبت') === nounOption
+                                      ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950/50 dark:text-teal-300'
+                                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                                  }`}
+                                >
+                                  {nounOption}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -2550,11 +2616,26 @@ export function AdminPanelView({
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (!newArtTitle.trim() || !newArtExcerpt.trim()) return;
+                      const parsedCats = newArtCategories
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                      const parsedTags = newArtTags
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                      const parsedReadMins = parseInt(newArtReadMinutes, 10);
                       const art: GuideArticleRecord = {
                         id: `guide-${Date.now()}`,
+                        slug: sanitizeUrlSlug(newArtSlug) || undefined,
                         title: newArtTitle.trim(),
                         category: newArtCategory.trim() || 'راهنما',
+                        categories: parsedCats.length > 0 ? parsedCats : [newArtCategory.trim() || 'راهنما'],
+                        tags: parsedTags.length > 0 ? parsedTags : undefined,
+                        authorName: newArtAuthor.trim() || undefined,
+                        publishedAt: new Date().toISOString().slice(0, 10),
                         readTime: newArtReadTime.trim() || '۳ دقیقه مطالعه',
+                        readMinutes: Number.isFinite(parsedReadMins) && parsedReadMins > 0 ? parsedReadMins : undefined,
                         excerpt: newArtExcerpt.trim(),
                         featuredImage: newArtImage.trim() || undefined,
                         paragraphs: newArtBody
@@ -2571,6 +2652,10 @@ export function AdminPanelView({
                         articles: [art, ...prev.articles],
                       }));
                       setNewArtTitle('');
+                      setNewArtSlug('');
+                      setNewArtCategories('');
+                      setNewArtTags('');
+                      setNewArtReadMinutes('');
                       setNewArtImage('');
                       setNewArtExcerpt('');
                       setNewArtBody('');
@@ -2579,7 +2664,7 @@ export function AdminPanelView({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
-                        افزودن مقاله جدید به کروسل
+                        افزودن مقاله جدید (سازگار با صفحه مقالات و وردپرس)
                       </h2>
                       <span className="text-[11px] text-slate-500 dark:text-slate-400">
                         اگر تصویر شاخص خالی باشد، تصویر پیش‌فرض ثابت به‌صورت خودکار نمایش داده می‌شود.
@@ -2595,17 +2680,59 @@ export function AdminPanelView({
                       />
                       <input
                         type="text"
+                        dir="ltr"
+                        value={newArtSlug}
+                        onChange={(e) => setNewArtSlug(e.target.value)}
+                        placeholder="slug (مثلاً cafe-booking-guide)"
+                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
+                      />
+                      <input
+                        type="text"
+                        value={newArtAuthor}
+                        onChange={(e) => setNewArtAuthor(e.target.value)}
+                        placeholder="نام نویسنده"
+                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <input
+                        type="text"
                         value={newArtCategory}
                         onChange={(e) => setNewArtCategory(e.target.value)}
-                        placeholder="دسته‌بندی"
+                        placeholder="دسته‌بندی اصلی"
                         className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                       />
                       <input
                         type="text"
+                        value={newArtCategories}
+                        onChange={(e) => setNewArtCategories(e.target.value)}
+                        placeholder="دسته‌ها با ویرگول انگلیسی (,)"
+                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={newArtTags}
+                        onChange={(e) => setNewArtTags(e.target.value)}
+                        placeholder="برچسب‌ها با ویرگول (,)"
+                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input
+                        type="text"
                         value={newArtReadTime}
                         onChange={(e) => setNewArtReadTime(e.target.value)}
-                        placeholder="زمان مطالعه"
+                        placeholder="متن زمان مطالعه (مثلاً ۵ دقیقه مطالعه)"
                         className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        max={60}
+                        value={newArtReadMinutes}
+                        onChange={(e) => setNewArtReadMinutes(e.target.value)}
+                        placeholder="زمان مطالعه عددی به دقیقه (اختیاری)"
+                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums"
                       />
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
@@ -2745,6 +2872,122 @@ export function AdminPanelView({
                         </div>
                       ))}
                     </div>
+                  </div>
+
+                  {/* Article Comments Moderation */}
+                  <div className="kk-surface rounded-2xl p-6 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50">
+                        مدیریت دیدگاه‌های مقالات ({toPersianDigits((db.articleComments ?? []).length)})
+                      </h3>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        دیدگاه‌های تأییدشده بلافاصله در صفحه تکی مقاله نمایش داده می‌شوند.
+                      </span>
+                    </div>
+                    {(db.articleComments ?? []).length === 0 ? (
+                      <p className="text-xs text-slate-500">هنوز دیدگاهی روی مقالات ثبت نشده است.</p>
+                    ) : (
+                      <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                        {(db.articleComments ?? []).map((cm) => {
+                          const artTitle =
+                            siteConfig.articles.find((a) => a.id === cm.articleId)?.title ?? cm.articleId;
+                          return (
+                            <div
+                              key={cm.id}
+                              className="py-3 flex flex-wrap items-start justify-between gap-3 text-xs"
+                            >
+                              <div className="space-y-1 min-w-0 flex-1">
+                                <div className="font-bold text-slate-900 dark:text-slate-100">
+                                  {cm.authorName}{' '}
+                                  <span className="text-[11px] font-normal text-slate-500">
+                                    روی «{artTitle}»
+                                  </span>
+                                </div>
+                                <p className="text-slate-600 dark:text-slate-300 leading-5">
+                                  {cm.content}
+                                </p>
+                              </div>
+                              {onModerateArticleComment && (
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onModerateArticleComment(
+                                        cm.id,
+                                        cm.status === 'approved' ? 'pending' : 'approved',
+                                      )
+                                    }
+                                    className={`font-semibold cursor-pointer ${
+                                      cm.status === 'approved'
+                                        ? 'text-emerald-700 dark:text-emerald-400'
+                                        : 'text-amber-600 dark:text-amber-400'
+                                    }`}
+                                  >
+                                    {cm.status === 'approved' ? 'تأییدشده' : 'در انتظار بررسی'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => onModerateArticleComment(cm.id, 'delete')}
+                                    className="text-rose-600 dark:text-rose-400 font-semibold cursor-pointer"
+                                  >
+                                    حذف
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Business Reviews Moderation */}
+                  <div className="kk-surface rounded-2xl p-6 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50">
+                        مدیریت نظرات مشتریان کسب‌وکارها ({toPersianDigits((db.reviews ?? []).length)})
+                      </h3>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        نظرات ثبت‌شده از پروفایل شغل یا پنل مشتری
+                      </span>
+                    </div>
+                    {(db.reviews ?? []).length === 0 ? (
+                      <p className="text-xs text-slate-500">هنوز نظری برای کسب‌وکارها ثبت نشده است.</p>
+                    ) : (
+                      <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                        {(db.reviews ?? []).map((rev) => {
+                          const tenantName =
+                            db.tenants.find((t) => t.id === rev.tenantId)?.name ?? rev.tenantId;
+                          return (
+                            <div
+                              key={rev.id}
+                              className="py-3 flex flex-wrap items-start justify-between gap-3 text-xs"
+                            >
+                              <div className="space-y-1 min-w-0 flex-1">
+                                <div className="font-bold text-slate-900 dark:text-slate-100">
+                                  {rev.customerName}{' '}
+                                  <span className="text-[11px] font-normal text-slate-500">
+                                    برای «{tenantName}» · امتیاز {toPersianDigits(rev.rating)}/۵
+                                  </span>
+                                </div>
+                                <p className="text-slate-600 dark:text-slate-300 leading-5">
+                                  {rev.comment}
+                                </p>
+                              </div>
+                              {onDeleteReview && (
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteReview(rev.id)}
+                                  className="text-rose-600 dark:text-rose-400 font-semibold cursor-pointer shrink-0"
+                                >
+                                  حذف
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   {/* Testimonials & Support Channels */}

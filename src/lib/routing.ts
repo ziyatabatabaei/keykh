@@ -1,12 +1,15 @@
 import { AppView, KeyKhalieDatabase } from '@/src/types/contracts';
 import { FAQ_ENTRIES } from '@/src/data/landingContent';
 import { getTenantRatingSummary } from '@/src/lib/reviews';
+import { resolveArticleSlug } from '@/src/lib/articles';
 
 export interface RouteState {
   view: AppView;
   tenantSlug?: string;
   categorySlug?: string;
   customPageSlug?: string;
+  articleSlug?: string;
+  articleCategorySlug?: string;
 }
 
 export function sanitizeUrlSlug(raw: string): string {
@@ -58,6 +61,12 @@ export function parsePathnameToRoute(pathname: string): RouteState {
   }
   if (head === 'page' && second) {
     return { view: 'custom-page', customPageSlug: second };
+  }
+  if (head === 'articles') {
+    return { view: 'articles', articleCategorySlug: parts[1] ? decodeURIComponent(parts[1]) : undefined };
+  }
+  if (head === 'article' && second) {
+    return { view: 'article', articleSlug: second };
   }
   if (head === 'panel') {
     if (parts[1] === 'customer') return { view: 'customer' };
@@ -114,6 +123,12 @@ export function buildPermalinkPath(state: RouteState): string {
       return '/contact';
     case 'custom-page':
       return state.customPageSlug ? `/page/${sanitizeUrlSlug(state.customPageSlug)}` : '/';
+    case 'articles':
+      return state.articleCategorySlug
+        ? `/articles/${encodeURIComponent(state.articleCategorySlug)}`
+        : '/articles';
+    case 'article':
+      return state.articleSlug ? `/article/${sanitizeUrlSlug(state.articleSlug)}` : '/articles';
     case 'customer':
       return '/panel/customer';
     case 'manager':
@@ -190,6 +205,33 @@ export function resolveSeoMetadata(
         ogType: 'article',
         ogImage: defaultImage,
         ogImageAlt: page.title,
+        canonicalPath,
+      };
+    }
+  }
+  if (state.view === 'articles') {
+    return {
+      title: 'مقالات و راهنمای رزرو آنلاین | کی خالیه',
+      description:
+        'مقالات کاربردی درباره مدیریت نوبت، رزرو میز کافه و رستوران، رشد کسب‌وکارهای محلی و تجربه بهتر مشتریان در کی خالیه.',
+      robots: 'index, follow',
+      ogType: 'website',
+      ogImage: defaultImage,
+      ogImageAlt: 'مقالات و راهنمای کاربردی کی خالیه',
+      canonicalPath,
+    };
+  }
+  if (state.view === 'article' && state.articleSlug) {
+    const article = cfg?.articles.find((a) => resolveArticleSlug(a) === state.articleSlug);
+    if (article) {
+      const image = isWebShareableImage(article.featuredImage) ? article.featuredImage! : defaultImage;
+      return {
+        title: `${article.title} | مجله کی خالیه`,
+        description: article.excerpt,
+        robots: article.enabled ? 'index, follow' : 'noindex, nofollow',
+        ogType: 'article',
+        ogImage: image,
+        ogImageAlt: article.title,
         canonicalPath,
       };
     }
@@ -336,6 +378,59 @@ export function buildStructuredJsonLd(
         })),
       },
     };
+  }
+
+  if (state.view === 'articles') {
+    const published = (db.siteConfig?.articles ?? []).filter((a) => a.enabled).slice(0, 12);
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: meta.title,
+      description: meta.description,
+      url: pageUrl,
+      inLanguage: 'fa-IR',
+      mainEntity: {
+        '@type': 'ItemList',
+        itemListElement: published.map((art, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name: art.title,
+          url: `${cleanOrigin}/article/${resolveArticleSlug(art)}`,
+        })),
+      },
+    };
+  }
+
+  if (state.view === 'article' && state.articleSlug) {
+    const article = (db.siteConfig?.articles ?? []).find(
+      (a) => resolveArticleSlug(a) === state.articleSlug,
+    );
+    if (article) {
+      return {
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: article.title,
+        description: article.excerpt,
+        image: resolveAbsImg(meta.ogImage),
+        url: pageUrl,
+        inLanguage: 'fa-IR',
+        articleSection: article.category,
+        keywords: (article.tags ?? []).join(', '),
+        datePublished: article.publishedAt ?? undefined,
+        author: {
+          '@type': 'Person',
+          name: article.authorName || 'تحریریه کی خالیه',
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: 'کی خالیه',
+          logo: {
+            '@type': 'ImageObject',
+            url: `${cleanOrigin}/icon.svg`,
+          },
+        },
+      };
+    }
   }
 
   if (state.view === 'about' || state.view === 'contact' || state.view === 'custom-page') {

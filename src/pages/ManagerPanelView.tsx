@@ -24,8 +24,10 @@ import {
   Appointment,
   AppointmentStatus,
   BookingResource,
+  DateScheduleOverride,
   KeyKhalieDatabase,
   ResourceKind,
+  SeatingZone,
   ServiceItem,
   Tenant,
   ThemePresetId,
@@ -35,6 +37,9 @@ import {
   User,
   WorkingDay,
 } from '@/src/types/contracts';
+import { getCategoryTerms } from '@/src/lib/terminology';
+import { PersianCalendarPicker } from '@/src/components/PersianCalendarPicker';
+import { Time24Select } from '@/src/components/Time24Select';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { CATEGORY_THEMES } from '@/src/lib/themes';
 import {
@@ -108,13 +113,24 @@ interface ManagerPanelViewProps {
     tenantId: string,
     days: WorkingDay[],
     interval: number,
-    options?: { bufferMinutes?: number; holidayDates?: string[] },
+    options?: {
+      bufferMinutes?: number;
+      holidayDates?: string[];
+      dateOverrides?: Record<string, DateScheduleOverride>;
+      bookingWindowDays?: number;
+    },
   ) => void;
   onSaveResource?: (
     tenantId: string,
     resource: Omit<BookingResource, 'id' | 'tenantId'> & { id?: string },
   ) => void;
   onDeleteResource?: (resourceId: string) => void;
+  onReplaceZoneTables?: (
+    tenantId: string,
+    zone: 'indoor' | 'outdoor',
+    count: number,
+    seatsPerTable: number,
+  ) => void;
   onAddGalleryItem: (
     tenantId: string,
     payload: { title: string; caption: string; imageUrl: string },
@@ -148,6 +164,7 @@ export function ManagerPanelView({
   onUpdateWorkingDays,
   onSaveResource,
   onDeleteResource,
+  onReplaceZoneTables,
   onAddGalleryItem,
   onToggleGalleryVisibility,
   onDeleteGalleryItem,
@@ -171,6 +188,7 @@ export function ManagerPanelView({
   const [svcName, setSvcName] = useState('');
   const [svcDesc, setSvcDesc] = useState('');
   const [svcDuration, setSvcDuration] = useState('45');
+  const [svcDurationNote, setSvcDurationNote] = useState('');
   const [svcPrice, setSvcPrice] = useState('350000');
   const [editingSvcId, setEditingSvcId] = useState<string | null>(null);
 
@@ -178,8 +196,22 @@ export function ManagerPanelView({
   const [resName, setResName] = useState('');
   const [resKind, setResKind] = useState<ResourceKind>('staff');
   const [resCapacity, setResCapacity] = useState('1');
+  const [resZone, setResZone] = useState<SeatingZone | ''>('');
+  const [resSeats, setResSeats] = useState('2');
+  const [resTableCode, setResTableCode] = useState('');
   const [editingResId, setEditingResId] = useState<string | null>(null);
+  const [indoorGenCount, setIndoorGenCount] = useState('4');
+  const [indoorGenSeats, setIndoorGenSeats] = useState('4');
+  const [outdoorGenCount, setOutdoorGenCount] = useState('2');
+  const [outdoorGenSeats, setOutdoorGenSeats] = useState('2');
   const [holidayInput, setHolidayInput] = useState('');
+  const [selectedOverrideDate, setSelectedOverrideDate] = useState<string>(upcomingDates[0]?.iso ?? '');
+  const [overrideOpen, setOverrideOpen] = useState(true);
+  const [overrideStart, setOverrideStart] = useState('10:00');
+  const [overrideEnd, setOverrideEnd] = useState('21:00');
+  const [overrideBreakStart, setOverrideBreakStart] = useState('');
+  const [overrideBreakEnd, setOverrideBreakEnd] = useState('');
+  const [overrideNote, setOverrideNote] = useState('');
 
   // Gallery form state
   const [galTitle, setGalTitle] = useState('');
@@ -229,6 +261,8 @@ export function ManagerPanelView({
   const [intervalDraft, setIntervalDraft] = useState<number>(30);
   const [bufferDraft, setBufferDraft] = useState<number>(0);
   const [holidaysDraft, setHolidaysDraft] = useState<string[]>([]);
+  const [dateOverridesDraft, setDateOverridesDraft] = useState<Record<string, DateScheduleOverride>>({});
+  const [bookingWindowDraft, setBookingWindowDraft] = useState<number>(35);
   const [hoursDirty, setHoursDirty] = useState(false);
 
   useEffect(() => {
@@ -237,6 +271,15 @@ export function ManagerPanelView({
     setIntervalDraft(activeTenant.slotIntervalMinutes);
     setBufferDraft(activeTenant.bufferMinutes ?? 0);
     setHolidaysDraft([...(activeTenant.holidayDates ?? [])]);
+    setDateOverridesDraft({ ...(activeTenant.dateOverrides ?? {}) });
+    setBookingWindowDraft(activeTenant.bookingWindowDays ?? 35);
+    const tenantRes = (db.resources ?? []).filter((r) => r.tenantId === activeTenant.id && r.kind === 'table');
+    const inTables = tenantRes.filter((r) => (r.zone === 'outdoor' ? 'outdoor' : 'indoor') === 'indoor');
+    const outTables = tenantRes.filter((r) => r.zone === 'outdoor');
+    setIndoorGenCount(String(inTables.length > 0 ? inTables.length : 4));
+    setIndoorGenSeats(String(inTables[0]?.seats ?? 4));
+    setOutdoorGenCount(String(outTables.length > 0 ? outTables.length : 2));
+    setOutdoorGenSeats(String(outTables[0]?.seats ?? 2));
     setHoursDirty(false);
   }, [activeTenant?.id]);
 
@@ -290,6 +333,7 @@ export function ManagerPanelView({
   const canUseOfflineCalendar = hasFeature(db, activeTenant, 'offline_calendar');
   const activeCategoryObj = db.categories.find((c) => c.id === activeTenant.categoryId);
   const activeCategoryName = activeCategoryObj?.name;
+  const terms = getCategoryTerms(activeCategoryObj);
   const galleryReason = getFeatureGateReason(db, activeTenant, 'gallery_portfolio');
 
   const tenantAppointments = db.appointments
@@ -329,8 +373,9 @@ export function ManagerPanelView({
   const handleSaveService = (e: React.FormEvent) => {
     e.preventDefault();
     if (!svcName.trim()) return;
-    const duration = Math.max(15, parseInt(svcDuration, 10) || 45);
+    const duration = Math.max(15, Math.min(720, parseInt(svcDuration, 10) || 45));
     const price = Math.max(0, parseInt(svcPrice, 10) || 0);
+    const durationNoteClean = svcDurationNote.trim() || undefined;
 
     if (editingSvcId) {
       const existing = tenantServices.find((s) => s.id === editingSvcId);
@@ -340,6 +385,7 @@ export function ManagerPanelView({
           name: svcName.trim(),
           description: svcDesc.trim(),
           durationMinutes: duration,
+          durationNote: durationNoteClean,
           price,
         });
       }
@@ -350,6 +396,7 @@ export function ManagerPanelView({
         name: svcName.trim(),
         description: svcDesc.trim() || 'خدمت تخصصی با رزرو آنلاین',
         durationMinutes: duration,
+        durationNote: durationNoteClean,
         price,
         isActive: true,
       });
@@ -357,6 +404,7 @@ export function ManagerPanelView({
     setSvcName('');
     setSvcDesc('');
     setSvcDuration('45');
+    setSvcDurationNote('');
     setSvcPrice('350000');
   };
 
@@ -427,6 +475,7 @@ export function ManagerPanelView({
     e.preventDefault();
     if (!onSaveResource || resName.trim().length < 2) return;
     const cap = Math.max(1, Math.min(50, parseInt(resCapacity, 10) || 1));
+    const seatsNum = Math.max(1, Math.min(20, parseInt(resSeats, 10) || cap));
     const existing = editingResId
       ? tenantResources.find((r) => r.id === editingResId)
       : undefined;
@@ -435,12 +484,21 @@ export function ManagerPanelView({
       name: resName.trim(),
       kind: resKind,
       capacity: cap,
+      zone: resKind === 'table' || terms.isCafeOrRestaurant ? (resZone || 'indoor') : undefined,
+      seats: resKind === 'table' || terms.isCafeOrRestaurant ? seatsNum : undefined,
+      tableCode:
+        resKind === 'table' || terms.isCafeOrRestaurant
+          ? resTableCode.trim() || undefined
+          : undefined,
       isActive: existing ? existing.isActive : true,
     });
     setEditingResId(null);
     setResName('');
-    setResKind('staff');
+    setResKind(terms.isCafeOrRestaurant ? 'table' : 'staff');
     setResCapacity('1');
+    setResZone('');
+    setResSeats('2');
+    setResTableCode('');
   };
 
   const rescheduleSlots =
@@ -459,9 +517,9 @@ export function ManagerPanelView({
 
   const navItems: { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: 'overview', label: 'خلاصه و سهمیه', icon: <BarChart3 className="w-4 h-4" /> },
-    { id: 'appointments', label: 'نوبت‌ها', icon: <CalendarCheck className="w-4 h-4" /> },
-    { id: 'services', label: 'خدمات', icon: <Layers className="w-4 h-4" /> },
-    { id: 'hours', label: 'ساعات کاری', icon: <Clock className="w-4 h-4" /> },
+    { id: 'appointments', label: terms.nounPlural, icon: <CalendarCheck className="w-4 h-4" /> },
+    { id: 'services', label: terms.serviceLabel, icon: <Layers className="w-4 h-4" /> },
+    { id: 'hours', label: 'ساعات کاری و تقویم', icon: <Clock className="w-4 h-4" /> },
     { id: 'gallery', label: 'گالری و نمونه‌کار', icon: <ImageIcon className="w-4 h-4" /> },
     { id: 'profile', label: 'ظاهر و پروفایل', icon: <Settings className="w-4 h-4" /> },
     { id: 'contact', label: 'راه‌های ارتباطی', icon: <Phone className="w-4 h-4" /> },
@@ -1155,10 +1213,12 @@ export function ManagerPanelView({
                   <input
                     type="number"
                     min={15}
+                    max={720}
                     step={15}
                     value={svcDuration}
                     onChange={(e) => setSvcDuration(e.target.value)}
-                    placeholder="مدت (دقیقه)"
+                    placeholder="مدت (دقیقه، تا ۷۲۰)"
+                    title="مدت انجام خدمت بر حسب دقیقه (برای خدمات طولانی مثل دکلره یا رنگ مو می‌توانید تا ۷۲۰ دقیقه ثبت کنید)"
                     className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 tabular-nums"
                   />
                   <input
@@ -1178,6 +1238,21 @@ export function ManagerPanelView({
                   placeholder="توضیح کوتاه خدمت..."
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
                 />
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    توضیح زمان‌بندی خدمت (اختیاری — برای کارهای طولانی یا متغیر)
+                  </label>
+                  <input
+                    type="text"
+                    value={svcDurationNote}
+                    onChange={(e) => setSvcDurationNote(e.target.value)}
+                    placeholder="مثلاً: بسته به حجم و بلندی مو ممکن است ۳ تا ۵ ساعت زمان ببرد"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100"
+                  />
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    این یادداشت مستقیماً زیر نام خدمت و در پنل {terms.noun} به مشتری نمایش داده می‌شود.
+                  </p>
+                </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="submit"
@@ -1194,6 +1269,7 @@ export function ManagerPanelView({
                         setEditingSvcId(null);
                         setSvcName('');
                         setSvcDesc('');
+                        setSvcDurationNote('');
                       }}
                       className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer"
                     >
@@ -1214,6 +1290,11 @@ export function ManagerPanelView({
                         {svc.name}
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{svc.description}</p>
+                      {svc.durationNote && (
+                        <p className="text-[11px] font-medium text-teal-800 dark:text-teal-300">
+                          یادداشت زمان‌بندی: {svc.durationNote}
+                        </p>
+                      )}
                       <div className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                         {toPersianDigits(svc.durationMinutes)} دقیقه · {formatPersianPrice(svc.price)}
                       </div>
@@ -1226,6 +1307,7 @@ export function ManagerPanelView({
                           setSvcName(svc.name);
                           setSvcDesc(svc.description);
                           setSvcDuration(String(svc.durationMinutes));
+                          setSvcDurationNote(svc.durationNote ?? '');
                           setSvcPrice(String(svc.price));
                         }}
                         className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
@@ -1269,7 +1351,7 @@ export function ManagerPanelView({
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     <div className="flex items-center gap-2">
-                      <label className="text-slate-600 dark:text-slate-300">گام نوبت:</label>
+                      <label className="text-slate-600 dark:text-slate-300">{terms.slotIntervalLabel}</label>
                       <select
                         value={intervalDraft}
                         onChange={(e) => {
@@ -1285,7 +1367,7 @@ export function ManagerPanelView({
                       </select>
                     </div>
                     <div className="flex items-center gap-2">
-                      <label className="text-slate-600 dark:text-slate-300">بافر بین نوبت‌ها:</label>
+                      <label className="text-slate-600 dark:text-slate-300">{terms.bufferLabel}</label>
                       <select
                         value={bufferDraft}
                         onChange={(e) => {
@@ -1299,6 +1381,22 @@ export function ManagerPanelView({
                         <option value={10}>۱۰ دقیقه</option>
                         <option value={15}>۱۵ دقیقه</option>
                         <option value={30}>۳۰ دقیقه</option>
+                      </select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label className="text-slate-600 dark:text-slate-300">بازه باز تقویم:</label>
+                      <select
+                        value={bookingWindowDraft}
+                        onChange={(e) => {
+                          setBookingWindowDraft(Number(e.target.value));
+                          setHoursDirty(true);
+                        }}
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
+                      >
+                        <option value={14}>۲ هفته آینده</option>
+                        <option value={30}>۱ ماه آینده</option>
+                        <option value={45}>۴۵ روز آینده</option>
+                        <option value={60}>۲ ماه آینده</option>
                       </select>
                     </div>
                   </div>
@@ -1337,111 +1435,135 @@ export function ManagerPanelView({
                   </div>
                 )}
 
-                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="divide-y divide-slate-200/80 dark:divide-slate-800">
                   {hoursDraft.map((day, idx) => (
                     <div
                       key={day.dayIndex}
-                      className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="py-4 space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[140px_1fr] lg:items-center lg:gap-5"
                     >
-                      <label className="inline-flex items-center gap-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 cursor-pointer min-w-[120px]">
-                        <input
-                          type="checkbox"
-                          checked={day.isOpen}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setHoursDraft((prev) =>
-                              prev.map((d, i) => (i === idx ? { ...d, isOpen: checked } : d)),
-                            );
-                            setHoursDirty(true);
-                          }}
-                          className="accent-teal-600 w-4 h-4"
-                        />
-                        <span>{day.dayName}</span>
-                      </label>
+                      <div className="flex items-center justify-between lg:justify-start gap-2.5">
+                        <label className="inline-flex items-center gap-2.5 text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={day.isOpen}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setHoursDraft((prev) =>
+                                prev.map((d, i) => (i === idx ? { ...d, isOpen: checked } : d)),
+                              );
+                              setHoursDirty(true);
+                            }}
+                            className="accent-teal-600 w-4 h-4 rounded cursor-pointer"
+                          />
+                          <span>{day.dayName}</span>
+                        </label>
+                        {!day.isOpen && (
+                          <span className="lg:hidden text-xs font-semibold text-rose-600 dark:text-rose-400">
+                            تعطیل
+                          </span>
+                        )}
+                      </div>
 
                       {day.isOpen ? (
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="text-slate-500 dark:text-slate-400">از</span>
-                          <input
-                            type="time"
-                            aria-label={`شروع کار ${day.dayName}`}
-                            value={day.startTime}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              if (!val) return;
-                              setHoursDraft((prev) =>
-                                prev.map((d, i) => (i === idx ? { ...d, startTime: val } : d)),
-                              );
-                              setHoursDirty(true);
-                            }}
-                            className="min-h-[38px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 font-mono-num text-slate-900 dark:text-slate-100 [color-scheme:light] dark:[color-scheme:dark]"
-                          />
-                          <span className="text-slate-500 dark:text-slate-400">تا</span>
-                          <input
-                            type="time"
-                            aria-label={`پایان کار ${day.dayName}`}
-                            value={day.endTime}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              if (!val) return;
-                              setHoursDraft((prev) =>
-                                prev.map((d, i) => (i === idx ? { ...d, endTime: val } : d)),
-                              );
-                              setHoursDirty(true);
-                            }}
-                            className="min-h-[38px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 font-mono-num text-slate-900 dark:text-slate-100 [color-scheme:light] dark:[color-scheme:dark]"
-                          />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          {/* Primary Working Hours Pair */}
+                          <div className="space-y-1.5">
+                            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                              ساعت کاری (از / تا)
+                            </div>
+                            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                              <Time24Select
+                                ariaLabel={`شروع کار ${day.dayName}`}
+                                value={day.startTime}
+                                onChange={(val) => {
+                                  if (!val) return;
+                                  setHoursDraft((prev) =>
+                                    prev.map((d, i) => (i === idx ? { ...d, startTime: val } : d)),
+                                  );
+                                  setHoursDirty(true);
+                                }}
+                              />
+                              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                تا
+                              </span>
+                              <Time24Select
+                                ariaLabel={`پایان کار ${day.dayName}`}
+                                value={day.endTime}
+                                onChange={(val) => {
+                                  if (!val) return;
+                                  setHoursDraft((prev) =>
+                                    prev.map((d, i) => (i === idx ? { ...d, endTime: val } : d)),
+                                  );
+                                  setHoursDirty(true);
+                                }}
+                              />
+                            </div>
+                          </div>
 
-                          <span className="text-slate-400 mx-1">|</span>
-                          <span className="text-slate-500 dark:text-slate-400">استراحت:</span>
-                          <input
-                            type="time"
-                            aria-label={`شروع استراحت ${day.dayName}`}
-                            value={day.breakStart ?? ''}
-                            onChange={(e) => {
-                              const val = e.target.value || undefined;
-                              setHoursDraft((prev) =>
-                                prev.map((d, i) => (i === idx ? { ...d, breakStart: val } : d)),
-                              );
-                              setHoursDirty(true);
-                            }}
-                            className="min-h-[38px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1.5 font-mono-num text-slate-900 dark:text-slate-100 [color-scheme:light] dark:[color-scheme:dark]"
-                          />
-                          <span className="text-slate-500 dark:text-slate-400">–</span>
-                          <input
-                            type="time"
-                            aria-label={`پایان استراحت ${day.dayName}`}
-                            value={day.breakEnd ?? ''}
-                            onChange={(e) => {
-                              const val = e.target.value || undefined;
-                              setHoursDraft((prev) =>
-                                prev.map((d, i) => (i === idx ? { ...d, breakEnd: val } : d)),
-                              );
-                              setHoursDirty(true);
-                            }}
-                            className="min-h-[38px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1.5 font-mono-num text-slate-900 dark:text-slate-100 [color-scheme:light] dark:[color-scheme:dark]"
-                          />
-                          {(day.breakStart || day.breakEnd) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setHoursDraft((prev) =>
-                                  prev.map((d, i) =>
-                                    i === idx
-                                      ? { ...d, breakStart: undefined, breakEnd: undefined }
-                                      : d,
-                                  ),
-                                );
-                                setHoursDirty(true);
-                              }}
-                              className="text-[11px] text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                            >
-                              حذف استراحت
-                            </button>
-                          )}
+                          {/* Optional Break Hours Pair */}
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                استراحت (اختیاری)
+                              </span>
+                              {(day.breakStart || day.breakEnd) && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHoursDraft((prev) =>
+                                      prev.map((d, i) =>
+                                        i === idx
+                                          ? { ...d, breakStart: undefined, breakEnd: undefined }
+                                          : d,
+                                      ),
+                                    );
+                                    setHoursDirty(true);
+                                  }}
+                                  className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                                >
+                                  حذف استراحت
+                                </button>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                              <Time24Select
+                                ariaLabel={`شروع استراحت ${day.dayName}`}
+                                value={day.breakStart ?? ''}
+                                allowEmpty
+                                emptyLabel="ندارد"
+                                onChange={(val) => {
+                                  setHoursDraft((prev) =>
+                                    prev.map((d, i) =>
+                                      i === idx ? { ...d, breakStart: val || undefined } : d,
+                                    ),
+                                  );
+                                  setHoursDirty(true);
+                                }}
+                              />
+                              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                تا
+                              </span>
+                              <Time24Select
+                                ariaLabel={`پایان استراحت ${day.dayName}`}
+                                value={day.breakEnd ?? ''}
+                                allowEmpty
+                                emptyLabel="ندارد"
+                                onChange={(val) => {
+                                  setHoursDraft((prev) =>
+                                    prev.map((d, i) =>
+                                      i === idx ? { ...d, breakEnd: val || undefined } : d,
+                                    ),
+                                  );
+                                  setHoursDirty(true);
+                                }}
+                              />
+                            </div>
+                          </div>
                         </div>
                       ) : (
-                        <span className="text-xs text-rose-600 dark:text-rose-400">تعطیل</span>
+                        <div className="hidden lg:block text-xs font-semibold text-rose-600 dark:text-rose-400">
+                          تعطیل
+                        </div>
                       )}
                     </div>
                   ))}
@@ -1502,6 +1624,197 @@ export function ManagerPanelView({
                   )}
                 </div>
 
+                {/* Custom per-date schedule overrides for upcoming weeks & next month */}
+                <div className="pt-5 border-t border-slate-100 dark:border-slate-800 space-y-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      برنامه روزهای خاص (هفته‌ها و ماه پیش رو)
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      روی هر روز از تقویم شمسی بزنید تا برای همان تاریخ خاص، ساعت کاری متفاوت، استراحت یا تعطیلی موقت تعریف کنید.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                    <div className="lg:col-span-6">
+                      <PersianCalendarPicker
+                        selectedDate={selectedOverrideDate}
+                        onSelectDate={(iso) => {
+                          setSelectedOverrideDate(iso);
+                          const existing = dateOverridesDraft[iso];
+                          if (existing) {
+                            setOverrideOpen(existing.isOpen);
+                            setOverrideStart(existing.startTime ?? '10:00');
+                            setOverrideEnd(existing.endTime ?? '21:00');
+                            setOverrideBreakStart(existing.breakStart ?? '');
+                            setOverrideBreakEnd(existing.breakEnd ?? '');
+                            setOverrideNote(existing.note ?? '');
+                          } else {
+                            setOverrideOpen(true);
+                            setOverrideStart('10:00');
+                            setOverrideEnd('21:00');
+                            setOverrideBreakStart('');
+                            setOverrideBreakEnd('');
+                            setOverrideNote('');
+                          }
+                        }}
+                        workingDays={hoursDraft}
+                        holidayDates={holidaysDraft}
+                        dateOverrides={dateOverridesDraft}
+                        maxMonthOffset={2}
+                      />
+                    </div>
+
+                    <div className="lg:col-span-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 space-y-3.5 text-xs">
+                      <div className="font-bold text-slate-900 dark:text-slate-100">
+                        تنظیم تاریخ: {selectedOverrideDate ? formatJalaliDate(selectedOverrideDate) : '—'}
+                      </div>
+
+                      <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-slate-800 dark:text-slate-200">
+                        <input
+                          type="checkbox"
+                          checked={overrideOpen}
+                          onChange={(e) => setOverrideOpen(e.target.checked)}
+                          className="accent-teal-600 w-4 h-4"
+                        />
+                        <span>در این تاریخ باز و آماده پذیرش هستیم</span>
+                      </label>
+
+                      {overrideOpen && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="space-y-1">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">شروع</span>
+                            <Time24Select
+                              ariaLabel="ساعت شروع برنامه خاص"
+                              value={overrideStart}
+                              onChange={setOverrideStart}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">پایان</span>
+                            <Time24Select
+                              ariaLabel="ساعت پایان برنامه خاص"
+                              value={overrideEnd}
+                              onChange={setOverrideEnd}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                              شروع استراحت (اختیاری)
+                            </span>
+                            <Time24Select
+                              ariaLabel="شروع استراحت برنامه خاص"
+                              value={overrideBreakStart}
+                              allowEmpty
+                              emptyLabel="ندارد"
+                              onChange={setOverrideBreakStart}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                              پایان استراحت (اختیاری)
+                            </span>
+                            <Time24Select
+                              ariaLabel="پایان استراحت برنامه خاص"
+                              value={overrideBreakEnd}
+                              allowEmpty
+                              emptyLabel="ندارد"
+                              onChange={setOverrideBreakEnd}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="space-y-1">
+                        <span className="text-[11px] text-slate-500">یادداشت برای مشتریان (اختیاری)</span>
+                        <input
+                          type="text"
+                          value={overrideNote}
+                          onChange={(e) => setOverrideNote(e.target.value)}
+                          placeholder="مثلاً: شیفت ویژه پایان هفته یا ساعت کاری نیمه‌وقت"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={!selectedOverrideDate}
+                          onClick={() => {
+                            if (!selectedOverrideDate) return;
+                            setDateOverridesDraft((prev) => ({
+                              ...prev,
+                              [selectedOverrideDate]: {
+                                isOpen: overrideOpen,
+                                startTime: overrideOpen ? overrideStart : undefined,
+                                endTime: overrideOpen ? overrideEnd : undefined,
+                                breakStart: overrideOpen && overrideBreakStart ? overrideBreakStart : undefined,
+                                breakEnd: overrideOpen && overrideBreakEnd ? overrideBreakEnd : undefined,
+                                note: overrideNote.trim() || undefined,
+                              },
+                            }));
+                            setHoursDirty(true);
+                          }}
+                          className="rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 text-white dark:text-slate-950 px-3.5 py-1.5 font-bold cursor-pointer"
+                        >
+                          ثبت برنامه این روز
+                        </button>
+                        {dateOverridesDraft[selectedOverrideDate] && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDateOverridesDraft((prev) => {
+                                const next = { ...prev };
+                                delete next[selectedOverrideDate];
+                                return next;
+                              });
+                              setHoursDirty(true);
+                            }}
+                            className="rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 px-3 py-1.5 font-semibold cursor-pointer"
+                          >
+                            بازگشت به برنامه هفتگی
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {Object.keys(dateOverridesDraft).length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {Object.entries(dateOverridesDraft)
+                        .sort(([a], [b]) => a.localeCompare(b))
+                        .map(([iso, ov]) => (
+                          <span
+                            key={iso}
+                            className="inline-flex items-center gap-2 rounded-lg border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-1 text-[11px] font-medium text-amber-900 dark:text-amber-200"
+                          >
+                            <span>
+                              {formatJalaliDate(iso)}:{' '}
+                              {ov.isOpen
+                                ? `${toPersianDigits(ov.startTime ?? '')}–${toPersianDigits(ov.endTime ?? '')}`
+                                : 'تعطیل'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDateOverridesDraft((prev) => {
+                                  const next = { ...prev };
+                                  delete next[iso];
+                                  return next;
+                                });
+                                setHoursDirty(true);
+                              }}
+                              aria-label={`حذف برنامه خاص ${iso}`}
+                              className="text-rose-600 dark:text-rose-400 font-bold cursor-pointer"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* Explicit Save & Reset Bar with ConfirmDialog */}
                 <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-slate-600 dark:text-slate-300">
@@ -1518,6 +1831,8 @@ export function ManagerPanelView({
                           setIntervalDraft(activeTenant.slotIntervalMinutes);
                           setBufferDraft(activeTenant.bufferMinutes ?? 0);
                           setHolidaysDraft([...(activeTenant.holidayDates ?? [])]);
+                          setDateOverridesDraft({ ...(activeTenant.dateOverrides ?? {}) });
+                          setBookingWindowDraft(activeTenant.bookingWindowDays ?? 35);
                           setHoursDirty(false);
                         }}
                         className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
@@ -1532,7 +1847,7 @@ export function ManagerPanelView({
                         setConfirmDialog({
                           title: 'ذخیره ساعات کاری جدید',
                           message:
-                            'آیا از ذخیره ساعات کاری، زمان استراحت و تعطیلات جدید مطمئن هستید؟ این تغییرات روی زمان‌های آزاد رزرو اعمال می‌شوند.',
+                            'آیا از ذخیره ساعات کاری، برنامه روزهای خاص، زمان استراحت و تعطیلات جدید مطمئن هستید؟',
                           confirmLabel: 'ذخیره ساعات کاری',
                           onConfirm: () => {
                             onUpdateWorkingDays(
@@ -1542,6 +1857,8 @@ export function ManagerPanelView({
                               {
                                 bufferMinutes: bufferDraft,
                                 holidayDates: holidaysDraft,
+                                dateOverrides: dateOverridesDraft,
+                                bookingWindowDays: bookingWindowDraft,
                               },
                             );
                             setHoursDirty(false);
@@ -1562,19 +1879,209 @@ export function ManagerPanelView({
                 <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
                   <div>
                     <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
-                      منابع رزرو، پرسنل و ظرفیت همزمان
+                      {terms.isCafeOrRestaurant
+                        ? 'چیدمان فضا، میزهای داخل و فضای باز'
+                        : 'منابع رزرو، پرسنل و ظرفیت همزمان'}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      برای هر متخصص، میز، اتاق یا سیستم می‌توانید ظرفیت پذیرش همزمان جداگانه تعریف کنید.
+                      {terms.isCafeOrRestaurant
+                        ? 'مشخص کنید مجموعه شما دارای فضای بسته و فضای باز است یا خیر، سپس میزها را با تعداد صندلی ثبت کنید تا نقشه گرافیکی به مشتری نمایش داده شود.'
+                        : 'برای هر متخصص، میز، اتاق یا سیستم می‌توانید ظرفیت پذیرش همزمان جداگانه تعریف کنید.'}
                     </p>
                   </div>
+
+                  {terms.isCafeOrRestaurant && (() => {
+                    const hasIndoor = activeTenant.seatingConfig?.hasIndoor ?? true;
+                    const hasOutdoor = activeTenant.seatingConfig?.hasOutdoor ?? false;
+                    const indoorTables = tenantResources.filter(
+                      (r) => r.kind === 'table' && (r.zone === 'outdoor' ? 'outdoor' : 'indoor') === 'indoor',
+                    );
+                    const outdoorTables = tenantResources.filter(
+                      (r) => r.kind === 'table' && r.zone === 'outdoor',
+                    );
+
+                    const renderZoneEditor = (zone: SeatingZone) => {
+                      const isOutdoor = zone === 'outdoor';
+                      const enabled = isOutdoor ? hasOutdoor : hasIndoor;
+                      const zoneTables = isOutdoor ? outdoorTables : indoorTables;
+                      const countVal = isOutdoor ? outdoorGenCount : indoorGenCount;
+                      const seatsVal = isOutdoor ? outdoorGenSeats : indoorGenSeats;
+                      const setCount = isOutdoor ? setOutdoorGenCount : setIndoorGenCount;
+                      const setSeats = isOutdoor ? setOutdoorGenSeats : setIndoorGenSeats;
+                      const title = isOutdoor ? 'فضای باز (تراس / حیاط)' : 'فضای بسته (سالن داخلی)';
+                      const helper = isOutdoor
+                        ? 'اگر تراس، روف‌گاردن یا حیاط دارید فعال کنید و تعداد میز و نفر هر میز را مشخص نمایید.'
+                        : 'اگر سالن سرپوشیده دارید فعال کنید و تعداد میز و ظرفیت صندلی هر میز را وارد کنید.';
+
+                      return (
+                        <div className="py-4 first:pt-2 last:pb-2 space-y-3.5">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="space-y-0.5">
+                              <label className="inline-flex items-center gap-2.5 text-sm font-bold text-slate-900 dark:text-slate-100 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={enabled}
+                                  onChange={(e) =>
+                                    onUpdateTenantProfile({
+                                      ...activeTenant,
+                                      seatingConfig: {
+                                        hasIndoor: isOutdoor ? hasIndoor : e.target.checked,
+                                        hasOutdoor: isOutdoor ? e.target.checked : hasOutdoor,
+                                      },
+                                    })
+                                  }
+                                  className="accent-teal-600 w-4 h-4 cursor-pointer"
+                                />
+                                <span>{title}</span>
+                              </label>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 pr-6">
+                                {helper}
+                              </p>
+                            </div>
+                            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                              {enabled
+                                ? `${toPersianDigits(zoneTables.length)} میز ثبت‌شده`
+                                : 'غیرفعال'}
+                            </span>
+                          </div>
+
+                          {enabled && (
+                            <div className="pr-0 sm:pr-6 space-y-3">
+                              {/* Quick Zone Generator: Count + Seats per Table */}
+                              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2.5 items-end">
+                                <div className="space-y-1">
+                                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                    تعداد میز در {isOutdoor ? 'فضای باز' : 'فضای بسته'}
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={30}
+                                    value={countVal}
+                                    onChange={(e) => setCount(e.target.value)}
+                                    placeholder="مثلاً ۴"
+                                    className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-900 dark:text-slate-100 tabular-nums"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                    تعداد نفر هر میز (پیش‌فرض)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={20}
+                                    value={seatsVal}
+                                    onChange={(e) => setSeats(e.target.value)}
+                                    placeholder="مثلاً ۴"
+                                    className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-900 dark:text-slate-100 tabular-nums"
+                                  />
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const parsedCount = Math.max(
+                                      0,
+                                      Math.min(30, parseInt(countVal, 10) || 0),
+                                    );
+                                    const parsedSeats = Math.max(
+                                      1,
+                                      Math.min(20, parseInt(seatsVal, 10) || 2),
+                                    );
+                                    if (onReplaceZoneTables) {
+                                      onReplaceZoneTables(
+                                        activeTenant.id,
+                                        zone,
+                                        parsedCount,
+                                        parsedSeats,
+                                      );
+                                    }
+                                  }}
+                                  className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-bold cursor-pointer whitespace-nowrap"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>اعمال چیدمان این فضا</span>
+                                </button>
+                              </div>
+
+                              {/* Per-table quick seat count customizer */}
+                              {zoneTables.length > 0 && (
+                                <div className="pt-2 divide-y divide-slate-200/70 dark:divide-slate-800">
+                                  <div className="pb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                    تنظیم اختصاصی تعداد نفر هر میز (در صورت متفاوت بودن ظرفیت میزها)
+                                  </div>
+                                  {zoneTables.map((tbl) => (
+                                    <div
+                                      key={tbl.id}
+                                      className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span className="font-mono-num text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0">
+                                          {tbl.tableCode || '—'}
+                                        </span>
+                                        <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                                          {tbl.name}
+                                        </span>
+                                      </div>
+
+                                      <div className="flex items-center gap-2">
+                                        <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                                          <span>ظرفیت میز:</span>
+                                          <select
+                                            aria-label={`تعداد نفر ${tbl.name}`}
+                                            value={String(tbl.seats ?? 2)}
+                                            onChange={(e) => {
+                                              const nextSeats = Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 2));
+                                              onSaveResource(activeTenant.id, {
+                                                id: tbl.id,
+                                                name: tbl.name,
+                                                kind: tbl.kind,
+                                                capacity: tbl.capacity,
+                                                serviceIds: tbl.serviceIds,
+                                                zone: tbl.zone,
+                                                seats: nextSeats,
+                                                tableCode: tbl.tableCode,
+                                                isActive: tbl.isActive,
+                                              });
+                                            }}
+                                            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100 cursor-pointer"
+                                          >
+                                            {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
+                                              <option key={n} value={String(n)}>
+                                                {toPersianDigits(n)} نفره
+                                              </option>
+                                            ))}
+                                          </select>
+                                        </label>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    };
+
+                    return (
+                      <div className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
+                        {renderZoneEditor('indoor')}
+                        {renderZoneEditor('outdoor')}
+                      </div>
+                    );
+                  })()}
 
                   <form onSubmit={handleSaveResourceForm} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <input
                       type="text"
                       value={resName}
                       onChange={(e) => setResName(e.target.value)}
-                      placeholder="نام (مثلاً رادین یا سیستم VIP)"
+                      placeholder={
+                        terms.isCafeOrRestaurant
+                          ? 'نام میز (مثلاً میز پنجره ۴ نفره)'
+                          : 'نام (مثلاً رادین یا سیستم VIP)'
+                      }
                       className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                     />
                     <select
@@ -1594,16 +2101,46 @@ export function ManagerPanelView({
                       max={50}
                       value={resCapacity}
                       onChange={(e) => setResCapacity(e.target.value)}
-                      placeholder="ظرفیت همزمان"
+                      placeholder="ظرفیت رزرو همزمان"
                       className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 tabular-nums"
                     />
+
+                    {(resKind === 'table' || terms.isCafeOrRestaurant) && (
+                      <>
+                        <select
+                          value={resZone}
+                          onChange={(e) => setResZone(e.target.value as SeatingZone)}
+                          className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                        >
+                          <option value="indoor">فضای بسته (سالن داخلی)</option>
+                          <option value="outdoor">فضای باز (تراس / حیاط)</option>
+                        </select>
+                        <input
+                          type="number"
+                          min={1}
+                          max={20}
+                          value={resSeats}
+                          onChange={(e) => setResSeats(e.target.value)}
+                          placeholder="تعداد صندلی (مثلاً ۴)"
+                          className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 tabular-nums"
+                        />
+                        <input
+                          type="text"
+                          value={resTableCode}
+                          onChange={(e) => setResTableCode(e.target.value)}
+                          placeholder="کد میز (مثلاً I1 یا O2)"
+                          className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
+                        />
+                      </>
+                    )}
+
                     <div className="sm:col-span-3 flex items-center gap-2">
                       <button
                         type="submit"
                         className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-semibold cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>{editingResId ? 'ذخیره ویرایش منبع' : 'افزودن منبع رزرو'}</span>
+                        <span>{editingResId ? 'ذخیره ویرایش' : terms.isCafeOrRestaurant ? 'افزودن میز' : 'افزودن منبع رزرو'}</span>
                       </button>
                       {editingResId && (
                         <button
@@ -1611,8 +2148,11 @@ export function ManagerPanelView({
                           onClick={() => {
                             setEditingResId(null);
                             setResName('');
-                            setResKind('staff');
+                            setResKind(terms.isCafeOrRestaurant ? 'table' : 'staff');
                             setResCapacity('1');
+                            setResZone('');
+                            setResSeats('2');
+                            setResTableCode('');
                           }}
                           className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer"
                         >
@@ -1635,6 +2175,7 @@ export function ManagerPanelView({
                         >
                           <div>
                             <div className="font-bold text-slate-900 dark:text-slate-100">
+                              {res.tableCode ? `[${res.tableCode}] ` : ''}
                               {res.name}
                               {!res.isActive && (
                                 <span className="mr-2 text-rose-600 dark:text-rose-400 font-medium">
@@ -1644,6 +2185,8 @@ export function ManagerPanelView({
                             </div>
                             <div className="text-slate-500 dark:text-slate-400 mt-0.5">
                               ظرفیت همزمان: {toPersianDigits(res.capacity)}
+                              {res.zone && ` · ${res.zone === 'outdoor' ? 'فضای باز' : 'فضای بسته'}`}
+                              {res.seats ? ` · ${toPersianDigits(res.seats)} نفره` : ''}
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1656,6 +2199,9 @@ export function ManagerPanelView({
                                   kind: res.kind,
                                   capacity: res.capacity,
                                   serviceIds: res.serviceIds,
+                                  zone: res.zone,
+                                  seats: res.seats,
+                                  tableCode: res.tableCode,
                                   isActive: !res.isActive,
                                 })
                               }
@@ -1670,6 +2216,9 @@ export function ManagerPanelView({
                                 setResName(res.name);
                                 setResKind(res.kind);
                                 setResCapacity(String(res.capacity));
+                                setResZone(res.zone ?? '');
+                                setResSeats(String(res.seats ?? res.capacity));
+                                setResTableCode(res.tableCode ?? '');
                               }}
                               className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-teal-700 dark:text-teal-400 cursor-pointer"
                             >

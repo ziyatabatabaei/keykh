@@ -1,8 +1,9 @@
 ## Handoff Summary
-- **Goal completed**: Audited and upgraded technical, structural, text, link/button, and image SEO across the site + Next.js blueprint, and strengthened permanent SEO Rule #5 across project rules (**Phase 3.11**).
+- **Goal completed**: Fixed mobile category bar truncation, replaced native AM/PM time pickers with RTL 24h Persian dropdowns, upgraded cafe manager per-zone table generator, and rendered separated indoor/outdoor 2D floor plans simultaneously.
 - **Key updates**:
-  - **Technical & Dynamic SEO (`public/robots.txt`, `public/sitemap.xml`, `index.html`, `src/lib/routing.ts`, `src/App.tsx`, `src/data/landingContent.ts`)**: Added `robots.txt` + `sitemap.xml`, dynamic canonicals, `noindex, nofollow` on private panels/unpublished pages, OG/Twitter images, and Schema.org JSON-LD (`WebApplication` + `FAQPage`, `LocalBusiness` + `OfferCatalog` + `AggregateRating`, `CollectionPage`).
-  - **Heading Hierarchy, Links & Images (`Footer.tsx`, `Navbar.tsx`, `ShowcaseTenantsSection.tsx`, `BusinessesDirectoryView.tsx`, `TenantProfileView.tsx`, `AboutView.tsx`, `BusinessStreetShowcase.tsx`, `RegistrationSuccessScreen.tsx`, `PWAInstallButton.tsx`)**: Fixed skipped `h3` headings to `h2`, enriched `alt` & card/logo `aria-label`s, and added eager cover loading (`priority`).
-  - **Rule #7/#8 Parity (`deploy/nextjs-blueprint/app/*`, `RULES.md`, `AGENTS.md`, `skills/seo/SKILL.md`, `tests/core.test.ts`)**: Added Next.js SSR JSON-LD + `robots` metadata and merged strict SEO standards into Rule #5.
-- **Exact next step**: Run `npm test`, `npm run lint`, and `npm run build` before reporting completion.
-
+  - **Mobile Category Bar (`PWAInstallButton.tsx`, `TenantProfileView.tsx`)**: Added `compactLabelText="نصب اپ"` and removed `truncate` on the category label so full category names render cleanly above cover images on mobile.
+  - **24-Hour Time Pickers (`Time24Select.tsx`, `ManagerPanelView.tsx`)**: Replaced native `<input type="time">` with clean 24-hour Persian dropdowns (`۰۹:۰۰`–`۲۲:۰۰`, optional empty for breaks) in aligned RTL rows across weekly working hours and `dateOverrides`.
+  - **Cafe Zone Generator (`ManagerPanelView.tsx`, `App.tsx`)**: Independent indoor/outdoor toggles with per-zone table count + default seat count generator (`onReplaceZoneTables`) and inline per-table seat capacity editor.
+  - **Separated 2D Floor Plan (`CafeFloorPlanPicker.tsx`)**: Displays both enabled indoor (`سالن داخلی`) and outdoor (`تراس / حیاط`) zones simultaneously in distinct architectural panels with 4-sided proportional chair layouts; inline on desktop, popup modal on mobile.
+  - **WordPress Parity & Tests (`class-kk-rest-api.php`, `class-kk-wp-sync.php`, `tests/core.test.ts`)**: Persisted optional `zone`, `seats`, `tableCode` via `kk_resource_seating_meta` option (zero DDL change) and updated tests.
+- **Exact next step**: Run `npm test`, `compile_applet`, and `lint_applet`.

@@ -8,8 +8,10 @@ import {
   AppView,
   Appointment,
   AppointmentStatus,
+  ArticleComment,
   BookingResource,
   BusinessCategory,
+  DateScheduleOverride,
   FeatureCatalogItem,
   KeyKhalieDatabase,
   NavActionType,
@@ -38,7 +40,11 @@ import {
 import { DEFAULT_WORKING_DAYS, GENERATED_IMAGES } from '@/src/data/seed';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
 import { applyTheme, ColorMode, loadInitialTheme } from '@/src/lib/themes';
-import { generateTrackingCode, resolveResourceForBooking } from '@/src/lib/booking';
+import {
+  generateTrackingCode,
+  resolveResourceForBooking,
+  toPersianDigits,
+} from '@/src/lib/booking';
 import { generateSecureId } from '@/src/lib/crypto';
 import { getPlanUsage, hasFeature } from '@/src/lib/access';
 import { validateReviewInput } from '@/src/lib/reviews';
@@ -113,6 +119,12 @@ const ContactView = lazy(() =>
 const CustomPageView = lazy(() =>
   import('@/src/pages/CustomPageView').then((m) => ({ default: m.CustomPageView })),
 );
+const ArticlesView = lazy(() =>
+  import('@/src/pages/ArticlesView').then((m) => ({ default: m.ArticlesView })),
+);
+const ArticleDetailView = lazy(() =>
+  import('@/src/pages/ArticleDetailView').then((m) => ({ default: m.ArticleDetailView })),
+);
 const LocationSearchModal = lazy(() =>
   import('@/src/components/LocationSearchModal').then((m) => ({
     default: m.LocationSearchModal,
@@ -141,6 +153,12 @@ export default function App() {
   );
   const [activeCustomPageSlug, setActiveCustomPageSlug] = useState<string>(
     () => initialRoute.customPageSlug ?? '',
+  );
+  const [activeArticleSlug, setActiveArticleSlug] = useState<string>(
+    () => initialRoute.articleSlug ?? '',
+  );
+  const [activeArticleCategory, setActiveArticleCategory] = useState<string | undefined>(
+    () => initialRoute.articleCategorySlug,
   );
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => loadSessionUserId());
   const [authModal, setAuthModal] = useState<{
@@ -288,6 +306,12 @@ export default function App() {
       if (parsed.customPageSlug !== undefined) {
         setActiveCustomPageSlug(parsed.customPageSlug);
       }
+      if (parsed.articleSlug !== undefined) {
+        setActiveArticleSlug(parsed.articleSlug);
+      }
+      if (parsed.view === 'articles') {
+        setActiveArticleCategory(parsed.articleCategorySlug);
+      }
       if (parsed.view === 'businesses') {
         const matchedCat = parsed.categorySlug
           ? db.categories.find((c) => c.slug === parsed.categorySlug)?.id
@@ -315,11 +339,13 @@ export default function App() {
       activeView === 'businesses' && directoryCategoryId !== 'all'
         ? db.categories.find((c) => c.id === directoryCategoryId)?.slug
         : undefined;
-    const routeState = {
+    const routeState: RouteState = {
       view: activeView,
       tenantSlug: activeTenantSlug,
       categorySlug: activeCatSlug,
       customPageSlug: activeCustomPageSlug,
+      articleSlug: activeArticleSlug,
+      articleCategorySlug: activeArticleCategory,
     };
     const seo = resolveSeoMetadata(db, routeState);
     const origin =
@@ -369,7 +395,15 @@ export default function App() {
       document.head.appendChild(jsonLdScript);
     }
     jsonLdScript.textContent = JSON.stringify(buildStructuredJsonLd(db, routeState, origin));
-  }, [activeCustomPageSlug, activeTenantSlug, activeView, db, directoryCategoryId]);
+  }, [
+    activeArticleCategory,
+    activeArticleSlug,
+    activeCustomPageSlug,
+    activeTenantSlug,
+    activeView,
+    db,
+    directoryCategoryId,
+  ]);
 
   const currentUser = db.users.find((u) => u.id === currentUserId) ?? null;
 
@@ -384,10 +418,18 @@ export default function App() {
         view,
         tenantSlug: view === 'tenant' ? activeTenantSlug : undefined,
         customPageSlug: view === 'custom-page' ? activeCustomPageSlug : undefined,
+        articleSlug: view === 'article' ? activeArticleSlug : undefined,
+        articleCategorySlug: view === 'articles' ? activeArticleCategory : undefined,
       });
       window.scrollTo({ top: 0, behavior: 'instant' });
     },
-    [activeCustomPageSlug, activeTenantSlug, syncBrowserUrl],
+    [
+      activeArticleCategory,
+      activeArticleSlug,
+      activeCustomPageSlug,
+      activeTenantSlug,
+      syncBrowserUrl,
+    ],
   );
 
   const openTenant = useCallback(
@@ -405,6 +447,26 @@ export default function App() {
       setActiveCustomPageSlug(slug);
       setActiveView('custom-page');
       syncBrowserUrl({ view: 'custom-page', customPageSlug: slug });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    },
+    [syncBrowserUrl],
+  );
+
+  const openArticles = useCallback(
+    (category?: string) => {
+      setActiveArticleCategory(category);
+      setActiveView('articles');
+      syncBrowserUrl({ view: 'articles', articleCategorySlug: category });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    },
+    [syncBrowserUrl],
+  );
+
+  const openArticle = useCallback(
+    (slug: string) => {
+      setActiveArticleSlug(slug);
+      setActiveView('article');
+      syncBrowserUrl({ view: 'article', articleSlug: slug });
       window.scrollTo({ top: 0, behavior: 'instant' });
     },
     [syncBrowserUrl],
@@ -462,6 +524,8 @@ export default function App() {
         const validViews: AppView[] = [
           'home',
           'businesses',
+          'articles',
+          'article',
           'register-business',
           'plans',
           'about',
@@ -472,6 +536,10 @@ export default function App() {
           'admin',
           'tenant',
         ];
+        if (target === 'articles') {
+          openArticles(undefined);
+          return;
+        }
         navigate(validViews.includes(target as AppView) ? (target as AppView) : 'home');
         return;
       }
@@ -497,7 +565,7 @@ export default function App() {
       }
       handleViewBusinesses();
     },
-    [activeView, handleOpenBusinesses, handleViewBusinesses, navigate, openCustomPage, openTenant, syncBrowserUrl],
+    [activeView, handleOpenBusinesses, handleViewBusinesses, navigate, openArticles, openCustomPage, openTenant, syncBrowserUrl],
   );
 
   const openAuth = useCallback((mode: 'login' | 'register' = 'login', message?: string) => {
@@ -1023,6 +1091,128 @@ export default function App() {
     return true;
   };
 
+  /** Direct review submission from TenantProfileView: allows customers with >= 1 non-cancelled booking */
+  const handleSubmitTenantReview = (payload: {
+    tenantId: string;
+    appointmentId?: string;
+    rating: number;
+    comment: string;
+  }): boolean => {
+    if (!currentUser) return false;
+    const eligible = db.appointments.filter(
+      (a) =>
+        a.tenantId === payload.tenantId &&
+        a.customerId === currentUser.id &&
+        a.status !== 'cancelled',
+    );
+    if (eligible.length === 0) {
+      pushToast('ثبت نظر فقط برای مشتریانی فعال است که حداقل یک بار از این مجموعه رزرو یا نوبت گرفته‌اند.', 'error');
+      return false;
+    }
+    const validationErr = validateReviewInput(payload.rating, payload.comment);
+    if (validationErr) {
+      pushToast(validationErr, 'error');
+      return false;
+    }
+    const chosenAppt =
+      eligible.find((a) => a.id === payload.appointmentId) ?? eligible[0];
+    updateDb((prev) => ({
+      ...prev,
+      reviews: [
+        {
+          id: `rev-${Date.now()}`,
+          tenantId: payload.tenantId,
+          appointmentId: chosenAppt.id,
+          customerId: currentUser.id,
+          customerName: currentUser.name,
+          rating: Math.round(payload.rating),
+          comment: payload.comment.trim(),
+          createdAt: new Date().toISOString(),
+        },
+        ...(prev.reviews ?? []),
+      ],
+    }));
+    pushToast('ممنون! نظر و امتیاز شما ثبت شد و در پروفایل نمایش داده می‌شود.');
+    return true;
+  };
+
+  const handleDeleteReview = (reviewId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      reviews: (prev.reviews ?? []).filter((r) => r.id !== reviewId),
+    }));
+    pushToast('نظر مشتری حذف شد.', 'info');
+  };
+
+  const handleAddArticleComment = (payload: {
+    articleId: string;
+    authorName: string;
+    content: string;
+  }): boolean => {
+    const cleanName = payload.authorName.trim();
+    const cleanContent = payload.content.trim();
+    if (cleanName.length < 2) {
+      pushToast('لطفاً نام خود را وارد کنید.', 'error');
+      return false;
+    }
+    if (cleanContent.length < 4 || cleanContent.length > 800) {
+      pushToast('متن دیدگاه باید بین ۴ تا ۸۰۰ کاراکتر باشد.', 'error');
+      return false;
+    }
+    const newComment: ArticleComment = {
+      id: `ac-${Date.now()}`,
+      articleId: payload.articleId,
+      authorName: cleanName,
+      authorId: currentUser?.id,
+      content: cleanContent,
+      createdAt: new Date().toISOString(),
+      status: 'approved',
+    };
+    updateDb((prev) => ({
+      ...prev,
+      articleComments: [newComment, ...(prev.articleComments ?? [])],
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient
+        .submitArticleComment({
+          articleId: payload.articleId,
+          authorName: cleanName,
+          content: cleanContent,
+        })
+        .catch(() => undefined);
+    }
+    pushToast('دیدگاه شما ثبت شد.');
+    return true;
+  };
+
+  const handleModerateArticleComment = (
+    commentId: string,
+    action: 'approved' | 'pending' | 'delete',
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      articleComments:
+        action === 'delete'
+          ? (prev.articleComments ?? []).filter((c) => c.id !== commentId)
+          : (prev.articleComments ?? []).map((c) =>
+              c.id === commentId ? { ...c, status: action } : c,
+            ),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.moderateArticleComment(commentId, action).catch(() => undefined);
+    }
+    pushToast(
+      action === 'delete'
+        ? 'دیدگاه حذف شد.'
+        : action === 'approved'
+          ? 'دیدگاه تأیید شد.'
+          : 'دیدگاه به صف بررسی منتقل شد.',
+      'info',
+    );
+  };
+
   const handleAddService = (tenantId: string, data: Omit<ServiceItem, 'id' | 'tenantId'>) => {
     if (
       !currentUser ||
@@ -1094,7 +1284,12 @@ export default function App() {
     tenantId: string,
     days: WorkingDay[],
     interval: number,
-    options?: { bufferMinutes?: number; holidayDates?: string[] },
+    options?: {
+      bufferMinutes?: number;
+      holidayDates?: string[];
+      dateOverrides?: Record<string, DateScheduleOverride>;
+      bookingWindowDays?: number;
+    },
   ) => {
     if (
       !currentUser ||
@@ -1118,6 +1313,12 @@ export default function App() {
               ...(Array.isArray(options?.holidayDates)
                 ? { holidayDates: options.holidayDates }
                 : {}),
+              ...(options?.dateOverrides !== undefined
+                ? { dateOverrides: options.dateOverrides }
+                : {}),
+              ...(typeof options?.bookingWindowDays === 'number'
+                ? { bookingWindowDays: options.bookingWindowDays }
+                : {}),
             }
           : t,
       ),
@@ -1131,6 +1332,8 @@ export default function App() {
           interval,
           options?.bufferMinutes,
           options?.holidayDates,
+          options?.dateOverrides,
+          options?.bookingWindowDays,
         )
         .catch(() => undefined);
     }
@@ -1156,6 +1359,9 @@ export default function App() {
       kind: resource.kind,
       capacity: Math.max(1, resource.capacity),
       serviceIds: resource.serviceIds,
+      zone: resource.zone,
+      seats: resource.seats,
+      tableCode: resource.tableCode,
       isActive: resource.isActive,
     };
     updateDb((prev) => ({
@@ -1190,6 +1396,102 @@ export default function App() {
       void apiClient.deleteResource(resourceId).catch(() => undefined);
     }
     pushToast('منبع رزرو حذف شد.', 'info');
+  };
+
+  const handleReplaceZoneTables = (
+    tenantId: string,
+    zone: 'indoor' | 'outdoor',
+    count: number,
+    seatsPerTable: number,
+  ) => {
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === tenantId))
+    ) {
+      pushToast('مجاز به ویرایش میزهای این کسب‌وکار نیستید.', 'error');
+      return;
+    }
+    const safeCount = Math.max(0, Math.min(30, Math.floor(count)));
+    const safeSeats = Math.max(1, Math.min(20, Math.floor(seatsPerTable)));
+    const prefix = zone === 'outdoor' ? 'O' : 'I';
+    const zoneLabel = zone === 'outdoor' ? 'تراس' : 'سالن';
+    const now = Date.now();
+
+    const prevResources = db.resources ?? [];
+    const existingZoneTables = prevResources.filter(
+      (r) =>
+        r.tenantId === tenantId &&
+        r.kind === 'table' &&
+        (r.zone === 'outdoor' ? 'outdoor' : 'indoor') === zone,
+    );
+
+    const nextZoneTables: BookingResource[] = [];
+    for (let i = 0; i < safeCount; i += 1) {
+      const existing = existingZoneTables[i];
+      const num = i + 1;
+      nextZoneTables.push({
+        id: existing?.id ?? `res-${now}-${zone}-${num}`,
+        tenantId,
+        name: existing?.name || `میز ${zoneLabel} ${toPersianDigits(num)}`,
+        kind: 'table',
+        capacity: 1,
+        zone,
+        seats: safeSeats,
+        tableCode: existing?.tableCode || `${prefix}${num}`,
+        serviceIds: existing?.serviceIds,
+        isActive: existing ? existing.isActive : true,
+      });
+    }
+
+    const removedTables = existingZoneTables.slice(safeCount);
+
+    updateDb((prev) => ({
+      ...prev,
+      resources: [
+        ...(prev.resources ?? []).filter(
+          (r) =>
+            !(
+              r.tenantId === tenantId &&
+              r.kind === 'table' &&
+              (r.zone === 'outdoor' ? 'outdoor' : 'indoor') === zone
+            ),
+        ),
+        ...nextZoneTables,
+      ],
+    }));
+
+    if (isWordPressApiEnabled()) {
+      for (const rem of removedTables) {
+        void apiClient.deleteResource(rem.id).catch(() => undefined);
+      }
+      for (const tbl of nextZoneTables) {
+        const isExisting = existingZoneTables.some((e) => e.id === tbl.id);
+        void apiClient
+          .saveResource(
+            isExisting
+              ? tbl
+              : {
+                  tenantId: tbl.tenantId,
+                  name: tbl.name,
+                  kind: tbl.kind,
+                  capacity: tbl.capacity,
+                  zone: tbl.zone,
+                  seats: tbl.seats,
+                  tableCode: tbl.tableCode,
+                  isActive: tbl.isActive,
+                },
+          )
+          .catch(() => undefined);
+      }
+    }
+
+    const spaceTitle = zone === 'outdoor' ? 'فضای باز' : 'فضای بسته';
+    pushToast(
+      safeCount > 0
+        ? `چیدمان ${spaceTitle} به‌روزرسانی شد (${toPersianDigits(safeCount)} میز ${toPersianDigits(safeSeats)} نفره).`
+        : `تمام میزهای ${spaceTitle} حذف شدند.`,
+    );
   };
 
   const handleAddGalleryItem = (
@@ -1413,6 +1715,20 @@ export default function App() {
         c.id === catId ? { ...c, isActive: !c.isActive } : c,
       ),
     }));
+  };
+
+  const handleUpdateCategory = (
+    catId: string,
+    patch: Partial<Pick<BusinessCategory, 'bookingNoun' | 'bookingVerb' | 'serviceLabel' | 'name'>>,
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      categories: prev.categories.map((c) =>
+        c.id === catId ? { ...c, ...patch } : c,
+      ),
+    }));
+    pushToast('واژگان و اطلاعات صنف ذخیره شد.');
   };
 
   const handleUpdateCategoryImage = (
@@ -1860,6 +2176,8 @@ export default function App() {
             onOpenLocationModal={() => setLocationModalOpen(true)}
             onClearLocationFilter={() => setLocationFilter(null)}
             onOpenManagerTicket={handleOpenManagerTickets}
+            onOpenArticle={openArticle}
+            onViewAllArticles={() => openArticles(undefined)}
           />
         )}
 
@@ -1929,6 +2247,31 @@ export default function App() {
           />
         )}
 
+        {activeView === 'articles' && (
+          <ArticlesView
+            articles={db.siteConfig?.articles ?? createDefaultSiteConfig().articles}
+            initialCategory={activeArticleCategory}
+            onOpenArticle={openArticle}
+            onSelectCategory={(cat) => {
+              setActiveArticleCategory(cat);
+              syncBrowserUrl({ view: 'articles', articleCategorySlug: cat });
+            }}
+          />
+        )}
+
+        {activeView === 'article' && (
+          <ArticleDetailView
+            key={activeArticleSlug || 'none'}
+            articles={db.siteConfig?.articles ?? createDefaultSiteConfig().articles}
+            articleSlug={activeArticleSlug}
+            comments={db.articleComments ?? []}
+            currentUser={currentUser}
+            onBackToArticles={(cat) => openArticles(cat)}
+            onOpenArticle={openArticle}
+            onAddComment={handleAddArticleComment}
+          />
+        )}
+
         {activeView === 'tenant' && (
           <TenantProfileView
             key={activeTenantSlug}
@@ -1939,6 +2282,7 @@ export default function App() {
             onRequireAuth={(msg) => openAuth('login', msg)}
             onCreateAppointment={handleCreateAppointment}
             onJoinWaitlist={handleJoinWaitlist}
+            onSubmitReview={handleSubmitTenantReview}
           />
         )}
 
@@ -1973,6 +2317,7 @@ export default function App() {
             onUpdateWorkingDays={handleUpdateWorkingDays}
             onSaveResource={handleSaveResource}
             onDeleteResource={handleDeleteResource}
+            onReplaceZoneTables={handleReplaceZoneTables}
             onAddGalleryItem={handleAddGalleryItem}
             onToggleGalleryVisibility={handleToggleGalleryVisibility}
             onDeleteGalleryItem={handleDeleteGalleryItem}
@@ -1995,6 +2340,7 @@ export default function App() {
             onToggleTenantActive={handleToggleTenantActive}
             onUpdateTenantOverrides={handleUpdateTenantOverrides}
             onAddCategory={handleAddCategory}
+            onUpdateCategory={handleUpdateCategory}
             onToggleCategoryActive={handleToggleCategoryActive}
             onUpdateCategoryImage={handleUpdateCategoryImage}
             onToggleGlobalFeature={handleToggleGlobalFeature}
@@ -2007,6 +2353,8 @@ export default function App() {
             onAddSubMenuItem={handleAddSubMenuItem}
             onDeleteSubMenuItem={handleDeleteSubMenuItem}
             onUpdateSiteConfig={handleUpdateSiteConfig}
+            onModerateArticleComment={handleModerateArticleComment}
+            onDeleteReview={handleDeleteReview}
             onMarkContactMessageReviewed={handleMarkContactMessageReviewed}
             onReplyTicket={handleReplyTicket}
             onUpdateTicketStatus={handleUpdateTicketStatus}
