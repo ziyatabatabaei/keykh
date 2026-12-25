@@ -4,11 +4,14 @@ import {
   FooterConfigRecord,
   GuideArticleRecord,
   HeaderConfig,
+  HomeSectionConfig,
   HomeTextConfig,
   ManagerTestimonial,
+  MobileNavByRole,
   MobileNavItem,
   RoadmapConfig,
   SiteConfig,
+  SiteThemePaletteConfig,
 } from '@/src/types/contracts';
 
 /**
@@ -385,6 +388,276 @@ export const DEFAULT_MOBILE_NAV: MobileNavItem[] = [
   },
 ];
 
+export const DEFAULT_MOBILE_NAV_BY_ROLE: MobileNavByRole = {
+  guest: DEFAULT_MOBILE_NAV.map((i) => ({ ...i })),
+  customer: [
+    {
+      id: 'mnav-c-home',
+      label: 'خانه',
+      iconName: 'home',
+      actionType: 'view',
+      target: 'home',
+      isVisible: true,
+    },
+    {
+      id: 'mnav-c-businesses',
+      label: 'کسب‌وکارها',
+      iconName: 'store',
+      actionType: 'view',
+      target: 'businesses',
+      isVisible: true,
+    },
+    {
+      id: 'mnav-c-search',
+      label: 'جستجو',
+      iconName: 'search',
+      actionType: 'search',
+      target: 'search',
+      isVisible: true,
+    },
+    {
+      id: 'mnav-c-favorites',
+      label: 'محبوب‌ها',
+      iconName: 'heart',
+      actionType: 'customer_tab',
+      target: 'favorites',
+      isVisible: true,
+    },
+    {
+      id: 'mnav-c-panel',
+      label: 'پنل من',
+      iconName: 'user',
+      actionType: 'view',
+      target: 'customer',
+      isVisible: true,
+    },
+  ],
+  manager: [
+    {
+      id: 'mnav-m-home',
+      label: 'صفحه اصلی',
+      iconName: 'home',
+      actionType: 'view',
+      target: 'home',
+      isVisible: true,
+    },
+    {
+      id: 'mnav-m-bookings',
+      label: 'نوبت‌ها',
+      iconName: 'calendar-check',
+      actionType: 'manager_page',
+      target: 'appointments',
+      isVisible: true,
+    },
+    {
+      id: 'mnav-m-today',
+      label: 'مدیریت امروز',
+      iconName: 'clock',
+      actionType: 'quick_today',
+      target: 'today',
+      isVisible: true,
+    },
+    {
+      id: 'mnav-m-search',
+      label: 'جستجو',
+      iconName: 'search',
+      actionType: 'search',
+      target: 'search',
+      isVisible: true,
+    },
+    {
+      id: 'mnav-m-panel',
+      label: 'مدیریت',
+      iconName: 'settings',
+      actionType: 'manager_page',
+      target: 'overview',
+      isVisible: true,
+    },
+  ],
+  admin: [
+    {
+      id: 'mnav-a-home',
+      label: 'سایت',
+      iconName: 'home',
+      actionType: 'view',
+      target: 'home',
+      isVisible: true,
+    },
+    {
+      id: 'mnav-a-overview',
+      label: 'داشبورد',
+      iconName: 'layout-grid',
+      actionType: 'admin_tab',
+      target: 'overview',
+      isVisible: true,
+    },
+    {
+      id: 'mnav-a-users',
+      label: 'کاربران',
+      iconName: 'users',
+      actionType: 'admin_tab',
+      target: 'users',
+      isVisible: true,
+    },
+    {
+      id: 'mnav-a-tickets',
+      label: 'تیکت‌ها',
+      iconName: 'ticket',
+      actionType: 'admin_tab',
+      target: 'tickets',
+      isVisible: true,
+    },
+    {
+      id: 'mnav-a-cms',
+      label: 'ظاهر سایت',
+      iconName: 'sparkles',
+      actionType: 'admin_tab',
+      target: 'cms',
+      isVisible: true,
+    },
+  ],
+};
+
+export const DEFAULT_HOME_LAYOUT: HomeSectionConfig[] = [
+  {
+    id: 'hero',
+    label: 'بخش اصلی (هیرو)',
+    description: 'تیتر آغازین، توضیح کوتاه و دکمه‌های شروع سریع',
+    enabled: true,
+  },
+  {
+    id: 'map_directory',
+    label: 'جستجو و نقشه زنده کسب‌وکارها',
+    description: 'فیلتر هوشمند، لیست و پین‌های تعاملی نقشه در یک نما',
+    enabled: true,
+  },
+  {
+    id: 'animated_board',
+    label: 'ویترین متحرک اصناف',
+    description: 'نوار تصویری متحرک برای نمایش دسته‌بندی‌های اصلی',
+    enabled: true,
+  },
+  {
+    id: 'street_showcase',
+    label: 'خیابان دیجیتال کی خالیه',
+    description: 'معرفی بصری و تعاملی ویترین‌های مختلف در یک خیابان',
+    enabled: true,
+  },
+  {
+    id: 'how_it_works',
+    label: 'مسیر ۴ مرحله‌ای رزرو',
+    description: 'راهنمای قدم‌به‌قدم نحوه انتخاب خدمت تا دریافت کد پیگیری',
+    enabled: true,
+  },
+  {
+    id: 'features_showcase',
+    label: 'معرفی امکانات پلتفرم',
+    description: 'تب‌های تعاملی معرفی قابلیت‌های مدیریت و رزرو',
+    enabled: true,
+  },
+  {
+    id: 'showcase_tenants',
+    label: 'نمونه صفحات اختصاصی',
+    description: 'نمایش کارت چند کسب‌وکار منتخب با دسترسی سریع به صفحه آن‌ها',
+    enabled: true,
+  },
+  {
+    id: 'faq',
+    label: 'سوالات پرتکرار',
+    description: 'پاسخ سوالات رایج مشتریان و مدیران کسب‌وکار',
+    enabled: true,
+  },
+  {
+    id: 'guides',
+    label: 'راهنما و مقالات کاربردی',
+    description: 'جدیدترین نوشته‌ها و نکات رشد رزرو آنلاین',
+    enabled: true,
+  },
+  {
+    id: 'final_cta',
+    label: 'دعوت به اقدام پایانی',
+    description: 'دو مسیر پایانی برای مشتریان و صاحبان کسب‌وکار',
+    enabled: true,
+  },
+];
+
+export const DEFAULT_SITE_THEME_PALETTE: SiteThemePaletteConfig = {
+  presetId: 'keykhalie-classic',
+  lightPrimary: '#0f766e',
+  lightBackground: '#ebeff6',
+  lightSurface: '#ffffff',
+  lightText: '#0f172a',
+  darkPrimary: '#3b82f6',
+  darkBackground: '#060a13',
+  darkSurface: '#0f172a',
+  darkText: '#f1f5f9',
+};
+
+export interface ThemePalettePreset extends SiteThemePaletteConfig {
+  label: string;
+  description: string;
+}
+
+export const THEME_PALETTE_PRESETS: ThemePalettePreset[] = [
+  {
+    ...DEFAULT_SITE_THEME_PALETTE,
+    label: 'کلاسیک کی خالیه',
+    description: 'سبزآبی تیره در روز و آبی کبالت در شب با کنتراست استاندارد',
+  },
+  {
+    presetId: 'emerald-editorial',
+    label: 'زمردی آرام',
+    description: 'مناسب تجربه‌ای گرم، طبیعی و مینیمال با سبز زمردی',
+    lightPrimary: '#047857',
+    lightBackground: '#edf2ef',
+    lightSurface: '#ffffff',
+    lightText: '#0f172a',
+    darkPrimary: '#10b981',
+    darkBackground: '#06110e',
+    darkSurface: '#0d1d18',
+    darkText: '#f1f5f9',
+  },
+  {
+    presetId: 'cobalt-studio',
+    label: 'آبی مهندسی',
+    description: 'حس دقیق، رسمی و فناوری‌محور در هر دو حالت روشن و تیره',
+    lightPrimary: '#1d4ed8',
+    lightBackground: '#edf1f8',
+    lightSurface: '#ffffff',
+    lightText: '#0f172a',
+    darkPrimary: '#60a5fa',
+    darkBackground: '#060b16',
+    darkSurface: '#0e172a',
+    darkText: '#f8fafc',
+  },
+  {
+    presetId: 'burgundy-luxury',
+    label: 'زرشکی لوکس',
+    description: 'پالت متمایز و شیک مناسب برندهای زیبایی و سالن‌های خاص',
+    lightPrimary: '#9f1239',
+    lightBackground: '#f4eef0',
+    lightSurface: '#ffffff',
+    lightText: '#18181b',
+    darkPrimary: '#fb7185',
+    darkBackground: '#12080d',
+    darkSurface: '#1f1017',
+    darkText: '#fafaf9',
+  },
+  {
+    presetId: 'slate-minimal',
+    label: 'گرافیت خنثی',
+    description: 'طراحی تمام‌مینیمال و مونوکروم با تمرکز کامل بر محتوا و تصاویر',
+    lightPrimary: '#334155',
+    lightBackground: '#eef0f4',
+    lightSurface: '#ffffff',
+    lightText: '#0f172a',
+    darkPrimary: '#94a3b8',
+    darkBackground: '#09090b',
+    darkSurface: '#141418',
+    darkText: '#f4f4f5',
+  },
+];
+
 export const DEFAULT_ROADMAP_CONFIG: RoadmapConfig = {
   eyebrow: 'مسیر رزرو هوشمند',
   outcomeTitle: 'نتیجه نهایی: نوبت شما بدون معطلی قطعی شد!',
@@ -721,6 +994,8 @@ export function createDefaultSiteConfig(): SiteConfig {
   return {
     header: { ...DEFAULT_HEADER_CONFIG },
     home: { ...DEFAULT_HOME_TEXT_CONFIG },
+    homeLayout: DEFAULT_HOME_LAYOUT.map((s) => ({ ...s })),
+    themePalette: { ...DEFAULT_SITE_THEME_PALETTE },
     aboutPage: {
       ...DEFAULT_ABOUT_PAGE_CONFIG,
       storyParagraphs: [...DEFAULT_ABOUT_PAGE_CONFIG.storyParagraphs],
@@ -738,6 +1013,12 @@ export function createDefaultSiteConfig(): SiteConfig {
     testimonials: MANAGER_TESTIMONIALS.map((t) => ({ ...t })),
     supportChannels: SUPPORT_CHANNELS.map((c) => ({ ...c })),
     mobileNav: DEFAULT_MOBILE_NAV.map((item) => ({ ...item })),
+    mobileNavByRole: {
+      guest: DEFAULT_MOBILE_NAV_BY_ROLE.guest.map((item) => ({ ...item })),
+      customer: DEFAULT_MOBILE_NAV_BY_ROLE.customer.map((item) => ({ ...item })),
+      manager: DEFAULT_MOBILE_NAV_BY_ROLE.manager.map((item) => ({ ...item })),
+      admin: DEFAULT_MOBILE_NAV_BY_ROLE.admin.map((item) => ({ ...item })),
+    },
     roadmap: {
       ...DEFAULT_ROADMAP_CONFIG,
       steps: DEFAULT_ROADMAP_CONFIG.steps.map((s) => ({ ...s })),

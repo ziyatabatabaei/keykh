@@ -532,6 +532,19 @@ class KK_REST_API {
 		if ( isset( $clean['mobileNav'] ) && is_array( $clean['mobileNav'] ) ) {
 			$updated['mobileNav'] = array_values( $clean['mobileNav'] );
 		}
+		if ( isset( $clean['mobileNavByRole'] ) && is_array( $clean['mobileNavByRole'] ) ) {
+			foreach ( array( 'guest', 'customer', 'manager', 'admin' ) as $role_key ) {
+				if ( isset( $clean['mobileNavByRole'][ $role_key ] ) && is_array( $clean['mobileNavByRole'][ $role_key ] ) ) {
+					$updated['mobileNavByRole'][ $role_key ] = array_values( $clean['mobileNavByRole'][ $role_key ] );
+				}
+			}
+		}
+		if ( isset( $clean['homeLayout'] ) && is_array( $clean['homeLayout'] ) ) {
+			$updated['homeLayout'] = array_values( $clean['homeLayout'] );
+		}
+		if ( isset( $clean['themePalette'] ) && is_array( $clean['themePalette'] ) ) {
+			$updated['themePalette'] = $clean['themePalette'];
+		}
 		if ( isset( $clean['roadmap']['steps'] ) && is_array( $clean['roadmap']['steps'] ) ) {
 			$updated['roadmap']['steps'] = array_values( $clean['roadmap']['steps'] );
 		}

@@ -299,6 +299,19 @@ class KK_WP_Sync {
 		if ( isset( $stored['mobileNav'] ) && is_array( $stored['mobileNav'] ) ) {
 			$merged['mobileNav'] = array_values( $stored['mobileNav'] );
 		}
+		if ( isset( $stored['mobileNavByRole'] ) && is_array( $stored['mobileNavByRole'] ) ) {
+			foreach ( array( 'guest', 'customer', 'manager', 'admin' ) as $role_key ) {
+				if ( isset( $stored['mobileNavByRole'][ $role_key ] ) && is_array( $stored['mobileNavByRole'][ $role_key ] ) ) {
+					$merged['mobileNavByRole'][ $role_key ] = array_values( $stored['mobileNavByRole'][ $role_key ] );
+				}
+			}
+		}
+		if ( isset( $stored['homeLayout'] ) && is_array( $stored['homeLayout'] ) ) {
+			$merged['homeLayout'] = array_values( $stored['homeLayout'] );
+		}
+		if ( isset( $stored['themePalette'] ) && is_array( $stored['themePalette'] ) ) {
+			$merged['themePalette'] = $stored['themePalette'];
+		}
 		if ( isset( $stored['roadmap']['steps'] ) && is_array( $stored['roadmap']['steps'] ) ) {
 			$merged['roadmap']['steps'] = array_values( $stored['roadmap']['steps'] );
 		}
@@ -699,6 +712,7 @@ class KK_WP_Sync {
 			array( 'key' => 'remove_branding', 'name' => 'حذف امضای کی خالیه', 'description' => 'حذف عبارت «قدرت‌گرفته از کی خالیه» از پایین صفحه اختصاصی کسب‌وکار', 'group' => 'branding', 'globallyEnabled' => true ),
 			array( 'key' => 'cafe_seating_planner', 'name' => 'مدیریت فضای باز/بسته و چیدمان میز', 'description' => 'تعریف فضای باز و بسته، چیدمان میز با ظرفیت، تعرفه هر میز یا هر نفر و تخفیف', 'group' => 'booking', 'globallyEnabled' => true ),
 			array( 'key' => 'gamenet_station_planner', 'name' => 'مدیریت کنسول، PC و ایستگاه بازی', 'description' => 'تعریف کنسول‌های بازی (PS5، PS4، Xbox، VR) و سیستم‌های PC با قیمت‌گذاری ساعتی', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'multi_gallery_albums', 'name' => 'گالری‌های متعدد و آلبوم اسلایدی', 'description' => 'ساخت چندین آلبوم موضوعی با تصاویر اسلایدی و نمایش تمام‌صفحه لایت‌باکس', 'group' => 'profile', 'globallyEnabled' => true ),
 		);
 	}
 
@@ -733,6 +747,7 @@ class KK_WP_Sync {
 					'remove_branding'         => false,
 					'cafe_seating_planner'    => false,
 					'gamenet_station_planner' => false,
+					'multi_gallery_albums'    => false,
 				),
 				'limits'                 => array( 'maxServices' => 3, 'maxGalleryItems' => 2, 'maxMonthlyBookings' => 25 ),
 			),
@@ -765,6 +780,7 @@ class KK_WP_Sync {
 					'remove_branding'         => false,
 					'cafe_seating_planner'    => true,
 					'gamenet_station_planner' => true,
+					'multi_gallery_albums'    => true,
 				),
 				'limits'                 => array( 'maxServices' => 12, 'maxGalleryItems' => 10, 'maxMonthlyBookings' => 250 ),
 			),
@@ -797,6 +813,7 @@ class KK_WP_Sync {
 					'remove_branding'         => true,
 					'cafe_seating_planner'    => true,
 					'gamenet_station_planner' => true,
+					'multi_gallery_albums'    => true,
 				),
 				'limits'                 => array( 'maxServices' => -1, 'maxGalleryItems' => -1, 'maxMonthlyBookings' => -1 ),
 			),

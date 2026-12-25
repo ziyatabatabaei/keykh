@@ -204,8 +204,15 @@ interface ManagerPanelViewProps {
       imageUrl: string;
       galleryType?: 'gallery' | 'portfolio';
       serviceName?: string;
+      albumId?: string;
     },
   ) => void;
+  onSaveGalleryAlbum?: (
+    tenantId: string,
+    payload: { id?: string; title: string; description?: string; coverImage?: string; isVisible?: boolean },
+  ) => void;
+  onDeleteGalleryAlbum?: (tenantId: string, albumId: string) => void;
+  onUpdateGalleryItemAlbum?: (itemId: string, albumId?: string) => void;
   onToggleGalleryVisibility: (id: string) => void;
   onDeleteGalleryItem: (id: string) => void;
   onUpdateTenantProfile: (tenant: Tenant) => void;
@@ -275,6 +282,9 @@ export function ManagerPanelView({
   onDeleteResource,
   onReplaceZoneTables,
   onAddGalleryItem,
+  onSaveGalleryAlbum,
+  onDeleteGalleryAlbum,
+  onUpdateGalleryItemAlbum,
   onToggleGalleryVisibility,
   onDeleteGalleryItem,
   onUpdateTenantProfile,
@@ -346,13 +356,18 @@ export function ManagerPanelView({
   const [galCaption, setGalCaption] = useState('');
   const [galType, setGalType] = useState<'gallery' | 'portfolio'>('gallery');
   const [galServiceName, setGalServiceName] = useState('');
+  const [galAlbumId, setGalAlbumId] = useState('');
   const [galImage, setGalImage] = useState<string>(GENERATED_IMAGES.barber);
   const [galleryImageError, setGalleryImageError] = useState<string | null>(null);
+  const [albumTitleDraft, setAlbumTitleDraft] = useState('');
+  const [albumDescDraft, setAlbumDescDraft] = useState('');
+  const [editingAlbumId, setEditingAlbumId] = useState<string | null>(null);
 
-  // Today Quick Command Bar & Manual Customer Booking state
+  // Today Quick Command Bar & Manual Customer Booking Wizard state
   const [todayQuickStart, setTodayQuickStart] = useState('09:00');
   const [todayQuickEnd, setTodayQuickEnd] = useState('21:00');
   const [manualBookingOpen, setManualBookingOpen] = useState(false);
+  const [manualStep, setManualStep] = useState<1 | 2 | 3 | 4>(1);
   const [manualCustName, setManualCustName] = useState('');
   const [manualCustPhone, setManualCustPhone] = useState('');
   const [manualServiceId, setManualServiceId] = useState('');
@@ -778,12 +793,34 @@ export function ManagerPanelView({
     if (!file) return;
     setGalleryImageError(null);
     try {
-      const uploaded = await uploadMediaFile(file, {
-        tenantId: activeTenant.id,
-        kind: 'gallery',
-        altText: galTitle.trim() || activeTenant.name,
-      });
-      setGalImage(uploaded.url);
+      const files = Array.from(e.target.files ?? []);
+      if (files.length === 0) return;
+      if (files.length === 1) {
+        const uploaded = await uploadMediaFile(files[0], {
+          tenantId: activeTenant.id,
+          kind: 'gallery',
+          altText: galTitle.trim() || activeTenant.name,
+        });
+        setGalImage(uploaded.url);
+      } else {
+        for (let i = 0; i < files.length; i += 1) {
+          const uploaded = await uploadMediaFile(files[i], {
+            tenantId: activeTenant.id,
+            kind: 'gallery',
+            altText: galTitle.trim() || activeTenant.name,
+          });
+          onAddGalleryItem(activeTenant.id, {
+            title: galTitle.trim()
+              ? `${galTitle.trim()} (${toPersianDigits(i + 1)})`
+              : files[i].name.replace(/\.[^/.]+$/, '') || `تصویر ${toPersianDigits(i + 1)}`,
+            caption: galCaption.trim() || (galType === 'portfolio' ? 'نمونه‌کار ثبت‌شده در پروفایل' : 'تصویر محیط مجموعه'),
+            imageUrl: uploaded.url,
+            galleryType: galType,
+            serviceName: galType === 'portfolio' && galServiceName.trim() ? galServiceName.trim() : undefined,
+            albumId: galType === 'gallery' && galAlbumId ? galAlbumId : undefined,
+          });
+        }
+      }
     } catch (err) {
       setGalleryImageError(err instanceof Error ? err.message : 'آپلود تصویر گالری انجام نشد.');
     }
@@ -798,6 +835,7 @@ export function ManagerPanelView({
       imageUrl: galImage,
       galleryType: galType,
       serviceName: galType === 'portfolio' && galServiceName.trim() ? galServiceName.trim() : undefined,
+      albumId: galType === 'gallery' && galAlbumId ? galAlbumId : undefined,
     });
     setGalTitle('');
     setGalCaption('');
@@ -939,7 +977,28 @@ export function ManagerPanelView({
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
+      {/* Sticky mobile/tablet section switcher spanning entire panel scroll height */}
+      <MobilePanelNav
+        sticky
+        stickyLabel={activeTenant.name}
+        title="بخش‌های پنل مدیریت"
+        subtitle="بخش فعال"
+        items={navGroups.flatMap((g) =>
+          g.items.map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+            badge: item.badge,
+            groupTitle: g.title,
+          })),
+        )}
+        activeId={activeTab}
+        onSelect={(id) => {
+          setTab(id);
+          setMobileNavExpanded(false);
+        }}
+      />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Sidebar */}
         <aside className="lg:col-span-3 space-y-5">
@@ -987,26 +1046,6 @@ export function ManagerPanelView({
               <ExternalLink className="w-3.5 h-3.5" />
               <span>مشاهده صفحه عمومی</span>
             </button>
-
-            {/* Mobile & Tablet Native Section Selector + Bottom Sheet Drawer */}
-            <MobilePanelNav
-              title="بخش‌های پنل مدیریت"
-              subtitle="بخش فعال"
-              items={navGroups.flatMap((g) =>
-                g.items.map((item) => ({
-                  id: item.id,
-                  label: item.label,
-                  icon: item.icon,
-                  badge: item.badge,
-                  groupTitle: g.title,
-                })),
-              )}
-              activeId={activeTab}
-              onSelect={(id) => {
-                setTab(id);
-                setMobileNavExpanded(false);
-              }}
-            />
 
             <nav
               aria-label="بخش‌های پنل مدیریت"
@@ -1243,6 +1282,7 @@ export function ManagerPanelView({
                               setManualNote('');
                               setManualError(null);
                               setShowManualCalendar(false);
+                              setManualStep(1);
                               setManualBookingOpen(true);
                             }}
                             className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-3.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap"
@@ -1897,6 +1937,7 @@ export function ManagerPanelView({
                           setManualNote('');
                           setManualError(null);
                           setShowManualCalendar(false);
+                          setManualStep(1);
                           setManualBookingOpen(true);
                         }}
                         className="min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1 rounded-xl sm:rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-3.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 kk-press"
@@ -3293,6 +3334,161 @@ export function ManagerPanelView({
                 </span>
               </div>
 
+              {/* Multi-Album Gallery Manager (Plan-gated) */}
+              {(() => {
+                const canUseMultiAlbums = hasFeature(db, activeTenant, 'multi_gallery_albums');
+                const tenantAlbums = (db.galleryAlbums ?? [])
+                  .filter((a) => a.tenantId === activeTenant.id)
+                  .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+
+                return (
+                  <div className="kk-surface rounded-2xl p-5 sm:p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50 flex items-center gap-2">
+                          <Layers className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                          <span>مدیریت آلبوم‌های گالری فضا</span>
+                        </h2>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          برای بخش‌های مختلف مجموعه (مثل فضای اصلی، پذیرش یا تجهیزات) آلبوم جداگانه بسازید تا مشتری به‌صورت اسلایدی ببیند.
+                        </p>
+                      </div>
+                      {!canUseMultiAlbums && (
+                        <button
+                          type="button"
+                          onClick={onGoToPlans}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 text-white px-3 py-1.5 text-xs font-bold cursor-pointer shrink-0"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>فعال‌سازی با ارتقای پلن</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {canUseMultiAlbums && onSaveGalleryAlbum && (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                          <div className="sm:col-span-4 space-y-1">
+                            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                              نام آلبوم
+                            </label>
+                            <input
+                              type="text"
+                              value={albumTitleDraft}
+                              onChange={(e) => setAlbumTitleDraft(e.target.value)}
+                              placeholder="مثال: فضای اصلی یا اتاق VIP"
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                            />
+                          </div>
+                          <div className="sm:col-span-5 space-y-1">
+                            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                              توضیح کوتاه آلبوم (اختیاری)
+                            </label>
+                            <input
+                              type="text"
+                              value={albumDescDraft}
+                              onChange={(e) => setAlbumDescDraft(e.target.value)}
+                              placeholder="مثال: آشنایی با دکوراسیون و امکانات"
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                            />
+                          </div>
+                          <div className="sm:col-span-3 flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={!albumTitleDraft.trim()}
+                              onClick={() => {
+                                onSaveGalleryAlbum(activeTenant.id, {
+                                  id: editingAlbumId || undefined,
+                                  title: albumTitleDraft.trim(),
+                                  description: albumDescDraft.trim() || undefined,
+                                });
+                                setAlbumTitleDraft('');
+                                setAlbumDescDraft('');
+                                setEditingAlbumId(null);
+                              }}
+                              className="flex-1 min-h-[36px] rounded-lg bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 px-3 text-xs font-bold cursor-pointer disabled:opacity-45"
+                            >
+                              {editingAlbumId ? 'ذخیره آلبوم' : '+ ساخت آلبوم'}
+                            </button>
+                            {editingAlbumId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingAlbumId(null);
+                                  setAlbumTitleDraft('');
+                                  setAlbumDescDraft('');
+                                }}
+                                className="min-h-[36px] px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 cursor-pointer"
+                              >
+                                لغو
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {tenantAlbums.length > 0 && (
+                          <div className="divide-y divide-slate-200/70 dark:divide-slate-800 border-t border-slate-200/70 dark:border-slate-800 pt-2">
+                            {tenantAlbums.map((alb) => {
+                              const count = tenantGallery.filter((g) => g.albumId === alb.id).length;
+                              return (
+                                <div
+                                  key={alb.id}
+                                  className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                                >
+                                  <div className="min-w-0">
+                                    <span className="font-bold text-slate-900 dark:text-slate-100">
+                                      {alb.title}
+                                    </span>
+                                    <span className="mr-2 text-slate-500 dark:text-slate-400 tabular-nums">
+                                      ({toPersianDigits(count)} عکس)
+                                    </span>
+                                    {alb.description && (
+                                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                        {alb.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-3 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingAlbumId(alb.id);
+                                        setAlbumTitleDraft(alb.title);
+                                        setAlbumDescDraft(alb.description ?? '');
+                                      }}
+                                      className="font-semibold text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+                                    >
+                                      ویرایش
+                                    </button>
+                                    {onDeleteGalleryAlbum && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setConfirmDialog({
+                                            title: 'حذف آلبوم',
+                                            message: `آلبوم «${alb.title}» حذف شود؟ تصاویر داخل آن پاک نمی‌شوند و به بخش عمومی منتقل می‌گردند.`,
+                                            confirmLabel: 'حذف آلبوم',
+                                            tone: 'danger',
+                                            onConfirm: () => onDeleteGalleryAlbum(activeTenant.id, alb.id),
+                                          })
+                                        }
+                                        className="font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                                      >
+                                        حذف
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
+
               {!canUseGallery ? (
                 <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-5 text-sm text-amber-800 dark:text-amber-200 flex items-center justify-between gap-4">
                   <span>{galleryReason}</span>
@@ -3340,7 +3536,7 @@ export function ManagerPanelView({
                       </p>
                     </div>
 
-                    {galType === 'portfolio' && (
+                    {galType === 'portfolio' ? (
                       <div className="space-y-1">
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
                           خدمت مرتبط (اختیاری)
@@ -3361,6 +3557,31 @@ export function ManagerPanelView({
                           مشخص می‌کند این نمونه‌کار مربوط به کدام خدمت است.
                         </p>
                       </div>
+                    ) : (
+                      hasFeature(db, activeTenant, 'multi_gallery_albums') && (
+                        <div className="space-y-1">
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                            آلبوم مقصد (اختیاری)
+                          </label>
+                          <select
+                            value={galAlbumId}
+                            onChange={(e) => setGalAlbumId(e.target.value)}
+                            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                          >
+                            <option value="">تصاویر عمومی (بدون آلبوم خاص)</option>
+                            {(db.galleryAlbums ?? [])
+                              .filter((a) => a.tenantId === activeTenant.id)
+                              .map((a) => (
+                                <option key={a.id} value={a.id}>
+                                  {a.title}
+                                </option>
+                              ))}
+                          </select>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            اگر چند عکس را هم‌زمان آپلود کنید، همه به همین آلبوم اضافه می‌شوند.
+                          </p>
+                        </div>
+                      )
                     )}
                   </div>
 
@@ -3397,7 +3618,7 @@ export function ManagerPanelView({
 
                   <div className="space-y-2">
                     <div className="text-xs text-slate-500 dark:text-slate-400">
-                      انتخاب تصویر آماده یا بارگذاری از سیستم:
+                      انتخاب تصویر آماده یا بارگذاری چندتایی از سیستم:
                     </div>
                     {galleryImageError && (
                       <div className="rounded-lg border border-rose-400/50 bg-rose-50 dark:bg-rose-950/35 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300">
@@ -3421,9 +3642,10 @@ export function ManagerPanelView({
                       ))}
                       <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-slate-400 dark:border-slate-600 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
                         <Upload className="w-3.5 h-3.5" />
-                        <span>آپلود تصویر</span>
+                        <span>آپلود یک یا چند تصویر</span>
                         <input
                           type="file"
+                          multiple
                           accept="image/jpeg,image/png,image/webp"
                           onChange={handleImageFileUpload}
                           className="hidden"
@@ -3446,7 +3668,9 @@ export function ManagerPanelView({
               {(() => {
                 const portfolioList = tenantGallery.filter((g) => g.galleryType === 'portfolio');
                 const envGalleryList = tenantGallery.filter((g) => g.galleryType !== 'portfolio');
-                const renderGalleryGrid = (items: typeof tenantGallery, emptyText: string) =>
+                const tenantAlbums = (db.galleryAlbums ?? []).filter((a) => a.tenantId === activeTenant.id);
+                const canAssignAlbums = hasFeature(db, activeTenant, 'multi_gallery_albums') && tenantAlbums.length > 0 && Boolean(onUpdateGalleryItemAlbum);
+                const renderGalleryGrid = (items: typeof tenantGallery, emptyText: string, showAlbumSelect = false) =>
                   items.length === 0 ? (
                     <div className="kk-surface rounded-2xl p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                       {emptyText}
@@ -3467,9 +3691,9 @@ export function ManagerPanelView({
                                 fallbackLabel={item.title}
                               />
                             </div>
-                            <div className="p-3.5 space-y-1">
+                            <div className="p-3.5 space-y-1.5">
                               {item.serviceName && (
-                                <div className="text-[11px] font-bold text-teal-700 dark:text-blue-400">
+                                <div className="text-[11px] font-bold text-teal-700 dark:text-teal-400">
                                   {item.serviceName}
                                 </div>
                               )}
@@ -3479,6 +3703,21 @@ export function ManagerPanelView({
                               <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
                                 {item.caption}
                               </p>
+                              {showAlbumSelect && canAssignAlbums && (
+                                <select
+                                  aria-label={`تغییر آلبوم ${item.title}`}
+                                  value={item.albumId ?? ''}
+                                  onChange={(e) => onUpdateGalleryItemAlbum?.(item.id, e.target.value || undefined)}
+                                  className="w-full mt-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-[11px] text-slate-700 dark:text-slate-200"
+                                >
+                                  <option value="">عمومی (بدون آلبوم)</option>
+                                  {tenantAlbums.map((a) => (
+                                    <option key={a.id} value={a.id}>
+                                      آلبوم: {a.title}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
                             </div>
                           </div>
                           <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-t border-slate-100 dark:border-slate-800">
@@ -3514,7 +3753,7 @@ export function ManagerPanelView({
                   <div className="space-y-6">
                     <div className="space-y-3">
                       <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-slate-50">
-                        <Briefcase className="w-4 h-4 text-teal-700 dark:text-blue-400" />
+                        <Briefcase className="w-4 h-4 text-teal-700 dark:text-teal-400" />
                         <span>نمونه‌کارهای تخصصی ({toPersianDigits(portfolioList.length)})</span>
                       </div>
                       {renderGalleryGrid(portfolioList, 'هنوز تصویر نمونه‌کاری ثبت نشده است.')}
@@ -3522,10 +3761,10 @@ export function ManagerPanelView({
 
                     <div className="space-y-3">
                       <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-slate-50">
-                        <Camera className="w-4 h-4 text-teal-700 dark:text-blue-400" />
+                        <Camera className="w-4 h-4 text-teal-700 dark:text-teal-400" />
                         <span>گالری فضای مجموعه ({toPersianDigits(envGalleryList.length)})</span>
                       </div>
-                      {renderGalleryGrid(envGalleryList, 'هنوز عکسی از محیط و فضای مجموعه ثبت نشده است.')}
+                      {renderGalleryGrid(envGalleryList, 'هنوز عکسی از محیط و فضای مجموعه ثبت نشده است.', true)}
                     </div>
                   </div>
                 );
@@ -4752,265 +4991,419 @@ export function ManagerPanelView({
             )
           : allKnownCustomers;
 
+        const wizardSteps: { step: 1 | 2 | 3 | 4; label: string }[] = [
+          { step: 1, label: 'مشتری' },
+          { step: 2, label: terms.itemSingular },
+          { step: 3, label: 'زمان' },
+          { step: 4, label: 'تایید' },
+        ];
+
+        const goNextStep = () => {
+          setManualError(null);
+          if (manualStep === 1) {
+            if (manualCustName.trim().length < 2) {
+              setManualError('لطفاً نام مشتری را وارد کنید یا از لیست مشتریان قبلی انتخاب کنید.');
+              return;
+            }
+            if (manualCustPhone.trim().replace(/[^\d]/g, '').length < 10) {
+              setManualError('لطفاً شماره موبایل معتبر وارد کنید.');
+              return;
+            }
+            setManualStep(2);
+            return;
+          }
+          if (manualStep === 2) {
+            setManualStep(3);
+            return;
+          }
+          if (manualStep === 3) {
+            if (!manualSlot) {
+              setManualError('لطفاً یکی از ساعت‌های آزاد را انتخاب کنید.');
+              return;
+            }
+            setManualStep(4);
+          }
+        };
+
         return createPortal(
           <div
-            className="fixed inset-0 z-[115] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+            className="fixed inset-0 z-[115] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
             onClick={() => setManualBookingOpen(false)}
             role="dialog"
             aria-modal="true"
             aria-label="ثبت نوبت دستی برای مشتری"
           >
             <div
-              className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-4"
+              className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-5"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-                <div>
-                  <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
-                    ثبت نوبت دستی برای مشتری
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    مشتری حضوری یا تلفنی را با نام و شماره موبایل روی تقویم رزرو ثبت کنید.
-                  </p>
+              <div className="space-y-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+                <div className="sm:hidden w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" aria-hidden="true" />
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
+                      ثبت نوبت دستی (مرحله {toPersianDigits(manualStep)} از ۴)
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      مشتری حضوری یا تلفنی را گام‌به‌گام روی تقویم ثبت کنید.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setManualBookingOpen(false)}
+                    aria-label="بستن پنجره"
+                    className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setManualBookingOpen(false)}
-                  aria-label="بستن پنجره"
-                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
 
-              {allKnownCustomers.length > 0 && (
-                <div className="space-y-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3">
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                    <span>انتخاب سریع از مشتریان قبلی ({toPersianDigits(allKnownCustomers.length)})</span>
-                    {manualCustSearch && (
+                {/* Progress Stepper */}
+                <div className="grid grid-cols-4 gap-2 pt-1">
+                  {wizardSteps.map((ws) => {
+                    const done = manualStep > ws.step;
+                    const active = manualStep === ws.step;
+                    return (
                       <button
+                        key={ws.step}
                         type="button"
-                        onClick={() => setManualCustSearch('')}
-                        className="text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
-                      >
-                        پاک کردن جستجو
-                      </button>
-                    )}
-                  </div>
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="search"
-                      value={manualCustSearch}
-                      onChange={(e) => setManualCustSearch(e.target.value)}
-                      placeholder="جستجوی نام یا موبایل مشتری قبلی..."
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
-                    />
-                  </div>
-                  {filteredKnownCustomers.length === 0 ? (
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 text-center py-1.5">
-                      مشتری با این نام یا شماره یافت نشد؛ مشخصات را در کادرهای پایین وارد کنید.
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto kk-scrollbar-none">
-                      {filteredKnownCustomers.map((kc) => (
-                        <button
-                          key={kc.phone}
-                          type="button"
-                          onClick={() => {
-                            setManualCustName(kc.name);
-                            setManualCustPhone(kc.phone);
+                        onClick={() => {
+                          if (ws.step <= manualStep) {
                             setManualError(null);
-                          }}
-                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1.5 ${
-                            manualCustPhone === kc.phone
-                              ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200'
-                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-teal-600'
+                            setManualStep(ws.step);
+                          }
+                        }}
+                        className="flex flex-col items-center gap-1.5 text-center cursor-pointer disabled:cursor-default"
+                        disabled={ws.step > manualStep}
+                      >
+                        <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-transform duration-300 origin-right ${
+                              done || active
+                                ? 'bg-teal-700 dark:bg-teal-400 scale-x-100'
+                                : 'scale-x-0'
+                            }`}
+                          />
+                        </div>
+                        <span
+                          className={`text-[11px] font-bold flex items-center gap-1 ${
+                            active
+                              ? 'text-teal-700 dark:text-teal-300'
+                              : done
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-slate-500 dark:text-slate-500'
                           }`}
                         >
-                          <span>{kc.name}</span>
-                          <span className="font-mono-num text-[10px] opacity-75" dir="ltr">
-                            {kc.phone}
-                          </span>
-                        </button>
-                      ))}
+                          {done && <Check className="w-3 h-3" />}
+                          <span>{toPersianDigits(ws.step)}. {ws.label}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Step 1: Customer */}
+              {manualStep === 1 && (
+                <div className="space-y-4">
+                  {allKnownCustomers.length > 0 && (
+                    <div className="space-y-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        <span>انتخاب سریع از مشتریان قبلی ({toPersianDigits(allKnownCustomers.length)})</span>
+                        {manualCustSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setManualCustSearch('')}
+                            className="text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+                          >
+                            پاک کردن
+                          </button>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="search"
+                          value={manualCustSearch}
+                          onChange={(e) => setManualCustSearch(e.target.value)}
+                          placeholder="جستجوی نام یا موبایل مشتری قبلی..."
+                          className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                        />
+                      </div>
+                      {filteredKnownCustomers.length === 0 ? (
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 text-center py-1.5">
+                          مشتری با این مشخصات یافت نشد؛ اطلاعات را پایین وارد کنید.
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto kk-scrollbar-none">
+                          {filteredKnownCustomers.map((kc) => (
+                            <button
+                              key={kc.phone}
+                              type="button"
+                              onClick={() => {
+                                setManualCustName(kc.name);
+                                setManualCustPhone(kc.phone);
+                                setManualError(null);
+                              }}
+                              className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1.5 ${
+                                manualCustPhone === kc.phone
+                                  ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200'
+                                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-teal-600'
+                              }`}
+                            >
+                              <span>{kc.name}</span>
+                              <span className="font-mono-num text-[10px] opacity-75" dir="ltr">
+                                {kc.phone}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        نام مشتری
+                      </label>
+                      <input
+                        type="text"
+                        value={manualCustName}
+                        onChange={(e) => {
+                          setManualCustName(e.target.value);
+                          setManualError(null);
+                        }}
+                        placeholder="مثال: علی رضایی"
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        شماره موبایل مشتری
+                      </label>
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        dir="ltr"
+                        value={manualCustPhone}
+                        onChange={(e) => {
+                          setManualCustPhone(e.target.value);
+                          setManualError(null);
+                        }}
+                        placeholder="09120000000"
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm font-mono-num text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 2: Service & Resource */}
+              {manualStep === 2 && (
+                <div className="space-y-4">
+                  {tenantServices.length > 0 && (
+                    <div className="space-y-2">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                        انتخاب {terms.itemSingular}
+                      </label>
+                      <div className="divide-y divide-slate-200/80 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden max-h-52 overflow-y-auto">
+                        {tenantServices.map((s) => {
+                          const active = selectedSvc?.id === s.id;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => {
+                                setManualServiceId(s.id);
+                                setManualSlot(null);
+                              }}
+                              className={`w-full px-3.5 py-3 flex items-center justify-between gap-2 text-right transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-teal-50 dark:bg-teal-950/50 text-teal-900 dark:text-teal-200'
+                                  : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs sm:text-sm font-bold">{s.name}</div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                  {toPersianDigits(s.durationMinutes)} دقیقه
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-xs font-bold tabular-nums">
+                                  {formatPersianPrice(s.price)}
+                                </span>
+                                {active && <Check className="w-4 h-4 text-teal-700 dark:text-teal-400" />}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {tenantResources.length > 0 && (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                        متخصص / میز / فضا (اختیاری)
+                      </label>
+                      <select
+                        value={selectedRes?.id ?? ''}
+                        onChange={(e) => {
+                          setManualResourceId(e.target.value);
+                          setManualSlot(null);
+                        }}
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-xs text-slate-900 dark:text-slate-100"
+                      >
+                        <option value="">انتخاب خودکار اولین ظرفیت آزاد</option>
+                        {tenantResources.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   )}
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    نام مشتری
-                  </label>
-                  <input
-                    type="text"
-                    value={manualCustName}
-                    onChange={(e) => {
-                      setManualCustName(e.target.value);
-                      setManualError(null);
-                    }}
-                    placeholder="مثال: علی رضایی"
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    شماره موبایل مشتری
-                  </label>
-                  <input
-                    type="tel"
-                    inputMode="tel"
-                    dir="ltr"
-                    value={manualCustPhone}
-                    onChange={(e) => {
-                      setManualCustPhone(e.target.value);
-                      setManualError(null);
-                    }}
-                    placeholder="09120000000"
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {tenantServices.length > 0 && (
-                  <div className="space-y-1">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                      {terms.itemSingular}
-                    </label>
-                    <select
-                      value={selectedSvc?.id ?? ''}
-                      onChange={(e) => {
-                        setManualServiceId(e.target.value);
-                        setManualSlot(null);
-                      }}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                    >
-                      {tenantServices.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} ({toPersianDigits(s.durationMinutes)} دقیقه)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-                {tenantResources.length > 0 && (
-                  <div className="space-y-1">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                      متخصص / میز / فضا (اختیاری)
-                    </label>
-                    <select
-                      value={selectedRes?.id ?? ''}
-                      onChange={(e) => {
-                        setManualResourceId(e.target.value);
-                        setManualSlot(null);
-                      }}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                    >
-                      <option value="">انتخاب خودکار اولین ظرفیت آزاد</option>
-                      {tenantResources.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    تاریخ نوبت
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowManualCalendar((v) => !v)}
-                    className="text-[11px] font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
-                  >
-                    {showManualCalendar ? 'بستن تقویم کامل' : 'انتخاب از تقویم شمسی'}
-                  </button>
-                </div>
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {upcomingDates.slice(0, 7).map((d) => (
-                    <button
-                      key={d.iso}
-                      type="button"
-                      onClick={() => {
-                        setManualDate(d.iso);
-                        setManualSlot(null);
-                      }}
-                      className={`flex flex-col items-center rounded-xl border px-3 py-1.5 min-w-[66px] shrink-0 text-xs cursor-pointer ${
-                        manualDate === d.iso
-                          ? 'border-teal-700 bg-teal-700 text-white dark:border-blue-400 dark:bg-blue-500 dark:text-slate-950 font-bold'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      <span className="text-[10px]">{d.weekdayLabel}</span>
-                      <span className="tabular-nums">{d.shortDateLabel}</span>
-                    </button>
-                  ))}
-                </div>
-                {showManualCalendar && (
-                  <PersianCalendarPicker
-                    selectedDate={manualDate}
-                    onSelectDate={(iso) => {
-                      setManualDate(iso);
-                      setManualSlot(null);
-                      setShowManualCalendar(false);
-                    }}
-                  />
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  ساعت‌های آزاد در {formatJalaliDate(manualDate || todayIso)}
-                </label>
-                {manualSlots.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-3 text-center text-xs text-slate-500 dark:text-slate-400">
-                    ساعت خالی برای این روز موجود نیست.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-4 gap-2 max-h-36 overflow-y-auto">
-                    {manualSlots.map((slot) => {
-                      const active = manualSlot?.startTime === slot.startTime;
-                      return (
+              {/* Step 3: Date & Slot */}
+              {manualStep === 3 && (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                        تاریخ نوبت
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowManualCalendar((v) => !v)}
+                        className="text-[11px] font-bold text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+                      >
+                        {showManualCalendar ? 'بستن تقویم کامل' : 'انتخاب از تقویم شمسی'}
+                      </button>
+                    </div>
+                    <div className="flex gap-2 overflow-x-auto pb-1 kk-no-scrollbar">
+                      {upcomingDates.slice(0, 7).map((d) => (
                         <button
-                          key={slot.startTime}
+                          key={d.iso}
                           type="button"
                           onClick={() => {
-                            setManualSlot({ startTime: slot.startTime, endTime: slot.endTime });
-                            setManualError(null);
+                            setManualDate(d.iso);
+                            setManualSlot(null);
                           }}
-                          className={`rounded-lg border py-1.5 text-xs font-mono-num font-bold cursor-pointer ${
-                            active
-                              ? 'border-teal-700 bg-teal-700 text-white dark:border-blue-400 dark:bg-blue-500 dark:text-slate-950'
-                              : 'border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
+                          className={`flex flex-col items-center rounded-xl border px-3 py-2 min-w-[68px] shrink-0 text-xs cursor-pointer ${
+                            manualDate === d.iso
+                              ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950 font-bold'
+                              : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                           }`}
                         >
-                          {toPersianDigits(slot.startTime)}
+                          <span className="text-[10px]">{d.weekdayLabel}</span>
+                          <span className="tabular-nums">{d.shortDateLabel}</span>
                         </button>
-                      );
-                    })}
+                      ))}
+                    </div>
+                    {showManualCalendar && (
+                      <PersianCalendarPicker
+                        selectedDate={manualDate}
+                        onSelectDate={(iso) => {
+                          setManualDate(iso);
+                          setManualSlot(null);
+                          setShowManualCalendar(false);
+                        }}
+                      />
+                    )}
                   </div>
-                )}
-              </div>
 
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  یادداشت پذیرش (اختیاری)
-                </label>
-                <input
-                  type="text"
-                  value={manualNote}
-                  onChange={(e) => setManualNote(e.target.value)}
-                  placeholder="توضیح یا درخواست مشتری..."
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                      ساعت‌های آزاد در {formatJalaliDate(manualDate || todayIso)}
+                    </label>
+                    {manualSlots.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                        ساعت خالی برای این روز موجود نیست.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-4 gap-2 max-h-44 overflow-y-auto">
+                        {manualSlots.map((slot) => {
+                          const active = manualSlot?.startTime === slot.startTime;
+                          return (
+                            <button
+                              key={slot.startTime}
+                              type="button"
+                              onClick={() => {
+                                setManualSlot({ startTime: slot.startTime, endTime: slot.endTime });
+                                setManualError(null);
+                              }}
+                              className={`rounded-xl border py-2 text-xs font-mono-num font-bold cursor-pointer ${
+                                active
+                                  ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950'
+                                  : 'border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-teal-600/60'
+                              }`}
+                            >
+                              {toPersianDigits(slot.startTime)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Step 4: Summary, Note & Confirm */}
+              {manualStep === 4 && (
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/40 divide-y divide-slate-200/80 dark:divide-slate-800 text-xs">
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                      <span className="text-slate-500 dark:text-slate-400">مشتری</span>
+                      <span className="font-bold text-slate-900 dark:text-slate-100">
+                        {manualCustName} ({toPersianDigits(manualCustPhone)})
+                      </span>
+                    </div>
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                      <span className="text-slate-500 dark:text-slate-400">{terms.itemSingular}</span>
+                      <span className="font-bold text-slate-900 dark:text-slate-100">
+                        {effectiveService.name}
+                      </span>
+                    </div>
+                    {selectedRes && (
+                      <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                        <span className="text-slate-500 dark:text-slate-400">متخصص / فضا</span>
+                        <span className="font-bold text-slate-900 dark:text-slate-100">
+                          {selectedRes.name}
+                        </span>
+                      </div>
+                    )}
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                      <span className="text-slate-500 dark:text-slate-400">تاریخ و ساعت</span>
+                      <span className="font-bold text-teal-700 dark:text-teal-300 tabular-nums">
+                        {formatJalaliDate(manualDate || todayIso)} · {toPersianDigits(manualSlot?.startTime ?? '')} تا {toPersianDigits(manualSlot?.endTime ?? '')}
+                      </span>
+                    </div>
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-2">
+                      <span className="text-slate-500 dark:text-slate-400">مبلغ</span>
+                      <span className="font-extrabold text-slate-900 dark:text-slate-50 tabular-nums">
+                        {formatPersianPrice(effectiveService.price)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                      یادداشت پذیرش (اختیاری)
+                    </label>
+                    <input
+                      type="text"
+                      value={manualNote}
+                      onChange={(e) => setManualNote(e.target.value)}
+                      placeholder="توضیح یا درخواست ویژه مشتری..."
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-xs text-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+                </div>
+              )}
 
               {manualError && (
                 <div
@@ -5021,48 +5414,71 @@ export function ManagerPanelView({
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  if (manualCustName.trim().length < 2) {
-                    setManualError('لطفاً نام مشتری را وارد کنید.');
-                    return;
-                  }
-                  if (manualCustPhone.trim().replace(/[^\d]/g, '').length < 10) {
-                    setManualError('لطفاً شماره موبایل معتبر وارد کنید.');
-                    return;
-                  }
-                  if (!manualSlot) {
-                    setManualError('لطفاً یکی از ساعت‌های آزاد را انتخاب کنید.');
-                    return;
-                  }
-                  const created = onCreateManualAppointment({
-                    tenantId: activeTenant.id,
-                    service: effectiveService,
-                    date: manualDate || todayIso,
-                    startTime: manualSlot.startTime,
-                    endTime: manualSlot.endTime,
-                    resourceId: selectedRes?.id,
-                    resourceName: selectedRes?.name,
-                    staffName: selectedRes?.name,
-                    note: manualNote.trim() || undefined,
-                    paidOnline: false,
-                    manualCustomer: {
-                      customerName: manualCustName.trim(),
-                      customerPhone: manualCustPhone.trim(),
-                      isManualByManager: true,
-                    },
-                  });
-                  if (created) {
-                    setManualBookingOpen(false);
-                  } else {
-                    setManualError('ثبت نوبت انجام نشد؛ ظرفیت ساعت انتخابی را بررسی کنید.');
-                  }
-                }}
-                className="w-full min-h-[42px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-4 py-2.5 text-xs font-bold cursor-pointer"
-              >
-                تایید و ثبت نوبت برای مشتری
-              </button>
+              {/* Step navigation footer */}
+              <div className="flex items-center gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                {manualStep > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualError(null);
+                      setManualStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4) : 1));
+                    }}
+                    className="min-h-[44px] px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                    <span>مرحله قبل</span>
+                  </button>
+                )}
+
+                {manualStep < 4 ? (
+                  <button
+                    type="button"
+                    onClick={goNextStep}
+                    className="flex-1 min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-4 text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <span>ادامه به مرحله {toPersianDigits(manualStep + 1)}</span>
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!manualSlot) {
+                        setManualStep(3);
+                        setManualError('لطفاً یکی از ساعت‌های آزاد را انتخاب کنید.');
+                        return;
+                      }
+                      const created = onCreateManualAppointment({
+                        tenantId: activeTenant.id,
+                        service: effectiveService,
+                        date: manualDate || todayIso,
+                        startTime: manualSlot.startTime,
+                        endTime: manualSlot.endTime,
+                        resourceId: selectedRes?.id,
+                        resourceName: selectedRes?.name,
+                        staffName: selectedRes?.name,
+                        note: manualNote.trim() || undefined,
+                        paidOnline: false,
+                        manualCustomer: {
+                          customerName: manualCustName.trim(),
+                          customerPhone: manualCustPhone.trim(),
+                          isManualByManager: true,
+                        },
+                      });
+                      if (created) {
+                        setManualBookingOpen(false);
+                        setManualStep(1);
+                      } else {
+                        setManualError('ثبت نوبت انجام نشد؛ ظرفیت ساعت انتخابی را بررسی کنید.');
+                      }
+                    }}
+                    className="flex-1 min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-4 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>تایید و ثبت نهایی نوبت</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>,
           document.body,

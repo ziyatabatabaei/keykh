@@ -3,18 +3,23 @@ import {
   ArrowLeft,
   Award,
   BadgeCheck,
+  BellRing,
   Building2,
   CalendarCheck,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
+  Clock,
   Compass,
   Handshake,
   KeyRound,
+  LayoutGrid,
   Lock,
   MapPin,
   Quote,
   ShieldCheck,
+  Smartphone,
+  Sparkles,
   Star,
   Store,
   Users,
@@ -28,7 +33,21 @@ import {
 } from '@/src/types/contracts';
 import { DEFAULT_ABOUT_PAGE_CONFIG, PLATFORM_FEATURE_TABS } from '@/src/data/landingContent';
 import { SafeImage } from '@/src/components/SafeImage';
+import { SmoothAutoScroller } from '@/src/components/SmoothAutoScroller';
 import { toPersianDigits } from '@/src/lib/booking';
+
+function renderFeatureGlyph(index: number, className = 'w-5 h-5') {
+  const icons = [
+    <LayoutGrid key="i0" className={className} />,
+    <Clock key="i1" className={className} />,
+    <CalendarCheck key="i2" className={className} />,
+    <Users key="i3" className={className} />,
+    <BellRing key="i4" className={className} />,
+    <MapPin key="i5" className={className} />,
+    <Smartphone key="i6" className={className} />,
+  ];
+  return icons[index % icons.length] ?? <Sparkles className={className} />;
+}
 
 interface AboutViewProps {
   aboutConfig?: AboutPageConfig;
@@ -78,7 +97,9 @@ export function AboutView({
 }: AboutViewProps) {
   const cfg = aboutConfig ?? DEFAULT_ABOUT_PAGE_CONFIG;
   const allActiveTenants = tenants.filter((t) => t.isActive);
-  const activeTenants = allActiveTenants.slice(0, 6);
+  const activeTenants = [...allActiveTenants]
+    .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
+    .slice(0, 10);
   const activeCategories = categories.filter((c) => c.isActive);
   const activeCities = Array.from(
     new Set(allActiveTenants.map((t) => t.city.trim()).filter(Boolean)),
@@ -304,8 +325,8 @@ export function AboutView({
         </div>
       </section>
 
-      {/* 4. Key Platform Capabilities — Interactive Tabs on Mobile, Editorial Grid on Desktop */}
-      <section className="space-y-6">
+      {/* 4. Key Platform Capabilities — Clean Vertical Accordion (Mobile) + Split Graphic Showcase (Desktop) */}
+      <section className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-950 dark:text-slate-50">
@@ -315,139 +336,209 @@ export function AboutView({
               {cfg.featuresSubtitle}
             </p>
           </div>
-          <span className="text-xs font-bold text-teal-700 dark:text-blue-400 self-start sm:self-auto tabular-nums whitespace-nowrap">
+          <span className="text-xs font-bold text-teal-700 dark:text-teal-400 self-start sm:self-auto tabular-nums whitespace-nowrap">
             {toPersianDigits(visibleFeatures.length)} قابلیت یکپارچه
           </span>
         </div>
 
-        {/* Mobile compact interactive feature selector */}
-        <div className="md:hidden kk-surface rounded-2xl p-4 space-y-4">
-          <div
-            className="grid grid-cols-2 gap-1.5"
-            role="tablist"
-            aria-label="قابلیت‌های کلیدی کی خالیه"
-          >
-            {visibleFeatures.map((feat) => {
-              const active = selectedMobileFeature?.id === feat.id;
+        {/* Mobile: Single-surface vertical expandable accordion (no awkward scrollbar, full readable titles) */}
+        <div className="md:hidden kk-surface rounded-3xl overflow-hidden divide-y divide-slate-200/80 dark:divide-slate-800">
+          {visibleFeatures.map((feat, idx) => {
+            const expanded = selectedMobileFeature?.id === feat.id;
+            return (
+              <div key={`mob-feat-${feat.id}`} className="transition-colors">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveMobileFeatureId((prev) => (prev === feat.id ? '' : feat.id))
+                  }
+                  aria-expanded={expanded}
+                  className={`w-full px-4 py-3.5 text-right flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+                    expanded
+                      ? 'bg-teal-50/75 dark:bg-teal-950/35'
+                      : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/35'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
+                        expanded
+                          ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 shadow-xs'
+                          : 'bg-slate-100 dark:bg-slate-800 text-teal-700 dark:text-teal-400'
+                      }`}
+                    >
+                      {renderFeatureGlyph(idx, 'w-5 h-5')}
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-teal-700 dark:text-teal-400">
+                        <span className="font-mono-num">{feat.orderLabel}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-slate-500 dark:text-slate-400 truncate">
+                          {feat.shortSubtitle}
+                        </span>
+                      </div>
+                      <div className="text-sm font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
+                        {feat.title}
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-200 ${
+                      expanded ? 'rotate-180 text-teal-700 dark:text-teal-400' : ''
+                    }`}
+                  />
+                </button>
+
+                {expanded && (
+                  <div className="kk-tab-panel-enter px-4 pb-4 pt-1 bg-teal-50/35 dark:bg-teal-950/20 space-y-3">
+                    <p className="text-xs leading-6 text-slate-700 dark:text-slate-300">
+                      {feat.description}
+                    </p>
+                    <ul className="space-y-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                      {feat.highlights.map((h) => (
+                        <li
+                          key={h}
+                          className="flex items-start gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                          <span>{h}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Desktop: Unified split master-detail graphic showcase */}
+        <div className="hidden md:grid md:grid-cols-12 kk-surface rounded-3xl overflow-hidden">
+          <div className="md:col-span-5 divide-y divide-slate-200/75 dark:divide-slate-800 border-l border-slate-200/80 dark:border-slate-800">
+            {visibleFeatures.map((feat, idx) => {
+              const active = (selectedMobileFeature ?? visibleFeatures[0])?.id === feat.id;
               return (
                 <button
-                  key={`mob-feat-${feat.id}`}
+                  key={`desk-feat-${feat.id}`}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
                   onClick={() => setActiveMobileFeatureId(feat.id)}
-                  className={`min-h-[42px] rounded-xl border px-2.5 py-2 text-right transition-colors cursor-pointer flex items-center gap-2 min-w-0 ${
+                  className={`w-full px-5 py-3.5 text-right flex items-center gap-3 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-transparent'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-slate-800 dark:text-slate-200'
+                      ? 'bg-teal-50/90 dark:bg-teal-950/40'
+                      : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/35'
                   }`}
                 >
                   <span
-                    className={`text-[10.5px] font-black font-mono-num shrink-0 ${
-                      active ? 'opacity-90' : 'text-teal-700 dark:text-blue-400'
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                      active
+                        ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    {feat.orderLabel}
+                    {renderFeatureGlyph(idx, 'w-4 h-4')}
                   </span>
-                  <span className="text-[11.5px] font-bold leading-tight truncate">
-                    {feat.shortSubtitle || feat.title}
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold">
+                      <span className="font-mono-num text-teal-700 dark:text-teal-400">
+                        {feat.orderLabel}
+                      </span>
+                      <span className="text-slate-400">·</span>
+                      <span className="text-slate-500 dark:text-slate-400 truncate">
+                        {feat.shortSubtitle}
+                      </span>
+                    </div>
+                    <div
+                      className={`text-sm font-extrabold leading-snug ${
+                        active
+                          ? 'text-teal-900 dark:text-teal-200'
+                          : 'text-slate-800 dark:text-slate-100'
+                      }`}
+                    >
+                      {feat.title}
+                    </div>
+                  </div>
                 </button>
               );
             })}
           </div>
 
-          {selectedMobileFeature && (
-            <article className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-bold text-teal-700 dark:text-blue-400">
-                  {selectedMobileFeature.orderLabel} · {selectedMobileFeature.shortSubtitle}
-                </div>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
-                  {selectedMobileFeature.title}
-                </h3>
-                <p className="text-xs leading-6 text-slate-700 dark:text-slate-300">
-                  {selectedMobileFeature.description}
-                </p>
-              </div>
-              <div className="space-y-1.5 pt-2.5 border-t border-slate-200/80 dark:border-slate-800">
-                {selectedMobileFeature.highlights.map((h) => (
-                  <div
-                    key={h}
-                    className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>{h}</span>
+          {(() => {
+            const activeFeat = selectedMobileFeature ?? visibleFeatures[0];
+            if (!activeFeat) return null;
+            const activeIdx = Math.max(0, visibleFeatures.findIndex((f) => f.id === activeFeat.id));
+            return (
+              <article
+                key={`desk-panel-${activeFeat.id}`}
+                className="kk-plan-card-enter md:col-span-7 relative overflow-hidden p-8 lg:p-10 flex flex-col justify-between gap-6 bg-gradient-to-bl from-teal-700/8 via-transparent to-transparent dark:from-teal-500/12"
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-8 -left-8 opacity-[0.06] dark:opacity-[0.09] text-teal-900 dark:text-teal-200"
+                >
+                  {renderFeatureGlyph(activeIdx, 'w-48 h-48')}
+                </span>
+
+                <div className="relative z-10 space-y-4">
+                  <div className="flex items-center gap-3">
+                    <span className="w-12 h-12 rounded-2xl bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 flex items-center justify-center shadow-sm shrink-0">
+                      {renderFeatureGlyph(activeIdx, 'w-6 h-6')}
+                    </span>
+                    <div>
+                      <div className="text-xs font-extrabold text-teal-700 dark:text-teal-400">
+                        قابلیت {activeFeat.orderLabel} · {activeFeat.shortSubtitle}
+                      </div>
+                      <h3 className="text-xl lg:text-2xl font-black text-slate-950 dark:text-slate-50">
+                        {activeFeat.title}
+                      </h3>
+                    </div>
                   </div>
-                ))}
-              </div>
-            </article>
-          )}
-        </div>
 
-        {/* Desktop editorial grid — clean single-level cards with asymmetric rhythm */}
-        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-8">
-          {visibleFeatures.map((feat, idx) => (
-            <article
-              key={feat.id}
-              className={`space-y-3 pb-6 border-b border-slate-200 dark:border-slate-800 flex flex-col justify-between ${
-                idx === 0 ? 'lg:col-span-2' : ''
-              }`}
-            >
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="font-black font-mono-num text-teal-700 dark:text-blue-400">
-                    {feat.orderLabel}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-semibold">{feat.shortSubtitle}</span>
+                  <p className="text-sm lg:text-[15px] leading-8 text-slate-700 dark:text-slate-300 max-w-xl">
+                    {activeFeat.description}
+                  </p>
                 </div>
-                <h3 className="text-base lg:text-lg font-extrabold text-slate-900 dark:text-slate-50">
-                  {feat.title}
-                </h3>
-                <p className="text-[13.5px] leading-7 text-slate-700 dark:text-slate-300">
-                  {feat.description}
-                </p>
-              </div>
 
-              <ul className="space-y-1.5 pt-1">
-                {feat.highlights.map((h) => (
-                  <li
-                    key={h}
-                    className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>{h}</span>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
+                <ul className="relative z-10 space-y-2.5 pt-5 border-t border-slate-200/80 dark:border-slate-800">
+                  {activeFeat.highlights.map((h) => (
+                    <li
+                      key={h}
+                      className="flex items-center gap-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100"
+                    >
+                      <span className="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-4 h-4" />
+                      </span>
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            );
+          })()}
         </div>
       </section>
 
-      {/* 5. Active Businesses Proof Grid */}
-      <section className="space-y-6">
+      {/* 5. Latest Active Businesses Auto-Scrolling Showcase */}
+      <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-950 dark:text-slate-50">
-              {cfg.businessesHeading}
+              آخرین کسب‌وکارها
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5">
-              {cfg.businessesSubtitle}
+              جدیدترین مجموعه‌هایی که به جمع کسب‌وکارهای آنلاین کی خالیه پیوسته‌اند.
             </p>
           </div>
           <button
             type="button"
             onClick={onViewBusinesses}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer self-start sm:self-auto whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-teal-700 dark:text-teal-400 hover:underline cursor-pointer self-start sm:self-auto whitespace-nowrap"
           >
             <span>مشاهده همه کسب‌وکارها</span>
             <ArrowLeft className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <SmoothAutoScroller ariaLabel="آخرین کسب‌وکارهای عضو کی خالیه" speedPxPerSec={38}>
           {activeTenants.map((tenant) => {
             const cat = categories.find((c) => c.id === tenant.categoryId);
             const tReviews = reviews.filter((r) => r.tenantId === tenant.id);
@@ -459,7 +550,7 @@ export function AboutView({
             return (
               <article
                 key={tenant.id}
-                className="kk-card-interactive rounded-2xl overflow-hidden flex flex-col justify-between"
+                className="kk-surface kk-card-interactive snap-start shrink-0 w-[275px] sm:w-[310px] rounded-2xl overflow-hidden flex flex-col justify-between"
               >
                 <div>
                   <div className="relative h-44 w-full overflow-hidden border-b border-slate-200/80 dark:border-slate-800">
@@ -468,11 +559,23 @@ export function AboutView({
                       alt={`نمای کسب‌وکار ${tenant.name} در ${tenant.city}`}
                       className="w-full h-full object-cover"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
-                    <div className="absolute bottom-3 right-3.5 left-3.5 flex items-center justify-between gap-2 text-white text-xs font-bold">
-                      <span>{cat?.name ?? 'خدمات'}</span>
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
+                    <div className="absolute top-3 right-3 text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-teal-700/90 text-white backdrop-blur-xs">
+                      {cat?.name ?? 'خدمات'}
+                    </div>
+                    <div className="absolute bottom-3 right-3.5 left-3.5 flex items-center justify-between gap-2 text-white">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-white/80 bg-slate-800 shrink-0 flex items-center justify-center text-xs font-extrabold">
+                          {tenant.logoImage ? (
+                            <SafeImage src={tenant.logoImage} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            tenant.logoText
+                          )}
+                        </div>
+                        <h3 className="text-sm font-extrabold truncate">{tenant.name}</h3>
+                      </div>
                       {avg && (
-                        <span className="inline-flex items-center gap-1 text-amber-300 tabular-nums">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-300 tabular-nums shrink-0">
                           <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                           <span>{toPersianDigits(avg)}</span>
                         </span>
@@ -480,19 +583,16 @@ export function AboutView({
                     </div>
                   </div>
 
-                  <div className="p-4 space-y-1.5">
-                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
-                      {tenant.name}
-                    </h3>
+                  <div className="p-4">
                     <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-6">
                       {tenant.tagline}
                     </p>
                   </div>
                 </div>
 
-                <div className="px-4 pb-4 flex items-center justify-between gap-2">
+                <div className="px-4 pb-4 flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
                   <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-slate-600 dark:text-slate-300 truncate">
-                    <MapPin className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400 shrink-0" />
+                    <MapPin className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 shrink-0" />
                     <span className="truncate">
                       {tenant.city} · {tenant.neighborhood}
                     </span>
@@ -500,7 +600,7 @@ export function AboutView({
                   <button
                     type="button"
                     onClick={() => onOpenTenant(tenant.slug)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     <CalendarCheck className="w-3.5 h-3.5" />
                     <span>صفحه رزرو</span>
@@ -509,12 +609,12 @@ export function AboutView({
               </article>
             );
           })}
-        </div>
+        </SmoothAutoScroller>
       </section>
 
-      {/* 6. Attributable Manager Testimonials */}
+      {/* 6. Manager Testimonials Auto-Scrolling Showcase */}
       {visibleTestimonials.length > 0 && (
-        <section className="space-y-6">
+        <section className="space-y-4">
           <div>
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-950 dark:text-slate-50">
               {cfg.testimonialsHeading}
@@ -524,7 +624,7 @@ export function AboutView({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:divide-x md:divide-x-reverse md:divide-slate-200 dark:md:divide-slate-800 border-y border-slate-200 dark:border-slate-800 py-6">
+          <SmoothAutoScroller ariaLabel="نظرات مدیران کسب‌وکار درباره کی خالیه" speedPxPerSec={34}>
             {visibleTestimonials.map((item) => {
               const matchedTenant = tenants.find(
                 (t) =>
@@ -535,11 +635,11 @@ export function AboutView({
               return (
                 <article
                   key={item.id}
-                  className="md:px-6 md:first:pr-0 md:last:pl-0 flex flex-col justify-between gap-4 pb-5 md:pb-0 border-b md:border-b-0 border-slate-200 dark:border-slate-800 last:border-b-0"
+                  className="kk-surface snap-start shrink-0 w-[290px] sm:w-[340px] lg:w-[360px] rounded-2xl p-5 flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <Quote className="w-5 h-5 text-teal-700/70 dark:text-blue-400/70" />
+                      <Quote className="w-5 h-5 text-teal-700/75 dark:text-teal-400/75" />
                       <div
                         className="inline-flex items-center gap-0.5"
                         aria-label={`امتیاز ${toPersianDigits(item.rating)} از ۵`}
@@ -558,7 +658,7 @@ export function AboutView({
                     </blockquote>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2.5 pt-2">
+                  <div className="flex items-center justify-between gap-2.5 pt-3 border-t border-slate-200/75 dark:border-slate-800">
                     <div className="flex items-center gap-2.5 min-w-0">
                       {avatarSrc ? (
                         <SafeImage
@@ -569,7 +669,7 @@ export function AboutView({
                       ) : (
                         <span
                           aria-hidden="true"
-                          className="w-9 h-9 rounded-full bg-teal-50 dark:bg-blue-950/60 text-teal-800 dark:text-blue-200 text-xs font-extrabold flex items-center justify-center shrink-0"
+                          className="w-9 h-9 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 text-xs font-extrabold flex items-center justify-center shrink-0"
                         >
                           {item.managerName.trim().slice(0, 1) || 'م'}
                         </span>
@@ -578,7 +678,7 @@ export function AboutView({
                         <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
                           {item.managerName}
                         </div>
-                        <div className="text-[11px] font-semibold text-teal-700 dark:text-blue-400 truncate">
+                        <div className="text-[11px] font-semibold text-teal-700 dark:text-teal-400 truncate">
                           {item.businessName}
                         </div>
                       </div>
@@ -590,7 +690,7 @@ export function AboutView({
                 </article>
               );
             })}
-          </div>
+          </SmoothAutoScroller>
         </section>
       )}
 

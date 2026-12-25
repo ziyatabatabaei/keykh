@@ -400,7 +400,35 @@ export function CustomerPanelView({
   const userAvatarSrc = currentUser.avatarImage && isSafeImageSrc(currentUser.avatarImage) ? currentUser.avatarImage : '';
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
+      <div className="lg:hidden sticky top-16 sm:top-[72px] z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2 bg-[var(--kk-bg-light)]/92 dark:bg-[var(--kk-bg-dark)]/92 backdrop-blur-md border-b border-slate-300/60 dark:border-slate-700/70">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => document.getElementById('kk-customer-appointments')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="flex-1 min-h-[38px] rounded-xl bg-white dark:bg-slate-900 border border-slate-300/80 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-teal-600/60 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            نوبت‌های من
+          </button>
+          <button
+            type="button"
+            onClick={() => document.getElementById('kk-customer-favorites')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="flex-1 min-h-[38px] rounded-xl bg-white dark:bg-slate-900 border border-slate-300/80 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-teal-600/60 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            محبوب‌ها
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingProfile(true);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="flex-1 min-h-[38px] rounded-xl bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            اطلاعات من
+          </button>
+        </div>
+      </div>
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
         <div className="flex items-center gap-3.5 min-w-0">
           {userAvatarSrc ? (

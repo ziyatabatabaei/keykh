@@ -1,9 +1,94 @@
 import { useMemo, useState } from 'react';
-import { Check, Info, Minus, ArrowLeft, Layers, LifeBuoy } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  Crown,
+  Infinity as InfinityIcon,
+  Info,
+  Layers,
+  LifeBuoy,
+  Minus,
+  Sparkles,
+  Sprout,
+  Zap,
+} from 'lucide-react';
 import { AppView, FeatureCatalogItem, KeyKhalieDatabase, User } from '@/src/types/contracts';
 import { formatLimitValue } from '@/src/lib/access';
 import { formatPersianPrice } from '@/src/lib/booking';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
+
+function renderPlanTierIcon(planId: string, isRecommended: boolean, className = 'w-5 h-5') {
+  if (planId === 'growth') return <Crown className={className} />;
+  if (planId === 'pro' || isRecommended) return <Zap className={className} />;
+  return <Sprout className={className} />;
+}
+
+interface QuotaRingProps {
+  label: string;
+  raw: number;
+  pct: number;
+  accent?: boolean;
+}
+
+function QuotaRing({ label, raw, pct, accent = false }: QuotaRingProps) {
+  const radius = 26;
+  const circumference = 2 * Math.PI * radius;
+  const safePct = Math.max(10, Math.min(100, pct));
+  const dashOffset = circumference - (safePct / 100) * circumference;
+  const isUnlimited = raw < 0;
+
+  return (
+    <div className="flex flex-col items-center gap-1.5 text-center py-1">
+      <div className="relative w-16 h-16 flex items-center justify-center">
+        <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
+          <circle
+            cx="32"
+            cy="32"
+            r={radius}
+            fill="none"
+            strokeWidth="5"
+            className="stroke-slate-200 dark:stroke-slate-800"
+          />
+          <circle
+            cx="32"
+            cy="32"
+            r={radius}
+            fill="none"
+            strokeWidth="5"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={dashOffset}
+            style={{ '--kk-ring-circumference': `${circumference}` } as React.CSSProperties}
+            className={`kk-ring-arc ${
+              isUnlimited
+                ? 'stroke-emerald-600 dark:stroke-emerald-400'
+                : accent
+                  ? 'stroke-teal-700 dark:stroke-teal-400'
+                  : 'stroke-slate-700 dark:stroke-slate-300'
+            }`}
+          />
+        </svg>
+        <div className="absolute inset-0 flex items-center justify-center">
+          {isUnlimited ? (
+            <InfinityIcon className="w-5 h-5 text-emerald-700 dark:text-emerald-400" strokeWidth={2.5} />
+          ) : (
+            <span className="text-xs font-black tabular-nums text-slate-900 dark:text-slate-50">
+              {formatLimitValue(raw)}
+            </span>
+          )}
+        </div>
+      </div>
+      <span className="text-[11px] font-semibold leading-4 text-slate-600 dark:text-slate-300">
+        {label}
+      </span>
+      {isUnlimited && (
+        <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 -mt-1">
+          نامحدود
+        </span>
+      )}
+    </div>
+  );
+}
 
 interface PlansViewProps {
   db: KeyKhalieDatabase;
@@ -92,8 +177,248 @@ export function PlansView({
         )}
       </div>
 
-      {/* Pricing cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-stretch pt-2">
+      {/* Mobile graphic animated plans spotlight */}
+      {selectedMobilePlan && (() => {
+        const plan = selectedMobilePlan;
+        const activeIdx = Math.max(0, activePlans.findIndex((p) => p.id === plan.id));
+        const isCurrent = currentTenant?.planId === plan.id;
+        const isSpecial = Boolean(plan.isRecommended);
+        const isGrowth = plan.id === 'growth';
+        const maxRef = {
+          services: Math.max(...activePlans.map((p) => (p.limits.maxServices < 0 ? 30 : p.limits.maxServices)), 1),
+          gallery: Math.max(...activePlans.map((p) => (p.limits.maxGalleryItems < 0 ? 25 : p.limits.maxGalleryItems)), 1),
+          bookings: Math.max(...activePlans.map((p) => (p.limits.maxMonthlyBookings < 0 ? 500 : p.limits.maxMonthlyBookings)), 1),
+        };
+        const quotaRows = [
+          {
+            label: 'خدمات مجاز',
+            raw: plan.limits.maxServices,
+            pct: plan.limits.maxServices < 0 ? 100 : Math.max(16, Math.round((plan.limits.maxServices / maxRef.services) * 100)),
+          },
+          {
+            label: 'تصاویر گالری',
+            raw: plan.limits.maxGalleryItems,
+            pct: plan.limits.maxGalleryItems < 0 ? 100 : Math.max(16, Math.round((plan.limits.maxGalleryItems / maxRef.gallery) * 100)),
+          },
+          {
+            label: 'نوبت ماهانه',
+            raw: plan.limits.maxMonthlyBookings,
+            pct: plan.limits.maxMonthlyBookings < 0 ? 100 : Math.max(16, Math.round((plan.limits.maxMonthlyBookings / maxRef.bookings) * 100)),
+          },
+        ];
+        const customBullets = (plan.customHighlightBullets ?? []).map((b) => b.trim()).filter(Boolean);
+        const fallbackBullets = db.featureCatalog
+          .filter((f) => f.globallyEnabled && Boolean(plan.features[f.key]))
+          .slice(0, 4)
+          .map((f) => f.name);
+        const bullets = customBullets.length > 0 ? customBullets : fallbackBullets;
+        const count = Math.max(1, activePlans.length);
+
+        return (
+          <div className="md:hidden space-y-3.5">
+            {/* Sliding pill plan switcher (RTL-aware transform) */}
+            <div
+              className="relative p-1 rounded-2xl border border-slate-300/80 dark:border-slate-700 bg-slate-100/95 dark:bg-slate-900 overflow-hidden"
+              role="tablist"
+              aria-label="انتخاب پلن"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 bottom-1 right-1 rounded-xl bg-teal-700 dark:bg-teal-500 shadow-md transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  width: `calc((100% - 0.5rem) / ${count})`,
+                  transform: `translateX(-${activeIdx * 100}%)`,
+                }}
+              />
+              <div
+                className="relative z-10 grid"
+                style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+              >
+                {activePlans.map((p) => {
+                  const active = p.id === plan.id;
+                  return (
+                    <button
+                      key={`mob-sel-${p.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setMobileMatrixPlanId(p.id)}
+                      className={`min-h-[60px] rounded-xl px-1.5 py-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                        active
+                          ? 'text-white dark:text-slate-950'
+                          : 'text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <span className="text-xs font-extrabold whitespace-nowrap flex items-center gap-1">
+                        {renderPlanTierIcon(p.id, Boolean(p.isRecommended), 'w-3.5 h-3.5 shrink-0')}
+                        <span>{p.name}</span>
+                        {p.isRecommended && (
+                          <span
+                            className={`relative flex h-2 w-2 shrink-0`}
+                            aria-label="پیشنهادی"
+                          >
+                            <span
+                              className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                                active ? 'bg-amber-300' : 'bg-teal-500 dark:bg-teal-400'
+                              }`}
+                            />
+                            <span
+                              className={`relative inline-flex rounded-full h-2 w-2 ${
+                                active ? 'bg-amber-300' : 'bg-teal-600 dark:bg-teal-400'
+                              }`}
+                            />
+                          </span>
+                        )}
+                      </span>
+                      <span className={`text-[10.5px] font-semibold tabular-nums whitespace-nowrap ${active ? 'opacity-95' : 'text-slate-500 dark:text-slate-400'}`}>
+                        {p.monthlyPrice === 0 ? 'رایگان' : formatPersianPrice(p.monthlyPrice).replace(' تومان', '')}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Graphic animated spotlight card */}
+            <div
+              key={plan.id}
+              className={`kk-plan-card-enter kk-surface rounded-3xl overflow-hidden ${
+                isSpecial ? 'border-2 border-teal-700 dark:border-teal-400 shadow-[0_20px_46px_-22px_rgba(15,118,110,0.45)]' : ''
+              }`}
+            >
+              {/* Animated Shimmer Banner for Recommended Plan */}
+              {isSpecial && (
+                <div className="kk-ribbon-sheen relative overflow-hidden bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 px-4 py-2 text-center text-[11px] font-extrabold flex items-center justify-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>{isCurrent ? 'پلن فعلی شما' : plan.badgeText?.trim() || 'پیشنهاد ویژه · انتخاب اول کسب‌وکارها'}</span>
+                </div>
+              )}
+
+              {/* Expressive Graphic Header with subtle geometric emblem watermark */}
+              <div
+                className={`relative overflow-hidden px-5 pt-5 pb-4 border-b border-slate-200/80 dark:border-slate-800 ${
+                  isSpecial
+                    ? 'bg-gradient-to-bl from-teal-700/12 via-teal-500/5 to-transparent dark:from-teal-500/18 dark:via-teal-400/5'
+                    : isGrowth
+                      ? 'bg-gradient-to-bl from-emerald-700/10 via-slate-100/60 to-transparent dark:from-emerald-500/15 dark:via-slate-800/30'
+                      : 'bg-gradient-to-bl from-slate-200/55 via-transparent to-transparent dark:from-slate-800/45'
+                }`}
+              >
+                {/* Decorative corner icon watermark */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-5 -left-4 opacity-[0.06] dark:opacity-[0.09] text-slate-900 dark:text-white"
+                >
+                  {renderPlanTierIcon(plan.id, isSpecial, 'w-28 h-28')}
+                </span>
+
+                <div className="relative z-10 flex items-start justify-between gap-3">
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${
+                          isSpecial
+                            ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950'
+                            : isGrowth
+                              ? 'bg-emerald-700 dark:bg-emerald-500 text-white dark:text-slate-950'
+                              : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950'
+                        }`}
+                      >
+                        {renderPlanTierIcon(plan.id, isSpecial, 'w-5 h-5')}
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-lg font-black text-slate-900 dark:text-slate-50 leading-tight">
+                          پلن {plan.name}
+                        </h2>
+                        {!isSpecial && plan.badgeText && (
+                          <span className="text-[10.5px] font-bold text-teal-700 dark:text-teal-400">
+                            {isCurrent ? 'پلن فعلی شما' : plan.badgeText}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-xs leading-5 text-slate-600 dark:text-slate-300 max-w-[220px]">
+                      {plan.audience}
+                    </p>
+                  </div>
+
+                  <div className="text-left shrink-0 tabular-nums pt-0.5">
+                    <div className={`text-xl font-black whitespace-nowrap ${isSpecial ? 'text-teal-800 dark:text-teal-300' : 'text-slate-900 dark:text-slate-50'}`}>
+                      {plan.monthlyPrice === 0 ? 'رایگان' : formatPersianPrice(plan.monthlyPrice).replace(' تومان', '')}
+                    </div>
+                    {plan.monthlyPrice > 0 && (
+                      <div className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
+                        تومان / ماه
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-5 space-y-5">
+                {/* 3 Animated Circular SVG Capacity Gauges */}
+                <div className="grid grid-cols-3 divide-x divide-x-reverse divide-slate-200/80 dark:divide-slate-800">
+                  {quotaRows.map((row) => (
+                    <QuotaRing
+                      key={`${plan.id}-${row.label}`}
+                      label={row.label}
+                      raw={row.raw}
+                      pct={row.pct}
+                      accent={isSpecial || isGrowth}
+                    />
+                  ))}
+                </div>
+
+                {bullets.length > 0 && (
+                  <ul className="kk-stagger space-y-2.5 pt-4 border-t border-slate-200/80 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200">
+                    {bullets.map((b, idx) => (
+                      <li key={`${plan.id}-b-${idx}`} className="flex items-start gap-2.5">
+                        <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                          <Check className="w-3 h-3" strokeWidth={3} />
+                        </span>
+                        <span className="leading-5 font-semibold">{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <button
+                  type="button"
+                  disabled={isCurrent}
+                  onClick={() => {
+                    if (currentTenant) {
+                      onUpgradeTenantPlan(currentTenant.id, plan.id);
+                    } else {
+                      onOpenAuth('register');
+                    }
+                  }}
+                  className={`kk-btn-sweep relative w-full min-h-[48px] rounded-2xl py-3 text-xs font-extrabold inline-flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    isSpecial
+                      ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 shadow-md'
+                      : isGrowth
+                        ? 'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 shadow-sm'
+                        : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950'
+                  }`}
+                >
+                  <span>
+                    {isCurrent
+                      ? 'فعال روی کسب‌وکار شما'
+                      : currentTenant
+                        ? `تغییر آزمایشی به ${plan.name}`
+                        : isSpecial
+                          ? 'شروع با پلن پیشنهادی'
+                          : `شروع با پلن ${plan.name}`}
+                  </span>
+                  {!isCurrent && <ArrowLeft className="w-4 h-4 kk-arrow-glide" />}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Desktop Pricing cards */}
+      <div className="hidden md:grid md:grid-cols-3 gap-6 items-stretch pt-2">
         {activePlans.map((plan) => {
           const isCurrent = currentTenant?.planId === plan.id;
           const isSpecial = Boolean(plan.isRecommended);
@@ -106,26 +431,46 @@ export function PlansView({
               key={plan.id}
               className={`kk-card-interactive relative overflow-hidden rounded-2xl flex flex-col justify-between transition-all ${
                 isSpecial
-                  ? 'border-2 border-teal-700 dark:border-blue-400 bg-gradient-to-b from-teal-50/90 via-white to-white dark:from-blue-950/55 dark:via-slate-900 dark:to-slate-900 shadow-[0_22px_50px_-20px_rgba(15,118,110,0.42)] dark:shadow-[0_22px_50px_-18px_rgba(59,130,246,0.4)] md:-translate-y-2 md:scale-[1.03] z-10'
+                  ? 'border-2 border-teal-700 dark:border-teal-400 bg-gradient-to-b from-teal-50/90 via-white to-white dark:from-teal-950/55 dark:via-slate-900 dark:to-slate-900 shadow-[0_22px_50px_-20px_rgba(15,118,110,0.42)] md:-translate-y-2 md:scale-[1.03] z-10'
                   : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
               }`}
             >
-              {/* Standout full-width ribbon for special-offer / recommended plan */}
+              {/* Standout full-width shimmer ribbon for special-offer / recommended plan */}
               {isSpecial && (
-                <div className="bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 px-4 py-2 text-center text-[11.5px] font-extrabold tracking-wide flex items-center justify-center gap-1.5">
+                <div className="kk-ribbon-sheen relative overflow-hidden bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 px-4 py-2 text-center text-[11.5px] font-extrabold tracking-wide flex items-center justify-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span>{badgeLabel || 'پیشنهاد ویژه'}</span>
                   <span aria-hidden="true">·</span>
                   <span className="opacity-90 font-semibold">انتخاب اول کسب‌وکارها</span>
                 </div>
               )}
 
-              <div className="p-4 sm:p-6 flex flex-col justify-between flex-1">
-                <div className="space-y-3 sm:space-y-4">
+              {/* Decorative corner watermark emblem */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-14 -left-6 opacity-[0.045] dark:opacity-[0.08] text-slate-900 dark:text-white"
+              >
+                {renderPlanTierIcon(plan.id, isSpecial, 'w-32 h-32')}
+              </span>
+
+              <div className="relative z-10 p-6 flex flex-col justify-between flex-1">
+                <div className="space-y-4">
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h2 className={`text-lg sm:text-xl font-extrabold ${isSpecial ? 'text-teal-900 dark:text-blue-100' : 'text-slate-900 dark:text-slate-50'}`}>
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <span
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                              isSpecial
+                                ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950'
+                                : plan.id === 'growth'
+                                  ? 'bg-emerald-700 dark:bg-emerald-500 text-white dark:text-slate-950'
+                                  : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950'
+                            }`}
+                          >
+                            {renderPlanTierIcon(plan.id, isSpecial, 'w-4 h-4')}
+                          </span>
+                          <h2 className={`text-xl font-extrabold ${isSpecial ? 'text-teal-900 dark:text-teal-100' : 'text-slate-900 dark:text-slate-50'}`}>
                             {plan.name}
                           </h2>
                           {!isSpecial && badgeLabel && (
@@ -148,22 +493,10 @@ export function PlansView({
                         </p>
                       </div>
                     </div>
-
-                    {/* Mobile dedicated full-width price row */}
-                    <div className="md:hidden pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex items-baseline justify-between gap-2 tabular-nums">
-                      <div className={`text-xl font-black whitespace-nowrap ${isSpecial ? 'text-teal-800 dark:text-blue-300' : 'text-slate-900 dark:text-slate-50'}`}>
-                        {formatPersianPrice(plan.monthlyPrice)}
-                      </div>
-                      {plan.monthlyPrice > 0 && (
-                        <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                          اشتراک ماهانه
-                        </div>
-                      )}
-                    </div>
                   </div>
 
-                  <div className="hidden md:block pt-3 border-t border-slate-200/80 dark:border-slate-800">
-                    <div className={`text-2xl font-black tabular-nums ${isSpecial ? 'text-teal-800 dark:text-blue-300' : 'text-slate-900 dark:text-slate-50'}`}>
+                  <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800">
+                    <div className={`text-2xl font-black tabular-nums ${isSpecial ? 'text-teal-800 dark:text-teal-300' : 'text-slate-900 dark:text-slate-50'}`}>
                       {formatPersianPrice(plan.monthlyPrice)}
                     </div>
                     {plan.monthlyPrice > 0 && (
@@ -173,44 +506,22 @@ export function PlansView({
                     )}
                   </div>
 
-                  {/* Compact horizontal 3-stat strip on mobile */}
-                  <div className={`grid grid-cols-3 md:hidden divide-x divide-x-reverse divide-slate-200 dark:divide-slate-800 rounded-xl py-2.5 text-center border ${isSpecial ? 'bg-teal-50/70 dark:bg-blue-950/35 border-teal-200/80 dark:border-blue-800/70' : 'bg-slate-50/90 dark:bg-slate-950/60 border-slate-200/75 dark:border-slate-800'}`}>
-                    <div className="px-1.5 space-y-0.5">
-                      <div className="text-[10.5px] text-slate-500 dark:text-slate-400">تعداد خدمات</div>
-                      <div className="text-xs font-extrabold tabular-nums text-teal-700 dark:text-blue-300">
-                        {formatLimitValue(plan.limits.maxServices)}
-                      </div>
-                    </div>
-                    <div className="px-1.5 space-y-0.5">
-                      <div className="text-[10.5px] text-slate-500 dark:text-slate-400">تصاویر گالری</div>
-                      <div className="text-xs font-extrabold tabular-nums text-teal-700 dark:text-blue-300">
-                        {formatLimitValue(plan.limits.maxGalleryItems)}
-                      </div>
-                    </div>
-                    <div className="px-1.5 space-y-0.5">
-                      <div className="text-[10.5px] text-slate-500 dark:text-slate-400">نوبت ماهانه</div>
-                      <div className="text-xs font-extrabold tabular-nums text-teal-700 dark:text-blue-300">
-                        {formatLimitValue(plan.limits.maxMonthlyBookings)}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="hidden md:block divide-y divide-slate-200/80 dark:divide-slate-800 text-xs sm:text-sm border-t border-slate-200/80 dark:border-slate-800">
+                  <div className="divide-y divide-slate-200/80 dark:divide-slate-800 text-sm border-t border-slate-200/80 dark:border-slate-800">
                     <div className="py-2.5 flex items-center justify-between text-slate-800 dark:text-slate-200">
                       <span>تعداد خدمات مجاز</span>
-                      <span className="font-bold tabular-nums text-teal-700 dark:text-blue-300">
+                      <span className="font-bold tabular-nums text-teal-700 dark:text-teal-300">
                         {formatLimitValue(plan.limits.maxServices)}
                       </span>
                     </div>
                     <div className="py-2.5 flex items-center justify-between text-slate-800 dark:text-slate-200">
                       <span>تعداد تصاویر گالری</span>
-                      <span className="font-bold tabular-nums text-teal-700 dark:text-blue-300">
+                      <span className="font-bold tabular-nums text-teal-700 dark:text-teal-300">
                         {formatLimitValue(plan.limits.maxGalleryItems)}
                       </span>
                     </div>
                     <div className="py-2.5 flex items-center justify-between text-slate-800 dark:text-slate-200">
                       <span>سقف نوبت ماهانه</span>
-                      <span className="font-bold tabular-nums text-teal-700 dark:text-blue-300">
+                      <span className="font-bold tabular-nums text-teal-700 dark:text-teal-300">
                         {formatLimitValue(plan.limits.maxMonthlyBookings)}
                       </span>
                     </div>
@@ -224,10 +535,10 @@ export function PlansView({
 
                     if (customBullets.length > 0) {
                       return (
-                        <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 gap-x-3 gap-y-1.5 pt-1.5 md:pt-2 md:border-t border-slate-200/80 dark:border-slate-700/70 text-xs text-slate-700 dark:text-slate-200">
+                        <ul className="grid grid-cols-1 gap-y-1.5 pt-2 border-t border-slate-200/80 dark:border-slate-700/70 text-xs text-slate-700 dark:text-slate-200">
                           {customBullets.map((bullet, idx) => (
                             <li key={idx} className="flex items-center gap-2">
-                              <Check className={`w-3.5 h-3.5 shrink-0 ${isSpecial ? 'text-teal-700 dark:text-blue-400' : 'text-emerald-600 dark:text-emerald-400'}`} strokeWidth={2.5} />
+                              <Check className={`w-3.5 h-3.5 shrink-0 ${isSpecial ? 'text-teal-700 dark:text-teal-400' : 'text-emerald-600 dark:text-emerald-400'}`} strokeWidth={2.5} />
                               <span className={isSpecial ? 'font-semibold' : ''}>{bullet}</span>
                             </li>
                           ))}
@@ -255,11 +566,11 @@ export function PlansView({
                       .slice(0, 4);
                     if (activeFeatures.length === 0) return null;
                     return (
-                      <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 gap-x-3 gap-y-1.5 pt-1.5 md:pt-2 md:border-t border-slate-200/80 dark:border-slate-700/70 text-xs text-slate-700 dark:text-slate-200">
+                      <ul className="grid grid-cols-1 gap-y-1.5 pt-2 border-t border-slate-200/80 dark:border-slate-700/70 text-xs text-slate-700 dark:text-slate-200">
                         {activeFeatures.map((feat) => (
                           <li key={feat.key} className="flex items-center gap-2">
-                            <Check className={`w-3.5 h-3.5 shrink-0 ${isSpecial ? 'text-teal-700 dark:text-blue-400' : 'text-emerald-600 dark:text-emerald-400'}`} strokeWidth={2.5} />
-                            <span className={`truncate ${isSpecial ? 'font-semibold' : ''}`}>{feat.name}</span>
+                            <Check className={`w-3.5 h-3.5 shrink-0 ${isSpecial ? 'text-teal-700 dark:text-teal-400' : 'text-emerald-600 dark:text-emerald-400'}`} strokeWidth={2.5} />
+                            <span className={isSpecial ? 'font-semibold' : ''}>{feat.name}</span>
                           </li>
                         ))}
                       </ul>
@@ -277,10 +588,10 @@ export function PlansView({
                       onOpenAuth('register');
                     }
                   }}
-                  className={`mt-4 sm:mt-6 w-full min-h-[46px] rounded-xl py-2.5 text-xs sm:text-sm font-extrabold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap ${
+                  className={`mt-6 w-full min-h-[46px] rounded-xl py-2.5 text-sm font-extrabold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap ${
                     isSpecial
-                      ? 'bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 shadow-md'
-                      : 'border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 hover:border-teal-600 dark:hover:border-blue-400'
+                      ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 shadow-md'
+                      : 'border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 hover:border-teal-600 dark:hover:border-teal-400'
                   }`}
                 >
                   {isCurrent

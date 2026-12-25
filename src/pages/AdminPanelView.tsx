@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Building2,
@@ -68,6 +68,7 @@ import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { formatJalaliDate, formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { formatLimitValue } from '@/src/lib/access';
 import { AdminMenusAndRoadmapEditor } from '@/src/components/AdminMenusAndRoadmapEditor';
+import { AdminLayoutAndThemeEditor } from '@/src/components/AdminLayoutAndThemeEditor';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
 import { MobilePanelNav } from '@/src/components/MobilePanelNav';
 
@@ -82,11 +83,17 @@ type AdminTab =
   | 'users'
   | 'tickets';
 
-type CmsSubTab = 'header_footer' | 'pages_texts' | 'articles_reviews' | 'custom_inbox';
+type CmsSubTab =
+  | 'header_footer'
+  | 'layout_theme'
+  | 'pages_texts'
+  | 'articles_reviews'
+  | 'custom_inbox';
 
 interface AdminPanelViewProps {
   db: KeyKhalieDatabase;
   currentUser: User | null;
+  requestedTab?: { tab: AdminTab; nonce: number } | null;
   onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenTenant: (slug: string) => void;
   onOpenCustomPage: (slug: string) => void;
@@ -156,6 +163,7 @@ interface AdminPanelViewProps {
 export function AdminPanelView({
   db,
   currentUser,
+  requestedTab,
   onOpenAuth,
   onOpenTenant,
   onOpenCustomPage,
@@ -185,8 +193,13 @@ export function AdminPanelView({
   onUpdateTicketStatus,
   onAdminUpdateUser,
 }: AdminPanelViewProps) {
-  const [tab, setTab] = useState<AdminTab>('plans');
+  const [tab, setTab] = useState<AdminTab>(requestedTab?.tab ?? 'plans');
   const [cmsSubTab, setCmsSubTab] = useState<CmsSubTab>('header_footer');
+  useEffect(() => {
+    if (!requestedTab) return;
+    setTab(requestedTab.tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [requestedTab]);
   const [expandedTenantOverrideId, setExpandedTenantOverrideId] = useState<string | null>(null);
   const [ticketStatusFilter, setTicketStatusFilter] = useState<'all' | TicketStatus>('all');
   const [adminReplyDrafts, setAdminReplyDrafts] = useState<Record<string, string>>({});
@@ -508,7 +521,16 @@ export function AdminPanelView({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
+      <MobilePanelNav
+        sticky
+        stickyLabel="ادمین کل کی خالیه"
+        title="بخش فعال پنل ادمین"
+        items={navItems}
+        activeId={tab}
+        onSelect={setTab}
+        quickCount={4}
+      />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <aside className="lg:col-span-3">
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
@@ -520,13 +542,6 @@ export function AdminPanelView({
                 ادمین کل کی خالیه
               </h2>
             </div>
-            <MobilePanelNav
-              title="بخش فعال پنل ادمین"
-              items={navItems}
-              activeId={tab}
-              onSelect={setTab}
-              quickCount={4}
-            />
             <nav className="hidden lg:flex lg:flex-col gap-1 pt-2 border-t border-slate-100 dark:border-slate-800">
               {navItems.map((item) => (
                 <button
@@ -2734,6 +2749,7 @@ export function AdminPanelView({
                 {(
                   [
                     { id: 'header_footer', label: 'هدر و فوتر' },
+                    { id: 'layout_theme', label: 'چیدمان صفحه اصلی و پالت رنگی' },
                     { id: 'pages_texts', label: 'متون صفحات و سئو' },
                     { id: 'articles_reviews', label: 'مقالات، نظرات و ارتباط' },
                     {
@@ -2756,6 +2772,13 @@ export function AdminPanelView({
                   </button>
                 ))}
               </div>
+
+              {cmsSubTab === 'layout_theme' && (
+                <AdminLayoutAndThemeEditor
+                  siteConfig={siteConfig}
+                  onUpdateSiteConfig={onUpdateSiteConfig}
+                />
+              )}
 
               {cmsSubTab === 'header_footer' && (
                 <div className="space-y-6">

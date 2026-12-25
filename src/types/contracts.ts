@@ -263,9 +263,21 @@ export interface ServiceItem {
 
 export type GalleryItemType = 'portfolio' | 'gallery';
 
+export interface GalleryAlbum {
+  id: string;
+  tenantId: string;
+  title: string;
+  description?: string;
+  coverImage?: string;
+  sortOrder?: number;
+  isVisible: boolean;
+  createdAt: string;
+}
+
 export interface GalleryItem {
   id: string;
   tenantId: string;
+  albumId?: string; // Optional link to GalleryAlbum for multi-album galleries
   title: string;
   caption: string;
   imageUrl: string;
@@ -724,7 +736,13 @@ export type MobileNavIconName =
   | 'life-buoy'
   | 'user'
   | 'sparkles'
-  | 'compass';
+  | 'compass'
+  | 'heart'
+  | 'settings'
+  | 'layout-grid'
+  | 'users'
+  | 'ticket'
+  | 'clock';
 
 export type MobileNavActionType =
   | 'view'
@@ -733,7 +751,13 @@ export type MobileNavActionType =
   | 'panel_or_auth'
   | 'ticket'
   | 'custom_page'
-  | 'scroll_section';
+  | 'scroll_section'
+  | 'customer_tab'
+  | 'manager_page'
+  | 'admin_tab'
+  | 'quick_today';
+
+export type MobileNavRoleKey = 'guest' | 'customer' | 'manager' | 'admin';
 
 export interface MobileNavItem {
   id: string;
@@ -744,6 +768,8 @@ export interface MobileNavItem {
   target: string;
   isVisible: boolean;
 }
+
+export type MobileNavByRole = Record<MobileNavRoleKey, MobileNavItem[]>;
 
 export type RoadmapIconName =
   | 'map-pin'
@@ -774,9 +800,42 @@ export interface RoadmapConfig {
   steps: RoadmapStepRecord[];
 }
 
+export type HomeSectionId =
+  | 'hero'
+  | 'map_directory'
+  | 'animated_board'
+  | 'street_showcase'
+  | 'how_it_works'
+  | 'features_showcase'
+  | 'showcase_tenants'
+  | 'faq'
+  | 'guides'
+  | 'final_cta';
+
+export interface HomeSectionConfig {
+  id: HomeSectionId;
+  label: string;
+  description: string;
+  enabled: boolean;
+}
+
+export interface SiteThemePaletteConfig {
+  presetId: string;
+  lightPrimary: string;
+  lightBackground: string;
+  lightSurface: string;
+  lightText: string;
+  darkPrimary: string;
+  darkBackground: string;
+  darkSurface: string;
+  darkText: string;
+}
+
 export interface SiteConfig {
   header: HeaderConfig;
   home: HomeTextConfig;
+  homeLayout?: HomeSectionConfig[];
+  themePalette?: SiteThemePaletteConfig;
   aboutPage: AboutPageConfig;
   contactPage: ContactPageConfig;
   footer: FooterConfigRecord;
@@ -784,6 +843,7 @@ export interface SiteConfig {
   testimonials: ManagerTestimonial[];
   supportChannels: SupportChannelRecord[];
   mobileNav?: MobileNavItem[];
+  mobileNavByRole?: MobileNavByRole;
   roadmap?: RoadmapConfig;
   pageMeta: Record<
     'home' | 'businesses' | 'plans' | 'register-business' | 'about' | 'contact',
@@ -803,6 +863,7 @@ export interface KeyKhalieDatabase {
   resources?: BookingResource[];
   services: ServiceItem[];
   gallery: GalleryItem[];
+  galleryAlbums?: GalleryAlbum[];
   mediaAssets?: MediaAsset[];
   appointments: Appointment[];
   notifications: NotificationLog[];

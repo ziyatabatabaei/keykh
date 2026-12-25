@@ -17,6 +17,7 @@ import {
   MobileNavActionType,
   MobileNavIconName,
   MobileNavItem,
+  MobileNavRoleKey,
   RoadmapConfig,
   RoadmapIconName,
   RoadmapStepRecord,
@@ -24,6 +25,7 @@ import {
 } from '@/src/types/contracts';
 import {
   DEFAULT_MOBILE_NAV,
+  DEFAULT_MOBILE_NAV_BY_ROLE,
   DEFAULT_ROADMAP_CONFIG,
 } from '@/src/data/landingContent';
 import { toPersianDigits } from '@/src/lib/booking';
@@ -33,16 +35,29 @@ interface AdminMenusAndRoadmapEditorProps {
   onUpdateSiteConfig: (siteConfig: SiteConfig) => void;
 }
 
+const MOBILE_ROLE_TABS: { key: MobileNavRoleKey; label: string; hint: string }[] = [
+  { key: 'guest', label: 'مهمان', hint: 'کاربرانی که هنوز وارد حساب کاربری نشده‌اند.' },
+  { key: 'customer', label: 'مشتری', hint: 'مشتریان واردشده برای پیگیری نوبت‌ها و محبوب‌ها.' },
+  { key: 'manager', label: 'مدیر کسب‌وکار', hint: 'مدیران برای دسترسی سریع به نوبت‌ها و برنامه امروز.' },
+  { key: 'admin', label: 'ادمین کل', hint: 'ادمین برای پرش سریع به داشبورد، کاربران، تیکت‌ها و ظاهر.' },
+];
+
 const MOBILE_ICON_OPTIONS: { value: MobileNavIconName; label: string }[] = [
   { value: 'home', label: 'خانه' },
   { value: 'store', label: 'کسب‌وکارها / فروشگاه' },
   { value: 'map-pin', label: 'نقشه / مکان' },
   { value: 'calendar-check', label: 'نوبت‌ها / تقویم' },
+  { value: 'clock', label: 'امروز / ساعت' },
   { value: 'search', label: 'جستجو' },
+  { value: 'heart', label: 'محبوب‌ها / علاقه‌مندی' },
+  { value: 'settings', label: 'مدیریت / تنظیمات' },
+  { value: 'layout-grid', label: 'داشبورد / شبکه' },
+  { value: 'users', label: 'کاربران' },
+  { value: 'ticket', label: 'تیکت‌ها' },
   { value: 'phone', label: 'تماس / تلفن' },
   { value: 'life-buoy', label: 'پشتیبانی / تیکت' },
   { value: 'user', label: 'پروفایل / حساب' },
-  { value: 'sparkles', label: 'ویژه / جدید' },
+  { value: 'sparkles', label: 'ویژه / ظاهر' },
   { value: 'compass', label: 'قطب‌نما / راهنما' },
 ];
 
@@ -51,6 +66,10 @@ const MOBILE_ACTION_OPTIONS: { value: MobileNavActionType; label: string }[] = [
   { value: 'search', label: 'پاپ‌آپ جستجوی کسب‌وکار' },
   { value: 'map', label: 'نقشه اطراف' },
   { value: 'panel_or_auth', label: 'پنل کاربری / ورود' },
+  { value: 'customer_tab', label: 'تب پنل مشتری (appointments / favorites)' },
+  { value: 'manager_page', label: 'تب پنل مدیر (overview / appointments / ...)' },
+  { value: 'quick_today', label: 'برنامه سریع امروز مدیر' },
+  { value: 'admin_tab', label: 'تب پنل ادمین (overview / users / tickets / cms)' },
   { value: 'ticket', label: 'تیکت پشتیبانی مدیر' },
   { value: 'custom_page', label: 'برگه سفارشی' },
   { value: 'scroll_section', label: 'پرش به بخش صفحه اصلی' },
@@ -80,12 +99,34 @@ export function AdminMenusAndRoadmapEditor({
   siteConfig,
   onUpdateSiteConfig,
 }: AdminMenusAndRoadmapEditorProps) {
-  // --- Mobile Bottom Tab Bar State ---
-  const mobileNav =
-    siteConfig.mobileNav && siteConfig.mobileNav.length > 0
-      ? siteConfig.mobileNav
-      : DEFAULT_MOBILE_NAV;
+  // --- Mobile Bottom Tab Bar State (All 4 Roles) ---
+  const [activeMobileRole, setActiveMobileRole] = useState<MobileNavRoleKey>('guest');
+
+  const resolvedMobileNavByRole = {
+    guest:
+      siteConfig.mobileNavByRole?.guest && siteConfig.mobileNavByRole.guest.length > 0
+        ? siteConfig.mobileNavByRole.guest
+        : siteConfig.mobileNav && siteConfig.mobileNav.length > 0
+          ? siteConfig.mobileNav
+          : DEFAULT_MOBILE_NAV_BY_ROLE.guest,
+    customer:
+      siteConfig.mobileNavByRole?.customer && siteConfig.mobileNavByRole.customer.length > 0
+        ? siteConfig.mobileNavByRole.customer
+        : DEFAULT_MOBILE_NAV_BY_ROLE.customer,
+    manager:
+      siteConfig.mobileNavByRole?.manager && siteConfig.mobileNavByRole.manager.length > 0
+        ? siteConfig.mobileNavByRole.manager
+        : DEFAULT_MOBILE_NAV_BY_ROLE.manager,
+    admin:
+      siteConfig.mobileNavByRole?.admin && siteConfig.mobileNavByRole.admin.length > 0
+        ? siteConfig.mobileNavByRole.admin
+        : DEFAULT_MOBILE_NAV_BY_ROLE.admin,
+  };
+
+  const mobileNav = resolvedMobileNavByRole[activeMobileRole];
   const visibleMobileCount = mobileNav.filter((i) => i.isVisible).length;
+  const activeRoleMeta =
+    MOBILE_ROLE_TABS.find((t) => t.key === activeMobileRole) ?? MOBILE_ROLE_TABS[0];
 
   const [newMobLabel, setNewMobLabel] = useState('');
   const [newMobIcon, setNewMobIcon] = useState<MobileNavIconName>('compass');
@@ -103,9 +144,14 @@ export function AdminMenusAndRoadmapEditor({
   } | null>(null);
 
   const commitMobileNav = (next: MobileNavItem[]) => {
+    const nextByRole = {
+      ...resolvedMobileNavByRole,
+      [activeMobileRole]: next,
+    };
     onUpdateSiteConfig({
       ...siteConfig,
-      mobileNav: next,
+      mobileNav: activeMobileRole === 'guest' ? next : siteConfig.mobileNav ?? DEFAULT_MOBILE_NAV,
+      mobileNavByRole: nextByRole,
     });
   };
 
@@ -254,10 +300,14 @@ export function AdminMenusAndRoadmapEditor({
             </span>
             <div className="space-y-1">
               <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
-                نوار چسبان پایین موبایل (Bottom Tab Bar)
+                نوار چسبان پایین موبایل (به تفکیک نقش کاربر)
               </h2>
               <p className="text-xs leading-6 text-slate-600 dark:text-slate-400">
-                دکمه‌های پایین صفحه در گوشی را اضافه، ویرایش، جابه‌جا، مخفی یا حذف کنید. در موبایل حداکثر ۵ گزینه فعال اول نمایش داده می‌شود (الان{' '}
+                دکمه‌های پایین صفحه گوشی را برای هر نقش به‌صورت مستقل اضافه، ویرایش، جابه‌جا یا مخفی کنید. حداکثر ۵ گزینه فعال اول نمایش داده می‌شود (برای{' '}
+                <strong className="text-slate-900 dark:text-slate-100">
+                  {activeRoleMeta.label}
+                </strong>{' '}
+                الان{' '}
                 <strong className="text-slate-900 dark:text-slate-100">
                   {toPersianDigits(visibleMobileCount)}
                 </strong>{' '}
@@ -269,13 +319,47 @@ export function AdminMenusAndRoadmapEditor({
           <button
             type="button"
             onClick={() =>
-              commitMobileNav(DEFAULT_MOBILE_NAV.map((item) => ({ ...item })))
+              commitMobileNav(
+                DEFAULT_MOBILE_NAV_BY_ROLE[activeMobileRole].map((item) => ({
+                  ...item,
+                })),
+              )
             }
             className="kk-box-sub inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-700/60 dark:hover:border-teal-400/60 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>بازگردانی پیش‌فرض</span>
+            <span>بازگردانی پیش‌فرض «{activeRoleMeta.label}»</span>
           </button>
+        </div>
+
+        {/* Role Switcher Tabs */}
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {MOBILE_ROLE_TABS.map((rt) => {
+              const active = activeMobileRole === rt.key;
+              return (
+                <button
+                  key={rt.key}
+                  type="button"
+                  onClick={() => {
+                    setActiveMobileRole(rt.key);
+                    setEditingMobId(null);
+                    setEditingMobDraft(null);
+                  }}
+                  className={`rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                    active
+                      ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 border-teal-700 dark:border-teal-400'
+                      : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-teal-600'
+                  }`}
+                >
+                  {rt.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            {activeRoleMeta.hint}
+          </p>
         </div>
 
         {/* Add Mobile Nav Item Form */}

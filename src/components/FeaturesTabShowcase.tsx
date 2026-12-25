@@ -731,7 +731,7 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
                   setActiveId(tab.id);
                   setCycleKey((k) => k + 1);
                 }}
-                className={`relative shrink-0 min-w-[168px] lg:min-w-0 lg:w-full lg:flex-1 text-right px-4 py-3.5 transition-colors duration-200 cursor-pointer flex items-center gap-2 overflow-hidden ${
+                className={`relative shrink-0 whitespace-nowrap lg:whitespace-normal lg:min-w-0 lg:w-full lg:flex-1 text-right px-4 py-3.5 transition-colors duration-200 cursor-pointer flex items-center gap-2 overflow-hidden ${
                   isActive
                     ? 'bg-teal-50/90 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200'
                     : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'
@@ -755,7 +755,7 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
                 </span>
 
                 <span
-                  className={`text-xs sm:text-sm font-bold truncate flex-1 ${
+                  className={`text-xs sm:text-sm font-bold whitespace-nowrap lg:whitespace-normal lg:flex-1 ${
                     isActive ? 'text-teal-900 dark:text-teal-100' : 'text-slate-800 dark:text-slate-200'
                   }`}
                 >

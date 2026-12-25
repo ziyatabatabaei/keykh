@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, X } from 'lucide-react';
+import { Check, ChevronDown, ListFilter, X } from 'lucide-react';
 import { toPersianDigits } from '@/src/lib/booking';
 
 export interface MobilePanelNavItem<T extends string = string> {
@@ -18,13 +18,15 @@ interface MobilePanelNavProps<T extends string> {
   activeId: T;
   onSelect: (id: T) => void;
   quickCount?: number;
+  sticky?: boolean;
+  stickyLabel?: string;
 }
 
 /**
  * Native-feeling mobile/tablet panel section switcher.
- * Shows ONE clean active-section bar (zero duplicated titles, zero clipped pill strips,
- * zero redundant 2x2 grids). Tapping opens a familiar slide-up Bottom Sheet drawer
- * with grouped, full-width, untruncated Persian section rows and an active checkmark.
+ * When `sticky` is enabled and rendered above the panel grid, it stays pinned right
+ * below the navbar as the user scrolls long panels, so switching tabs never requires
+ * scrolling back to the top. Tapping opens a full slide-up Bottom Sheet drawer.
  */
 export function MobilePanelNav<T extends string>({
   title,
@@ -32,6 +34,8 @@ export function MobilePanelNav<T extends string>({
   items,
   activeId,
   onSelect,
+  sticky = false,
+  stickyLabel,
 }: MobilePanelNavProps<T>) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const current = items.find((i) => i.id === activeId) ?? items[0];
@@ -44,6 +48,14 @@ export function MobilePanelNav<T extends string>({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [sheetOpen]);
+
+  const handleChoose = (id: T) => {
+    onSelect(id);
+    setSheetOpen(false);
+    if (sticky && typeof window !== 'undefined' && window.scrollY > 180) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   // Preserve original group ordering if items carry groupTitle
   const groupedSections: { groupTitle?: string; entries: MobilePanelNavItem<T>[] }[] = [];
@@ -111,14 +123,11 @@ export function MobilePanelNav<T extends string>({
                           <button
                             key={`sheet-${item.id}`}
                             type="button"
-                            onClick={() => {
-                              onSelect(item.id);
-                              setSheetOpen(false);
-                            }}
+                            onClick={() => handleChoose(item.id)}
                             aria-current={active ? 'page' : undefined}
                             className={`w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-right transition-colors cursor-pointer ${
                               active
-                                ? 'bg-teal-50/90 dark:bg-blue-950/50 text-teal-900 dark:text-blue-200'
+                                ? 'bg-teal-50/90 dark:bg-teal-950/50 text-teal-900 dark:text-teal-200'
                                 : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
                             }`}
                           >
@@ -126,7 +135,7 @@ export function MobilePanelNav<T extends string>({
                               <span
                                 className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                                   active
-                                    ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
+                                    ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950'
                                     : 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                                 }`}
                               >
@@ -143,7 +152,7 @@ export function MobilePanelNav<T extends string>({
                                 </span>
                               )}
                               {active && (
-                                <Check className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0" />
+                                <Check className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
                               )}
                             </span>
                           </button>
@@ -159,6 +168,56 @@ export function MobilePanelNav<T extends string>({
         )
       : null;
 
+  const totalBadge = items.reduce((acc, item) => acc + (item.badge ?? 0), 0);
+
+  if (sticky) {
+    return (
+      <div className="lg:hidden sticky top-16 sm:top-[72px] z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2 mb-5 bg-[var(--kk-bg-light)]/92 dark:bg-[var(--kk-bg-dark)]/92 backdrop-blur-md border-b border-slate-300/60 dark:border-slate-700/70">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            aria-expanded={sheetOpen}
+            aria-haspopup="dialog"
+            className="flex-1 min-w-0 min-h-[46px] rounded-xl border border-slate-300/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-600/70 dark:hover:border-teal-400/70 px-3 py-1.5 flex items-center justify-between gap-2.5 shadow-sm transition-colors cursor-pointer text-right"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              {current && (
+                <span className="w-8 h-8 rounded-lg bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 flex items-center justify-center shrink-0">
+                  {current.icon}
+                </span>
+              )}
+              <div className="min-w-0 leading-tight">
+                <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                  {stickyLabel || current?.groupTitle || subtitle || title}
+                </div>
+                <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                  <span className="truncate">{current?.label}</span>
+                  {current?.badge !== undefined && (
+                    <span className="text-[10.5px] font-bold px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 tabular-nums shrink-0">
+                      {toPersianDigits(current.badge)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <span className="inline-flex items-center gap-1 rounded-lg bg-teal-50 dark:bg-teal-950/60 px-2.5 py-1.5 text-xs font-bold text-teal-700 dark:text-teal-300 shrink-0 whitespace-nowrap">
+              <ListFilter className="w-3.5 h-3.5 shrink-0" />
+              <span>منوی بخش‌ها</span>
+              {totalBadge > 0 && current?.badge === undefined && (
+                <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" aria-hidden="true" />
+              )}
+              <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+            </span>
+          </button>
+        </div>
+
+        {drawerModal}
+      </div>
+    );
+  }
+
   return (
     <div className="lg:hidden pt-3 border-t border-slate-200/80 dark:border-slate-800">
       <button
@@ -166,11 +225,11 @@ export function MobilePanelNav<T extends string>({
         onClick={() => setSheetOpen(true)}
         aria-expanded={sheetOpen}
         aria-haspopup="dialog"
-        className="w-full min-h-[52px] rounded-xl border border-slate-300/90 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/75 hover:border-teal-600/70 dark:hover:border-blue-400/70 px-3.5 py-2 flex items-center justify-between gap-3 transition-colors cursor-pointer text-right"
+        className="w-full min-h-[52px] rounded-xl border border-slate-300/90 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/75 hover:border-teal-600/70 dark:hover:border-teal-400/70 px-3.5 py-2 flex items-center justify-between gap-3 transition-colors cursor-pointer text-right"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           {current && (
-            <span className="w-8 h-8 rounded-lg bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-lg bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 flex items-center justify-center shrink-0">
               {current.icon}
             </span>
           )}
@@ -189,7 +248,7 @@ export function MobilePanelNav<T extends string>({
           </div>
         </div>
 
-        <span className="inline-flex items-center gap-1 text-xs font-bold text-teal-700 dark:text-blue-400 shrink-0 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1 text-xs font-bold text-teal-700 dark:text-teal-400 shrink-0 whitespace-nowrap">
           <span>تغییر بخش</span>
           <ChevronDown className="w-4 h-4 shrink-0" />
         </span>

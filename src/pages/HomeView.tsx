@@ -8,7 +8,7 @@ import {
   MapPin,
   Store,
 } from 'lucide-react';
-import { AppView, KeyKhalieDatabase } from '@/src/types/contracts';
+import { AppView, HomeSectionConfig, HomeSectionId, KeyKhalieDatabase } from '@/src/types/contracts';
 import { LiveBookingScene } from '@/src/components/LiveBookingScene';
 import { AnimatedBookingBoard } from '@/src/components/AnimatedBookingBoard';
 import { BusinessStreetShowcase } from '@/src/components/BusinessStreetShowcase';
@@ -24,7 +24,10 @@ import { ShowcaseTenantsSection } from '@/src/components/ShowcaseTenantsSection'
 import { GuidesSection } from '@/src/components/GuidesSection';
 import { FaqSection } from '@/src/components/FaqSection';
 import { LocationFilter } from '@/src/lib/geo';
-import { DEFAULT_HOME_TEXT_CONFIG } from '@/src/data/landingContent';
+import {
+  DEFAULT_HOME_LAYOUT,
+  DEFAULT_HOME_TEXT_CONFIG,
+} from '@/src/data/landingContent';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 
 interface HomeViewProps {
@@ -134,9 +137,29 @@ export function HomeView({
     return () => observer.disconnect();
   }, []);
 
-  return (
-    <div ref={containerRef} className="flex flex-col">
-      {/* Hero Section */}
+  const orderedLayout = useMemo<HomeSectionConfig[]>(() => {
+    const raw = db.siteConfig?.homeLayout;
+    if (!raw || raw.length === 0) return DEFAULT_HOME_LAYOUT;
+    const byId = new Map(DEFAULT_HOME_LAYOUT.map((s) => [s.id, s]));
+    const seen = new Set<HomeSectionId>();
+    const list: HomeSectionConfig[] = [];
+    for (const item of raw) {
+      const def = byId.get(item.id);
+      if (!def || seen.has(item.id)) continue;
+      seen.add(item.id);
+      list.push({
+        ...def,
+        enabled: typeof item.enabled === 'boolean' ? item.enabled : def.enabled,
+      });
+    }
+    for (const def of DEFAULT_HOME_LAYOUT) {
+      if (!seen.has(def.id)) list.push(def);
+    }
+    return list;
+  }, [db.siteConfig?.homeLayout]);
+
+  const sectionsMap: Record<HomeSectionId, React.ReactNode> = {
+    hero: (
       <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-3 sm:pt-7 lg:pt-6 pb-2 lg:pb-4">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-6 space-y-4 sm:space-y-6">
@@ -186,7 +209,6 @@ export function HomeView({
               </button>
             </div>
 
-            {/* 3 Minimalist Clean Value Props directly on page canvas (desktop inline) */}
             <div className="hidden lg:grid kk-hero-stagger grid-cols-3 gap-4 pt-4 border-t border-slate-300/70 dark:border-slate-700/70">
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
@@ -225,109 +247,104 @@ export function HomeView({
           </div>
         </div>
       </section>
-
-      <div className="mt-3 sm:mt-5 lg:mt-4">
-        <Suspense
-          fallback={
-            <section
-              id="kk-nearby-map"
-              className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
-            >
-              <div className="kk-surface rounded-2xl p-8 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
-                در حال بارگذاری نقشه و کسب‌وکارهای اطراف...
-              </div>
-            </section>
-          }
-        >
-          <NearbyMapSection
-            db={db}
-            locationFilter={locationFilter}
-            quotaExceeded={quotaExceeded}
-            title={homeText.mapSectionTitle}
-            subtitle={homeText.mapSectionSubtitle}
-            onOpenTenant={onOpenTenant}
-            onOpenLocationModal={onOpenLocationModal}
-            onClearLocationFilter={onClearLocationFilter}
-          />
-        </Suspense>
-      </div>
-
-      <div className="mt-14 lg:mt-20 empty:hidden">
-        <AnimatedBookingBoard onOpenBusinesses={() => onOpenBusinesses()} />
-      </div>
-
-      <div className="mt-14 lg:mt-20 empty:hidden">
-        <BusinessStreetShowcase
-          categories={db.categories}
-          businessCountByCategory={businessCountByCategory}
-          onSelectCategory={(categoryId) => onOpenBusinesses({ categoryId })}
-        />
-      </div>
-
-      <div className="mt-14 lg:mt-20 empty:hidden">
-        <HowItWorksStrip
-          title={homeText.stepsTitle}
-          subtitle={homeText.stepsSubtitle}
-          roadmap={db.siteConfig?.roadmap}
-          onOutcomeCta={(target) => {
-            if (target === 'businesses') {
-              onOpenBusinesses();
-              return;
-            }
-            const validViews: AppView[] = [
-              'home',
-              'register-business',
-              'plans',
-              'about',
-              'contact',
-              'customer',
-              'manager',
-              'admin',
-            ];
-            if (validViews.includes(target as AppView)) {
-              onNavigate(target as AppView);
-              return;
-            }
-            onOpenBusinesses();
-          }}
-        />
-      </div>
-
-      <div className="mt-14 lg:mt-20 empty:hidden">
-        <FeaturesTabShowcase title={homeText.featuresTitle} subtitle={homeText.featuresSubtitle} />
-      </div>
-
-      <div className="mt-14 lg:mt-20 empty:hidden">
-        <ShowcaseTenantsSection
+    ),
+    map_directory: (
+      <Suspense
+        fallback={
+          <section
+            id="kk-nearby-map"
+            className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          >
+            <div className="kk-surface rounded-2xl p-8 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
+              در حال بارگذاری نقشه و کسب‌وکارهای اطراف...
+            </div>
+          </section>
+        }
+      >
+        <NearbyMapSection
           db={db}
-          title={homeText.showcaseTitle}
-          subtitle={homeText.showcaseSubtitle}
+          locationFilter={locationFilter}
+          quotaExceeded={quotaExceeded}
+          title={homeText.mapSectionTitle}
+          subtitle={homeText.mapSectionSubtitle}
           onOpenTenant={onOpenTenant}
-          onRegisterBusiness={() => onNavigate('register-business')}
+          onOpenLocationModal={onOpenLocationModal}
+          onClearLocationFilter={onClearLocationFilter}
         />
-      </div>
-
-      <div className="mt-14 lg:mt-20 empty:hidden">
-        <FaqSection
-          title={homeText.faqTitle}
-          subtitle={homeText.faqSubtitle}
-          supportChannels={db.siteConfig?.supportChannels}
-          onOpenManagerTicket={onOpenManagerTicket}
-        />
-      </div>
-
-      <div className="mt-14 lg:mt-20 empty:hidden">
-        <GuidesSection
-          articles={db.siteConfig?.articles}
-          title={homeText.guidesTitle}
-          subtitle={homeText.guidesSubtitle}
-          onOpenArticle={onOpenArticle}
-          onViewAllArticles={onViewAllArticles}
-        />
-      </div>
-
-      {/* Final Dual Decision CTA in Minimalist Teal + Slate */}
-      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 mt-14 lg:mt-20 pb-6 space-y-6">
+      </Suspense>
+    ),
+    animated_board: (
+      <AnimatedBookingBoard onOpenBusinesses={() => onOpenBusinesses()} />
+    ),
+    street_showcase: (
+      <BusinessStreetShowcase
+        categories={db.categories}
+        businessCountByCategory={businessCountByCategory}
+        onSelectCategory={(categoryId) => onOpenBusinesses({ categoryId })}
+      />
+    ),
+    how_it_works: (
+      <HowItWorksStrip
+        title={homeText.stepsTitle}
+        subtitle={homeText.stepsSubtitle}
+        roadmap={db.siteConfig?.roadmap}
+        onOutcomeCta={(target) => {
+          if (target === 'businesses') {
+            onOpenBusinesses();
+            return;
+          }
+          const validViews: AppView[] = [
+            'home',
+            'register-business',
+            'plans',
+            'about',
+            'contact',
+            'customer',
+            'manager',
+            'admin',
+          ];
+          if (validViews.includes(target as AppView)) {
+            onNavigate(target as AppView);
+            return;
+          }
+          onOpenBusinesses();
+        }}
+      />
+    ),
+    features_showcase: (
+      <FeaturesTabShowcase
+        title={homeText.featuresTitle}
+        subtitle={homeText.featuresSubtitle}
+      />
+    ),
+    showcase_tenants: (
+      <ShowcaseTenantsSection
+        db={db}
+        title={homeText.showcaseTitle}
+        subtitle={homeText.showcaseSubtitle}
+        onOpenTenant={onOpenTenant}
+        onRegisterBusiness={() => onNavigate('register-business')}
+      />
+    ),
+    faq: (
+      <FaqSection
+        title={homeText.faqTitle}
+        subtitle={homeText.faqSubtitle}
+        supportChannels={db.siteConfig?.supportChannels}
+        onOpenManagerTicket={onOpenManagerTicket}
+      />
+    ),
+    guides: (
+      <GuidesSection
+        articles={db.siteConfig?.articles}
+        title={homeText.guidesTitle}
+        subtitle={homeText.guidesSubtitle}
+        onOpenArticle={onOpenArticle}
+        onViewAllArticles={onViewAllArticles}
+      />
+    ),
+    final_cta: (
+      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-6 space-y-6">
         <div className="kk-reveal text-center space-y-1.5 max-w-2xl mx-auto">
           <h2 className="text-xl sm:text-2xl lg:text-[1.75rem] font-black text-slate-900 dark:text-slate-50">
             {homeText.finalCtaTitle}
@@ -383,6 +400,26 @@ export function HomeView({
           </button>
         </div>
       </section>
+    ),
+  };
+
+  const activeSections = orderedLayout.filter((s) => s.enabled);
+
+  return (
+    <div ref={containerRef} className="flex flex-col">
+      {activeSections.map((sec, idx) => {
+        const spacingClass =
+          idx === 0
+            ? ''
+            : sec.id === 'map_directory' && activeSections[idx - 1]?.id === 'hero'
+              ? 'mt-3 sm:mt-5 lg:mt-4'
+              : 'mt-14 lg:mt-20 empty:hidden';
+        return (
+          <div key={sec.id} className={spacingClass}>
+            {sectionsMap[sec.id]}
+          </div>
+        );
+      })}
     </div>
   );
 }

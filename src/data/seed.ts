@@ -538,6 +538,13 @@ export function createSeedDatabase(): KeyKhalieDatabase {
         group: 'booking',
         globallyEnabled: true,
       },
+      {
+        key: 'multi_gallery_albums',
+        name: 'گالری‌های متعدد و آلبوم اسلایدی',
+        description: 'امکان ساخت چند آلبوم گالری مستقل، بارگذاری چند عکس در هر آلبوم و نمایش اسلایدی با بزرگ‌نمایی تمام‌صفحه',
+        group: 'profile',
+        globallyEnabled: true,
+      },
     ],
 
     plans: [
@@ -570,6 +577,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
           remove_branding: false,
           cafe_seating_planner: false,
           gamenet_station_planner: false,
+          multi_gallery_albums: false,
         },
         limits: {
           maxServices: 3,
@@ -606,6 +614,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
           remove_branding: false,
           cafe_seating_planner: true,
           gamenet_station_planner: true,
+          multi_gallery_albums: true,
         },
         limits: {
           maxServices: 12,
@@ -642,6 +651,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
           remove_branding: true,
           cafe_seating_planner: true,
           gamenet_station_planner: true,
+          multi_gallery_albums: true,
         },
         limits: {
           maxServices: -1,
@@ -1465,10 +1475,54 @@ export function createSeedDatabase(): KeyKhalieDatabase {
       },
     ],
 
+    galleryAlbums: [
+      {
+        id: 'alb-b-space',
+        tenantId: 't-barber',
+        title: 'فضای سالن و پذیرش',
+        description: 'آشنایی با دکوراسیون، ایستگاه‌های اصلاح و محیط انتظار رادین',
+        coverImage: GENERATED_IMAGES.barber,
+        sortOrder: 1,
+        isVisible: true,
+        createdAt: nowIso,
+      },
+      {
+        id: 'alb-b-details',
+        tenantId: 't-barber',
+        title: 'ابزار و جزئیات استایل',
+        description: 'تجهیزات استریل، نورپردازی متمرکز و نمایی از فضای کار',
+        coverImage: GENERATED_IMAGES.heroStudio,
+        sortOrder: 2,
+        isVisible: true,
+        createdAt: nowIso,
+      },
+      {
+        id: 'alb-be-space',
+        tenantId: 't-beauty',
+        title: 'فضای اصلی و آینه‌ها',
+        description: 'محیط روشن و مینیمال سالن زیبایی نگار با نور طبیعی',
+        coverImage: GENERATED_IMAGES.beauty,
+        sortOrder: 1,
+        isVisible: true,
+        createdAt: nowIso,
+      },
+      {
+        id: 'alb-be-lounge',
+        tenantId: 't-beauty',
+        title: 'پذیرش و استراحت',
+        description: 'فضای انتظار آرام و پذیرایی گرم پیش از شروع خدمات',
+        coverImage: GENERATED_IMAGES.heroStudio,
+        sortOrder: 2,
+        isVisible: true,
+        createdAt: nowIso,
+      },
+    ],
+
     gallery: [
       {
         id: 'g-b-1',
         tenantId: 't-barber',
+        albumId: 'alb-b-space',
         title: 'فضای اصلی اصلاح',
         caption: 'ایستگاه‌های چوب گردو و نورپردازی متمرکز برای اجرای دقیق جزئیات',
         imageUrl: GENERATED_IMAGES.barber,
@@ -1479,6 +1533,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
       {
         id: 'g-b-2',
         tenantId: 't-barber',
+        albumId: 'alb-b-details',
         title: 'سالن انتظار و پذیرش',
         caption: 'طراحی آرام و بدون شلوغی برای تجربه راحت قبل از شروع نوبت',
         imageUrl: GENERATED_IMAGES.heroStudio,
@@ -1511,6 +1566,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
       {
         id: 'g-be-1',
         tenantId: 't-beauty',
+        albumId: 'alb-be-space',
         title: 'نور طبیعی سالن نگار',
         caption: 'چیدمان مینیمال و آینه‌های قوسی برای تشخیص دقیق تناژ رنگ مو',
         imageUrl: GENERATED_IMAGES.beauty,
@@ -1521,6 +1577,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
       {
         id: 'g-be-2',
         tenantId: 't-beauty',
+        albumId: 'alb-be-lounge',
         title: 'پیشخوان پذیرش مهمانان',
         caption: 'پذیرایی آرام و نوبت‌دهی بدون معطلی با زمان‌بندی دقیق',
         imageUrl: GENERATED_IMAGES.heroStudio,

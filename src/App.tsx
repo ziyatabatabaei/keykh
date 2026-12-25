@@ -15,6 +15,7 @@ import {
   DateScheduleOverride,
   DiscountCode,
   FeatureCatalogItem,
+  GalleryAlbum,
   GalleryItemType,
   GiftCard,
   KeyKhalieDatabase,
@@ -53,7 +54,7 @@ import {
 } from '@/src/lib/repository';
 import { DEFAULT_WORKING_DAYS, GENERATED_IMAGES } from '@/src/data/seed';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
-import { applyTheme, ColorMode, loadInitialTheme } from '@/src/lib/themes';
+import { applySitePalette, applyTheme, ColorMode, loadInitialTheme } from '@/src/lib/themes';
 import {
   formatJalaliDate,
   generateTrackingCode,
@@ -216,6 +217,19 @@ export default function App() {
     appointmentId?: string;
     nonce: number;
   } | null>(null);
+  const [adminTabRequest, setAdminTabRequest] = useState<{
+    tab:
+      | 'overview'
+      | 'tenants'
+      | 'categories'
+      | 'catalog'
+      | 'plans'
+      | 'menus'
+      | 'cms'
+      | 'users'
+      | 'tickets';
+    nonce: number;
+  } | null>(null);
 
   const pushToast = useCallback((text: string, type: ToastType = 'success') => {
     const id = generateSecureId('toast');
@@ -245,8 +259,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
+    applyTheme(theme, db.siteConfig?.themePalette);
+    applySitePalette(db.siteConfig?.themePalette, theme);
+  }, [theme, db.siteConfig?.themePalette]);
 
   useEffect(() => {
     if (isWordPressApiEnabled()) return;
@@ -1844,6 +1859,7 @@ export default function App() {
       imageUrl: string;
       galleryType?: 'gallery' | 'portfolio';
       serviceName?: string;
+      albumId?: string;
     },
   ) => {
     if (
@@ -1865,9 +1881,14 @@ export default function App() {
       galleryType === 'portfolio' && payload.serviceName?.trim()
         ? payload.serviceName.trim()
         : undefined;
+    const albumId =
+      galleryType === 'gallery' && payload.albumId?.trim()
+        ? payload.albumId.trim()
+        : undefined;
     const newItem = {
-      id: `g-${Date.now()}`,
+      id: `g-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       tenantId,
+      albumId,
       title: payload.title,
       caption: payload.caption,
       imageUrl: payload.imageUrl,
@@ -1884,6 +1905,7 @@ export default function App() {
       void apiClient
         .addGalleryItem({
           tenantId,
+          albumId,
           title: payload.title,
           caption: payload.caption,
           imageUrl: payload.imageUrl,
@@ -1894,6 +1916,104 @@ export default function App() {
         .catch(() => undefined);
     }
     pushToast(galleryType === 'portfolio' ? 'نمونه‌کار با موفقیت ثبت شد.' : 'تصویر به گالری محیط اضافه شد.');
+  };
+
+  const handleSaveGalleryAlbum = (
+    tenantId: string,
+    payload: { id?: string; title: string; description?: string; coverImage?: string; isVisible?: boolean },
+  ) => {
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === tenantId))
+    ) {
+      pushToast('شما مجاز به مدیریت آلبوم‌های این کسب‌وکار نیستید.', 'error');
+      return;
+    }
+    const tenant = db.tenants.find((t) => t.id === tenantId);
+    if (!hasFeature(db, tenant, 'multi_gallery_albums')) {
+      pushToast('ساخت آلبوم‌های متعدد نیازمند پلن حرفه‌ای یا رشد است.', 'error');
+      return;
+    }
+    const title = payload.title.trim();
+    if (!title) return;
+    updateDb((prev) => {
+      const currentAlbums = prev.galleryAlbums ?? [];
+      if (payload.id) {
+        return {
+          ...prev,
+          galleryAlbums: currentAlbums.map((a) =>
+            a.id === payload.id && a.tenantId === tenantId
+              ? {
+                  ...a,
+                  title,
+                  description: payload.description?.trim() || undefined,
+                  coverImage: payload.coverImage || a.coverImage,
+                  isVisible: payload.isVisible ?? a.isVisible,
+                }
+              : a,
+          ),
+        };
+      }
+      const nextSort =
+        currentAlbums
+          .filter((a) => a.tenantId === tenantId)
+          .reduce((m, a) => Math.max(m, a.sortOrder ?? 0), 0) + 1;
+      const newAlbum: GalleryAlbum = {
+        id: `alb-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        tenantId,
+        title,
+        description: payload.description?.trim() || undefined,
+        coverImage: payload.coverImage || undefined,
+        sortOrder: nextSort,
+        isVisible: payload.isVisible ?? true,
+        createdAt: new Date().toISOString(),
+      };
+      return {
+        ...prev,
+        galleryAlbums: [...currentAlbums, newAlbum],
+      };
+    });
+    pushToast(payload.id ? 'آلبوم گالری ویرایش شد.' : 'آلبوم جدید با موفقیت ساخته شد.');
+  };
+
+  const handleDeleteGalleryAlbum = (tenantId: string, albumId: string) => {
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === tenantId))
+    ) {
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      galleryAlbums: (prev.galleryAlbums ?? []).filter(
+        (a) => !(a.id === albumId && a.tenantId === tenantId),
+      ),
+      gallery: prev.gallery.map((g) =>
+        g.tenantId === tenantId && g.albumId === albumId ? { ...g, albumId: undefined } : g,
+      ),
+    }));
+    pushToast('آلبوم حذف شد و تصاویر آن به حالت عمومی منتقل شدند.');
+  };
+
+  const handleUpdateGalleryItemAlbum = (itemId: string, albumId?: string) => {
+    const existing = db.gallery.find((g) => g.id === itemId);
+    if (!existing) return;
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === existing.tenantId))
+    ) {
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      gallery: prev.gallery.map((g) =>
+        g.id === itemId ? { ...g, albumId: albumId || undefined } : g,
+      ),
+    }));
+    pushToast('آلبوم تصویر به‌روزرسانی شد.');
   };
 
   const handleToggleGalleryVisibility = (id: string) => {
@@ -3159,6 +3279,9 @@ export default function App() {
             onDeleteResource={handleDeleteResource}
             onReplaceZoneTables={handleReplaceZoneTables}
             onAddGalleryItem={handleAddGalleryItem}
+            onSaveGalleryAlbum={handleSaveGalleryAlbum}
+            onDeleteGalleryAlbum={handleDeleteGalleryAlbum}
+            onUpdateGalleryItemAlbum={handleUpdateGalleryItemAlbum}
             onToggleGalleryVisibility={handleToggleGalleryVisibility}
             onDeleteGalleryItem={handleDeleteGalleryItem}
             onUpdateTenantProfile={handleUpdateTenantProfile}
@@ -3187,6 +3310,7 @@ export default function App() {
             key={currentUser?.id ?? 'guest'}
             db={db}
             currentUser={currentUser}
+            requestedTab={adminTabRequest}
             onOpenAuth={(mode) => openAuth(mode)}
             onOpenTenant={openTenant}
             onOpenCustomPage={openCustomPage}
@@ -3221,15 +3345,17 @@ export default function App() {
         </div>
       </main>
 
-      <Footer
-        theme={theme}
-        footerConfig={db.siteConfig?.footer}
-        onToggleTheme={handleToggleTheme}
-        onNavigate={navigate}
-        onJumpToSection={handleJumpToSection}
-        onOpenManagerTicket={handleOpenManagerTickets}
-        onResetDemo={handleResetDemo}
-      />
+      {activeView !== 'tenant' && (
+        <Footer
+          theme={theme}
+          footerConfig={db.siteConfig?.footer}
+          onToggleTheme={handleToggleTheme}
+          onNavigate={navigate}
+          onJumpToSection={handleJumpToSection}
+          onOpenManagerTicket={handleOpenManagerTickets}
+          onResetDemo={handleResetDemo}
+        />
+      )}
 
       <AuthModal
         isOpen={authModal.isOpen}
@@ -3281,6 +3407,7 @@ export default function App() {
 
       <MobileBottomTabBar
         items={db.siteConfig?.mobileNav}
+        mobileNavByRole={db.siteConfig?.mobileNavByRole}
         activeView={activeView}
         currentUser={currentUser}
         accentHex={activeTenantAccentHex}
@@ -3295,6 +3422,55 @@ export default function App() {
         onOpenCustomerFavorites={() => {
           setCustomerSectionRequest({ section: 'favorites', nonce: Date.now() });
           navigate('customer');
+        }}
+        onOpenCustomerTab={(target) => {
+          setCustomerSectionRequest({ section: target, nonce: Date.now() });
+          navigate('customer');
+        }}
+        onOpenManagerTab={(target) => {
+          const validTabs: ManagerTab[] = [
+            'overview',
+            'appointments',
+            'customers',
+            'analytics',
+            'marketing',
+            'offers',
+            'spaces',
+            'services',
+            'hours',
+            'gallery',
+            'profile',
+            'contact',
+            'qr',
+            'branches',
+            'tickets',
+          ];
+          const safeTab: ManagerTab = validTabs.includes(target as ManagerTab)
+            ? (target as ManagerTab)
+            : 'overview';
+          setManagerTabRequest({ tab: safeTab, nonce: Date.now() });
+          navigate('manager');
+        }}
+        onOpenAdminTab={(target) => {
+          const validTabs = [
+            'overview',
+            'tenants',
+            'categories',
+            'catalog',
+            'plans',
+            'menus',
+            'cms',
+            'users',
+            'tickets',
+          ] as const;
+          type ValidAdminTab = (typeof validTabs)[number];
+          const safeTab: ValidAdminTab = (validTabs as readonly string[]).includes(
+            target,
+          )
+            ? (target as ValidAdminTab)
+            : 'overview';
+          setAdminTabRequest({ tab: safeTab, nonce: Date.now() });
+          navigate('admin');
         }}
         onOpenManagerQuickToday={() => {
           setManagerTabRequest({

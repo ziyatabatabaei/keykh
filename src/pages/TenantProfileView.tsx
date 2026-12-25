@@ -29,6 +29,7 @@ import {
   Navigation,
   Phone,
   QrCode,
+  Share2,
   ShieldAlert,
   Lock,
   Star,
@@ -63,6 +64,9 @@ import { isWordPressApiEnabled } from '@/src/lib/apiClient';
 import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { PersianCalendarPicker } from '@/src/components/PersianCalendarPicker';
 import { CafeFloorPlanPicker } from '@/src/components/CafeFloorPlanPicker';
+import { TenantShareModal } from '@/src/components/TenantShareModal';
+import { GalleryAlbumSlider } from '@/src/components/GalleryAlbumSlider';
+import { WeeklyHoursGraphic } from '@/src/components/WeeklyHoursGraphic';
 import { Vertical2DSelector } from '@/src/components/Vertical2DSelector';
 import {
   CategoryActionIcon,
@@ -198,7 +202,9 @@ export function TenantProfileView({
   const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
   const [copiedTracking, setCopiedTracking] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
   const [showAllServicesMobile, setShowAllServicesMobile] = useState(false);
+  const [showFullMobileHeroInfo, setShowFullMobileHeroInfo] = useState(false);
   const [showCalendarView, setShowCalendarView] = useState(false);
   const [reviewsExpanded, setReviewsExpanded] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
@@ -622,357 +628,252 @@ export function TenantProfileView({
           style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.bgHex } : undefined}
         >
           {/* Mobile-only prominent top bar for QR & Install App buttons above cover image */}
-          <div
-            className="sm:hidden flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 border-b border-slate-200/80 dark:border-slate-800/80"
-            style={
-              heroPalette.isCustomBg
-                ? {
-                    backgroundColor: heroPalette.bgHex,
-                    borderColor: heroPalette.dividerColor,
-                  }
-                : undefined
-            }
-          >
-            <span
-              className="text-[11px] font-bold inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0"
-              style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-            >
-              <CategoryActionIcon
-                presetId={presetId}
-                className="w-3.5 h-3.5 shrink-0"
+          {/* Mobile Compact App-Style Hero */}
+          <div className="sm:hidden">
+            {/* Compact Cover with floating glass action pills */}
+            <div className="relative h-32 w-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <SafeImage
+                src={tenant.coverImage}
+                alt={`نمای محیط و خدمات ${tenant.name} در ${tenant.city}، ${tenant.neighborhood}`}
+                className="w-full h-full object-cover"
+                fallbackLabel={tenant.name}
+                priority
               />
-              <span>{category?.name ?? 'صفحه کسب‌وکار'}</span>
-            </span>
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/20 to-slate-950/35 pointer-events-none" />
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              {onToggleFavoriteTenant && (
-                <button
-                  type="button"
-                  onClick={() => onToggleFavoriteTenant(tenant.id)}
-                  aria-label={isFavoriteTenant ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
-                  style={
-                    heroPalette.isCustomBg
-                      ? {
-                          color: heroPalette.headingColor,
-                          borderColor: heroPalette.dividerColor,
-                          backgroundColor: 'rgba(255,255,255,0.08)',
-                        }
-                      : undefined
-                  }
-                  className={`min-h-[34px] w-[34px] inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 ${
-                    heroPalette.isCustomBg
-                      ? 'hover:bg-white/15'
-                      : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <Heart
-                    className={`w-3.5 h-3.5 ${isFavoriteTenant ? 'fill-rose-500 text-rose-500' : ''}`}
-                  />
-                </button>
-              )}
-              {qrPosterEnabled && (
-                <button
-                  type="button"
-                  onClick={() => setShowQrModal(true)}
-                  aria-label="نمایش کد QR صفحه"
-                  style={
-                    heroPalette.isCustomBg
-                      ? {
-                          color: heroPalette.headingColor,
-                          borderColor: heroPalette.dividerColor,
-                          backgroundColor: 'rgba(255,255,255,0.08)',
-                        }
-                      : undefined
-                  }
-                  className={`min-h-[34px] inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    heroPalette.isCustomBg
-                      ? 'hover:bg-white/15'
-                      : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <QrCode className="w-3.5 h-3.5 shrink-0" style={{ color: heroPalette.actionLinkColor }} />
-                  <span>کد QR</span>
-                </button>
-              )}
-              <PWAInstallButton
-                variant="compact"
-                appearance="minimal"
-                compactLabelText="نصب اپ"
-                tenantSlug={tenant.slug}
-                appName={tenant.name}
-                accentColor={heroPalette.actionLinkColor}
-                tenantSubdomain={`${tenant.slug}.keykhalie.ir`}
-                alwaysVisible
-                className={
-                  heroPalette.isCustomBg
-                    ? 'min-h-[34px] rounded-lg border border-white/25 bg-white/10 hover:bg-white/20 px-2 py-1.5 gap-1'
-                    : 'min-h-[34px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 px-2 py-1.5 gap-1'
-                }
-                onPrepareStandaloneInstall={async () => {
-                  const manifest = buildTenantManifest({
-                    tenant,
-                    categoryName: category?.name,
-                    fallbackPreset: category?.themePreset,
-                    origin: window.location.origin,
-                    isDedicatedSubdomain: window.location.hostname
-                      .toLowerCase()
-                      .startsWith(`${tenant.slug.toLowerCase()}.`),
-                  });
-                  await cacheTenantManifestResponse(tenant.slug, manifest);
-                }}
-              />
-            </div>
-          </div>
+              {/* Top overlay bar: Category pill (right) + glass action icons (left) */}
+              <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/55 backdrop-blur-md text-white px-2.5 py-1 text-[10.5px] font-bold whitespace-nowrap shrink-0 ring-1 ring-white/15">
+                  <CategoryActionIcon presetId={presetId} className="w-3 h-3 shrink-0" />
+                  <span>{category?.name ?? 'کسب‌وکار'}</span>
+                </span>
 
-          <div className="relative h-44 sm:h-56 lg:h-64 w-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-            <SafeImage
-              src={tenant.coverImage}
-              alt={`نمای محیط و خدمات ${tenant.name} در ${tenant.city}، ${tenant.neighborhood}`}
-              className="w-full h-full object-cover"
-              fallbackLabel={tenant.name}
-              priority
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-950/15 to-transparent pointer-events-none" />
-          </div>
-
-          <div
-            className="relative px-4 sm:px-7 pb-5 sm:pb-6"
-            style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.bgHex } : undefined}
-          >
-            <CategoryAmbientBackdrop presetId={presetId} accentColor={heroPalette.iconColor} />
-
-            {/* Overlapping Circular Avatar Logo + Single-Line Quick Actions */}
-            <div className="relative z-10 flex items-end justify-between gap-2 sm:gap-3 -mt-10 sm:-mt-12 mb-3.5">
-              <div
-                className="w-[74px] h-[74px] sm:w-24 sm:h-24 rounded-full overflow-hidden ring-4 shadow-lg bg-white dark:bg-slate-800 shrink-0"
-                style={
-                  heroPalette.isCustomBg
-                    ? ({ '--tw-ring-color': heroPalette.avatarRingColor } as CSSProperties)
-                    : undefined
-                }
-              >
-                {tenant.logoImage && isSafeImageSrc(tenant.logoImage) ? (
-                  <img
-                    src={tenant.logoImage}
-                    alt={`لوگو ${tenant.name}`}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div
-                    className="w-full h-full flex items-center justify-center text-2xl sm:text-3xl font-black"
-                    style={heroPalette.primaryBtn}
-                  >
-                    {tenant.logoText}
-                  </div>
-                )}
-              </div>
-
-              <div className="hidden sm:flex items-center justify-end gap-1 pb-1 shrink-0">
-                {onToggleFavoriteTenant && (
-                  <>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {onToggleFavoriteTenant && (
                     <button
                       type="button"
                       onClick={() => onToggleFavoriteTenant(tenant.id)}
                       aria-label={isFavoriteTenant ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
-                      style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                      className={`min-h-[34px] inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                        heroPalette.isCustomBg
-                          ? 'hover:bg-white/15'
-                          : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100/90 dark:hover:bg-slate-800/70'
-                      }`}
+                      className="w-8 h-8 rounded-full bg-slate-950/55 backdrop-blur-md text-white ring-1 ring-white/15 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
                     >
-                      <Heart
-                        className={`w-4 h-4 shrink-0 ${isFavoriteTenant ? 'fill-rose-500 text-rose-500' : ''}`}
-                      />
-                      <span>{isFavoriteTenant ? 'ذخیره‌شده' : 'افزودن به محبوب‌ها'}</span>
+                      <Heart className={`w-3.5 h-3.5 ${isFavoriteTenant ? 'fill-rose-400 text-rose-400' : ''}`} />
                     </button>
-                    <span
-                      aria-hidden="true"
-                      className="h-4 w-px bg-slate-300 dark:bg-slate-700 shrink-0"
-                      style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.dividerColor } : undefined}
-                    />
-                  </>
-                )}
-                {qrPosterEnabled && (
+                  )}
                   <button
                     type="button"
-                    onClick={() => setShowQrModal(true)}
-                    aria-label="نمایش کد QR صفحه"
-                    style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                    className={`min-h-[34px] inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      heroPalette.isCustomBg
-                        ? 'hover:bg-white/15'
-                        : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100/90 dark:hover:bg-slate-800/70'
-                    }`}
+                    onClick={() => setShowShareModal(true)}
+                    aria-label={`اشتراک‌گذاری صفحه ${tenant.name}`}
+                    className="w-8 h-8 rounded-full bg-slate-950/55 backdrop-blur-md text-white ring-1 ring-white/15 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
                   >
-                    <QrCode className="w-4 h-4 shrink-0" style={{ color: heroPalette.actionLinkColor }} />
-                    <span className="hidden sm:inline">کد QR</span>
-                    <span className="sm:hidden">QR</span>
+                    <Share2 className="w-3.5 h-3.5" />
                   </button>
-                )}
-                {qrPosterEnabled && (
-                  <span
-                    aria-hidden="true"
-                    className="h-4 w-px bg-slate-300 dark:bg-slate-700 shrink-0"
-                    style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.dividerColor } : undefined}
+                  {qrPosterEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => setShowQrModal(true)}
+                      aria-label="نمایش کد QR صفحه"
+                      className="w-8 h-8 rounded-full bg-slate-950/55 backdrop-blur-md text-white ring-1 ring-white/15 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+                    >
+                      <QrCode className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  <PWAInstallButton
+                    variant="compact"
+                    appearance="minimal"
+                    compactLabelText="اپ"
+                    tenantSlug={tenant.slug}
+                    appName={tenant.name}
+                    accentColor="#ffffff"
+                    tenantSubdomain={`${tenant.slug}.keykhalie.ir`}
+                    alwaysVisible
+                    className="h-8 rounded-full bg-slate-950/55 backdrop-blur-md text-white ring-1 ring-white/15 px-2.5 gap-1 text-[10.5px] font-bold"
+                    onPrepareStandaloneInstall={async () => {
+                      const manifest = buildTenantManifest({
+                        tenant,
+                        categoryName: category?.name,
+                        fallbackPreset: category?.themePreset,
+                        origin: window.location.origin,
+                        isDedicatedSubdomain: window.location.hostname
+                          .toLowerCase()
+                          .startsWith(`${tenant.slug.toLowerCase()}.`),
+                      });
+                      await cacheTenantManifestResponse(tenant.slug, manifest);
+                    }}
                   />
-                )}
-                <PWAInstallButton
-                  variant="compact"
-                  appearance="minimal"
-                  tenantSlug={tenant.slug}
-                  appName={tenant.name}
-                  accentColor={heroPalette.actionLinkColor}
-                  tenantSubdomain={`${tenant.slug}.keykhalie.ir`}
-                  alwaysVisible
-                  className={heroPalette.isCustomBg ? 'hover:bg-white/15 px-2' : 'px-2'}
-                  onPrepareStandaloneInstall={async () => {
-                    const manifest = buildTenantManifest({
-                      tenant,
-                      categoryName: category?.name,
-                      fallbackPreset: category?.themePreset,
-                      origin: window.location.origin,
-                      isDedicatedSubdomain: window.location.hostname
-                        .toLowerCase()
-                        .startsWith(`${tenant.slug.toLowerCase()}.`),
-                    });
-                    await cacheTenantManifestResponse(tenant.slug, manifest);
-                  }}
-                />
+                </div>
               </div>
             </div>
 
-            {/* Unified Name, Meta, Bio & Actions */}
-            <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-              <div className="space-y-2.5 min-w-0 max-w-2xl">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                  <h1
-                    className="text-xl sm:text-3xl font-black text-slate-950 dark:text-slate-50 leading-tight"
-                    style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                  >
-                    {tenant.name}
-                  </h1>
-                  {ratingSummary.count > 0 && (
-                    <span
-                      className={`inline-flex items-center gap-1 text-xs sm:text-sm font-bold tabular-nums ${
-                        heroPalette.isDarkBg ? 'text-amber-300' : 'text-amber-600 dark:text-amber-400'
-                      }`}
-                    >
-                      <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-amber-400 text-amber-400" />
-                      <span>{toPersianDigits(ratingSummary.average.toFixed(1).replace('.', '٫'))}</span>
-                      <span
-                        className="text-slate-600 dark:text-slate-400 font-medium text-xs"
-                        style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                      >
-                        ({toPersianDigits(ratingSummary.count)})
-                      </span>
-                    </span>
-                  )}
-                </div>
-
-                {/* Clean wrap-safe metadata row with clickable Instagram link */}
+            {/* Tight App-Style Identity + Expandable Info + One-Row Action Bar */}
+            <div
+              className="relative px-3.5 pb-3.5 pt-2.5 space-y-2.5"
+              style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.bgHex } : undefined}
+            >
+              <div className="flex items-center gap-3">
                 <div
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
-                  style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
+                  className="w-14 h-14 -mt-8 relative z-10 rounded-full overflow-hidden ring-[3px] shadow-md bg-white dark:bg-slate-800 shrink-0"
+                  style={
+                    heroPalette.isCustomBg
+                      ? ({ '--tw-ring-color': heroPalette.avatarRingColor } as CSSProperties)
+                      : ({ '--tw-ring-color': '#ffffff' } as CSSProperties)
+                  }
                 >
-                  <span
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap"
-                    style={{ color: heroPalette.iconColor }}
-                  >
-                    <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />
-                    <span>{category?.name ?? 'کسب‌وکار'}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                    <MapPin className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                    <span>{tenant.city}، {tenant.neighborhood}</span>
-                  </span>
-                  {instagramHandle && tenant.visibleSections.showContact && showDirectContact && (
-                    <a
-                      href={`https://instagram.com/${instagramHandle}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-mono-num whitespace-nowrap hover:underline transition-opacity hover:opacity-85"
-                      style={{ color: heroPalette.iconColor }}
-                      dir="ltr"
-                      aria-label={`صفحه اینستاگرام ${tenant.name}`}
+                  {tenant.logoImage && isSafeImageSrc(tenant.logoImage) ? (
+                    <img
+                      src={tenant.logoImage}
+                      alt={`لوگو ${tenant.name}`}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className="w-full h-full flex items-center justify-center text-lg font-black"
+                      style={heroPalette.primaryBtn}
                     >
-                      <Instagram className="w-3.5 h-3.5 shrink-0" />
-                      <span>@{instagramHandle}</span>
-                    </a>
+                      {tenant.logoText}
+                    </div>
                   )}
                 </div>
 
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h1
+                      className="text-[17px] font-black text-slate-950 dark:text-slate-50 leading-snug truncate"
+                      style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
+                    >
+                      {tenant.name}
+                    </h1>
+                    {ratingSummary.count > 0 && (
+                      <span
+                        className={`inline-flex items-center gap-0.5 text-xs font-extrabold tabular-nums shrink-0 ${
+                          heroPalette.isDarkBg ? 'text-amber-300' : 'text-amber-600 dark:text-amber-400'
+                        }`}
+                      >
+                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                        <span>{toPersianDigits(ratingSummary.average.toFixed(1).replace('.', '٫'))}</span>
+                        <span
+                          className="text-[10.5px] font-medium opacity-75"
+                          style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
+                        >
+                          ({toPersianDigits(ratingSummary.count)})
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate mt-0.5"
+                    style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
+                  >
+                    <MapPin className="w-3 h-3 shrink-0 opacity-80" />
+                    <span className="truncate">{tenant.city}، {tenant.neighborhood}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Concise single-line tagline + subtle expand trigger */}
+              <div className="flex items-center justify-between gap-2">
                 <p
-                  className="text-sm sm:text-[15px] font-semibold leading-6 text-slate-800 dark:text-slate-100"
+                  className={`text-xs font-semibold leading-5 text-slate-700 dark:text-slate-200 min-w-0 ${
+                    showFullMobileHeroInfo ? '' : 'line-clamp-1'
+                  }`}
                   style={heroPalette.isCustomBg ? { color: heroPalette.bodyColor } : undefined}
                 >
                   {tenant.tagline}
                 </p>
-
-                {tenant.visibleSections.showDescription && (
-                  <p
-                    className="text-[13px] sm:text-sm leading-6 text-slate-700 dark:text-slate-300"
-                    style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                  >
-                    {tenant.description}
-                  </p>
-                )}
-
-                {tenant.visibleSections.showContact && showDirectContact ? (
-                  <div
-                    className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs font-medium text-slate-700 dark:text-slate-300"
-                    style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                      <span>{tenant.address}</span>
-                    </span>
-                    {tenant.phone && (
-                      <a
-                        href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`}
-                        className="inline-flex items-center gap-1.5 font-mono-num whitespace-nowrap hover:underline"
-                      >
-                        <Phone className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                        <span>{toPersianDigits(tenant.phone)}</span>
-                      </a>
-                    )}
-                  </div>
-                ) : !showDirectContact ? (
-                  <div
-                    className="inline-flex items-center gap-1.5 pt-1 text-xs text-slate-600 dark:text-slate-400"
-                    style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                  >
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>نمایش مستقیم اطلاعات تماس در پلن فعلی غیرفعال است.</span>
-                  </div>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setShowFullMobileHeroInfo((v) => !v)}
+                  aria-expanded={showFullMobileHeroInfo}
+                  className="inline-flex items-center gap-0.5 text-[11px] font-bold shrink-0 cursor-pointer whitespace-nowrap"
+                  style={{ color: heroPalette.actionLinkColor }}
+                >
+                  <span>{showFullMobileHeroInfo ? 'بستن' : 'اطلاعات'}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                      showFullMobileHeroInfo ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
               </div>
 
-              {/* Auto-contrast primary & contact actions on hero */}
-              <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 lg:min-w-[230px]">
+              {/* Expandable Bio / Address / Phone / Instagram */}
+              {showFullMobileHeroInfo && (
+                <div
+                  className="kk-tab-panel-enter space-y-2 pt-2 border-t text-xs"
+                  style={{
+                    borderColor: heroPalette.isCustomBg ? heroPalette.dividerColor : undefined,
+                    color: heroPalette.isCustomBg ? heroPalette.mutedColor : undefined,
+                  }}
+                >
+                  {tenant.visibleSections.showDescription && (
+                    <p className="leading-6 text-slate-600 dark:text-slate-300" style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}>
+                      {tenant.description}
+                    </p>
+                  )}
+                  {tenant.visibleSections.showContact && showDirectContact ? (
+                    <div className="space-y-1.5 text-[11.5px] font-medium text-slate-700 dark:text-slate-200" style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}>
+                      <div className="flex items-start gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 opacity-80 shrink-0 mt-0.5" />
+                        <span>{tenant.address}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        {tenant.phone && (
+                          <a
+                            href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`}
+                            className="inline-flex items-center gap-1 font-mono-num hover:underline"
+                          >
+                            <Phone className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                            <span>{toPersianDigits(tenant.phone)}</span>
+                          </a>
+                        )}
+                        {instagramHandle && (
+                          <a
+                            href={`https://instagram.com/${instagramHandle}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            dir="ltr"
+                            className="inline-flex items-center gap-1 font-mono-num hover:underline"
+                            style={{ color: heroPalette.iconColor }}
+                          >
+                            <Instagram className="w-3.5 h-3.5 shrink-0" />
+                            <span>@{instagramHandle}</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ) : !showDirectContact ? (
+                    <div className="inline-flex items-center gap-1.5 text-[11px] opacity-80">
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>نمایش مستقیم اطلاعات تماس در پلن فعلی غیرفعال است.</span>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+
+              {/* Single sleek horizontal action bar (CTA + compact icon buttons) */}
+              <div className="flex items-center gap-2 pt-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     const el = document.getElementById('kk-booking-panel');
                     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
-                  className="kk-btn-sweep relative w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold shadow-sm transition-opacity hover:opacity-92 cursor-pointer"
+                  className="kk-btn-sweep relative flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-extrabold shadow-sm active:scale-[0.98] transition-transform cursor-pointer whitespace-nowrap"
                   style={heroPalette.primaryBtn}
                 >
-                  <CategoryActionIcon presetId={presetId} className="w-4 h-4 shrink-0" />
+                  <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />
                   <span>{terms.quickCta}</span>
                 </button>
 
                 {tenant.visibleSections.showContact && showDirectContact && (
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <>
                     {tenant.phone && (
                       <a
                         href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`}
+                        aria-label="تماس تلفنی"
                         style={heroPalette.secondaryBtn}
-                        className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold hover:opacity-88 transition-opacity"
+                        className="w-[42px] h-[42px] rounded-xl border inline-flex items-center justify-center shrink-0 active:scale-95 transition-transform"
                       >
-                        <Phone className="w-3.5 h-3.5 shrink-0" />
-                        <span>تماس</span>
+                        <Phone className="w-4 h-4" />
                       </a>
                     )}
                     {typeof tenant.lat === 'number' && typeof tenant.lng === 'number' && (
@@ -980,26 +881,350 @@ export function TenantProfileView({
                         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${tenant.lat},${tenant.lng}`)}`}
                         target="_blank"
                         rel="noopener noreferrer"
+                        aria-label="مسیریابی روی نقشه"
                         style={
                           heroPalette.isCustomBg
                             ? heroPalette.secondaryBtn
                             : { borderColor: hexToRgba(resolvedAccentHex, 0.35) }
                         }
-                        className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold hover:opacity-88 transition-opacity ${
+                        className={`w-[42px] h-[42px] rounded-xl border inline-flex items-center justify-center shrink-0 active:scale-95 transition-transform ${
                           heroPalette.isCustomBg
                             ? ''
                             : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100'
                         }`}
                       >
                         <Navigation
-                          className="w-3.5 h-3.5 shrink-0"
+                          className="w-4 h-4"
                           style={{ color: heroPalette.isCustomBg ? heroPalette.secondaryBtn.color : resolvedAccentHex }}
                         />
-                        <span>مسیریابی</span>
+                      </a>
+                    )}
+                    {instagramHandle && (
+                      <a
+                        href={`https://instagram.com/${instagramHandle}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`اینستاگرام ${tenant.name}`}
+                        style={
+                          heroPalette.isCustomBg
+                            ? heroPalette.secondaryBtn
+                            : { borderColor: hexToRgba(resolvedAccentHex, 0.35) }
+                        }
+                        className={`w-[42px] h-[42px] rounded-xl border inline-flex items-center justify-center shrink-0 active:scale-95 transition-transform ${
+                          heroPalette.isCustomBg
+                            ? ''
+                            : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100'
+                        }`}
+                      >
+                        <Instagram
+                          className="w-4 h-4"
+                          style={{ color: heroPalette.isCustomBg ? heroPalette.secondaryBtn.color : resolvedAccentHex }}
+                        />
+                      </a>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop & Tablet Full Editorial Hero */}
+          <div className="hidden sm:block">
+            <div className="relative h-56 lg:h-64 w-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <SafeImage
+                src={tenant.coverImage}
+                alt={`نمای محیط و خدمات ${tenant.name} در ${tenant.city}، ${tenant.neighborhood}`}
+                className="w-full h-full object-cover"
+                fallbackLabel={tenant.name}
+                priority
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-950/15 to-transparent pointer-events-none" />
+            </div>
+
+            <div
+              className="relative px-7 pb-6"
+              style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.bgHex } : undefined}
+            >
+              <CategoryAmbientBackdrop presetId={presetId} accentColor={heroPalette.iconColor} />
+
+              {/* Overlapping Circular Avatar Logo + Single-Line Quick Actions */}
+              <div className="relative z-10 flex items-end justify-between gap-3 -mt-12 mb-3.5">
+                <div
+                  className="w-24 h-24 rounded-full overflow-hidden ring-4 shadow-lg bg-white dark:bg-slate-800 shrink-0"
+                  style={
+                    heroPalette.isCustomBg
+                      ? ({ '--tw-ring-color': heroPalette.avatarRingColor } as CSSProperties)
+                      : undefined
+                  }
+                >
+                  {tenant.logoImage && isSafeImageSrc(tenant.logoImage) ? (
+                    <img
+                      src={tenant.logoImage}
+                      alt={`لوگو ${tenant.name}`}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className="w-full h-full flex items-center justify-center text-3xl font-black"
+                      style={heroPalette.primaryBtn}
+                    >
+                      {tenant.logoText}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-end gap-1 pb-1 shrink-0">
+                  {onToggleFavoriteTenant && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onToggleFavoriteTenant(tenant.id)}
+                        aria-label={isFavoriteTenant ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
+                        style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
+                        className={`min-h-[34px] inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                          heroPalette.isCustomBg
+                            ? 'hover:bg-white/15'
+                            : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100/90 dark:hover:bg-slate-800/70'
+                        }`}
+                      >
+                        <Heart
+                          className={`w-4 h-4 shrink-0 ${isFavoriteTenant ? 'fill-rose-500 text-rose-500' : ''}`}
+                        />
+                        <span>{isFavoriteTenant ? 'ذخیره‌شده' : 'افزودن به محبوب‌ها'}</span>
+                      </button>
+                      <span
+                        aria-hidden="true"
+                        className="h-4 w-px bg-slate-300 dark:bg-slate-700 shrink-0"
+                        style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.dividerColor } : undefined}
+                      />
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowShareModal(true)}
+                    aria-label={`اشتراک‌گذاری صفحه ${tenant.name}`}
+                    style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
+                    className={`min-h-[34px] inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      heroPalette.isCustomBg
+                        ? 'hover:bg-white/15'
+                        : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100/90 dark:hover:bg-slate-800/70'
+                    }`}
+                  >
+                    <Share2 className="w-4 h-4 shrink-0" style={{ color: heroPalette.actionLinkColor }} />
+                    <span>اشتراک‌گذاری</span>
+                  </button>
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-px bg-slate-300 dark:bg-slate-700 shrink-0"
+                    style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.dividerColor } : undefined}
+                  />
+                  {qrPosterEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => setShowQrModal(true)}
+                      aria-label="نمایش کد QR صفحه"
+                      style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
+                      className={`min-h-[34px] inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        heroPalette.isCustomBg
+                          ? 'hover:bg-white/15'
+                          : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100/90 dark:hover:bg-slate-800/70'
+                      }`}
+                    >
+                      <QrCode className="w-4 h-4 shrink-0" style={{ color: heroPalette.actionLinkColor }} />
+                      <span>کد QR</span>
+                    </button>
+                  )}
+                  {qrPosterEnabled && (
+                    <span
+                      aria-hidden="true"
+                      className="h-4 w-px bg-slate-300 dark:bg-slate-700 shrink-0"
+                      style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.dividerColor } : undefined}
+                    />
+                  )}
+                  <PWAInstallButton
+                    variant="compact"
+                    appearance="minimal"
+                    tenantSlug={tenant.slug}
+                    appName={tenant.name}
+                    accentColor={heroPalette.actionLinkColor}
+                    tenantSubdomain={`${tenant.slug}.keykhalie.ir`}
+                    alwaysVisible
+                    className={heroPalette.isCustomBg ? 'hover:bg-white/15 px-2' : 'px-2'}
+                    onPrepareStandaloneInstall={async () => {
+                      const manifest = buildTenantManifest({
+                        tenant,
+                        categoryName: category?.name,
+                        fallbackPreset: category?.themePreset,
+                        origin: window.location.origin,
+                        isDedicatedSubdomain: window.location.hostname
+                          .toLowerCase()
+                          .startsWith(`${tenant.slug.toLowerCase()}.`),
+                      });
+                      await cacheTenantManifestResponse(tenant.slug, manifest);
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Unified Name, Meta, Bio & Actions */}
+              <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+                <div className="space-y-2.5 min-w-0 max-w-2xl">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <h1
+                      className="text-3xl font-black text-slate-950 dark:text-slate-50 leading-tight"
+                      style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
+                    >
+                      {tenant.name}
+                    </h1>
+                    {ratingSummary.count > 0 && (
+                      <span
+                        className={`inline-flex items-center gap-1 text-sm font-bold tabular-nums ${
+                          heroPalette.isDarkBg ? 'text-amber-300' : 'text-amber-600 dark:text-amber-400'
+                        }`}
+                      >
+                        <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                        <span>{toPersianDigits(ratingSummary.average.toFixed(1).replace('.', '٫'))}</span>
+                        <span
+                          className="text-slate-600 dark:text-slate-400 font-medium text-xs"
+                          style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
+                        >
+                          ({toPersianDigits(ratingSummary.count)})
+                        </span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Clean wrap-safe metadata row with clickable Instagram link */}
+                  <div
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                    style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
+                  >
+                    <span
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                      style={{ color: heroPalette.iconColor }}
+                    >
+                      <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />
+                      <span>{category?.name ?? 'کسب‌وکار'}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <MapPin className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                      <span>{tenant.city}، {tenant.neighborhood}</span>
+                    </span>
+                    {instagramHandle && tenant.visibleSections.showContact && showDirectContact && (
+                      <a
+                        href={`https://instagram.com/${instagramHandle}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-mono-num whitespace-nowrap hover:underline transition-opacity hover:opacity-85"
+                        style={{ color: heroPalette.iconColor }}
+                        dir="ltr"
+                        aria-label={`صفحه اینستاگرام ${tenant.name}`}
+                      >
+                        <Instagram className="w-3.5 h-3.5 shrink-0" />
+                        <span>@{instagramHandle}</span>
                       </a>
                     )}
                   </div>
-                )}
+
+                  <p
+                    className="text-[15px] font-semibold leading-6 text-slate-800 dark:text-slate-100"
+                    style={heroPalette.isCustomBg ? { color: heroPalette.bodyColor } : undefined}
+                  >
+                    {tenant.tagline}
+                  </p>
+
+                  {tenant.visibleSections.showDescription && (
+                    <p
+                      className="text-sm leading-6 text-slate-700 dark:text-slate-300"
+                      style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
+                    >
+                      {tenant.description}
+                    </p>
+                  )}
+
+                  {tenant.visibleSections.showContact && showDirectContact ? (
+                    <div
+                      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs font-medium text-slate-700 dark:text-slate-300"
+                      style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                        <span>{tenant.address}</span>
+                      </span>
+                      {tenant.phone && (
+                        <a
+                          href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`}
+                          className="inline-flex items-center gap-1.5 font-mono-num whitespace-nowrap hover:underline"
+                        >
+                          <Phone className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                          <span>{toPersianDigits(tenant.phone)}</span>
+                        </a>
+                      )}
+                    </div>
+                  ) : !showDirectContact ? (
+                    <div
+                      className="inline-flex items-center gap-1.5 pt-1 text-xs text-slate-600 dark:text-slate-400"
+                      style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>نمایش مستقیم اطلاعات تماس در پلن فعلی غیرفعال است.</span>
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Auto-contrast primary & contact actions on hero */}
+                <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 lg:min-w-[230px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById('kk-booking-panel');
+                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="kk-btn-sweep relative w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold shadow-sm transition-opacity hover:opacity-92 cursor-pointer"
+                    style={heroPalette.primaryBtn}
+                  >
+                    <CategoryActionIcon presetId={presetId} className="w-4 h-4 shrink-0" />
+                    <span>{terms.quickCta}</span>
+                  </button>
+
+                  {tenant.visibleSections.showContact && showDirectContact && (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {tenant.phone && (
+                        <a
+                          href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`}
+                          style={heroPalette.secondaryBtn}
+                          className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold hover:opacity-88 transition-opacity"
+                        >
+                          <Phone className="w-3.5 h-3.5 shrink-0" />
+                          <span>تماس</span>
+                        </a>
+                      )}
+                      {typeof tenant.lat === 'number' && typeof tenant.lng === 'number' && (
+                        <a
+                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${tenant.lat},${tenant.lng}`)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={
+                            heroPalette.isCustomBg
+                              ? heroPalette.secondaryBtn
+                              : { borderColor: hexToRgba(resolvedAccentHex, 0.35) }
+                          }
+                          className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold hover:opacity-88 transition-opacity ${
+                            heroPalette.isCustomBg
+                              ? ''
+                              : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100'
+                          }`}
+                        >
+                          <Navigation
+                            className="w-3.5 h-3.5 shrink-0"
+                            style={{ color: heroPalette.isCustomBg ? heroPalette.secondaryBtn.color : resolvedAccentHex }}
+                          />
+                          <span>مسیریابی</span>
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -1573,55 +1798,12 @@ export function TenantProfileView({
                     )}
 
                     {envGalleryItems.length > 0 && (
-                      <div className="space-y-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              aria-hidden="true"
-                              className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
-                              style={softThemeBtnStyle}
-                            >
-                              <Camera className="w-4 h-4" />
-                            </span>
-                            <div>
-                              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
-                                گالری فضای مجموعه
-                              </h2>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                تصاویر محیط، امکانات و فضای داخلی {tenant.name}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
-                            {toPersianDigits(envGalleryItems.length)} تصویر
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-                          {envGalleryItems.map((item) => (
-                            <figure
-                              key={item.id}
-                              className="kk-photo-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden"
-                            >
-                              <div className="aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-800">
-                                <SafeImage
-                                  src={item.imageUrl}
-                                  alt={`${item.title} — فضای ${tenant.name}`}
-                                  className="w-full h-full object-cover"
-                                  fallbackLabel={item.title}
-                                />
-                              </div>
-                              <figcaption className="p-3 space-y-1">
-                                <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                                  {item.title}
-                                </div>
-                                <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400 line-clamp-2">
-                                  {item.caption}
-                                </p>
-                              </figcaption>
-                            </figure>
-                          ))}
-                        </div>
-                      </div>
+                      <GalleryAlbumSlider
+                        albums={(db.galleryAlbums ?? []).filter((a) => a.tenantId === tenant.id)}
+                        items={envGalleryItems}
+                        businessName={tenant.name}
+                        heading="گالری فضای مجموعه"
+                      />
                     )}
                   </div>
                 );
@@ -1629,45 +1811,11 @@ export function TenantProfileView({
 
               if (secKey === 'hours' && tenant.visibleSections.showHours) {
                 return (
-                  <div key="hours" className="space-y-4">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
-                        style={softThemeBtnStyle}
-                      >
-                        <Clock className="w-4 h-4" />
-                      </span>
-                      <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
-                        ساعات کاری هفتگی
-                      </h2>
-                    </div>
-                    <div className="kk-box-glow relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
-                      <CategoryBoxCornerDecor presetId={presetId} accentColor={resolvedAccentHex} glyphIndex={1} />
-                      {tenant.workingDays.map((day) => (
-                        <div
-                          key={day.dayIndex}
-                          className="flex items-center justify-between px-4 sm:px-5 py-3 text-sm"
-                        >
-                          <span className="font-medium text-slate-800 dark:text-slate-200">
-                            {day.dayName}
-                          </span>
-                          {day.isOpen ? (
-                            <span className="text-xs text-slate-600 dark:text-slate-300 font-mono-num">
-                              {toPersianDigits(day.startTime)} – {toPersianDigits(day.endTime)}
-                              {day.breakStart && day.breakEnd
-                                ? ` · استراحت ${toPersianDigits(day.breakStart)}–${toPersianDigits(day.breakEnd)}`
-                                : ''}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-rose-600 dark:text-rose-400 font-medium">
-                              تعطیل
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <WeeklyHoursGraphic
+                    key="hours"
+                    workingDays={tenant.workingDays}
+                    heading="ساعات کاری هفتگی"
+                  />
                 );
               }
 
@@ -2883,6 +3031,16 @@ export function TenantProfileView({
           </div>
         </div>
       )}
+      <TenantShareModal
+        open={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        businessName={tenant.name}
+        tagline={tenant.tagline}
+        slug={tenant.slug}
+        logoImage={tenant.logoImage}
+        logoText={tenant.logoText}
+        cityLabel={[tenant.city, tenant.neighborhood].filter(Boolean).join('، ')}
+      />
     </div>
   );
 }

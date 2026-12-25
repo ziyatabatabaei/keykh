@@ -1434,8 +1434,8 @@ test('Phase 2 UX & parity: drag-and-drop profile layout builder, social header, 
   const profileTsx = read('src/pages/TenantProfileView.tsx');
   assert.ok(profileTsx.includes('normalizeProfileSectionOrder'));
 
-  // 4) Social-media-style header with overlapping rounded logo in TenantProfileView
-  assert.ok(profileTsx.includes('-mt-10 sm:-mt-12'));
+  // 4) Social-media-style header with overlapping rounded logo in TenantProfileView (compact -mt-8 mobile, -mt-12 desktop)
+  assert.ok(profileTsx.includes('-mt-8') && profileTsx.includes('-mt-12'));
   assert.ok(profileTsx.includes('ring-4'));
 
   // 5) Shared animated success screen wired into multi-step AuthModal & RegisterBusinessView with skipRedirect
@@ -1933,8 +1933,8 @@ test('Terminology, Articles archive/detail, Jalali calendar, dateOverrides, Cafe
 
   // 6) UI & WordPress parity assertions
   const profileSrc = read('src/pages/TenantProfileView.tsx');
-  assert.ok(profileSrc.includes('sm:hidden flex flex-wrap items-center justify-between'));
-  assert.ok(profileSrc.includes('compactLabelText="نصب اپ"'));
+  assert.ok(profileSrc.includes('<div className="sm:hidden">'));
+  assert.ok(profileSrc.includes('compactLabelText="اپ"'));
   assert.ok(profileSrc.includes('CafeFloorPlanPicker'));
   assert.ok(profileSrc.includes('PersianCalendarPicker'));
   assert.ok(profileSrc.includes('handleDirectReviewSubmit'));
@@ -2637,9 +2637,11 @@ test('Phase 9: desktop header fit, role-adaptive mobile bar with in-panel jumps,
   assert.ok(pwaSrc.includes('sr-only'));
 
   const mobileBarSrc = read('src/components/MobileBottomTabBar.tsx');
+  const landingContentSrc = read('src/data/landingContent.ts');
   assert.ok(mobileBarSrc.includes('onOpenManagerQuickToday'));
-  assert.ok(mobileBarSrc.includes('مدیریت امروز'));
-  assert.ok(mobileBarSrc.includes('محبوب‌ها'));
+  assert.ok(mobileBarSrc.includes('DEFAULT_MOBILE_NAV_BY_ROLE'));
+  assert.ok(landingContentSrc.includes('مدیریت امروز'));
+  assert.ok(landingContentSrc.includes('محبوب‌ها'));
 
   const managerSrc = read('src/pages/ManagerPanelView.tsx');
   assert.ok(managerSrc.includes('id="kk-manager-today"'));
@@ -2677,7 +2679,7 @@ test('Phase 10: guest nav label migration, manager مدیریت امروز quick
   assert.ok(repoSrc.includes("return { ...item, label: 'ورود' }"));
 
   const mobileBarSrc = read('src/components/MobileBottomTabBar.tsx');
-  assert.ok(mobileBarSrc.includes('مدیریت امروز'));
+  assert.ok(landingSrc.includes('مدیریت امروز'));
   assert.ok(mobileBarSrc.includes("return 'نقشه'"));
 
   const managerSrc = read('src/pages/ManagerPanelView.tsx');
@@ -2797,3 +2799,99 @@ test('Phase 12: two-way customer messaging, BookingAlertsDrawer & direct jump to
   assert.ok(managerSrc.includes('requestedTab.appointmentId'));
 });
 
+test('Phase 13: sticky panel nav, editable home layout, multi-gallery albums, share modal, weekly hours graphic, global palette & all-role mobile nav', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const landing = await import('../src/data/landingContent');
+  const themes = await import('../src/lib/themes');
+  const db = createSeedDatabase();
+
+  // Multi-gallery albums plan gate
+  const multiAlbumFeat = db.featureCatalog.find((f) => f.key === 'multi_gallery_albums');
+  assert.ok(multiAlbumFeat, 'multi_gallery_albums must exist in featureCatalog');
+  const freePlan = db.plans.find((p) => p.id === 'free');
+  const proPlan = db.plans.find((p) => p.id === 'pro');
+  const growthPlan = db.plans.find((p) => p.id === 'growth');
+  assert.equal(freePlan?.features.multi_gallery_albums, false);
+  assert.equal(proPlan?.features.multi_gallery_albums, true);
+  assert.equal(growthPlan?.features.multi_gallery_albums, true);
+  assert.ok((db.galleryAlbums?.length ?? 0) >= 2, 'seed must include demo galleryAlbums');
+
+  // Homepage layout defaults
+  assert.ok(landing.DEFAULT_HOME_LAYOUT.length >= 8);
+  assert.ok(landing.DEFAULT_HOME_LAYOUT.some((s) => s.id === 'hero'));
+  assert.ok(landing.DEFAULT_HOME_LAYOUT.some((s) => s.id === 'map_directory'));
+
+  // All-role mobile bottom tab bar defaults
+  for (const role of ['guest', 'customer', 'manager', 'admin'] as const) {
+    assert.ok(
+      landing.DEFAULT_MOBILE_NAV_BY_ROLE[role].length >= 3,
+      `mobile nav for role ${role} must have items`,
+    );
+  }
+
+  // Theme palette presets & contrast helpers
+  assert.ok(landing.THEME_PALETTE_PRESETS.length >= 5);
+  assert.equal(themes.mixHex('#000000', '#ffffff', 0.5), '#808080');
+  assert.ok(themes.getContrastRatio('#0f172a', '#ffffff') >= 12);
+  assert.ok(themes.getContrastRatio('#ffffff', '#ffffff') < 2);
+
+  // Component & WP contract parity checks
+  assert.ok(read('src/components/MobilePanelNav.tsx').includes('sticky'));
+  assert.ok(read('src/components/GalleryAlbumSlider.tsx').includes('Lightbox') || read('src/components/GalleryAlbumSlider.tsx').includes('lightbox'));
+  assert.ok(read('src/components/WeeklyHoursGraphic.tsx').includes('nowPct'));
+  assert.ok(read('src/components/TenantShareModal.tsx').includes('encodeQrMatrix'));
+  assert.ok(read('src/components/AdminLayoutAndThemeEditor.tsx').includes('THEME_PALETTE_PRESETS'));
+  assert.ok(read('src/components/AdminMenusAndRoadmapEditor.tsx').includes('mobileNavByRole'));
+  assert.ok(read('src/components/MobileBottomTabBar.tsx').includes('mobileNavByRole'));
+  assert.ok(read('src/pages/HomeView.tsx').includes('orderedLayout'));
+  assert.ok(read('src/pages/PlansView.tsx').includes('md:hidden'));
+  assert.ok(read('src/pages/AboutView.tsx').includes('SmoothAutoScroller'));
+  assert.ok(read('src/App.tsx').includes("activeView !== 'tenant'"));
+  assert.ok(read('src/lib/wpRepository.ts').includes('galleryAlbums'));
+  assert.ok(read('src/lib/apiClient.ts').includes('albumId'));
+
+  const wpRest = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(wpRest.includes('mobileNavByRole'));
+  assert.ok(wpRest.includes('homeLayout'));
+  assert.ok(wpRest.includes('themePalette'));
+  const wpSync = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  assert.ok(wpSync.includes('mobileNavByRole'));
+  assert.ok(wpSync.includes('homeLayout'));
+  assert.ok(wpSync.includes('themePalette'));
+});
+
+test('Phase 14: compact mobile tenant hero, graphic animated plans with quota rings, About features showcase & seamless auto-scroller speed boost', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) GPU-only plan/ring/ribbon keyframes with reduced-motion fallback
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('kk-plan-card-enter'));
+  assert.ok(cssSrc.includes('kk-ring-arc'));
+  assert.ok(cssSrc.includes('kk-ribbon-sheen'));
+
+  // 2) Compact native-app-like mobile tenant hero with expandable details
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantSrc.includes('showFullMobileHeroInfo'));
+  assert.ok(tenantSrc.includes('h-32'));
+
+  // 3) Graphic animated Plans cards with QuotaRing gauges & RTL sliding switcher pill
+  const plansSrc = read('src/pages/PlansView.tsx');
+  assert.ok(plansSrc.includes('QuotaRing'));
+  assert.ok(plansSrc.includes('kk-ribbon-sheen'));
+  assert.ok(plansSrc.includes('translateX'));
+
+  // 4) Redesigned About features showcase (mobile accordion + desktop split)
+  const aboutSrc = read('src/pages/AboutView.tsx');
+  assert.ok(aboutSrc.includes('renderFeatureGlyph'));
+  assert.ok(aboutSrc.includes('aria-expanded'));
+
+  // 5) Seamless infinite SmoothAutoScroller with adjustable speed multipliers
+  const scrollerSrc = read('src/components/SmoothAutoScroller.tsx');
+  assert.ok(scrollerSrc.includes('SPEED_MULTIPLIERS'));
+  assert.ok(scrollerSrc.includes('trackHalfRef'));
+});

@@ -52,6 +52,7 @@ export interface WpBootstrapPayload {
   resources?: KeyKhalieDatabase['resources'];
   memberships?: KeyKhalieDatabase['memberships'];
   gallery?: KeyKhalieDatabase['gallery'];
+  galleryAlbums?: KeyKhalieDatabase['galleryAlbums'];
   reviews?: KeyKhalieDatabase['reviews'];
   articleComments?: KeyKhalieDatabase['articleComments'];
   navMenu?: KeyKhalieDatabase['navMenu'];
@@ -264,6 +265,41 @@ export function mergeWpBootstrapWithFallback(payload: WpBootstrapPayload): KeyKh
           Array.isArray(payload.siteConfig.mobileNav) && payload.siteConfig.mobileNav.length > 0
             ? payload.siteConfig.mobileNav
             : defaultSiteConfig.mobileNav,
+        mobileNavByRole: payload.siteConfig.mobileNavByRole
+          ? {
+              guest:
+                Array.isArray(payload.siteConfig.mobileNavByRole.guest) &&
+                payload.siteConfig.mobileNavByRole.guest.length > 0
+                  ? payload.siteConfig.mobileNavByRole.guest
+                  : defaultSiteConfig.mobileNavByRole!.guest,
+              customer:
+                Array.isArray(payload.siteConfig.mobileNavByRole.customer) &&
+                payload.siteConfig.mobileNavByRole.customer.length > 0
+                  ? payload.siteConfig.mobileNavByRole.customer
+                  : defaultSiteConfig.mobileNavByRole!.customer,
+              manager:
+                Array.isArray(payload.siteConfig.mobileNavByRole.manager) &&
+                payload.siteConfig.mobileNavByRole.manager.length > 0
+                  ? payload.siteConfig.mobileNavByRole.manager
+                  : defaultSiteConfig.mobileNavByRole!.manager,
+              admin:
+                Array.isArray(payload.siteConfig.mobileNavByRole.admin) &&
+                payload.siteConfig.mobileNavByRole.admin.length > 0
+                  ? payload.siteConfig.mobileNavByRole.admin
+                  : defaultSiteConfig.mobileNavByRole!.admin,
+            }
+          : defaultSiteConfig.mobileNavByRole,
+        homeLayout:
+          Array.isArray(payload.siteConfig.homeLayout) &&
+          payload.siteConfig.homeLayout.length > 0
+            ? payload.siteConfig.homeLayout
+            : defaultSiteConfig.homeLayout,
+        themePalette: payload.siteConfig.themePalette
+          ? {
+              ...defaultSiteConfig.themePalette!,
+              ...payload.siteConfig.themePalette,
+            }
+          : defaultSiteConfig.themePalette,
         roadmap: payload.siteConfig.roadmap
           ? {
               ...(defaultSiteConfig.roadmap!),
@@ -331,6 +367,10 @@ export function mergeWpBootstrapWithFallback(payload: WpBootstrapPayload): KeyKh
             galleryType: g.galleryType === 'portfolio' ? 'portfolio' : 'gallery',
           }))
         : fallback.gallery,
+    galleryAlbums:
+      Array.isArray(payload.galleryAlbums) && payload.galleryAlbums.length > 0
+        ? payload.galleryAlbums
+        : fallback.galleryAlbums,
     reviews:
       Array.isArray(payload.reviews) && payload.reviews.length > 0
         ? payload.reviews

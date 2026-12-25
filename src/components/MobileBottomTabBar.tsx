@@ -4,27 +4,41 @@ import {
   Compass,
   Heart,
   Home,
+  LayoutGrid,
   LifeBuoy,
   MapPin,
   Phone,
   Search,
+  Settings,
   Sparkles,
   Store,
+  Ticket,
   User as UserIcon,
+  Users,
 } from 'lucide-react';
 import {
   AppView,
+  MobileNavByRole,
   MobileNavIconName,
   MobileNavItem,
+  MobileNavRoleKey,
   User,
 } from '@/src/types/contracts';
-import { DEFAULT_MOBILE_NAV } from '@/src/data/landingContent';
+import {
+  DEFAULT_MOBILE_NAV,
+  DEFAULT_MOBILE_NAV_BY_ROLE,
+} from '@/src/data/landingContent';
 import { isSafeImageSrc } from '@/src/components/SafeImage';
-import { getContrastTextForHex, hexToRgba, isValidHexColor } from '@/src/lib/categoryDecor';
+import {
+  getContrastTextForHex,
+  hexToRgba,
+  isValidHexColor,
+} from '@/src/lib/categoryDecor';
 import { toPersianDigits } from '@/src/lib/booking';
 
 interface MobileBottomTabBarProps {
   items?: MobileNavItem[];
+  mobileNavByRole?: MobileNavByRole;
   activeView: AppView;
   currentUser: User | null;
   accentHex?: string;
@@ -37,14 +51,17 @@ interface MobileBottomTabBarProps {
   onOpenPanelOrAuth: () => void;
   onOpenSearch?: () => void;
   onOpenCustomerFavorites?: () => void;
+  onOpenCustomerTab?: (tab: 'appointments' | 'favorites') => void;
   onOpenManagerQuickToday?: () => void;
+  onOpenManagerTab?: (tab: string) => void;
+  onOpenAdminTab?: (tab: string) => void;
   onOpenManagerPage?: () => void;
   onOpenAlertsDrawer?: () => void;
   openAlertsOnCenterTap?: boolean;
 }
 
 export function renderMenuGlyph(
-  name: MobileNavIconName | 'heart' | 'clock' | undefined,
+  name: MobileNavIconName | undefined,
   active: boolean,
   customIconUrl?: string,
   sizeClass = 'w-5 h-5',
@@ -76,6 +93,14 @@ export function renderMenuGlyph(
       return <Heart className={cls} strokeWidth={stroke} />;
     case 'clock':
       return <Clock className={cls} strokeWidth={stroke} />;
+    case 'settings':
+      return <Settings className={cls} strokeWidth={stroke} />;
+    case 'layout-grid':
+      return <LayoutGrid className={cls} strokeWidth={stroke} />;
+    case 'users':
+      return <Users className={cls} strokeWidth={stroke} />;
+    case 'ticket':
+      return <Ticket className={cls} strokeWidth={stroke} />;
     case 'phone':
       return <Phone className={cls} strokeWidth={stroke} />;
     case 'life-buoy':
@@ -112,22 +137,19 @@ function gridColsClass(count: number): string {
   return 'grid-cols-5';
 }
 
-type ResolvedBottomItem = MobileNavItem & {
-  _customerFavorites?: boolean;
-  _managerQuickToday?: boolean;
-  _managerOwnPage?: boolean;
-  _overrideGlyph?: MobileNavIconName | 'heart' | 'clock';
-};
+function resolveRoleKey(currentUser: User | null): MobileNavRoleKey {
+  if (!currentUser) return 'guest';
+  if (currentUser.role === 'admin') return 'admin';
+  if (currentUser.role === 'manager') return 'manager';
+  return 'customer';
+}
 
 /**
- * Floating rounded sticky mobile bottom navigation bar (editable from Admin Dashboard).
- * Role-adaptive layouts:
- * - Guest: خانه · کسب‌وکارها · جستجو (وسط) · نقشه · ورود
- * - Customer: خانه · جستجو · نوبت‌های من (وسط) · محبوب‌ها · کسب‌وکارها
- * - Manager: خانه · کسب‌وکارها · برنامه امروز (وسط) · پشتیبانی · مدیریت امروز
+ * Floating rounded sticky mobile bottom navigation bar (fully editable per role from Admin Dashboard).
  */
 export function MobileBottomTabBar({
   items,
+  mobileNavByRole,
   activeView,
   currentUser,
   accentHex,
@@ -140,106 +162,44 @@ export function MobileBottomTabBar({
   onOpenPanelOrAuth,
   onOpenSearch,
   onOpenCustomerFavorites,
+  onOpenCustomerTab,
   onOpenManagerQuickToday,
+  onOpenManagerTab,
+  onOpenAdminTab,
   onOpenManagerPage,
   onOpenAlertsDrawer,
   openAlertsOnCenterTap = false,
 }: MobileBottomTabBarProps) {
   const safeAccent = isValidHexColor(accentHex) ? accentHex.trim() : undefined;
   const accentText = safeAccent ? getContrastTextForHex(safeAccent) : undefined;
-  const baseVisible = (items && items.length > 0 ? items : DEFAULT_MOBILE_NAV)
-    .filter((item) => item.isVisible)
-    .slice(0, 5);
+  const roleKey = resolveRoleKey(currentUser);
 
-  const isCustomer = currentUser?.role === 'customer';
-  const isManager = currentUser?.role === 'manager';
+  const roleList = mobileNavByRole?.[roleKey];
+  const rawItems: MobileNavItem[] =
+    roleList && roleList.length > 0
+      ? roleList
+      : roleKey === 'guest' && items && items.length > 0
+        ? items
+        : DEFAULT_MOBILE_NAV_BY_ROLE[roleKey] ?? DEFAULT_MOBILE_NAV;
 
-  const visibleItems: ResolvedBottomItem[] = isCustomer
-    ? [
-        { id: 'c-home', label: 'خانه', iconName: 'home', actionType: 'view', target: 'home', isVisible: true },
-        { id: 'c-search', label: 'جستجو', iconName: 'search', actionType: 'search', target: 'search', isVisible: true },
-        {
-          id: 'c-appointments',
-          label: 'نوبت‌های من',
-          iconName: 'calendar-check',
-          actionType: 'panel_or_auth',
-          target: 'customer',
-          isVisible: true,
-        },
-        {
-          id: 'c-favorites',
-          label: 'محبوب‌ها',
-          iconName: 'sparkles',
-          actionType: 'view',
-          target: 'customer',
-          isVisible: true,
-          _customerFavorites: true,
-          _overrideGlyph: 'heart',
-        },
-        {
-          id: 'c-businesses',
-          label: 'کسب‌وکارها',
-          iconName: 'store',
-          actionType: 'view',
-          target: 'businesses',
-          isVisible: true,
-        },
-      ]
-    : isManager
-      ? [
-          { id: 'm-home', label: 'خانه', iconName: 'home', actionType: 'view', target: 'home', isVisible: true },
-          {
-            id: 'm-businesses',
-            label: 'کسب‌وکارها',
-            iconName: 'store',
-            actionType: 'view',
-            target: 'businesses',
-            isVisible: true,
-          },
-          {
-            id: 'm-today',
-            label: 'برنامه امروز',
-            iconName: 'calendar-check',
-            actionType: 'panel_or_auth',
-            target: 'manager',
-            isVisible: true,
-          },
-          {
-            id: 'm-support',
-            label: 'پشتیبانی',
-            iconName: 'life-buoy',
-            actionType: 'ticket',
-            target: 'tickets',
-            isVisible: true,
-          },
-          {
-            id: 'm-quick-today',
-            label: 'مدیریت امروز',
-            iconName: 'sparkles',
-            actionType: 'view',
-            target: 'manager',
-            isVisible: true,
-            _managerQuickToday: true,
-            _overrideGlyph: 'clock',
-          },
-        ]
-      : baseVisible;
-
+  const visibleItems = rawItems.filter((item) => item.isVisible).slice(0, 5);
   if (visibleItems.length === 0) return null;
 
   const isOddCount = visibleItems.length >= 3 && visibleItems.length % 2 === 1;
   const middleIndex = isOddCount ? Math.floor(visibleItems.length / 2) : -1;
 
   const isPanelActive =
-    activeView === 'customer' || activeView === 'manager' || activeView === 'admin';
+    activeView === 'customer' ||
+    activeView === 'manager' ||
+    activeView === 'admin';
 
-  const resolveLabel = (item: ResolvedBottomItem) => {
+  const resolveLabel = (item: MobileNavItem) => {
     if (item.actionType === 'map' && item.label.trim() === 'نقشه اطراف') {
       return 'نقشه';
     }
     if (item.actionType === 'panel_or_auth') {
+      const trimmed = (item.label || '').trim();
       if (!currentUser) {
-        const trimmed = (item.label || '').trim();
         if (
           !trimmed ||
           trimmed === 'ورود / پنل' ||
@@ -250,6 +210,7 @@ export function MobileBottomTabBar({
         }
         return trimmed;
       }
+      if (trimmed) return trimmed;
       if (currentUser.role === 'admin') return 'پنل ادمین';
       if (currentUser.role === 'manager') return 'برنامه امروز';
       return 'نوبت‌های من';
@@ -257,46 +218,53 @@ export function MobileBottomTabBar({
     return item.label;
   };
 
-  const resolveIcon = (item: ResolvedBottomItem): MobileNavIconName | 'heart' | 'clock' | undefined => {
-    if (item._overrideGlyph) return item._overrideGlyph;
-    if (item._customerFavorites) return 'heart';
-    if (item._managerQuickToday) return 'clock';
-    if (item.actionType === 'panel_or_auth' && currentUser?.role === 'manager') {
-      return 'calendar-check';
-    }
-    if (item.actionType === 'panel_or_auth' && currentUser?.role === 'customer') {
-      return 'calendar-check';
-    }
-    return item.iconName;
-  };
-
-  const isItemActive = (item: ResolvedBottomItem) => {
-    if (item._customerFavorites) return false;
-    if (item._managerQuickToday) return false;
-    if (item._managerOwnPage) return activeView === 'tenant';
+  const isItemActive = (item: MobileNavItem) => {
     if (item.actionType === 'panel_or_auth') return isPanelActive;
+    if (item.actionType === 'manager_page' || item.actionType === 'quick_today') {
+      return activeView === 'manager';
+    }
+    if (item.actionType === 'admin_tab') return activeView === 'admin';
+    if (item.actionType === 'customer_tab') return activeView === 'customer';
     if (item.actionType === 'view') return activeView === item.target;
     return false;
   };
 
-  const handleAction = (item: ResolvedBottomItem) => {
-    if (item._customerFavorites) {
-      if (onOpenCustomerFavorites) onOpenCustomerFavorites();
-      else onNavigate('customer');
-      return;
-    }
-    if (item._managerQuickToday) {
-      if (onOpenManagerQuickToday) onOpenManagerQuickToday();
-      else if (onOpenManagerPage) onOpenManagerPage();
-      else onNavigate('manager');
-      return;
-    }
-    if (item._managerOwnPage) {
-      if (onOpenManagerPage) onOpenManagerPage();
-      else onNavigate('manager');
-      return;
-    }
+  const handleAction = (item: MobileNavItem) => {
     switch (item.actionType) {
+      case 'customer_tab': {
+        const target =
+          item.target === 'favorites' ? 'favorites' : 'appointments';
+        if (target === 'favorites' && onOpenCustomerFavorites) {
+          onOpenCustomerFavorites();
+        } else if (onOpenCustomerTab) {
+          onOpenCustomerTab(target);
+        } else {
+          onNavigate('customer');
+        }
+        return;
+      }
+      case 'manager_page': {
+        if (onOpenManagerTab) {
+          onOpenManagerTab(item.target || 'overview');
+        } else {
+          onNavigate('manager');
+        }
+        return;
+      }
+      case 'admin_tab': {
+        if (onOpenAdminTab) {
+          onOpenAdminTab(item.target || 'overview');
+        } else {
+          onNavigate('admin');
+        }
+        return;
+      }
+      case 'quick_today': {
+        if (onOpenManagerQuickToday) onOpenManagerQuickToday();
+        else if (onOpenManagerPage) onOpenManagerPage();
+        else onNavigate('manager');
+        return;
+      }
       case 'map':
         onJumpToMap();
         return;
@@ -350,7 +318,6 @@ export function MobileBottomTabBar({
           {visibleItems.map((item, idx) => {
             const active = isItemActive(item);
             const isCenterElevated = idx === middleIndex;
-            const iconName = resolveIcon(item);
 
             if (isCenterElevated) {
               return (
@@ -378,26 +345,28 @@ export function MobileBottomTabBar({
                             ? 'scale-[1.03]'
                             : ''
                           : active
-                            ? 'bg-teal-800 dark:bg-blue-400 text-white dark:text-slate-950 scale-[1.03] shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)] dark:shadow-[0_8px_20px_-6px_rgba(59,130,246,0.52)]'
-                            : 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)] dark:shadow-[0_8px_20px_-6px_rgba(59,130,246,0.52)]'
+                            ? 'bg-teal-800 dark:bg-teal-400 text-white dark:text-slate-950 scale-[1.03] shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)]'
+                            : 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)]'
                       }`}
                     >
                       {renderMenuGlyph(
-                        iconName,
+                        item.iconName,
                         true,
                         item.customIconUrl,
                         'w-[18px] h-[18px]',
                       )}
                     </span>
-                    {badgeCount > 0 && (currentUser?.role === 'manager' || currentUser?.role === 'customer') && (
-                      <span
-                        key={badgeCount}
-                        aria-label={`${toPersianDigits(badgeCount)} اعلان خوانده‌نشده`}
-                        className="kk-badge-pop absolute -top-1 -left-1 min-w-[19px] h-[19px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black font-mono-num leading-none flex items-center justify-center ring-2 ring-white dark:ring-[#0D1424]"
-                      >
-                        {badgeCount > 9 ? '۹+' : toPersianDigits(badgeCount)}
-                      </span>
-                    )}
+                    {badgeCount > 0 &&
+                      (currentUser?.role === 'manager' ||
+                        currentUser?.role === 'customer') && (
+                        <span
+                          key={badgeCount}
+                          aria-label={`${toPersianDigits(badgeCount)} اعلان خوانده‌نشده`}
+                          className="kk-badge-pop absolute -top-1 -left-1 min-w-[19px] h-[19px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black font-mono-num leading-none flex items-center justify-center ring-2 ring-white dark:ring-[#0D1424]"
+                        >
+                          {badgeCount > 9 ? '۹+' : toPersianDigits(badgeCount)}
+                        </span>
+                      )}
                   </span>
                   <span
                     style={safeAccent && active ? { color: safeAccent } : undefined}
@@ -405,7 +374,7 @@ export function MobileBottomTabBar({
                       safeAccent && active
                         ? ''
                         : active
-                          ? 'text-teal-800 dark:text-blue-300'
+                          ? 'text-teal-800 dark:text-teal-300'
                           : 'text-slate-800 dark:text-slate-100'
                     }`}
                   >
@@ -433,7 +402,7 @@ export function MobileBottomTabBar({
                   safeAccent && active
                     ? ''
                     : active
-                      ? 'text-teal-800 dark:text-blue-300 bg-teal-50/90 dark:bg-blue-950/55'
+                      ? 'text-teal-800 dark:text-teal-300 bg-teal-50/90 dark:bg-teal-950/55'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
@@ -442,11 +411,11 @@ export function MobileBottomTabBar({
                     aria-hidden="true"
                     style={safeAccent ? { backgroundColor: safeAccent } : undefined}
                     className={`absolute top-0 inset-x-3 h-[2.5px] rounded-full ${
-                      safeAccent ? '' : 'bg-teal-700 dark:bg-blue-400'
+                      safeAccent ? '' : 'bg-teal-700 dark:bg-teal-400'
                     }`}
                   />
                 )}
-                {renderMenuGlyph(iconName, active, item.customIconUrl)}
+                {renderMenuGlyph(item.iconName, active, item.customIconUrl)}
                 <span className="truncate max-w-full">{resolveLabel(item)}</span>
               </button>
             );

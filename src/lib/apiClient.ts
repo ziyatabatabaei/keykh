@@ -539,7 +539,7 @@ export const apiClient = {
 
   async updateGalleryItem(
     id: string,
-    patch: Partial<Pick<GalleryItem, 'title' | 'caption' | 'isVisible' | 'galleryType' | 'serviceName'>>,
+    patch: Partial<Pick<GalleryItem, 'title' | 'caption' | 'isVisible' | 'galleryType' | 'serviceName' | 'albumId'>>,
   ): Promise<void> {
     if (!isWordPressApiEnabled()) return;
     await requestJson(`/gallery/${encodeURIComponent(id)}`, {

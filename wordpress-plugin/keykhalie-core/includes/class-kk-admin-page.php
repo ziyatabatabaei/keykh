@@ -88,6 +88,24 @@ class KK_Admin_Page {
 					$site_config['mobileNav'] = array_values( $decoded_mnav );
 				}
 			}
+			if ( isset( $_POST['mobileNavByRoleJson'] ) ) {
+				$decoded_mnav_roles = json_decode( (string) wp_unslash( $_POST['mobileNavByRoleJson'] ), true );
+				if ( JSON_ERROR_NONE === json_last_error() && is_array( $decoded_mnav_roles ) ) {
+					$site_config['mobileNavByRole'] = $decoded_mnav_roles;
+				}
+			}
+			if ( isset( $_POST['homeLayoutJson'] ) ) {
+				$decoded_layout = json_decode( (string) wp_unslash( $_POST['homeLayoutJson'] ), true );
+				if ( JSON_ERROR_NONE === json_last_error() && is_array( $decoded_layout ) ) {
+					$site_config['homeLayout'] = array_values( $decoded_layout );
+				}
+			}
+			if ( isset( $_POST['themePaletteJson'] ) ) {
+				$decoded_palette = json_decode( (string) wp_unslash( $_POST['themePaletteJson'] ), true );
+				if ( JSON_ERROR_NONE === json_last_error() && is_array( $decoded_palette ) ) {
+					$site_config['themePalette'] = $decoded_palette;
+				}
+			}
 			KK_WP_Sync::save_json_option( KK_WP_Sync::OPT_SITE_CONFIG, $site_config );
 		} elseif ( 'pages' === $tab ) {
 			if ( isset( $_POST['aboutPage'] ) && is_array( $_POST['aboutPage'] ) ) {
