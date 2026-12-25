@@ -1344,9 +1344,10 @@ export function TenantProfileView({
                         setPaymentError('');
                       }}
                       renderServices={() => (
-                        <div className="space-y-2">
+                        <div className={`grid gap-1.5 ${services.length >= 4 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                           {services.map((service) => {
                             const isPicked = selectedService?.id === service.id;
+                            const isGrid = services.length >= 4;
                             return (
                               <button
                                 key={service.id}
@@ -1366,40 +1367,71 @@ export function TenantProfileView({
                                       }
                                     : undefined
                                 }
-                                className={`w-full rounded-xl border px-3 py-2.5 text-right transition-colors cursor-pointer ${
+                                className={`w-full rounded-xl border text-right transition-colors cursor-pointer ${
+                                  isGrid ? 'p-2.5' : 'px-3 py-2.5'
+                                } ${
                                   isPicked
                                     ? 'shadow-xs'
                                     : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-slate-300 dark:hover:border-slate-700'
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-2.5">
-                                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                                    <span
-                                      className="w-6 h-6 rounded-full border inline-flex items-center justify-center shrink-0"
-                                      style={isPicked ? accentBtnStyle : softThemeBtnStyle}
+                                {isGrid ? (
+                                  <div className="space-y-1.5">
+                                    <div className="flex items-start justify-between gap-1.5">
+                                      <span
+                                        className="w-5 h-5 rounded-full border inline-flex items-center justify-center shrink-0"
+                                        style={isPicked ? accentBtnStyle : softThemeBtnStyle}
+                                      >
+                                        {isPicked ? (
+                                          <Check className="w-3 h-3" />
+                                        ) : (
+                                          <CategoryActionIcon presetId={presetId} className="w-3 h-3" />
+                                        )}
+                                      </span>
+                                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                                        {toPersianDigits(service.durationMinutes)} د
+                                      </span>
+                                    </div>
+                                    <div className="text-[11.5px] font-extrabold text-slate-900 dark:text-slate-50 leading-4 line-clamp-2 min-h-[2rem]">
+                                      {service.name}
+                                    </div>
+                                    <div
+                                      className="text-[11px] font-black tabular-nums truncate"
+                                      style={{ color: resolvedAccentHex }}
                                     >
-                                      {isPicked ? (
-                                        <Check className="w-3.5 h-3.5" />
-                                      ) : (
-                                        <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5" />
-                                      )}
-                                    </span>
-                                    <div className="min-w-0">
-                                      <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50 truncate">
-                                        {service.name}
-                                      </div>
-                                      <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                                        {toPersianDigits(service.durationMinutes)} دقیقه
-                                      </div>
+                                      {showPrices ? formatPersianPrice(service.price) : 'استعلام'}
                                     </div>
                                   </div>
-                                  <div
-                                    className="text-xs font-black tabular-nums whitespace-nowrap shrink-0"
-                                    style={{ color: resolvedAccentHex }}
-                                  >
-                                    {showPrices ? formatPersianPrice(service.price) : 'استعلام'}
+                                ) : (
+                                  <div className="flex items-center justify-between gap-2.5">
+                                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                                      <span
+                                        className="w-6 h-6 rounded-full border inline-flex items-center justify-center shrink-0"
+                                        style={isPicked ? accentBtnStyle : softThemeBtnStyle}
+                                      >
+                                        {isPicked ? (
+                                          <Check className="w-3.5 h-3.5" />
+                                        ) : (
+                                          <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5" />
+                                        )}
+                                      </span>
+                                      <div className="min-w-0">
+                                        <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                                          {service.name}
+                                        </div>
+                                        <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                                          {toPersianDigits(service.durationMinutes)} دقیقه
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div
+                                      className="text-xs font-black tabular-nums whitespace-nowrap shrink-0"
+                                      style={{ color: resolvedAccentHex }}
+                                    >
+                                      {showPrices ? formatPersianPrice(service.price) : 'استعلام'}
+                                    </div>
                                   </div>
-                                </div>
+                                )}
                               </button>
                             );
                           })}
@@ -1585,7 +1617,7 @@ export function TenantProfileView({
                               maxMonthOffset={Math.max(1, Math.ceil((tenant.bookingWindowDays ?? 35) / 30))}
                             />
                           ) : (
-                            <div className="grid grid-cols-3 gap-2">
+                            <div className="grid grid-cols-3 gap-1.5">
                               {upcomingDates.slice(0, 12).map((d) => {
                                 const active = selectedDate === d.iso;
                                 return (
@@ -1598,16 +1630,16 @@ export function TenantProfileView({
                                       setWaitlistSlotTime(null);
                                     }}
                                     style={active ? accentBtnStyle : undefined}
-                                    className={`flex flex-col items-center justify-center rounded-xl border py-3 px-2 transition-colors cursor-pointer ${
+                                    className={`flex flex-col items-center justify-center rounded-xl border py-2.5 px-1.5 transition-colors cursor-pointer ${
                                       active
                                         ? 'shadow-xs'
                                         : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-[var(--kk-tenant-accent)]'
                                     }`}
                                   >
-                                    <span className="text-[11px] font-medium opacity-85">
+                                    <span className="text-[10.5px] font-medium opacity-85">
                                       {d.weekdayLabel}
                                     </span>
-                                    <span className="text-xs font-black mt-0.5 tabular-nums whitespace-nowrap">
+                                    <span className="text-[11.5px] font-black mt-0.5 tabular-nums whitespace-nowrap">
                                       {d.shortDateLabel}
                                     </span>
                                   </button>
@@ -1663,7 +1695,7 @@ export function TenantProfileView({
                                   : 'این روز تعطیل است یا بازه‌ای برای مدت این خدمت باقی نمانده.'}
                               </div>
                             ) : (
-                              <div className="grid grid-cols-3 gap-2">
+                              <div className="grid grid-cols-4 gap-1.5">
                                 {availableSlots.map((slot) => {
                                   const isSelected = selectedSlot?.startTime === slot.startTime;
                                   const isWaitlistPicked = waitlistSlotTime === slot.startTime;
@@ -1687,7 +1719,7 @@ export function TenantProfileView({
                                         });
                                       }}
                                       style={slot.available && isSelected ? accentBtnStyle : undefined}
-                                      className={`rounded-xl border py-2.5 px-1.5 text-xs font-mono-num font-bold transition-colors ${
+                                      className={`rounded-lg border py-2 px-1 text-[11.5px] font-mono-num font-bold transition-colors ${
                                         !slot.available
                                           ? !waitlistEnabled
                                             ? 'border-slate-100 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/40 text-slate-400 line-through cursor-not-allowed opacity-60'
@@ -1701,8 +1733,8 @@ export function TenantProfileView({
                                     >
                                       <div>{toPersianDigits(slot.startTime)}</div>
                                       {slot.available && remainingCap > 1 && (
-                                        <div className="text-[10px] font-sans opacity-80 mt-0.5 tabular-nums">
-                                          {toPersianDigits(remainingCap)} ظرفیت
+                                        <div className="text-[9.5px] font-sans opacity-80 mt-0.5 tabular-nums">
+                                          {toPersianDigits(remainingCap)} ظرف
                                         </div>
                                       )}
                                     </button>

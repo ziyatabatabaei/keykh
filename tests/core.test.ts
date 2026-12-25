@@ -2903,7 +2903,9 @@ test('Phase 15: finalized stationary-height 4-step mobile booking stepper, persi
 
   const labSrc = read('src/components/MobileBookingLab.tsx');
   assert.ok(labSrc.includes("export type BookingStepKey = 'service' | 'space' | 'date' | 'time'"));
-  assert.ok(labSrc.includes('h-[390px]'));
+  assert.ok(labSrc.includes('h-[416px]'));
+  assert.ok(labSrc.includes('canScrollDown'));
+  assert.ok(labSrc.includes('موارد بیشتر'));
   assert.ok(labSrc.includes('renderDateStep'));
   assert.ok(labSrc.includes('renderTimeStep'));
   assert.ok(labSrc.includes('renderFinalFooterAction'));

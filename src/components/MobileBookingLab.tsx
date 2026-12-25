@@ -1,7 +1,8 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   CalendarDays,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -72,6 +73,19 @@ export function MobileBookingLab({
   renderFinalFooterAction,
   renderPaymentOrConfirmed,
 }: MobileBookingLabProps) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollUp, setCanScrollUp] = useState(false);
+  const [canScrollDown, setCanScrollDown] = useState(false);
+
+  const updateScrollIndicators = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const { scrollTop, scrollHeight, clientHeight } = el;
+    setCanScrollUp(scrollTop > 6);
+    setCanScrollDown(scrollHeight - clientHeight - scrollTop > 8);
+  }, []);
+
   // Build dynamic ordered steps: Service -> Space/Specialist -> Date -> Time & Confirm
   const rawSteps: Array<Omit<StepMeta, 'num'>> = [];
   if (hasServicesStep) {
@@ -123,6 +137,26 @@ export function MobileBookingLab({
   const isLast = currentIdx === steps.length - 1;
   const progressPct = Math.round(((currentIdx + 1) / steps.length) * 100);
 
+  // Reset scroll to top on step change and observe content height changes
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = 0;
+    const raf = requestAnimationFrame(updateScrollIndicators);
+    const timer = window.setTimeout(updateScrollIndicators, 180);
+
+    let ro: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined' && contentRef.current) {
+      ro = new ResizeObserver(updateScrollIndicators);
+      ro.observe(contentRef.current);
+    }
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      ro?.disconnect();
+    };
+  }, [currentStep.key, confirmed, paymentActive, updateScrollIndicators]);
+
   const goNext = () => {
     if (!isLast) onStepKeyChange(steps[currentIdx + 1].key);
   };
@@ -138,25 +172,25 @@ export function MobileBookingLab({
     <div id="kk-mobile-booking-lab" className="scroll-mt-20">
       <div className="kk-surface rounded-2xl overflow-hidden flex flex-col">
         {/* Stable Progress Header */}
-        <div className="shrink-0 px-3.5 pt-3 pb-2.5 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
+        <div className="shrink-0 px-3.5 pt-2.5 pb-2.5 border-b border-slate-200 dark:border-slate-800 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span
                 aria-hidden="true"
-                className="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0"
+                className="w-7 h-7 rounded-lg border flex items-center justify-center shrink-0"
                 style={softThemeBtnStyle}
               >
                 {currentStep.icon}
               </span>
               <div className="min-w-0">
-                <div className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
+                <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
                   {confirmed
                     ? 'ثبت با موفقیت انجام شد'
                     : paymentActive
                       ? 'تکمیل پرداخت و ثبت نهایی'
                       : `مرحله ${toPersianDigits(currentIdx + 1)} از ${toPersianDigits(steps.length)}`}
                 </div>
-                <h2 className="text-sm font-black text-slate-900 dark:text-slate-50 truncate">
+                <h2 className="text-[13.5px] font-black text-slate-900 dark:text-slate-50 truncate leading-tight">
                   {confirmed
                     ? 'تایید رزرو'
                     : paymentActive
@@ -168,7 +202,7 @@ export function MobileBookingLab({
 
             {selectionHint && !confirmed && !paymentActive ? (
               <span
-                className="text-[10.5px] font-bold truncate max-w-[110px] rounded-full px-2 py-0.5 border"
+                className="text-[10px] font-bold truncate max-w-[116px] rounded-full px-2 py-0.5 border"
                 style={{
                   borderColor: `${accentHex}40`,
                   color: accentHex,
@@ -217,7 +251,7 @@ export function MobileBookingLab({
                     />
                   </span>
                   <span
-                    className={`inline-flex items-center gap-0.5 text-[10.5px] font-bold truncate ${
+                    className={`inline-flex items-center gap-0.5 text-[10px] font-bold truncate ${
                       isActive
                         ? 'text-slate-950 dark:text-white'
                         : isCompleted
@@ -236,22 +270,59 @@ export function MobileBookingLab({
           </div>
         </div>
 
-        {/* Fixed-Height Scrollable Body (prevents layout jump between steps) */}
-        <div className="h-[390px] overflow-y-auto overscroll-contain p-3.5 kk-scrollbar-none">
+        {/* Fixed-Height Scrollable Body with unmistakable fade + arrow cue when overflowing */}
+        <div className="relative">
+          {canScrollUp && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 inset-x-0 h-5 z-10 bg-gradient-to-b from-white dark:from-[#0F172A] to-transparent"
+            />
+          )}
+
           <div
-            key={`${confirmed ? 'confirmed' : paymentActive ? 'payment' : currentStep.key}`}
-            className="kk-tab-panel-enter"
+            ref={scrollRef}
+            onScroll={updateScrollIndicators}
+            className={`h-[416px] overflow-y-auto overscroll-contain p-3 ${
+              canScrollDown ? 'pb-10' : ''
+            }`}
           >
-            {confirmed || paymentActive
-              ? renderPaymentOrConfirmed()
-              : currentStep.key === 'service'
-                ? renderServices()
-                : currentStep.key === 'space'
-                  ? renderSpaceMap()
-                  : currentStep.key === 'date'
-                    ? renderDateStep()
-                    : renderTimeStep()}
+            <div
+              ref={contentRef}
+              key={`${confirmed ? 'confirmed' : paymentActive ? 'payment' : currentStep.key}`}
+              className="kk-tab-panel-enter"
+            >
+              {confirmed || paymentActive
+                ? renderPaymentOrConfirmed()
+                : currentStep.key === 'service'
+                  ? renderServices()
+                  : currentStep.key === 'space'
+                    ? renderSpaceMap()
+                    : currentStep.key === 'date'
+                      ? renderDateStep()
+                      : renderTimeStep()}
+            </div>
           </div>
+
+          {canScrollDown && (
+            <>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 inset-x-0 h-14 z-10 bg-gradient-to-t from-white via-white/85 dark:from-[#0F172A] dark:via-[#0F172A]/85 to-transparent"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  scrollRef.current?.scrollBy({ top: 180, behavior: 'smooth' });
+                }}
+                aria-label="اسکرول به موارد بیشتر"
+                className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 px-2.5 py-1 text-[10.5px] font-extrabold shadow-sm backdrop-blur-xs cursor-pointer active:scale-95 transition-transform"
+                style={{ color: accentHex }}
+              >
+                <span>موارد بیشتر</span>
+                <ChevronDown className="w-3.5 h-3.5 animate-bounce" />
+              </button>
+            </>
+          )}
         </div>
 
         {/* Stationary Footer Navigation */}
