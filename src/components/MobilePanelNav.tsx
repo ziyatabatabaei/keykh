@@ -172,7 +172,10 @@ export function MobilePanelNav<T extends string>({
 
   if (sticky) {
     return (
-      <div className="lg:hidden sticky top-16 sm:top-[72px] z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2 mb-5 bg-[var(--kk-bg-light)]/92 dark:bg-[var(--kk-bg-dark)]/92 backdrop-blur-md border-b border-slate-300/60 dark:border-slate-700/70">
+      <div
+        data-sticky-panel-nav="true"
+        className="lg:hidden sticky top-16 sm:top-[72px] z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2 mb-5 bg-[var(--kk-bg-light)]/92 dark:bg-[var(--kk-bg-dark)]/92 backdrop-blur-md border-b border-slate-300/60 dark:border-slate-700/70"
+      >
         <div className="flex items-center gap-2">
           <button
             type="button"

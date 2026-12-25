@@ -18,6 +18,7 @@ import {
   Star,
   Trash2,
   Upload,
+  UserRound,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -91,7 +92,7 @@ interface CustomerPanelViewProps {
   db: KeyKhalieDatabase;
   currentUser: User | null;
   requestedSection?: {
-    section: 'appointments' | 'favorites';
+    section: 'appointments' | 'favorites' | 'profile';
     appointmentId?: string;
     nonce: number;
   } | null;
@@ -146,6 +147,7 @@ export function CustomerPanelView({
   onSendAppointmentMessage,
   onMarkNotificationsRead,
 }: CustomerPanelViewProps) {
+  const [activeTab, setActiveTab] = useState<'appointments' | 'favorites' | 'profile'>('appointments');
   const [filter, setFilter] = useState<'all' | 'active' | 'unread' | 'past'>('all');
   const [custMessageDraft, setCustMessageDraft] = useState('');
   const [nameDraft, setNameDraft] = useState(currentUser?.name ?? '');
@@ -156,7 +158,7 @@ export function CustomerPanelView({
   const [bioDraft, setBioDraft] = useState(currentUser?.bio ?? '');
   const [avatarDraft, setAvatarDraft] = useState(currentUser?.avatarImage ?? '');
   const [profileImageError, setProfileImageError] = useState<string | null>(null);
-  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileSavedFlash, setProfileSavedFlash] = useState(false);
   const [quickFavSearch, setQuickFavSearch] = useState('');
   const [reviewTarget, setReviewTarget] = useState<{ appointmentId: string; tenantId: string; label: string } | null>(null);
   const [ratingDraft, setRatingDraft] = useState(5);
@@ -177,10 +179,23 @@ export function CustomerPanelView({
   );
 
   useEffect(() => {
+    if (!currentUser) return;
+    setNameDraft(currentUser.name);
+    setPhoneDraft(currentUser.phone);
+    setEmailDraft(currentUser.email ?? '');
+    setCityDraft(currentUser.city ?? '');
+    setBirthDateDraft(currentUser.birthDate ?? '');
+    setBioDraft(currentUser.bio ?? '');
+    setAvatarDraft(currentUser.avatarImage ?? '');
+  }, [currentUser?.id]);
+
+  useEffect(() => {
     if (!requestedSection) return;
+    setActiveTab(requestedSection.section);
     if (requestedSection.appointmentId) {
       const targetAppt = db.appointments.find((a) => a.id === requestedSection.appointmentId);
       if (targetAppt) {
+        setActiveTab('appointments');
         setFilter('all');
         setEditModalAppt(targetAppt);
         setRescheduleTarget(targetAppt);
@@ -206,13 +221,9 @@ export function CustomerPanelView({
     if (requestedSection.section === 'appointments') {
       setFilter('all');
     }
-    const targetId =
-      requestedSection.section === 'favorites'
-        ? 'kk-customer-favorites'
-        : 'kk-customer-appointments';
     window.setTimeout(() => {
-      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 60);
+      window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    }, 40);
   }, [requestedSection]);
 
   const openEditModal = (appt: Appointment) => {
@@ -377,7 +388,8 @@ export function CustomerPanelView({
       bio: bioDraft.trim(),
       avatarImage: avatarDraft,
     });
-    setEditingProfile(false);
+    setProfileSavedFlash(true);
+    window.setTimeout(() => setProfileSavedFlash(false), 2400);
   };
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -399,40 +411,89 @@ export function CustomerPanelView({
 
   const userAvatarSrc = currentUser.avatarImage && isSafeImageSrc(currentUser.avatarImage) ? currentUser.avatarImage : '';
 
+  const switchCustomerTab = (next: 'appointments' | 'favorites' | 'profile') => {
+    setActiveTab(next);
+    if (next === 'profile') {
+      setNameDraft(currentUser.name);
+      setPhoneDraft(currentUser.phone);
+      setEmailDraft(currentUser.email ?? '');
+      setCityDraft(currentUser.city ?? '');
+      setBirthDateDraft(currentUser.birthDate ?? '');
+      setBioDraft(currentUser.bio ?? '');
+      setAvatarDraft(currentUser.avatarImage ?? '');
+      setProfileImageError(null);
+    }
+    if (typeof window !== 'undefined' && window.scrollY > 120) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
-      <div className="lg:hidden sticky top-16 sm:top-[72px] z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2 bg-[var(--kk-bg-light)]/92 dark:bg-[var(--kk-bg-dark)]/92 backdrop-blur-md border-b border-slate-300/60 dark:border-slate-700/70">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => document.getElementById('kk-customer-appointments')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className="flex-1 min-h-[38px] rounded-xl bg-white dark:bg-slate-900 border border-slate-300/80 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-teal-600/60 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            نوبت‌های من
-          </button>
-          <button
-            type="button"
-            onClick={() => document.getElementById('kk-customer-favorites')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className="flex-1 min-h-[38px] rounded-xl bg-white dark:bg-slate-900 border border-slate-300/80 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-teal-600/60 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            محبوب‌ها
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingProfile(true);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="flex-1 min-h-[38px] rounded-xl bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
-          >
-            اطلاعات من
-          </button>
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-9 space-y-6">
+      {/* Unified sticky mobile / inline desktop tab switcher */}
+      <div
+        data-sticky-panel-nav="true"
+        className="sticky top-16 sm:top-[72px] lg:static z-30 -mx-4 sm:-mx-6 lg:mx-0 px-4 sm:px-6 lg:px-0 py-2 lg:py-0 bg-[var(--kk-bg-light)]/92 dark:bg-[var(--kk-bg-dark)]/92 lg:bg-transparent lg:dark:bg-transparent backdrop-blur-md lg:backdrop-blur-none border-b border-slate-300/60 dark:border-slate-700/70 lg:border-b-0"
+      >
+        <div
+          role="tablist"
+          aria-label="بخش‌های پنل مشتری"
+          className="flex items-center gap-1.5 p-1 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs lg:w-fit"
+        >
+          {(
+            [
+              {
+                id: 'appointments' as const,
+                label: 'نوبت‌های من',
+                icon: CalendarDays,
+                badge: customerUnreadAlerts.length > 0 ? customerUnreadAlerts.length : undefined,
+              },
+              {
+                id: 'favorites' as const,
+                label: 'محبوب‌ها',
+                icon: Heart,
+                badge: undefined,
+              },
+              {
+                id: 'profile' as const,
+                label: 'پروفایل شخصی',
+                icon: UserRound,
+                badge: undefined,
+              },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => switchCustomerTab(item.id)}
+                className={`flex-1 lg:flex-initial min-h-[40px] px-3 sm:px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-xs'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{item.label}</span>
+                {item.badge !== undefined && (
+                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black font-mono-num inline-flex items-center justify-center kk-badge-pop">
+                    {toPersianDigits(item.badge)}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
+
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div className="flex items-center gap-3.5 min-w-0">
           {userAvatarSrc ? (
-            <div className="w-14 h-14 rounded-full overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0">
+            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0">
               <SafeImage
                 src={userAvatarSrc}
                 alt={currentUser.name}
@@ -440,13 +501,17 @@ export function CustomerPanelView({
               />
             </div>
           ) : (
-            <div className="w-14 h-14 rounded-full bg-teal-700/12 dark:bg-blue-500/15 border border-teal-700/30 dark:border-blue-400/35 text-teal-800 dark:text-blue-300 flex items-center justify-center text-lg font-extrabold shrink-0">
+            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-teal-700/12 dark:bg-blue-500/15 border border-teal-700/30 dark:border-blue-400/35 text-teal-800 dark:text-blue-300 flex items-center justify-center text-lg font-extrabold shrink-0">
               {currentUser.name.trim().slice(0, 1) || 'ک'}
             </div>
           )}
-          <div className="space-y-1 min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-50 truncate">
-              نوبت‌های من
+          <div className="space-y-0.5 min-w-0">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50 truncate">
+              {activeTab === 'profile'
+                ? 'پروفایل شخصی من'
+                : activeTab === 'favorites'
+                  ? 'کسب‌وکارهای محبوب من'
+                  : 'نوبت‌های من'}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
               {currentUser.name} · <span className="font-mono-num">{toPersianDigits(currentUser.phone)}</span>
@@ -455,26 +520,19 @@ export function CustomerPanelView({
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setNameDraft(currentUser.name);
-            setPhoneDraft(currentUser.phone);
-            setEmailDraft(currentUser.email ?? '');
-            setCityDraft(currentUser.city ?? '');
-            setBirthDateDraft(currentUser.birthDate ?? '');
-            setBioDraft(currentUser.bio ?? '');
-            setAvatarDraft(currentUser.avatarImage ?? '');
-            setProfileImageError(null);
-            setEditingProfile((v) => !v);
-          }}
-          className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
-        >
-          {editingProfile ? 'بستن ویرایش حساب' : 'تکمیل و ویرایش پروفایل'}
-        </button>
+        {activeTab !== 'profile' && (
+          <button
+            type="button"
+            onClick={() => switchCustomerTab('profile')}
+            className="self-start sm:self-center rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-teal-600 dark:hover:border-blue-400 cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+          >
+            <UserRound className="w-3.5 h-3.5" />
+            <span>ویرایش پروفایل شخصی</span>
+          </button>
+        )}
       </div>
 
-      {customerUnreadAlerts.length > 0 && (
+      {activeTab === 'appointments' && customerUnreadAlerts.length > 0 && (
         <section
           aria-label="پیام‌ها و تغییرات جدید نوبت‌ها"
           className="rounded-2xl border border-rose-300/80 dark:border-rose-800/70 bg-rose-50/85 dark:bg-rose-950/35 p-4 space-y-2.5 kk-heading-enter"
@@ -534,10 +592,10 @@ export function CustomerPanelView({
         </section>
       )}
 
-      {editingProfile && (
+      {activeTab === 'profile' && (
         <form
           onSubmit={handleSaveProfile}
-          className="kk-surface rounded-2xl p-4 sm:p-6 space-y-5"
+          className="kk-surface rounded-2xl p-4 sm:p-6 space-y-5 kk-tab-panel-enter"
         >
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-3.5 flex-1 min-w-0">
@@ -689,7 +747,13 @@ export function CustomerPanelView({
             </div>
           </div>
 
-          <div className="flex justify-end pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+            {profileSavedFlash && (
+              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                <Check className="w-3.5 h-3.5" />
+                اطلاعات حساب ذخیره شد
+              </span>
+            )}
             <button
               type="submit"
               className="rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 py-2.5 px-6 text-sm font-semibold cursor-pointer"
@@ -700,8 +764,24 @@ export function CustomerPanelView({
         </form>
       )}
 
-      {/* Quick-Book Favorite & Recent Businesses Strip */}
-      {quickAccessTenants.length > 0 && (() => {
+      {/* Quick-Book Favorite & Recent Businesses Tab */}
+      {activeTab === 'favorites' && (() => {
+        if (quickAccessTenants.length === 0) {
+          return (
+            <section
+              id="kk-customer-favorites"
+              className="kk-surface rounded-2xl p-10 text-center space-y-2 kk-tab-panel-enter"
+            >
+              <Heart className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+              <div className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                هنوز کسب‌وکار محبوبی نشان نکرده‌اید
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                با زدن آیکون قلب در صفحه هر کسب‌وکار، آن مجموعه برای رزرو سریع اینجا اضافه می‌شود.
+              </p>
+            </section>
+          );
+        }
         const qFav = quickFavSearch.trim().toLowerCase();
         const filteredQuickAccess = qFav
           ? quickAccessTenants.filter(({ tenant: t }) => {
@@ -718,7 +798,7 @@ export function CustomerPanelView({
         return (
           <section
             id="kk-customer-favorites"
-            className="space-y-3 scroll-mt-24"
+            className="space-y-3 scroll-mt-36 lg:scroll-mt-24 kk-tab-panel-enter"
             aria-label="کسب‌وکارهای سریع و محبوب من"
           >
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
@@ -831,6 +911,8 @@ export function CustomerPanelView({
         );
       })()}
 
+      {activeTab === 'appointments' && (
+      <div className="space-y-5 kk-tab-panel-enter">
       {/* Compact 2-Column Mobile KPI Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
@@ -861,7 +943,7 @@ export function CustomerPanelView({
       {/* Filter tabs */}
       <div
         id="kk-customer-appointments"
-        className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 scroll-mt-24 max-w-full"
+        className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 scroll-mt-36 lg:scroll-mt-24 max-w-full"
       >
         {(
           [
@@ -1132,6 +1214,8 @@ export function CustomerPanelView({
           </div>
         </>
       )}
+      </div>
+      )}
 
       {/* Graphical Appointment Edit / Action Popup Modal */}
       {editModalAppt && typeof document !== 'undefined' && (() => {
@@ -1156,24 +1240,24 @@ export function CustomerPanelView({
 
         return createPortal(
           <div
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs kk-modal-backdrop"
+            className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs kk-modal-backdrop"
             onClick={closeEditModal}
             role="dialog"
             aria-modal="true"
             aria-label="ویرایش و مدیریت نوبت"
           >
             <div
-              className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-5 space-y-4 kk-modal-pop"
+              className="w-full sm:max-w-md max-h-[82dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl kk-modal-pop"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="shrink-0 px-4 sm:px-5 pt-3 sm:pt-4 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <TenantThumb tenant={tenant} accentHex={accentHex} size="lg" />
+                  <TenantThumb tenant={tenant} accentHex={accentHex} size="md" />
                   <div className="min-w-0 space-y-0.5">
-                    <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
                       {tenant?.name ?? 'کسب‌وکار'}
                     </h2>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
+                    <p className="text-[11.5px] text-slate-600 dark:text-slate-300 truncate">
                       {appt.serviceName} ({toPersianDigits(appt.durationMinutes)} دقیقه)
                     </p>
                     <span className={`text-[11px] font-bold block ${statusMeta.className}`}>
@@ -1190,6 +1274,7 @@ export function CustomerPanelView({
                   <X className="w-4 h-4" />
                 </button>
               </div>
+              <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
 
               <div
                 className="rounded-xl p-3.5 border flex items-center justify-between gap-3"
@@ -1543,6 +1628,16 @@ export function CustomerPanelView({
                   </button>
                 </div>
               )}
+              </div>
+              <div className="shrink-0 px-4 sm:px-5 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  className="min-h-[36px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  بستن
+                </button>
+              </div>
             </div>
           </div>,
           document.body,

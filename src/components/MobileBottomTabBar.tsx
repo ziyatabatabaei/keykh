@@ -56,7 +56,7 @@ interface MobileBottomTabBarProps {
   onOpenPanelOrAuth: () => void;
   onOpenSearch?: () => void;
   onOpenCustomerFavorites?: () => void;
-  onOpenCustomerTab?: (tab: 'appointments' | 'favorites') => void;
+  onOpenCustomerTab?: (tab: 'appointments' | 'favorites' | 'profile') => void;
   onOpenManagerQuickToday?: () => void;
   onOpenManagerTab?: (tab: string) => void;
   onOpenAdminTab?: (tab: string) => void;
@@ -376,8 +376,12 @@ export function MobileBottomTabBar({
 
     switch (item.actionType) {
       case 'customer_tab': {
-        const target =
-          item.target === 'favorites' ? 'favorites' : 'appointments';
+        const target: 'appointments' | 'favorites' | 'profile' =
+          item.target === 'favorites'
+            ? 'favorites'
+            : item.target === 'profile'
+              ? 'profile'
+              : 'appointments';
         if (target === 'favorites' && onOpenCustomerFavorites) {
           onOpenCustomerFavorites();
         } else if (onOpenCustomerTab) {

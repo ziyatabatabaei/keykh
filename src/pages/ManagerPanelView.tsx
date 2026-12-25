@@ -110,6 +110,7 @@ import { TenantQrPosterCard } from '@/src/components/TenantQrPosterCard';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
 import { ProfileLayoutBuilder } from '@/src/components/ProfileLayoutBuilder';
 import { downloadAppointmentIcs } from '@/src/lib/calendarExport';
+import { scrollElementBelowStickyChrome } from '@/src/lib/scroll';
 
 export type ManagerTab =
   | 'overview'
@@ -123,6 +124,7 @@ export type ManagerTab =
   | 'hours'
   | 'gallery'
   | 'profile'
+  | 'account'
   | 'contact'
   | 'qr'
   | 'branches'
@@ -367,6 +369,8 @@ export function ManagerPanelView({
   const [albumTitleDraft, setAlbumTitleDraft] = useState('');
   const [albumDescDraft, setAlbumDescDraft] = useState('');
   const [editingAlbumId, setEditingAlbumId] = useState<string | null>(null);
+  const [albumFormHighlight, setAlbumFormHighlight] = useState(false);
+  const albumFormRef = useRef<HTMLDivElement | null>(null);
 
   // Today Quick Command Bar & Manual Customer Booking Wizard state
   const [todayQuickStart, setTodayQuickStart] = useState('09:00');
@@ -395,6 +399,7 @@ export function ManagerPanelView({
   const [mgrBioDraft, setMgrBioDraft] = useState(currentUser?.bio ?? '');
   const [mgrAvatarDraft, setMgrAvatarDraft] = useState(currentUser?.avatarImage ?? '');
   const [mgrProfileError, setMgrProfileError] = useState<string | null>(null);
+  const [mgrProfileSavedFlash, setMgrProfileSavedFlash] = useState(false);
 
   // Ticket form state
   const [ticketSubject, setTicketSubject] = useState('');
@@ -434,12 +439,12 @@ export function ManagerPanelView({
       const targetId = requestedTab.sectionId;
       window.setTimeout(() => {
         if (targetId) {
-          document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          scrollElementBelowStickyChrome(document.getElementById(targetId), { extraPadding: 14 });
         } else {
           window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
           document.documentElement.scrollTop = 0;
         }
-      }, 40);
+      }, 60);
     }
   }, [requestedTab]);
 
@@ -475,12 +480,8 @@ export function ManagerPanelView({
     setSvcNoShowPenaltyPercent(String(svc.noShowPenaltyPercent ?? 0));
     setServiceFormHighlight(true);
     window.setTimeout(() => {
-      serviceFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      const firstInput = serviceFormRef.current?.querySelector('input');
-      if (firstInput instanceof HTMLInputElement) {
-        firstInput.focus({ preventScroll: true });
-      }
-    }, 50);
+      scrollElementBelowStickyChrome(serviceFormRef.current, { focusInput: true, extraPadding: 18 });
+    }, 60);
     window.setTimeout(() => setServiceFormHighlight(false), 1400);
   };
 
@@ -1001,6 +1002,16 @@ export function ManagerPanelView({
         { id: 'branches', label: 'شعب و استند NFC', icon: <Building2 className="w-4 h-4" /> },
       ],
     },
+    ...(onUpdateUserProfile
+      ? [
+          {
+            title: 'حساب کاربری',
+            items: [
+              { id: 'account' as ManagerTab, label: 'پروفایل شخصی من', icon: <UserCheck className="w-4 h-4" /> },
+            ],
+          },
+        ]
+      : []),
     {
       title: 'پشتیبانی',
       items: [
@@ -1268,7 +1279,7 @@ export function ManagerPanelView({
                   <section
                     id="kk-manager-quick-today"
                     aria-label="مدیریت سریع امروز"
-                    className="kk-surface rounded-2xl p-3.5 sm:p-5 space-y-3 scroll-mt-24"
+                    className="kk-surface rounded-2xl p-3.5 sm:p-5 space-y-3 scroll-mt-36 lg:scroll-mt-24"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4">
                       <div className="min-w-0 space-y-0.5">
@@ -1460,7 +1471,7 @@ export function ManagerPanelView({
               {/* Today's Schedule Snapshot (anchored for floating bottom menu "برنامه امروز") */}
               <section
                 id="kk-manager-today"
-                className="kk-surface rounded-2xl overflow-hidden scroll-mt-24"
+                className="kk-surface rounded-2xl overflow-hidden scroll-mt-36 lg:scroll-mt-24"
               >
                 <div className="px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-b border-slate-200 dark:border-slate-800">
                   <div className="flex-1 min-w-0">
@@ -1489,7 +1500,17 @@ export function ManagerPanelView({
                       return (
                         <div
                           key={`today-${appt.id}`}
-                          className="px-5 sm:px-6 py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 text-xs"
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => openApptDetailModal(appt)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              openApptDetailModal(appt);
+                            }
+                          }}
+                          aria-label={`مشاهده جزئیات ${terms.noun} ${appt.customerName} ساعت ${appt.startTime}`}
+                          className="px-4 sm:px-6 py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 text-xs hover:bg-slate-50/90 dark:hover:bg-slate-800/55 active:bg-slate-100 dark:active:bg-slate-800 transition-colors cursor-pointer"
                         >
                           <div className="flex items-center gap-3 flex-1 min-w-0">
                             <span className="font-mono-num font-bold text-teal-800 dark:text-blue-300 bg-teal-50 dark:bg-blue-950/50 rounded-lg px-2.5 py-1 whitespace-nowrap shrink-0">
@@ -1506,10 +1527,11 @@ export function ManagerPanelView({
                               )}
                             </div>
                           </div>
-                          <div className="flex items-center gap-2.5 shrink-0">
+                          <div className="flex items-center gap-2 shrink-0">
                             {appt.customerPhone && (
                               <a
                                 href={`tel:${appt.customerPhone}`}
+                                onClick={(e) => e.stopPropagation()}
                                 aria-label={`تماس با ${appt.customerName}`}
                                 className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 text-teal-700 dark:text-blue-300 flex items-center justify-center hover:border-teal-600 transition-colors"
                               >
@@ -1519,6 +1541,7 @@ export function ManagerPanelView({
                             <span className={`font-bold whitespace-nowrap ${sMeta.className}`}>
                               {sMeta.label}
                             </span>
+                            <ChevronLeft className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
                           </div>
                         </div>
                       );
@@ -1776,7 +1799,7 @@ export function ManagerPanelView({
                       <form
                         ref={serviceFormRef}
                         onSubmit={handleSaveService}
-                        className={`space-y-3.5 scroll-mt-24 rounded-xl transition-all duration-300 ${
+                        className={`space-y-3.5 scroll-mt-36 lg:scroll-mt-24 rounded-xl transition-all duration-300 ${
                           serviceFormHighlight
                             ? 'ring-2 ring-teal-600/60 dark:ring-blue-400/70 bg-teal-50/40 dark:bg-blue-950/20 p-3 -mx-3'
                             : ''
@@ -2631,7 +2654,7 @@ export function ManagerPanelView({
               <form
                 ref={serviceFormRef}
                 onSubmit={handleSaveService}
-                className={`kk-surface rounded-2xl p-6 space-y-4 scroll-mt-24 transition-all duration-300 ${
+                className={`kk-surface rounded-2xl p-6 space-y-4 scroll-mt-36 lg:scroll-mt-24 transition-all duration-300 ${
                   serviceFormHighlight
                     ? 'ring-2 ring-teal-600/60 dark:ring-blue-400/70'
                     : ''
@@ -3418,7 +3441,14 @@ export function ManagerPanelView({
 
                     {canUseMultiAlbums && onSaveGalleryAlbum && (
                       <>
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                        <div
+                          ref={albumFormRef}
+                          className={`grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end rounded-xl transition-all duration-300 scroll-mt-36 lg:scroll-mt-24 ${
+                            albumFormHighlight
+                              ? 'ring-2 ring-teal-600/60 dark:ring-blue-400/70 bg-teal-50/40 dark:bg-blue-950/20 p-2.5 -mx-2.5'
+                              : ''
+                          }`}
+                        >
                           <div className="sm:col-span-4 space-y-1">
                             <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
                               نام آلبوم
@@ -3506,6 +3536,11 @@ export function ManagerPanelView({
                                         setEditingAlbumId(alb.id);
                                         setAlbumTitleDraft(alb.title);
                                         setAlbumDescDraft(alb.description ?? '');
+                                        setAlbumFormHighlight(true);
+                                        window.setTimeout(() => {
+                                          scrollElementBelowStickyChrome(albumFormRef.current, { focusInput: true, extraPadding: 18 });
+                                        }, 50);
+                                        window.setTimeout(() => setAlbumFormHighlight(false), 1400);
                                       }}
                                       className="font-semibold text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
                                     >
@@ -4347,7 +4382,19 @@ export function ManagerPanelView({
               </button>
             </form>
 
-            {onUpdateUserProfile && (
+            </>
+          )}
+
+          {tab === 'account' && onUpdateUserProfile && (
+            <div className="space-y-5 kk-tab-panel-enter">
+              <div className="space-y-1">
+                <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-50">
+                  پروفایل شخصی من
+                </h1>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  مشخصات فردی مدیر مجموعه به‌صورت مستقل از صفحه و برند کسب‌وکار مدیریت و ذخیره می‌شود.
+                </p>
+              </div>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -4362,8 +4409,10 @@ export function ManagerPanelView({
                     bio: mgrBioDraft.trim(),
                     avatarImage: mgrAvatarDraft,
                   });
+                  setMgrProfileSavedFlash(true);
+                  window.setTimeout(() => setMgrProfileSavedFlash(false), 2400);
                 }}
-                className="kk-surface rounded-2xl p-6 space-y-5 mt-6"
+                className="kk-surface rounded-2xl p-5 sm:p-6 space-y-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
                   <div className="flex items-center gap-3.5">
@@ -4533,15 +4582,22 @@ export function ManagerPanelView({
                   />
                 </div>
 
-                <button
-                  type="submit"
-                  className="rounded-xl border border-teal-700 dark:border-blue-500 text-teal-800 dark:text-blue-300 hover:bg-teal-50 dark:hover:bg-blue-950/35 px-5 py-2.5 text-xs font-bold cursor-pointer"
-                >
-                  ذخیره پروفایل شخصی مدیر
-                </button>
+                <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                  {mgrProfileSavedFlash && (
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                      <Check className="w-3.5 h-3.5" />
+                      پروفایل شخصی ذخیره شد
+                    </span>
+                  )}
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-5 py-2.5 text-xs font-bold cursor-pointer"
+                  >
+                    ذخیره پروفایل شخصی مدیر
+                  </button>
+                </div>
               </form>
-            )}
-            </>
+            </div>
           )}
 
           {tab === 'tickets' && (
@@ -5564,11 +5620,11 @@ export function ManagerPanelView({
             aria-label={`جزئیات ${terms.noun} ${appt.customerName}`}
           >
             <div
-              className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-4 sm:p-5 space-y-4 kk-modal-pop"
+              className="w-full sm:max-w-lg max-h-[82dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl kk-modal-pop"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="shrink-0 px-4 sm:px-5 pt-3 sm:pt-4 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-base font-extrabold text-slate-950 dark:text-slate-50 truncate">
@@ -5614,6 +5670,7 @@ export function ManagerPanelView({
                 </button>
               </div>
 
+              <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
               {/* Compact details grid */}
               <div className="grid grid-cols-2 gap-2.5 text-xs">
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 space-y-0.5">
@@ -5828,6 +5885,17 @@ export function ManagerPanelView({
                     ))}
                   </div>
                 )}
+              </div>
+              </div>
+
+              <div className="shrink-0 px-4 sm:px-5 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSelectedApptModalId(null)}
+                  className="min-h-[36px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  بستن
+                </button>
               </div>
             </div>
           </div>,

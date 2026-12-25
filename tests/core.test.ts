@@ -2592,7 +2592,10 @@ test('Phase 8: always-visible mobile bottom bar, mobile header overflow fix, bac
   assert.ok(appSrc.includes('<MobileBottomTabBar'));
 
   const floatSrc = read('src/components/FloatingQuickAction.tsx');
-  assert.ok(floatSrc.includes('bottom-[calc(8.45rem+env(safe-area-inset-bottom))]'));
+  assert.ok(
+    floatSrc.includes('bottom-[calc(8.45rem+env(safe-area-inset-bottom))]') ||
+      floatSrc.includes('bottom-[calc(10.1rem+env(safe-area-inset-bottom))]'),
+  );
 
   const navSrc = read('src/components/Navbar.tsx');
   assert.ok(navSrc.includes('overflow-x-clip'));
@@ -2940,8 +2943,8 @@ test('Phase 16: dynamic sticky quick-book bar visibility, gap-free floating supp
   assert.ok(appSrc.includes('tenantStickyQuickBookVisible'));
 
   const floatingSrc = read('src/components/FloatingQuickAction.tsx');
-  assert.ok(floatingSrc.includes('8.45rem'));
-  assert.ok(floatingSrc.includes('5.65rem'));
+  assert.ok(floatingSrc.includes('8.45rem') || floatingSrc.includes('10.1rem'));
+  assert.ok(floatingSrc.includes('5.65rem') || floatingSrc.includes('6.15rem'));
 
   const labSrc = read('src/components/MobileBookingLab.tsx');
   assert.ok(labSrc.includes('const isCompleted = idx < currentIdx;'));
@@ -2965,7 +2968,10 @@ test('Phase 17: portal sticky quick-book bar out of transformed page wrapper, si
   // 2) Mobile sticky quick-book CTA is portaled into document.body with tenant CSS vars
   const tenantSrc = read('src/pages/TenantProfileView.tsx');
   assert.ok(tenantSrc.includes('z-[35] px-4 flex justify-center pointer-events-none'));
-  assert.ok(tenantSrc.includes("bottom: 'calc(4.8rem + env(safe-area-inset-bottom))', ...tenantCssVars"));
+  assert.ok(
+    tenantSrc.includes("bottom: 'calc(4.8rem + env(safe-area-inset-bottom))', ...tenantCssVars") ||
+      tenantSrc.includes("bottom: 'calc(6.7rem + env(safe-area-inset-bottom))', ...tenantCssVars"),
+  );
   assert.ok(tenantSrc.includes('}, [isMobileViewport, tenantSlug, services.length]);'));
 
   // 3) Cache hardening across sw.js, main.tsx & index.html
@@ -3008,7 +3014,7 @@ test('Phase 18: sleek animated floating quick-book pill visible only outside bot
   assert.ok(tenantSrc.includes('kk-ribbon-sheen'));
 
   const floatingSrc = read('src/components/FloatingQuickAction.tsx');
-  assert.ok(floatingSrc.includes('8.45rem'));
+  assert.ok(floatingSrc.includes('8.45rem') || floatingSrc.includes('10.1rem'));
 });
 
 test('Phase 19: pure GPU CSS marquee without speed/pause chrome, seamless scroll chaining & ultra-compact h-[296px] mobile booking stepper', async () => {
@@ -3204,3 +3210,50 @@ test('Phase 23: unified Liquid Glass mobile dock animation across all roles incl
   assert.ok(appSrc.includes('isAuthOpen={authModal.isOpen}'));
   assert.ok(appSrc.includes('isAlertsOpen={alertsDrawerOpen}'));
 });
+
+test('Phase 24: dynamic sticky-chrome scroll offsets, edit jumps, dock quick-book clearance, personal profile tabs, clickable today rows, compact modals, and FeaturesTabShowcase overlap fix', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const scrollHelper = read('src/lib/scroll.ts');
+  assert.ok(scrollHelper.includes('scrollElementBelowStickyChrome'));
+  assert.ok(scrollHelper.includes('data-sticky-panel-nav="true"'));
+
+  const mobilePanelNav = read('src/components/MobilePanelNav.tsx');
+  assert.ok(mobilePanelNav.includes('data-sticky-panel-nav="true"'));
+
+  const spaceMgr = read('src/components/SpaceAndStationManager.tsx');
+  assert.ok(spaceMgr.includes('scrollElementBelowStickyChrome'));
+  assert.ok(spaceMgr.includes('editorFormRef'));
+  assert.ok(spaceMgr.includes('scroll-mt-36 lg:scroll-mt-24'));
+
+  const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(mgrSrc.includes('scrollElementBelowStickyChrome'));
+  assert.ok(mgrSrc.includes("| 'account'"));
+  assert.ok(mgrSrc.includes("tab === 'account' && onUpdateUserProfile"));
+  assert.ok(mgrSrc.includes('albumFormRef'));
+  assert.ok(mgrSrc.includes('onClick={() => openApptDetailModal(appt)}'));
+  assert.ok(mgrSrc.includes('onClick={(e) => e.stopPropagation()}'));
+  assert.ok(mgrSrc.includes('max-h-[82dvh] flex flex-col overflow-hidden'));
+
+  const custSrc = read('src/pages/CustomerPanelView.tsx');
+  assert.ok(custSrc.includes("activeTab, setActiveTab] = useState<'appointments' | 'favorites' | 'profile'>"));
+  assert.ok(custSrc.includes("activeTab === 'profile'"));
+  assert.ok(custSrc.includes('data-sticky-panel-nav="true"'));
+  assert.ok(custSrc.includes('max-h-[82dvh] flex flex-col overflow-hidden'));
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes("'account',"));
+  assert.ok(appSrc.includes("section: 'appointments' | 'favorites' | 'profile';"));
+
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantSrc.includes("bottom: 'calc(6.7rem + env(safe-area-inset-bottom))'"));
+  assert.ok(tenantSrc.includes('آماده مرحله بعد'));
+
+  const featSrc = read('src/components/FeaturesTabShowcase.tsx');
+  assert.ok(featSrc.includes('h-[420px] sm:h-[435px] lg:h-[445px] overflow-hidden'));
+  assert.ok(featSrc.includes('flex-1 min-h-0 overflow-hidden flex items-center justify-center'));
+  assert.ok(featSrc.includes('shrink-0 pt-2.5 border-t'));
+});
+

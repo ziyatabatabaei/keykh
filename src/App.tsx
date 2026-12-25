@@ -217,7 +217,7 @@ export default function App() {
   const [activeAdminTab, setActiveAdminTab] = useState<string>('plans');
   const lastRouteKeyRef = useRef<string>('');
   const [customerSectionRequest, setCustomerSectionRequest] = useState<{
-    section: 'appointments' | 'favorites';
+    section: 'appointments' | 'favorites' | 'profile';
     appointmentId?: string;
     nonce: number;
   } | null>(null);
@@ -3480,6 +3480,7 @@ export default function App() {
             'hours',
             'gallery',
             'profile',
+            'account',
             'contact',
             'qr',
             'branches',

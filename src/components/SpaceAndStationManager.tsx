@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Check,
   Edit3,
@@ -28,6 +28,7 @@ import {
 import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { computeDepositBreakdown, formatPolicyShortSummary } from '@/src/lib/bookingPolicy';
 import { ConfirmDialogState } from '@/src/components/ConfirmDialog';
+import { scrollElementBelowStickyChrome } from '@/src/lib/scroll';
 
 interface SpaceAndStationManagerProps {
   tenant: Tenant;
@@ -131,6 +132,15 @@ export function SpaceAndStationManager({
   // Add/Edit individual table or station state
   const [activeFormScope, setActiveFormScope] = useState<string | null>(null); // 'indoor' | 'outdoor' | GameDeviceType | 'generic'
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formHighlight, setFormHighlight] = useState(false);
+  const editorFormRef = useRef<HTMLFormElement | null>(null);
+  const focusFormBelowSticky = () => {
+    setFormHighlight(true);
+    window.setTimeout(() => {
+      scrollElementBelowStickyChrome(editorFormRef.current, { focusInput: true, extraPadding: 18 });
+    }, 60);
+    window.setTimeout(() => setFormHighlight(false), 1400);
+  };
   const [name, setName] = useState('');
   const [tableCode, setTableCode] = useState('');
   const [seats, setSeats] = useState('4');
@@ -208,6 +218,7 @@ export function SpaceAndStationManager({
     setDepositPercent(String(res.depositPercent ?? 0));
     setFreeCancelHours(String(res.freeCancelHours ?? 0));
     setNoShowPenaltyPercent(String(res.noShowPenaltyPercent ?? 0));
+    focusFormBelowSticky();
   };
 
   const openNewForCafeZone = (zone: SeatingZone) => {
@@ -226,6 +237,7 @@ export function SpaceAndStationManager({
     setBookingMode('online_and_walkin');
     setDescription('');
     setAmenities(zone === 'outdoor' ? ['فضای سبز'] : ['پریز برق']);
+    focusFormBelowSticky();
   };
 
   const openNewForGameDevice = (device: GameDeviceType) => {
@@ -245,6 +257,7 @@ export function SpaceAndStationManager({
     setBookingMode('online_and_walkin');
     setDescription('');
     setAmenities(device === 'pc' ? ['مانیتور ۲۴۰ هرتز'] : ['۲ دسته اصلی']);
+    focusFormBelowSticky();
   };
 
   const toggleAmenity = (tag: string) => {
@@ -381,8 +394,13 @@ export function SpaceAndStationManager({
     showMinOrder: boolean,
   ) => (
     <form
+      ref={editorFormRef}
       onSubmit={handleSaveItem}
-      className="py-4 border-t border-slate-200 dark:border-slate-800 space-y-4 text-xs"
+      className={`py-4 border-t border-slate-200 dark:border-slate-800 space-y-4 text-xs rounded-xl transition-all duration-300 scroll-mt-36 lg:scroll-mt-24 ${
+        formHighlight
+          ? 'ring-2 ring-teal-600/60 dark:ring-blue-400/70 bg-teal-50/40 dark:bg-blue-950/20 px-3 -mx-3'
+          : ''
+      }`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -1337,6 +1355,7 @@ export function SpaceAndStationManager({
     setDepositPercent('0');
     setFreeCancelHours('0');
     setNoShowPenaltyPercent('0');
+    focusFormBelowSticky();
   };
 
   const kindFieldLabel =
@@ -1400,8 +1419,13 @@ export function SpaceAndStationManager({
       </div>
 
       <form
+        ref={editorFormRef}
         onSubmit={handleSaveItem}
-        className="kk-surface rounded-2xl p-5 sm:p-6 space-y-4 text-xs"
+        className={`kk-surface rounded-2xl p-5 sm:p-6 space-y-4 text-xs scroll-mt-36 lg:scroll-mt-24 transition-all duration-300 ${
+          formHighlight
+            ? 'ring-2 ring-teal-600/60 dark:ring-blue-400/70'
+            : ''
+        }`}
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-bold text-slate-900 dark:text-slate-100">

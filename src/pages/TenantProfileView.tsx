@@ -1517,14 +1517,14 @@ export function TenantProfileView({
 
                             {!isGrid && selectedService && (
                               <div className="mt-auto pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                                <span className="truncate">
-                                  آماده رفتن به مرحله بعد با انتخاب شما
+                                <span className="truncate font-semibold text-slate-700 dark:text-slate-200">
+                                  انتخاب‌شده: {selectedService.name}
                                 </span>
                                 <span
-                                  className="font-bold tabular-nums shrink-0"
+                                  className="font-bold shrink-0 whitespace-nowrap"
                                   style={{ color: resolvedAccentHex }}
                                 >
-                                  {toPersianDigits(selectedService.durationMinutes)} دقیقه
+                                  آماده مرحله بعد
                                 </span>
                               </div>
                             )}
@@ -3539,7 +3539,7 @@ export function TenantProfileView({
         createPortal(
           <div
             className="lg:hidden fixed inset-x-0 z-[35] px-4 flex justify-center pointer-events-none"
-            style={{ bottom: 'calc(4.8rem + env(safe-area-inset-bottom))', ...tenantCssVars }}
+            style={{ bottom: 'calc(6.7rem + env(safe-area-inset-bottom))', ...tenantCssVars }}
           >
             <button
               type="button"
