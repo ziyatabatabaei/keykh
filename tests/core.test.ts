@@ -2890,9 +2890,9 @@ test('Phase 14: compact mobile tenant hero, graphic animated plans with quota ri
   assert.ok(aboutSrc.includes('renderFeatureGlyph'));
   assert.ok(aboutSrc.includes('aria-expanded'));
 
-  // 5) Seamless infinite SmoothAutoScroller with adjustable speed multipliers
+  // 5) Seamless infinite GPU-composited SmoothAutoScroller marquee
   const scrollerSrc = read('src/components/SmoothAutoScroller.tsx');
-  assert.ok(scrollerSrc.includes('SPEED_MULTIPLIERS'));
+  assert.ok(scrollerSrc.includes('kk-marquee-track'));
   assert.ok(scrollerSrc.includes('trackHalfRef'));
 });
 
@@ -2903,7 +2903,8 @@ test('Phase 15: finalized stationary-height 4-step mobile booking stepper, persi
 
   const labSrc = read('src/components/MobileBookingLab.tsx');
   assert.ok(labSrc.includes("export type BookingStepKey = 'service' | 'space' | 'date' | 'time'"));
-  assert.ok(labSrc.includes('h-[416px]'));
+  assert.ok(labSrc.includes('h-[296px]'));
+  assert.ok(labSrc.includes('overscroll-auto'));
   assert.ok(labSrc.includes('canScrollDown'));
   assert.ok(labSrc.includes('موارد بیشتر'));
   assert.ok(labSrc.includes('renderDateStep'));
@@ -3009,5 +3010,29 @@ test('Phase 18: sleek animated floating quick-book pill visible only outside bot
   const floatingSrc = read('src/components/FloatingQuickAction.tsx');
   assert.ok(floatingSrc.includes('8.45rem'));
 });
+
+test('Phase 19: pure GPU CSS marquee without speed/pause chrome, seamless scroll chaining & ultra-compact h-[296px] mobile booking stepper', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('@keyframes kk-marquee-glide'));
+  assert.ok(cssSrc.includes('.kk-marquee-track'));
+  assert.ok(cssSrc.includes('.kk-marquee-mask'));
+
+  const scrollerSrc = read('src/components/SmoothAutoScroller.tsx');
+  assert.ok(!scrollerSrc.includes('SPEED_MULTIPLIERS'));
+  assert.ok(!scrollerSrc.includes('Pause'));
+  assert.ok(!scrollerSrc.includes('el.scrollLeft'));
+  assert.ok(!scrollerSrc.includes('requestAnimationFrame'));
+  assert.ok(scrollerSrc.includes('kk-marquee-track'));
+
+  const labSrc = read('src/components/MobileBookingLab.tsx');
+  assert.ok(labSrc.includes('h-[296px]'));
+  assert.ok(labSrc.includes('overscroll-auto'));
+  assert.ok(!labSrc.includes('overscroll-contain'));
+});
+
 
 

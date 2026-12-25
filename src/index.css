@@ -1036,6 +1036,27 @@ main h1 {
   animation: kk-float-arrow-up 1.9s ease-in-out infinite;
 }
 
+@keyframes kk-marquee-glide {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.kk-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: kk-marquee-glide var(--kk-marquee-duration, 38s) linear infinite;
+}
+
+.kk-marquee-mask {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 95%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 95%, transparent 100%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kk-page-enter,
   .kk-tab-panel-enter,
@@ -1049,6 +1070,7 @@ main h1 {
   .kk-ribbon-sheen::after,
   .kk-quick-book-pop,
   .kk-float-arrow,
+  .kk-marquee-track,
   .kk-stagger > *,
   main h1 {
     animation: none !important;

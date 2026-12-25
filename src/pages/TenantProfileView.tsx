@@ -1433,7 +1433,7 @@ export function TenantProfileView({
                                     : undefined
                                 }
                                 className={`w-full rounded-xl border text-right transition-colors cursor-pointer ${
-                                  isGrid ? 'p-2.5' : 'px-3 py-2.5'
+                                  isGrid ? 'p-2' : 'px-2.5 py-2'
                                 } ${
                                   isPicked
                                     ? 'shadow-xs'
@@ -1441,7 +1441,7 @@ export function TenantProfileView({
                                 }`}
                               >
                                 {isGrid ? (
-                                  <div className="space-y-1.5">
+                                  <div className="space-y-1">
                                     <div className="flex items-start justify-between gap-1.5">
                                       <span
                                         className="w-5 h-5 rounded-full border inline-flex items-center justify-center shrink-0"
@@ -1640,13 +1640,13 @@ export function TenantProfileView({
                         );
                       }}
                       renderDateStep={() => (
-                        <div className="space-y-3">
-                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1 text-xs font-bold">
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-0.5 text-[11.5px] font-bold">
                             <button
                               type="button"
                               onClick={() => setShowCalendarView(false)}
                               style={!showCalendarView ? accentBtnStyle : undefined}
-                              className={`min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-lg px-2 cursor-pointer transition-colors ${
+                              className={`min-h-[30px] inline-flex items-center justify-center gap-1.5 rounded-lg px-2 cursor-pointer transition-colors ${
                                 !showCalendarView ? 'shadow-xs' : 'text-slate-600 dark:text-slate-300'
                               }`}
                             >
@@ -1695,16 +1695,16 @@ export function TenantProfileView({
                                       setWaitlistSlotTime(null);
                                     }}
                                     style={active ? accentBtnStyle : undefined}
-                                    className={`flex flex-col items-center justify-center rounded-xl border py-2.5 px-1.5 transition-colors cursor-pointer ${
+                                    className={`flex flex-col items-center justify-center rounded-xl border py-1.5 px-1 transition-colors cursor-pointer ${
                                       active
                                         ? 'shadow-xs'
                                         : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-[var(--kk-tenant-accent)]'
                                     }`}
                                   >
-                                    <span className="text-[10.5px] font-medium opacity-85">
+                                    <span className="text-[10px] font-medium opacity-85">
                                       {d.weekdayLabel}
                                     </span>
-                                    <span className="text-[11.5px] font-black mt-0.5 tabular-nums whitespace-nowrap">
+                                    <span className="text-[11px] font-black mt-0.5 tabular-nums whitespace-nowrap">
                                       {d.shortDateLabel}
                                     </span>
                                   </button>
@@ -1721,9 +1721,9 @@ export function TenantProfileView({
                         </div>
                       )}
                       renderTimeStep={() => (
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                           {/* Compact read-only selection summary (no duplicate specialist picker) */}
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-xl bg-slate-50 dark:bg-slate-800/45 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl bg-slate-50 dark:bg-slate-800/45 px-2.5 py-1.5 text-[10.5px] font-semibold text-slate-700 dark:text-slate-200">
                             {selectedService && <span className="truncate">{selectedService.name}</span>}
                             {selectedResource && (
                               <>

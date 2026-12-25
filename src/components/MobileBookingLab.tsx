@@ -171,26 +171,26 @@ export function MobileBookingLab({
   return (
     <div id="kk-mobile-booking-lab" className="scroll-mt-20">
       <div className="kk-surface rounded-2xl overflow-hidden flex flex-col">
-        {/* Stable Progress Header */}
-        <div className="shrink-0 px-3.5 pt-2.5 pb-2.5 border-b border-slate-200 dark:border-slate-800 space-y-2">
+        {/* Compact Progress Header */}
+        <div className="shrink-0 px-3 pt-2 pb-1.5 border-b border-slate-200 dark:border-slate-800 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
               <span
                 aria-hidden="true"
-                className="w-7 h-7 rounded-lg border flex items-center justify-center shrink-0"
+                className="w-6 h-6 rounded-lg border flex items-center justify-center shrink-0"
                 style={softThemeBtnStyle}
               >
                 {currentStep.icon}
               </span>
               <div className="min-w-0">
-                <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                <div className="text-[9.5px] font-bold text-slate-500 dark:text-slate-400 leading-tight">
                   {confirmed
                     ? 'ثبت با موفقیت انجام شد'
                     : paymentActive
                       ? 'تکمیل پرداخت و ثبت نهایی'
                       : `مرحله ${toPersianDigits(currentIdx + 1)} از ${toPersianDigits(steps.length)}`}
                 </div>
-                <h2 className="text-[13.5px] font-black text-slate-900 dark:text-slate-50 truncate leading-tight">
+                <h2 className="text-[12.5px] font-black text-slate-900 dark:text-slate-50 truncate leading-tight">
                   {confirmed
                     ? 'تایید رزرو'
                     : paymentActive
@@ -240,7 +240,7 @@ export function MobileBookingLab({
                   }}
                   className="flex flex-col gap-1 text-right cursor-pointer disabled:cursor-default min-w-0"
                 >
-                  <span className="block h-1.5 w-full rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700">
+                  <span className="block h-1 w-full rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700">
                     <span
                       className="block h-full rounded-full transition-all duration-300"
                       style={{
@@ -251,7 +251,7 @@ export function MobileBookingLab({
                     />
                   </span>
                   <span
-                    className={`inline-flex items-center gap-0.5 text-[10px] font-bold truncate ${
+                    className={`inline-flex items-center gap-0.5 text-[9.5px] font-bold truncate ${
                       isActive
                         ? 'text-slate-950 dark:text-white'
                         : isCompleted
@@ -260,7 +260,7 @@ export function MobileBookingLab({
                     }`}
                   >
                     {isCompleted && !isActive ? (
-                      <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <Check className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     ) : null}
                     <span className="truncate">{step.shortLabel}</span>
                   </span>
@@ -282,8 +282,8 @@ export function MobileBookingLab({
           <div
             ref={scrollRef}
             onScroll={updateScrollIndicators}
-            className={`h-[416px] overflow-y-auto overscroll-contain p-3 ${
-              canScrollDown ? 'pb-10' : ''
+            className={`h-[296px] overflow-y-auto overscroll-auto touch-pan-y p-2.5 ${
+              canScrollDown ? 'pb-9' : ''
             }`}
           >
             <div
@@ -325,14 +325,14 @@ export function MobileBookingLab({
           )}
         </div>
 
-        {/* Stationary Footer Navigation */}
+        {/* Compact Stationary Footer Navigation */}
         {!confirmed && !paymentActive && (
-          <div className="shrink-0 flex items-center gap-2 px-3.5 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/60">
+          <div className="shrink-0 flex items-center gap-2 px-3 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-900/60">
             <button
               type="button"
               onClick={goPrev}
               disabled={isFirst}
-              className="min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed shrink-0"
+              className="min-h-[36px] inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-[11.5px] font-bold text-slate-700 dark:text-slate-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed shrink-0"
             >
               <ChevronRight className="w-3.5 h-3.5" />
               <span>قبلی</span>
@@ -343,7 +343,7 @@ export function MobileBookingLab({
                 type="button"
                 onClick={goNext}
                 style={accentBtnStyle}
-                className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl border px-4 py-2 text-xs font-extrabold shadow-xs cursor-pointer active:scale-[0.98] transition-transform"
+                className="flex-1 min-h-[36px] inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-1.5 text-[11.5px] font-extrabold shadow-xs cursor-pointer active:scale-[0.98] transition-transform"
               >
                 <span>مرحله بعد: {steps[currentIdx + 1]?.shortLabel}</span>
                 <ChevronLeft className="w-3.5 h-3.5" />
