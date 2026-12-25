@@ -3034,5 +3034,40 @@ test('Phase 19: pure GPU CSS marquee without speed/pause chrome, seamless scroll
   assert.ok(!labSrc.includes('overscroll-contain'));
 });
 
+test('Phase 20: rounded-3xl gallery slider with GPU directional slide animations, live touch drag & minimal fullscreen lightbox', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const cssSrc = read('src/index.css');
+  for (const token of [
+    '.kk-gallery-slide-next',
+    '.kk-gallery-slide-prev',
+    '.kk-gallery-exit-next',
+    '.kk-gallery-exit-prev',
+    '.kk-gallery-fade-zoom',
+    '.kk-gallery-caption-in',
+    '.kk-lightbox-backdrop',
+    '.kk-lightbox-stage',
+  ]) {
+    const matches = cssSrc.split(token).length - 1;
+    assert.ok(matches >= 2, `${token} must be defined and listed in prefers-reduced-motion`);
+  }
+
+  const gallerySrc = read('src/components/GalleryAlbumSlider.tsx');
+  assert.ok(gallerySrc.includes('kk-surface rounded-3xl overflow-hidden'));
+  assert.ok(gallerySrc.includes('kk-gallery-slide-next'));
+  assert.ok(gallerySrc.includes('kk-gallery-slide-prev'));
+  assert.ok(gallerySrc.includes('kk-lightbox-backdrop'));
+  assert.ok(gallerySrc.includes('kk-lightbox-stage'));
+  assert.ok(gallerySrc.includes('onTouchMove'));
+  assert.ok(gallerySrc.includes('dragOffsetX'));
+  assert.ok(gallerySrc.includes('isZoomed'));
+  assert.ok(gallerySrc.includes('lightboxThumbRailRef'));
+  assert.ok(gallerySrc.includes('document.body.style.overflow'));
+  assert.ok(!gallerySrc.includes('scrollIntoView'));
+});
+
+
 
 

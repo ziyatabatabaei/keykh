@@ -1,6 +1,6 @@
 ## Handoff Summary
-- **Goal completed (Phase 19 — Silky GPU Marquee, Scroll-Chaining Fix & Compact Mobile Booking Stepper)**:
-  - **Smooth GPU Marquee (`SmoothAutoScroller.tsx`, `src/index.css`)**: Replaced jittery JS `scrollLeft` loop and removed speed/pause/prev/next controls with a pure GPU-composited seamless CSS `translate3d` marquee (`kk-marquee-glide`, `kk-marquee-track`, `kk-marquee-mask`, `prefers-reduced-motion` fallback).
-  - **Scroll-chaining & compact booking stepper (`MobileBookingLab.tsx`, `TenantProfileView.tsx`)**: Replaced `overscroll-contain` with `overscroll-auto touch-pan-y` so swiping inside the booking step seamlessly scrolls the outer page; compacted header, body (`h-[416px]` → `h-[296px]`), footer, and step paddings without removing any feature.
-- **Previous milestone (Phase 18)**: Sleek animated floating quick-book pill (`kk-quick-book-pop`, `kk-ribbon-sheen`, `kk-float-arrow`) shown only outside Hero and Booking sections.
-- **Verification**: Passed `npm test` (57/57), `compile_applet`, and `lint_applet` (`tsc --noEmit`).
+- **Goal completed (Phase 20 — Rounded Gallery Slider, GPU Slide Motion & Minimal Lightbox)**:
+  - **Gallery animations (`src/index.css`)**: Added GPU-only `transform`/`opacity` keyframes for directional slide enter/exit (`kk-gallery-slide-next/prev`, `kk-gallery-exit-next/prev`), album crossfade (`kk-gallery-fade-zoom`), caption rise (`kk-gallery-caption-in`), and lightbox entrance (`kk-lightbox-backdrop`, `kk-lightbox-stage`), all registered in `prefers-reduced-motion`.
+  - **Gallery slider & lightbox (`src/components/GalleryAlbumSlider.tsx`)**: Upgraded outer card to `kk-surface rounded-3xl overflow-hidden`, refined album selector tabs and frosted glass controls, added live RTL horizontal touch-drag (`translate3d`) with outgoing slide crossfade, interactive progress dots, container-scoped horizontal thumbnail centering (no page jump), and a minimal obsidian-glass fullscreen lightbox with zoom toggle (`ZoomIn`/`ZoomOut`), keyboard nav, body scroll lock, and floating thumbnail filmstrip.
+- **Previous milestone (Phase 19)**: Pure GPU CSS marquee (`SmoothAutoScroller.tsx`), seamless scroll chaining, and compact `h-[296px]` mobile booking stepper.
+- **Verification**: Running `npm test`, `compile_applet`, and `lint_applet`.
