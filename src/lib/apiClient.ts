@@ -5,16 +5,21 @@ import {
   BookingResource,
   BusinessCategory,
   ContactMessage,
+  CustomerCrmRecord,
   DateScheduleOverride,
+  DiscountCode,
   FeatureCatalogItem,
   GalleryItem,
+  GiftCard,
   KeyKhalieDatabase,
   ReviewItem,
   ServiceItem,
+  ServicePackage,
   SiteConfig,
   SubscriptionPlan,
   SupportTicket,
   Tenant,
+  TenantGrowthConfig,
   TicketCategory,
   TicketPriority,
   TicketStatus,
@@ -166,6 +171,10 @@ export interface CreateAppointmentRequest {
   staffName?: string;
   note?: string;
   paidOnline: boolean;
+  customerName?: string;
+  customerPhone?: string;
+  isManualByManager?: boolean;
+  partySize?: number;
 }
 
 export interface RescheduleAppointmentRequest {
@@ -376,6 +385,51 @@ export const apiClient = {
     });
   },
 
+  async fetchTenantCrm(tenantId: string): Promise<CustomerCrmRecord[] | null> {
+    if (!isWordPressApiEnabled()) return null;
+    const res = await requestJson<{ records?: CustomerCrmRecord[] }>(
+      `/tenants/${encodeURIComponent(tenantId)}/crm`,
+      { method: 'GET' },
+    );
+    return Array.isArray(res?.records) ? res.records : [];
+  },
+
+  async saveTenantCustomerCrm(tenantId: string, record: CustomerCrmRecord): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/tenants/${encodeURIComponent(tenantId)}/crm`, {
+      method: 'PATCH',
+      body: JSON.stringify(record),
+    });
+  },
+
+  async fetchTenantGrowth(tenantId: string): Promise<{
+    growth?: TenantGrowthConfig;
+    discountCodes?: DiscountCode[];
+    servicePackages?: ServicePackage[];
+    giftCards?: GiftCard[];
+  } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson(`/tenants/${encodeURIComponent(tenantId)}/growth`, {
+      method: 'GET',
+    });
+  },
+
+  async saveTenantGrowth(
+    tenantId: string,
+    payload: {
+      growth?: TenantGrowthConfig;
+      discountCodes?: DiscountCode[];
+      servicePackages?: ServicePackage[];
+      giftCards?: GiftCard[];
+    },
+  ): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/tenants/${encodeURIComponent(tenantId)}/growth`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
   async createTicket(payload: {
     tenantId: string;
     subject: string;
@@ -471,9 +525,21 @@ export const apiClient = {
     });
   },
 
+  async updateUserProfile(
+    patch: Partial<
+      Pick<User, 'name' | 'email' | 'city' | 'bio' | 'birthDate' | 'specialtyTitle' | 'avatarImage' | 'favoriteTenantIds'>
+    >,
+  ): Promise<{ user?: User } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ user?: User }>('/users/me', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  },
+
   async updateGalleryItem(
     id: string,
-    patch: Partial<Pick<GalleryItem, 'caption' | 'isVisible'>>,
+    patch: Partial<Pick<GalleryItem, 'title' | 'caption' | 'isVisible' | 'galleryType' | 'serviceName'>>,
   ): Promise<void> {
     if (!isWordPressApiEnabled()) return;
     await requestJson(`/gallery/${encodeURIComponent(id)}`, {

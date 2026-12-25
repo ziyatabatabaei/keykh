@@ -141,24 +141,23 @@ export function HomeView({
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-6 space-y-4 sm:space-y-6">
             <div className="space-y-2.5 sm:space-y-4">
-              <div className="kk-hero-stagger inline-flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-teal-800 dark:text-teal-300">
+              <div className="kk-hero-stagger inline-flex items-center gap-1.5 text-[11px] sm:text-sm font-semibold text-teal-800 dark:text-teal-300 whitespace-nowrap max-w-full overflow-hidden">
                 <span className="h-2 w-2 rounded-full bg-teal-700 dark:bg-teal-400 shrink-0" aria-hidden="true" />
-                <span>{homeText.heroKickerPrefix}</span>
+                <span className="shrink-0">{homeText.heroKickerPrefix}</span>
                 <span
                   key={heroWhispers[activeWhisperIdx]}
-                  className="kk-word-enter text-slate-900 dark:text-slate-50 underline decoration-teal-700/50 dark:decoration-teal-400/60 decoration-2 underline-offset-4"
+                  className="kk-word-enter text-slate-900 dark:text-slate-50 underline decoration-teal-700/50 dark:decoration-teal-400/60 decoration-2 underline-offset-4 truncate"
                 >
                   {heroWhispers[activeWhisperIdx]}
                 </span>
               </div>
 
               <h1
-                className="kk-hero-stagger font-black text-slate-900 dark:text-slate-50 leading-[1.28] tracking-tight"
-                style={{ fontSize: 'clamp(1.68rem, 4vw, 3.3rem)' }}
+                className="kk-hero-stagger font-black text-slate-900 dark:text-slate-50 leading-[1.3] tracking-tight text-balance"
+                style={{ fontSize: 'clamp(1.5rem, 3.35vw, 3.05rem)' }}
               >
-                {homeText.heroTitleLine1}
-                <br />
-                <span className="kk-title-accent text-teal-700 dark:text-teal-400">
+                <span className="block">{homeText.heroTitleLine1}</span>
+                <span className="kk-title-accent block text-teal-700 dark:text-teal-400 mt-0.5">
                   {homeText.heroTitleAccent}
                 </span>
               </h1>

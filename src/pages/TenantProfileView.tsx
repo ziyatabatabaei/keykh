@@ -1,34 +1,47 @@
-import { CSSProperties, Fragment, ReactNode, useEffect, useMemo, useState } from 'react';
+import { CSSProperties, Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BellRing,
+  Briefcase,
   CalendarDays,
   CalendarPlus,
+  Camera,
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Copy,
   CreditCard,
+  Gamepad2,
   Globe,
+  Heart,
+  Home,
   Info,
   Instagram,
+  Layers,
+  LayoutGrid,
   List,
   MapPin,
   MessageSquareText,
+  Monitor,
   Navigation,
   Phone,
   QrCode,
   ShieldAlert,
   Lock,
   Star,
+  Trees,
   UserRound,
   X,
 } from 'lucide-react';
 import {
   Appointment,
+  GameDeviceType,
   KeyKhalieDatabase,
   ProfileSectionKey,
+  SeatingZone,
   ServiceItem,
   User,
 } from '@/src/types/contracts';
@@ -43,7 +56,9 @@ import {
 } from '@/src/lib/booking';
 import { getPlanUsage, hasFeature } from '@/src/lib/access';
 import { getTenantBookingResources, getTenantRatingSummary, validateReviewInput } from '@/src/lib/reviews';
-import { getCategoryTerms } from '@/src/lib/terminology';
+import { computeResourcePricing, getCategoryTerms } from '@/src/lib/terminology';
+import { computeDepositBreakdown, formatPolicyShortSummary } from '@/src/lib/bookingPolicy';
+import { validateDiscountCode, validateGiftCard } from '@/src/lib/marketingAndOffers';
 import { isWordPressApiEnabled } from '@/src/lib/apiClient';
 import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { PersianCalendarPicker } from '@/src/components/PersianCalendarPicker';
@@ -52,7 +67,6 @@ import {
   CategoryActionIcon,
   CategoryAmbientBackdrop,
   CategoryBoxCornerDecor,
-  CategoryHeadingBadge,
 } from '@/src/components/CategoryAmbientDecor';
 import { PWAInstallButton } from '@/src/components/PWAInstallButton';
 import { TenantQrPosterCard } from '@/src/components/TenantQrPosterCard';
@@ -87,6 +101,19 @@ interface TenantProfileViewProps {
     staffName?: string;
     note?: string;
     paidOnline: boolean;
+    overridePrice?: number;
+    partySize?: number;
+    pricingBasis?: 'per_person' | 'per_table';
+    durationMinutes?: number;
+    depositPercent?: number;
+    depositAmount?: number;
+    remainingAmount?: number;
+    freeCancelHours?: number;
+    noShowPenaltyPercent?: number;
+    discountCode?: string;
+    discountAmount?: number;
+    giftCardCode?: string;
+    giftCardAmount?: number;
   }) => Appointment | null;
   onJoinWaitlist: (payload: {
     tenantId: string;
@@ -100,6 +127,7 @@ interface TenantProfileViewProps {
     rating: number;
     comment: string;
   }) => boolean;
+  onToggleFavoriteTenant?: (tenantId: string) => void;
 }
 
 export function TenantProfileView({
@@ -111,6 +139,7 @@ export function TenantProfileView({
   onCreateAppointment,
   onJoinWaitlist,
   onSubmitReview,
+  onToggleFavoriteTenant,
 }: TenantProfileViewProps) {
   const tenant = useMemo(
     () => db.tenants.find((t) => t.slug === tenantSlug),
@@ -150,8 +179,18 @@ export function TenantProfileView({
     null,
   );
   const [selectedResourceId, setSelectedResourceId] = useState<string>('');
+  const [selectedSeatingZone, setSelectedSeatingZone] = useState<'all' | SeatingZone>('all');
+  const [selectedDeviceFilter, setSelectedDeviceFilter] = useState<'all' | GameDeviceType>('all');
   const [waitlistSlotTime, setWaitlistSlotTime] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<{
+    kind: 'discount' | 'gift';
+    code: string;
+    amount: number;
+    label: string;
+  } | null>(null);
+  const [promoError, setPromoError] = useState('');
   const [paymentStep, setPaymentStep] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
@@ -159,10 +198,12 @@ export function TenantProfileView({
   const [showQrModal, setShowQrModal] = useState(false);
   const [showAllServicesMobile, setShowAllServicesMobile] = useState(false);
   const [showCalendarView, setShowCalendarView] = useState(false);
+  const [reviewsExpanded, setReviewsExpanded] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [reviewError, setReviewError] = useState('');
   const [reviewSuccess, setReviewSuccess] = useState(false);
+  const dateScrollerRef = useRef<HTMLDivElement | null>(null);
 
   const handleCopyTracking = (code: string) => {
     if (typeof navigator === 'undefined' || !navigator.clipboard) return;
@@ -246,22 +287,151 @@ export function TenantProfileView({
   const smsReminderEnabled = hasFeature(db, tenant, 'sms_reminder');
   const qrPosterEnabled = hasFeature(db, tenant, 'qr_poster');
   const offlineCalendarEnabled = hasFeature(db, tenant, 'offline_calendar');
+  const cafePlannerEnabled = hasFeature(db, tenant, 'cafe_seating_planner');
+  const gameNetPlannerEnabled = hasFeature(db, tenant, 'gamenet_station_planner');
   const removeBranding = hasFeature(db, tenant, 'remove_branding');
   const usage = getPlanUsage(db, tenant);
+  const isFavoriteTenant = Boolean(currentUser?.favoriteTenantIds?.includes(tenant.id));
 
   const terms = getCategoryTerms(category);
   const selectedService = services.find((s) => s.id === selectedServiceId) ?? services[0];
   const bookingResources = getTenantBookingResources(db, tenant, category);
+  const activeCafeTables = terms.isCafeOrRestaurant
+    ? bookingResources.filter((r) => r.kind === 'table' || r.zone === 'indoor' || r.zone === 'outdoor')
+    : [];
+  const indoorCafeTables = activeCafeTables.filter(
+    (r) => (r.zone === 'outdoor' ? 'outdoor' : 'indoor') === 'indoor',
+  );
+  const outdoorCafeTables = activeCafeTables.filter((r) => r.zone === 'outdoor');
+  const showCafeZones = Boolean(
+    terms.isCafeOrRestaurant &&
+      cafePlannerEnabled &&
+      (indoorCafeTables.length > 0 || outdoorCafeTables.length > 0),
+  );
+  const activeGameStations = terms.isGameNet
+    ? bookingResources.filter((r) => r.kind === 'system' || Boolean(r.deviceType))
+    : [];
+  const showGameNetStations = Boolean(
+    terms.isGameNet && gameNetPlannerEnabled && activeGameStations.length > 0,
+  );
   const hasFloorPlan = Boolean(
     terms.isCafeOrRestaurant ||
       tenant.seatingConfig?.hasIndoor ||
       tenant.seatingConfig?.hasOutdoor ||
       bookingResources.some((r) => r.zone === 'indoor' || r.zone === 'outdoor'),
   );
+  const serviceFilteredResources = useMemo(
+    () =>
+      selectedService
+        ? bookingResources.filter(
+            (r) =>
+              !r.serviceIds ||
+              r.serviceIds.length === 0 ||
+              r.serviceIds.includes(selectedService.id),
+          )
+        : bookingResources,
+    [bookingResources, selectedService?.id],
+  );
   const selectedResource =
-    specialistPickerEnabled || hasFloorPlan
-      ? bookingResources.find((r) => r.id === selectedResourceId)
+    specialistPickerEnabled || hasFloorPlan || showGameNetStations
+      ? (!hasFloorPlan && !showGameNetStations
+          ? serviceFilteredResources
+          : bookingResources
+        ).find((r) => r.id === selectedResourceId)
       : undefined;
+
+  const effectiveCafeZone: SeatingZone =
+    selectedSeatingZone === 'outdoor' && outdoorCafeTables.length > 0
+      ? 'outdoor'
+      : indoorCafeTables.length > 0
+        ? 'indoor'
+        : 'outdoor';
+  const showCafeFloorPlanInServices = Boolean(
+    hasFloorPlan && (showCafeZones || activeCafeTables.length > 0),
+  );
+
+  const hasResourceDedicatedPrice = Boolean(
+    selectedResource && typeof selectedResource.price === 'number' && selectedResource.price > 0,
+  );
+  const activePricing = hasResourceDedicatedPrice && selectedResource
+    ? computeResourcePricing({
+        price: selectedResource.price,
+        pricingBasis: selectedResource.pricingBasis,
+        discountPercent: selectedResource.discountPercent,
+        seats: selectedResource.seats ?? selectedResource.capacity,
+      })
+    : null;
+  const baseBookingPrice = activePricing
+    ? activePricing.finalTotal
+    : (selectedService?.price ?? 0);
+  const appliedPromoDeduction = appliedPromo
+    ? Math.min(baseBookingPrice, Math.max(0, appliedPromo.amount))
+    : 0;
+  const effectiveBookingPrice = Math.max(0, baseBookingPrice - appliedPromoDeduction);
+  const effectiveBookingDuration =
+    selectedResource?.durationMinutes && selectedResource.durationMinutes >= 15
+      ? selectedResource.durationMinutes
+      : (selectedService?.durationMinutes ?? 60);
+
+  const resourceHasPolicy = Boolean(
+    selectedResource &&
+      ((selectedResource.depositPercent ?? 0) > 0 ||
+        (selectedResource.freeCancelHours ?? 0) > 0 ||
+        (selectedResource.noShowPenaltyPercent ?? 0) > 0),
+  );
+  const policySource = resourceHasPolicy ? selectedResource : selectedService;
+  const activeDepositPercent = policySource?.depositPercent ?? 0;
+  const activeFreeCancelHours = policySource?.freeCancelHours ?? 0;
+  const activeNoShowPenaltyPercent = policySource?.noShowPenaltyPercent ?? 0;
+  const depositBreakdown = computeDepositBreakdown(effectiveBookingPrice, activeDepositPercent);
+  const activePolicySummary = formatPolicyShortSummary({
+    depositPercent: activeDepositPercent,
+    freeCancelHours: activeFreeCancelHours,
+    noShowPenaltyPercent: activeNoShowPenaltyPercent,
+  });
+  const onlineChargeAmount = depositBreakdown.hasDeposit
+    ? depositBreakdown.depositAmount
+    : effectiveBookingPrice;
+
+  const handleApplyPromo = () => {
+    setPromoError('');
+    const todayIso = getUpcomingDates(1)[0]?.iso ?? new Date().toISOString().slice(0, 10);
+    const dcRes = validateDiscountCode({
+      rawCode: promoInput,
+      orderAmount: baseBookingPrice,
+      tenantId: tenant.id,
+      codes: db.discountCodes ?? [],
+      todayIso,
+    });
+    if (dcRes.ok && dcRes.appliedCode) {
+      setAppliedPromo({
+        kind: 'discount',
+        code: dcRes.appliedCode,
+        amount: dcRes.discountAmount,
+        label: dcRes.label ?? 'کد تخفیف',
+      });
+      return;
+    }
+    const gfRes = validateGiftCard({
+      rawCode: promoInput,
+      orderAmount: baseBookingPrice,
+      tenantId: tenant.id,
+      giftCards: db.giftCards ?? [],
+      todayIso,
+    });
+    if (gfRes.ok && gfRes.appliedCode) {
+      setAppliedPromo({
+        kind: 'gift',
+        code: gfRes.appliedCode,
+        amount: gfRes.discountAmount,
+        label: gfRes.label ?? 'گیفت‌کارت',
+      });
+      return;
+    }
+    setAppliedPromo(null);
+    setPromoError(dcRes.error || gfRes.error || 'کد تخفیف یا گیفت‌کارت معتبر نیست.');
+  };
+
   const ratingSummary = getTenantRatingSummary(db.reviews, tenant.id);
   const selectedDateOverride = tenant.dateOverrides?.[selectedDate];
   const isSelectedDateHoliday = selectedDateOverride
@@ -282,7 +452,7 @@ export function TenantProfileView({
     ? generateAvailableSlots({
         tenant,
         date: selectedDate,
-        durationMinutes: selectedService.durationMinutes,
+        durationMinutes: effectiveBookingDuration,
         appointments: db.appointments,
         resources: db.resources,
         resourceId: selectedResource?.id,
@@ -332,7 +502,7 @@ export function TenantProfileView({
       onRequireAuth(`برای ثبت نهایی ${terms.noun} لازم است وارد حساب کاربری خود شوید یا ثبت‌نام کنید.`);
       return;
     }
-    if (onlinePaymentEnabled && selectedService.price > 0) {
+    if (onlinePaymentEnabled && effectiveBookingPrice > 0) {
       setPaymentStep(true);
       return;
     }
@@ -347,12 +517,27 @@ export function TenantProfileView({
       staffName: selectedResource?.name,
       note: note.trim() || undefined,
       paidOnline: false,
+      overridePrice: effectiveBookingPrice,
+      partySize: selectedResource?.seats ?? undefined,
+      pricingBasis: activePricing?.basis,
+      durationMinutes: effectiveBookingDuration,
+      depositPercent: activeDepositPercent > 0 ? activeDepositPercent : undefined,
+      depositAmount: 0,
+      remainingAmount: effectiveBookingPrice,
+      freeCancelHours: activeFreeCancelHours > 0 ? activeFreeCancelHours : undefined,
+      noShowPenaltyPercent: activeNoShowPenaltyPercent > 0 ? activeNoShowPenaltyPercent : undefined,
+      discountCode: appliedPromo?.kind === 'discount' ? appliedPromo.code : undefined,
+      discountAmount: appliedPromo?.kind === 'discount' ? appliedPromoDeduction : undefined,
+      giftCardCode: appliedPromo?.kind === 'gift' ? appliedPromo.code : undefined,
+      giftCardAmount: appliedPromo?.kind === 'gift' ? appliedPromoDeduction : undefined,
     });
     if (created) {
       setConfirmedAppointment(created);
       setSelectedSlot(null);
       setWaitlistSlotTime(null);
       setNote('');
+      setAppliedPromo(null);
+      setPromoInput('');
     }
   };
 
@@ -378,6 +563,19 @@ export function TenantProfileView({
       staffName: selectedResource?.name,
       note: note.trim() || undefined,
       paidOnline: true,
+      overridePrice: effectiveBookingPrice,
+      partySize: selectedResource?.seats ?? undefined,
+      pricingBasis: activePricing?.basis,
+      durationMinutes: effectiveBookingDuration,
+      depositPercent: activeDepositPercent > 0 ? activeDepositPercent : undefined,
+      depositAmount: onlineChargeAmount,
+      remainingAmount: Math.max(0, effectiveBookingPrice - onlineChargeAmount),
+      freeCancelHours: activeFreeCancelHours > 0 ? activeFreeCancelHours : undefined,
+      noShowPenaltyPercent: activeNoShowPenaltyPercent > 0 ? activeNoShowPenaltyPercent : undefined,
+      discountCode: appliedPromo?.kind === 'discount' ? appliedPromo.code : undefined,
+      discountAmount: appliedPromo?.kind === 'discount' ? appliedPromoDeduction : undefined,
+      giftCardCode: appliedPromo?.kind === 'gift' ? appliedPromo.code : undefined,
+      giftCardAmount: appliedPromo?.kind === 'gift' ? appliedPromoDeduction : undefined,
     });
     if (created) {
       setPaymentStep(false);
@@ -386,6 +584,8 @@ export function TenantProfileView({
       setSelectedSlot(null);
       setWaitlistSlotTime(null);
       setNote('');
+      setAppliedPromo(null);
+      setPromoInput('');
     }
   };
 
@@ -394,7 +594,7 @@ export function TenantProfileView({
       style={tenantCssVars}
       className={`bg-gradient-to-b ${themeTokens.surfaceTint} to-transparent`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-24 lg:pb-10 space-y-8 sm:space-y-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-52 lg:pb-10 space-y-8 sm:space-y-10">
         {/* Simulated subdomain address bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
           <button
@@ -443,6 +643,31 @@ export function TenantProfileView({
             </span>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {onToggleFavoriteTenant && (
+                <button
+                  type="button"
+                  onClick={() => onToggleFavoriteTenant(tenant.id)}
+                  aria-label={isFavoriteTenant ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
+                  style={
+                    heroPalette.isCustomBg
+                      ? {
+                          color: heroPalette.headingColor,
+                          borderColor: heroPalette.dividerColor,
+                          backgroundColor: 'rgba(255,255,255,0.08)',
+                        }
+                      : undefined
+                  }
+                  className={`min-h-[34px] w-[34px] inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 ${
+                    heroPalette.isCustomBg
+                      ? 'hover:bg-white/15'
+                      : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Heart
+                    className={`w-3.5 h-3.5 ${isFavoriteTenant ? 'fill-rose-500 text-rose-500' : ''}`}
+                  />
+                </button>
+              )}
               {qrPosterEnabled && (
                 <button
                   type="button"
@@ -514,10 +739,10 @@ export function TenantProfileView({
           >
             <CategoryAmbientBackdrop presetId={presetId} accentColor={heroPalette.iconColor} />
 
-            {/* Overlapping Avatar Logo + Single-Line Quick Actions */}
+            {/* Overlapping Circular Avatar Logo + Single-Line Quick Actions */}
             <div className="relative z-10 flex items-end justify-between gap-2 sm:gap-3 -mt-10 sm:-mt-12 mb-3.5">
               <div
-                className="w-[72px] h-[72px] sm:w-24 sm:h-24 rounded-2xl overflow-hidden ring-4 shadow-lg bg-white dark:bg-slate-800 shrink-0"
+                className="w-[74px] h-[74px] sm:w-24 sm:h-24 rounded-full overflow-hidden ring-4 shadow-lg bg-white dark:bg-slate-800 shrink-0"
                 style={
                   heroPalette.isCustomBg
                     ? ({ '--tw-ring-color': heroPalette.avatarRingColor } as CSSProperties)
@@ -541,6 +766,31 @@ export function TenantProfileView({
               </div>
 
               <div className="hidden sm:flex items-center justify-end gap-1 pb-1 shrink-0">
+                {onToggleFavoriteTenant && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onToggleFavoriteTenant(tenant.id)}
+                      aria-label={isFavoriteTenant ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
+                      style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
+                      className={`min-h-[34px] inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        heroPalette.isCustomBg
+                          ? 'hover:bg-white/15'
+                          : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100/90 dark:hover:bg-slate-800/70'
+                      }`}
+                    >
+                      <Heart
+                        className={`w-4 h-4 shrink-0 ${isFavoriteTenant ? 'fill-rose-500 text-rose-500' : ''}`}
+                      />
+                      <span>{isFavoriteTenant ? 'ذخیره‌شده' : 'افزودن به محبوب‌ها'}</span>
+                    </button>
+                    <span
+                      aria-hidden="true"
+                      className="h-4 w-px bg-slate-300 dark:bg-slate-700 shrink-0"
+                      style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.dividerColor } : undefined}
+                    />
+                  </>
+                )}
                 {qrPosterEnabled && (
                   <button
                     type="button"
@@ -766,11 +1016,327 @@ export function TenantProfileView({
           <div className="lg:col-span-7 space-y-8 sm:space-y-10">
             {normalizeProfileSectionOrder(tenant.profileSectionOrder).map((secKey: ProfileSectionKey): ReactNode => {
               if (secKey === 'services') {
+                if (showCafeZones || showCafeFloorPlanInServices) {
+                  const canSwitchZones =
+                    indoorCafeTables.length > 0 && outdoorCafeTables.length > 0;
+                  const controlledZone: 'all' | SeatingZone =
+                    !canSwitchZones
+                      ? outdoorCafeTables.length > 0
+                        ? 'outdoor'
+                        : 'indoor'
+                      : selectedSeatingZone;
+                  return (
+                    <div key="services" id="kk-cafe-spaces-section" className="space-y-4 scroll-mt-24">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
+                            style={softThemeBtnStyle}
+                          >
+                            <LayoutGrid className="w-4 h-4" />
+                          </span>
+                          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
+                            انتخاب فضا و میز
+                          </h2>
+                        </div>
+
+                        {canSwitchZones && (
+                          <div
+                            role="tablist"
+                            aria-label="انتخاب فضای کافه یا رستوران"
+                            className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs font-bold"
+                          >
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={controlledZone === 'all'}
+                              onClick={() => {
+                                setSelectedSeatingZone('all');
+                                setSelectedSlot(null);
+                              }}
+                              style={controlledZone === 'all' ? accentBtnStyle : undefined}
+                              className={`min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                                controlledZone === 'all'
+                                  ? 'shadow-xs'
+                                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                              }`}
+                            >
+                              <span>همه فضاها ({toPersianDigits(activeCafeTables.length)})</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={controlledZone === 'indoor'}
+                              onClick={() => {
+                                setSelectedSeatingZone('indoor');
+                                setSelectedSlot(null);
+                              }}
+                              style={controlledZone === 'indoor' ? accentBtnStyle : undefined}
+                              className={`min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                                controlledZone === 'indoor'
+                                  ? 'shadow-xs'
+                                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                              }`}
+                            >
+                              <Home className="w-3.5 h-3.5 shrink-0" />
+                              <span>فضای بسته ({toPersianDigits(indoorCafeTables.length)})</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={controlledZone === 'outdoor'}
+                              onClick={() => {
+                                setSelectedSeatingZone('outdoor');
+                                setSelectedSlot(null);
+                              }}
+                              style={controlledZone === 'outdoor' ? accentBtnStyle : undefined}
+                              className={`min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                                controlledZone === 'outdoor'
+                                  ? 'shadow-xs'
+                                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                              }`}
+                            >
+                              <Trees className="w-3.5 h-3.5 shrink-0" />
+                              <span>فضای باز ({toPersianDigits(outdoorCafeTables.length)})</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {!showPrices && (
+                        <div className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 px-3.5 py-2 text-xs text-slate-600 dark:text-slate-300">
+                          <Info className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
+                          <span>نمایش قیمت میزها در پلن فعلی این کسب‌وکار غیرفعال است.</span>
+                        </div>
+                      )}
+
+                      <div className="kk-surface rounded-2xl overflow-hidden p-4 sm:p-5">
+                        <CafeFloorPlanPicker
+                          tenant={tenant}
+                          resources={activeCafeTables}
+                          appointments={db.appointments}
+                          selectedDate={selectedDate}
+                          selectedSlot={selectedSlot}
+                          durationMinutes={effectiveBookingDuration}
+                          selectedResourceId={selectedResourceId}
+                          onSelectResource={(id) => {
+                            setSelectedResourceId(id);
+                            setSelectedSlot(null);
+                            setWaitlistSlotTime(null);
+                            setConfirmedAppointment(null);
+                            setPaymentStep(false);
+                          }}
+                          accentHex={resolvedAccentHex}
+                          accentTextHex={resolvedAccentTextHex}
+                          showPrices={showPrices}
+                          zoneFilterControlled={controlledZone}
+                          onZoneFilterChange={(z) => {
+                            setSelectedSeatingZone(z);
+                            setSelectedSlot(null);
+                          }}
+                          hideHeading
+                          embedded
+                        />
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (showGameNetStations) {
+                  const DEVICE_LABELS: Record<GameDeviceType, string> = {
+                    pc: 'PC',
+                    ps5: 'PS5',
+                    ps4: 'PS4',
+                    xbox_series: 'Xbox',
+                    vr: 'VR',
+                    other: 'سایر',
+                  };
+                  const presentDevices = Array.from(
+                    new Set(
+                      activeGameStations.map((s) => (s.deviceType ?? 'other') as GameDeviceType),
+                    ),
+                  );
+                  const filteredStations =
+                    selectedDeviceFilter === 'all'
+                      ? activeGameStations
+                      : activeGameStations.filter(
+                          (s) => (s.deviceType ?? 'other') === selectedDeviceFilter,
+                        );
+                  return (
+                    <div key="services" className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
+                            style={softThemeBtnStyle}
+                          >
+                            <Gamepad2 className="w-4 h-4" />
+                          </span>
+                          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
+                            انتخاب کنسول و سیستم بازی
+                          </h2>
+                        </div>
+
+                        {presentDevices.length > 1 && (
+                          <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs font-bold">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDeviceFilter('all')}
+                              style={selectedDeviceFilter === 'all' ? accentBtnStyle : undefined}
+                              className={`min-h-[34px] px-3 py-1 rounded-lg cursor-pointer whitespace-nowrap ${
+                                selectedDeviceFilter === 'all'
+                                  ? 'shadow-xs'
+                                  : 'text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              همه ({toPersianDigits(activeGameStations.length)})
+                            </button>
+                            {presentDevices.map((dev) => (
+                              <button
+                                key={dev}
+                                type="button"
+                                onClick={() => setSelectedDeviceFilter(dev)}
+                                style={selectedDeviceFilter === dev ? accentBtnStyle : undefined}
+                                className={`min-h-[34px] px-3 py-1 rounded-lg cursor-pointer whitespace-nowrap ${
+                                  selectedDeviceFilter === dev
+                                    ? 'shadow-xs'
+                                    : 'text-slate-600 dark:text-slate-300'
+                                }`}
+                              >
+                                {DEVICE_LABELS[dev]}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="kk-surface rounded-2xl overflow-hidden divide-y divide-slate-200 dark:divide-slate-800">
+                        {filteredStations.map((st) => {
+                          const selected = selectedResourceId === st.id;
+                          const seats = Math.max(1, st.seats ?? st.capacity ?? 1);
+                          const duration = st.durationMinutes ?? selectedService?.durationMinutes ?? 60;
+                          const pricing = computeResourcePricing({
+                            price: st.price,
+                            pricingBasis: st.pricingBasis,
+                            discountPercent: st.discountPercent,
+                            seats,
+                            fallbackPrice: selectedService?.price ?? 0,
+                          });
+                          const dev = (st.deviceType ?? 'other') as GameDeviceType;
+                          return (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedResourceId(selected ? '' : st.id);
+                                setSelectedSlot(null);
+                                setConfirmedAppointment(null);
+                                setPaymentStep(false);
+                              }}
+                              style={
+                                selected
+                                  ? { backgroundColor: hexToRgba(resolvedAccentHex, 0.08) }
+                                  : undefined
+                              }
+                              className={`w-full text-right p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors cursor-pointer ${
+                                selected ? '' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                              }`}
+                            >
+                              <div className="space-y-1.5 min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {dev === 'pc' ? (
+                                    <Monitor className="w-4 h-4 shrink-0" style={{ color: resolvedAccentHex }} />
+                                  ) : (
+                                    <Gamepad2 className="w-4 h-4 shrink-0" style={{ color: resolvedAccentHex }} />
+                                  )}
+                                  <span className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-slate-50">
+                                    {st.name}
+                                  </span>
+                                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                    {DEVICE_LABELS[dev]}
+                                  </span>
+                                  {selected && (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[11px] font-bold"
+                                      style={{ color: resolvedAccentHex }}
+                                    >
+                                      <Check className="w-3.5 h-3.5" />
+                                      انتخاب شده
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+                                  <span>ظرفیت: {toPersianDigits(seats)} نفر / دسته</span>
+                                  <span>·</span>
+                                  <span>مدت سانس: {toPersianDigits(duration)} دقیقه</span>
+                                </div>
+                                {st.description && (
+                                  <p className="text-xs leading-5 text-slate-600 dark:text-slate-400">
+                                    {st.description}
+                                  </p>
+                                )}
+                                {st.amenities && st.amenities.length > 0 && (
+                                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                    تجهیزات: {st.amenities.join(' · ')}
+                                  </p>
+                                )}
+                                {formatPolicyShortSummary(st) && (
+                                  <p className="text-[11px] font-medium text-teal-800 dark:text-teal-300">
+                                    {formatPolicyShortSummary(st)}
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="sm:text-left shrink-0 tabular-nums space-y-0.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/70">
+                                {showPrices && pricing.unitPrice > 0 ? (
+                                  <>
+                                    <div className="flex sm:flex-col items-baseline sm:items-end justify-between gap-2">
+                                      {pricing.hasDiscount && (
+                                        <span className="text-[11px] text-rose-600 dark:text-rose-400 font-bold">
+                                          {toPersianDigits(pricing.discountPercent)}٪ تخفیف ·{' '}
+                                          <span className="line-through opacity-75 font-normal">
+                                            {formatPersianPrice(pricing.baseTotal)}
+                                          </span>
+                                        </span>
+                                      )}
+                                      <span
+                                        className="text-sm sm:text-base font-black whitespace-nowrap"
+                                        style={{ color: selected ? resolvedAccentHex : undefined }}
+                                      >
+                                        {formatPersianPrice(pricing.finalTotal)}
+                                      </span>
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                      {pricing.basis === 'per_person'
+                                        ? `${formatPersianPrice(pricing.discountedUnitPrice)} هر نفر × ${toPersianDigits(seats)}`
+                                        : 'هزینه کل دستگاه / اتاق'}
+                                    </div>
+                                  </>
+                                ) : (
+                                  <span className="text-xs text-slate-400">استعلام در محل</span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                }
+
                 const mobileHasMore = services.length > 4;
                 return (
                   <div key="services" className="space-y-3">
                     <div className="flex items-center gap-2.5">
-                      <CategoryHeadingBadge presetId={presetId} accentColor={resolvedAccentHex} glyphIndex={0} />
+                      <span
+                        aria-hidden="true"
+                        className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
+                        style={softThemeBtnStyle}
+                      >
+                        <Layers className="w-4 h-4" />
+                      </span>
                       <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
                         لیست {terms.serviceLabel}
                       </h2>
@@ -855,6 +1421,11 @@ export function TenantProfileView({
                                         <span>{service.durationNote}</span>
                                       </p>
                                     )}
+                                    {formatPolicyShortSummary(service) && (
+                                      <p className="text-[11px] leading-4 font-medium text-teal-800 dark:text-teal-300">
+                                        {formatPolicyShortSummary(service)}
+                                      </p>
+                                    )}
                                   </div>
                                 </div>
 
@@ -907,40 +1478,122 @@ export function TenantProfileView({
               }
 
               if (secKey === 'gallery' && tenant.visibleSections.showGallery && showGalleryFeature && gallery.length > 0) {
+                const portfolioItems = gallery.filter((g) => g.galleryType === 'portfolio');
+                const envGalleryItems = gallery.filter((g) => g.galleryType !== 'portfolio');
                 return (
-                  <div key="gallery" className="space-y-4">
-                    <div className="flex items-center gap-2.5">
-                      <CategoryHeadingBadge presetId={presetId} accentColor={resolvedAccentHex} glyphIndex={1} />
-                      <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
-                        نمونه‌کارها و گالری تصاویر
-                      </h2>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                      {gallery.map((item) => (
-                        <figure
-                          key={item.id}
-                          className="kk-photo-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden"
-                        >
-                          <div className="aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-800">
-                            <SafeImage
-                              src={item.imageUrl}
-                              alt={`${item.title} — نمونه‌کار ${tenant.name}`}
-                              className="w-full h-full object-cover"
-                              grayscaleHover
-                              fallbackLabel={item.title}
-                            />
-                          </div>
-                          <figcaption className="p-3 sm:p-4 space-y-1">
-                            <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                              {item.title}
+                  <div key="gallery" className="space-y-8">
+                    {portfolioItems.length > 0 && (
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
+                              style={softThemeBtnStyle}
+                            >
+                              <Briefcase className="w-4 h-4" />
+                            </span>
+                            <div>
+                              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
+                                نمونه‌کارهای تخصصی
+                              </h2>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                نمونه خروجی خدمات واقعی انجام‌شده در {tenant.name}
+                              </p>
                             </div>
-                            <p className="text-[11px] sm:text-xs leading-5 text-slate-500 dark:text-slate-400 line-clamp-2">
-                              {item.caption}
-                            </p>
-                          </figcaption>
-                        </figure>
-                      ))}
-                    </div>
+                          </div>
+                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                            {toPersianDigits(portfolioItems.length)} نمونه‌کار
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                          {portfolioItems.map((item) => (
+                            <figure
+                              key={item.id}
+                              className="kk-photo-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden"
+                            >
+                              <div className="aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-800">
+                                <SafeImage
+                                  src={item.imageUrl}
+                                  alt={`${item.title} — نمونه‌کار ${tenant.name}`}
+                                  className="w-full h-full object-cover"
+                                  grayscaleHover
+                                  fallbackLabel={item.title}
+                                />
+                              </div>
+                              <figcaption className="p-3 sm:p-4 space-y-1">
+                                <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                                  {item.title}
+                                </div>
+                                {item.serviceName && (
+                                  <div
+                                    className="text-[11px] font-semibold truncate"
+                                    style={{ color: resolvedAccentHex }}
+                                  >
+                                    مربوط به: {item.serviceName}
+                                  </div>
+                                )}
+                                <p className="text-[11px] sm:text-xs leading-5 text-slate-500 dark:text-slate-400 line-clamp-2">
+                                  {item.caption}
+                                </p>
+                              </figcaption>
+                            </figure>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {envGalleryItems.length > 0 && (
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
+                              style={softThemeBtnStyle}
+                            >
+                              <Camera className="w-4 h-4" />
+                            </span>
+                            <div>
+                              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
+                                گالری فضای مجموعه
+                              </h2>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                تصاویر محیط، امکانات و فضای داخلی {tenant.name}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                            {toPersianDigits(envGalleryItems.length)} تصویر
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                          {envGalleryItems.map((item) => (
+                            <figure
+                              key={item.id}
+                              className="kk-photo-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden"
+                            >
+                              <div className="aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-800">
+                                <SafeImage
+                                  src={item.imageUrl}
+                                  alt={`${item.title} — فضای ${tenant.name}`}
+                                  className="w-full h-full object-cover"
+                                  fallbackLabel={item.title}
+                                />
+                              </div>
+                              <figcaption className="p-3 space-y-1">
+                                <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                                  {item.title}
+                                </div>
+                                <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400 line-clamp-2">
+                                  {item.caption}
+                                </p>
+                              </figcaption>
+                            </figure>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               }
@@ -949,7 +1602,13 @@ export function TenantProfileView({
                 return (
                   <div key="hours" className="space-y-4">
                     <div className="flex items-center gap-2.5">
-                      <CategoryHeadingBadge presetId={presetId} accentColor={resolvedAccentHex} glyphIndex={2} />
+                      <span
+                        aria-hidden="true"
+                        className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
+                        style={softThemeBtnStyle}
+                      >
+                        <Clock className="w-4 h-4" />
+                      </span>
                       <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
                         ساعات کاری هفتگی
                       </h2>
@@ -984,11 +1643,23 @@ export function TenantProfileView({
               }
 
               if (secKey === 'reviews') {
+                const visibleReviews = reviewsExpanded ? tenantReviews : tenantReviews.slice(0, 3);
+                const starBuckets = [5, 4, 3, 2, 1].map((stars) => {
+                  const count = tenantReviews.filter((r) => Math.round(r.rating) === stars).length;
+                  const pct = tenantReviews.length > 0 ? Math.round((count / tenantReviews.length) * 100) : 0;
+                  return { stars, count, pct };
+                });
                 return (
                   <div key="reviews" className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <CategoryHeadingBadge presetId={presetId} accentColor={resolvedAccentHex} glyphIndex={0} />
+                        <span
+                          aria-hidden="true"
+                          className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
+                          style={softThemeBtnStyle}
+                        >
+                          <MessageSquareText className="w-4 h-4" />
+                        </span>
                         <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
                           امتیاز و نظرات مشتریان تأییدشده
                         </h2>
@@ -1102,29 +1773,121 @@ export function TenantProfileView({
                         {terms.afterBookingReviewHint}
                       </div>
                     ) : (
-                      <div className="kk-surface rounded-2xl divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
-                        {tenantReviews.map((rev) => (
-                          <article key={rev.id} className="p-4 space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                                {rev.customerName}
-                              </span>
-                              <span className="inline-flex items-center gap-0.5 text-amber-500">
-                                {Array.from({ length: 5 }).map((_, i) => (
-                                  <Star
-                                    key={i}
-                                    className={`w-3.5 h-3.5 ${
-                                      i < rev.rating ? 'fill-amber-500' : 'opacity-25'
-                                    }`}
-                                  />
-                                ))}
-                              </span>
+                      <div className="kk-surface rounded-2xl overflow-hidden divide-y divide-slate-200 dark:divide-slate-800">
+                        {/* Rating distribution bar */}
+                        <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center bg-slate-50/60 dark:bg-slate-950/35">
+                          <div className="sm:col-span-4 text-center sm:text-right space-y-1">
+                            <div className="text-3xl font-black text-slate-900 dark:text-slate-50 tabular-nums">
+                              {toPersianDigits(ratingSummary.average.toFixed(1).replace('.', '٫'))}
+                              <span className="text-sm font-medium text-slate-400 mr-1">/ ۵</span>
                             </div>
-                            <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">
-                              {rev.comment}
-                            </p>
-                          </article>
-                        ))}
+                            <div className="inline-flex items-center gap-0.5 text-amber-500">
+                              {Array.from({ length: 5 }).map((_, i) => (
+                                <Star
+                                  key={i}
+                                  className={`w-4 h-4 ${
+                                    i < Math.round(ratingSummary.average) ? 'fill-amber-500' : 'opacity-25'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              بر اساس {toPersianDigits(ratingSummary.count)} تجربه مشتری واقعی
+                            </div>
+                          </div>
+                          <div className="sm:col-span-8 space-y-1.5">
+                            {starBuckets.map((b) => (
+                              <div key={b.stars} className="flex items-center gap-2 text-[11px] tabular-nums">
+                                <span className="w-10 text-slate-600 dark:text-slate-300 font-semibold whitespace-nowrap">
+                                  {toPersianDigits(b.stars)} ستاره
+                                </span>
+                                <div className="flex-1 h-2 rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full bg-amber-400 transition-all"
+                                    style={{ width: `${b.pct}%` }}
+                                  />
+                                </div>
+                                <span className="w-6 text-left text-slate-500 dark:text-slate-400">
+                                  {toPersianDigits(b.count)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Individual reviews with circular avatars */}
+                        {visibleReviews.map((rev) => {
+                          const reviewer = db.users.find((u) => u.id === rev.customerId);
+                          const reviewerAvatar =
+                            reviewer?.avatarImage && isSafeImageSrc(reviewer.avatarImage)
+                              ? reviewer.avatarImage
+                              : '';
+                          const initials = rev.customerName.trim().slice(0, 1) || 'ک';
+                          return (
+                            <article key={rev.id} className="p-4 sm:p-5 space-y-2">
+                              <div className="flex items-center justify-between gap-2.5">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  {reviewerAvatar ? (
+                                    <img
+                                      src={reviewerAvatar}
+                                      alt={rev.customerName}
+                                      className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                                    />
+                                  ) : (
+                                    <span
+                                      aria-hidden="true"
+                                      className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-extrabold border shrink-0"
+                                      style={softThemeBtnStyle}
+                                    >
+                                      {initials}
+                                    </span>
+                                  )}
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                                      {rev.customerName}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                      مشتری تأییدشده
+                                    </div>
+                                  </div>
+                                </div>
+                                <span className="inline-flex items-center gap-0.5 text-amber-500 shrink-0">
+                                  {Array.from({ length: 5 }).map((_, i) => (
+                                    <Star
+                                      key={i}
+                                      className={`w-3.5 h-3.5 ${
+                                        i < rev.rating ? 'fill-amber-500' : 'opacity-25'
+                                      }`}
+                                    />
+                                  ))}
+                                </span>
+                              </div>
+                              <p className="text-xs leading-6 text-slate-700 dark:text-slate-300 pr-[46px]">
+                                {rev.comment}
+                              </p>
+                            </article>
+                          );
+                        })}
+
+                        {tenantReviews.length > 3 && (
+                          <button
+                            type="button"
+                            onClick={() => setReviewsExpanded((v) => !v)}
+                            style={{ color: resolvedAccentHex }}
+                            className="w-full py-3 px-4 text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
+                          >
+                            <span>
+                              {reviewsExpanded
+                                ? 'بستن نظرات اضافی'
+                                : `مشاهده ${toPersianDigits(tenantReviews.length - 3)} نظر بیشتر`}
+                            </span>
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 transition-transform ${
+                                reviewsExpanded ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1210,6 +1973,32 @@ export function TenantProfileView({
                           : 'پرداخت در محل'}
                       </span>
                     </div>
+                    {confirmedAppointment.depositAmount !== undefined &&
+                      confirmedAppointment.depositAmount > 0 &&
+                      (confirmedAppointment.remainingAmount ?? 0) > 0 && (
+                        <>
+                          <div className="flex justify-between tabular-nums">
+                            <span className="text-slate-500">بیعانه پرداخت‌شده</span>
+                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                              {formatPersianPrice(confirmedAppointment.depositAmount)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between tabular-nums">
+                            <span className="text-slate-500">باقی‌مانده در محل</span>
+                            <span className="font-semibold text-slate-900 dark:text-slate-100">
+                              {formatPersianPrice(confirmedAppointment.remainingAmount ?? 0)}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    {(confirmedAppointment.freeCancelHours ?? 0) > 0 && (
+                      <div className="flex justify-between tabular-nums">
+                        <span className="text-slate-500">لغو رایگان</span>
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          تا {toPersianDigits(confirmedAppointment.freeCancelHours ?? 0)} ساعت قبل
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {smsReminderEnabled && (
@@ -1261,11 +2050,21 @@ export function TenantProfileView({
 
                   <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">خدمت</span>
+                      <span className="text-slate-500">{terms.itemSingular}</span>
                       <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {selectedService.name}
+                        {selectedResource ? selectedResource.name : selectedService.name}
                       </span>
                     </div>
+                    {activePricing && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">مبنای محاسبه</span>
+                        <span className="font-medium text-slate-700 dark:text-slate-300 tabular-nums">
+                          {activePricing.basis === 'per_person'
+                            ? `${formatPersianPrice(activePricing.discountedUnitPrice)} × ${toPersianDigits(activePricing.seats)} نفر`
+                            : 'کل میز / دستگاه'}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between">
                       <span className="text-slate-500">زمان</span>
                       <span className="font-mono-num text-slate-900 dark:text-slate-100">
@@ -1274,12 +2073,38 @@ export function TenantProfileView({
                     </div>
                     <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
                       <span className="text-slate-700 dark:text-slate-300 font-semibold">
-                        مبلغ قابل پرداخت
+                        {depositBreakdown.hasDeposit ? 'مبلغ کل' : 'مبلغ قابل پرداخت'}
                       </span>
-                      <span className="font-bold tabular-nums" style={{ color: resolvedAccentHex }}>
-                        {formatPersianPrice(selectedService.price)}
+                      <span className="font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                        {formatPersianPrice(effectiveBookingPrice)}
                       </span>
                     </div>
+                    {depositBreakdown.hasDeposit && (
+                      <>
+                        <div className="flex justify-between tabular-nums">
+                          <span className="text-slate-700 dark:text-slate-200 font-semibold">
+                            بیعانه قابل پرداخت آنلاین ({toPersianDigits(depositBreakdown.depositPercent)}٪)
+                          </span>
+                          <span className="font-extrabold" style={{ color: resolvedAccentHex }}>
+                            {formatPersianPrice(onlineChargeAmount)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between tabular-nums">
+                          <span className="text-slate-500">باقی‌مانده در محل</span>
+                          <span className="font-medium text-slate-700 dark:text-slate-300">
+                            {formatPersianPrice(depositBreakdown.remainingAmount)}
+                          </span>
+                        </div>
+                      </>
+                    )}
+                    {activeFreeCancelHours > 0 && (
+                      <div className="pt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        لغو رایگان تا {toPersianDigits(activeFreeCancelHours)} ساعت قبل
+                        {activeNoShowPenaltyPercent > 0
+                          ? ` · جریمه لغو دیرهنگام / عدم حضور: ${toPersianDigits(activeNoShowPenaltyPercent)}٪`
+                          : ''}
+                      </div>
+                    )}
                   </div>
 
                   {paymentError && (
@@ -1319,14 +2144,46 @@ export function TenantProfileView({
                       {terms.bookingVerb}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {selectedService
-                        ? `${selectedService.name} · ${toPersianDigits(selectedService.durationMinutes)} دقیقه`
-                        : 'ابتدا یک گزینه را انتخاب کنید'}
+                      {selectedResource && activePricing
+                        ? `${selectedResource.name} · ${toPersianDigits(effectiveBookingDuration)} دقیقه`
+                        : selectedService
+                          ? `${selectedService.name} · ${toPersianDigits(effectiveBookingDuration)} دقیقه`
+                          : 'ابتدا یک گزینه را انتخاب کنید'}
                     </p>
-                    {selectedService?.durationNote && (
+                    {showPrices && activePricing && activePricing.finalTotal > 0 && (
+                      <div className="pt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums">
+                        <span className="font-extrabold" style={{ color: resolvedAccentHex }}>
+                          {formatPersianPrice(activePricing.finalTotal)}
+                        </span>
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {activePricing.basis === 'per_person'
+                            ? `(${formatPersianPrice(activePricing.discountedUnitPrice)} هر نفر × ${toPersianDigits(activePricing.seats)})`
+                            : '(کل میز / دستگاه)'}
+                        </span>
+                        {activePricing.hasDiscount && (
+                          <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                            {toPersianDigits(activePricing.discountPercent)}٪ تخفیف
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {selectedService?.durationNote && !activePricing && (
                       <p className="text-[11px] font-medium text-teal-800 dark:text-teal-300 pt-0.5">
                         {selectedService.durationNote}
                       </p>
+                    )}
+                    {activePolicySummary && (
+                      <div className="pt-2 mt-1 border-t border-slate-100 dark:border-slate-800 text-[11px] leading-5 text-slate-600 dark:text-slate-300 space-y-0.5">
+                        <div className="font-medium text-teal-800 dark:text-teal-300">
+                          {activePolicySummary}
+                        </div>
+                        {showPrices && depositBreakdown.hasDeposit && effectiveBookingPrice > 0 && (
+                          <div className="tabular-nums text-slate-500 dark:text-slate-400">
+                            بیعانه آنلاین: {formatPersianPrice(depositBreakdown.depositAmount)} · باقی‌مانده در محل:{' '}
+                            {formatPersianPrice(depositBreakdown.remainingAmount)}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
 
@@ -1378,32 +2235,53 @@ export function TenantProfileView({
                         maxMonthOffset={Math.max(1, Math.ceil((tenant.bookingWindowDays ?? 35) / 30))}
                       />
                     ) : (
-                      <div className="flex gap-2 overflow-x-auto pb-1">
-                        {upcomingDates.map((d) => {
-                          const active = selectedDate === d.iso;
-                          return (
-                            <button
-                              key={d.iso}
-                              type="button"
-                              onClick={() => {
-                                setSelectedDate(d.iso);
-                                setSelectedSlot(null);
-                                setWaitlistSlotTime(null);
-                              }}
-                              className={`flex flex-col items-center justify-center rounded-xl border px-3 py-2 min-w-[70px] transition-colors shrink-0 cursor-pointer ${
-                                active
-                                  ? ''
-                                  : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[var(--kk-tenant-accent)]'
-                              }`}
-                              style={active ? accentBtnStyle : undefined}
-                            >
-                              <span className="text-[11px] font-medium">{d.weekdayLabel}</span>
-                              <span className="text-xs font-bold mt-0.5 tabular-nums whitespace-nowrap">
-                                {d.shortDateLabel}
-                              </span>
-                            </button>
-                          );
-                        })}
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label="روزهای قبلی"
+                          onClick={() => dateScrollerRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
+                          className="w-7 h-12 rounded-lg border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white shrink-0 cursor-pointer"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                        <div
+                          ref={dateScrollerRef}
+                          className="flex-1 min-w-0 flex gap-2 overflow-x-auto pb-1 snap-x snap-mandatory scroll-px-1"
+                        >
+                          {upcomingDates.map((d) => {
+                            const active = selectedDate === d.iso;
+                            return (
+                              <button
+                                key={d.iso}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedDate(d.iso);
+                                  setSelectedSlot(null);
+                                  setWaitlistSlotTime(null);
+                                }}
+                                className={`flex flex-col items-center justify-center rounded-xl border px-3 py-2 min-w-[68px] transition-colors shrink-0 snap-start cursor-pointer ${
+                                  active
+                                    ? ''
+                                    : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[var(--kk-tenant-accent)]'
+                                }`}
+                                style={active ? accentBtnStyle : undefined}
+                              >
+                                <span className="text-[11px] font-medium">{d.weekdayLabel}</span>
+                                <span className="text-xs font-bold mt-0.5 tabular-nums whitespace-nowrap">
+                                  {d.shortDateLabel}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="روزهای بعدی"
+                          onClick={() => dateScrollerRef.current?.scrollBy({ left: -160, behavior: 'smooth' })}
+                          className="w-7 h-12 rounded-lg border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white shrink-0 cursor-pointer"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
                       </div>
                     )}
                     {selectedDateOverride?.note && (
@@ -1413,31 +2291,47 @@ export function TenantProfileView({
                     )}
                   </div>
 
-                  {/* Cafe graphical indoor/outdoor seating selector OR regular specialist picker */}
-                  {hasFloorPlan && bookingResources.length > 0 && selectedService ? (
-                    <CafeFloorPlanPicker
-                      tenant={tenant}
-                      resources={bookingResources}
-                      appointments={db.appointments}
-                      selectedDate={selectedDate}
-                      selectedSlot={selectedSlot}
-                      durationMinutes={selectedService.durationMinutes}
-                      selectedResourceId={selectedResourceId}
-                      onSelectResource={(id) => {
-                        setSelectedResourceId(id);
-                        setWaitlistSlotTime(null);
-                      }}
-                      accentHex={resolvedAccentHex}
-                      accentTextHex={resolvedAccentTextHex}
-                    />
-                  ) : specialistPickerEnabled && bookingResources.length > 0 ? (
+                  {/* Selected table summary for cafe/restaurant (2D floor plan lives in the spaces/services section) */}
+                  {showCafeFloorPlanInServices ? (
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                          {selectedResource
+                            ? `${selectedResource.name} (${toPersianDigits(selectedResource.seats ?? selectedResource.capacity)} نفره)`
+                            : 'میز هنوز انتخاب نشده (انتخاب خودکار)'}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {selectedResource
+                            ? selectedResource.zone === 'outdoor'
+                              ? 'فضای باز (تراس / حیاط)'
+                              : 'فضای بسته (سالن داخلی)'
+                            : 'برای انتخاب از نقشه دوبعدی به بخش انتخاب میز بروید.'}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const el = document.getElementById('kk-cafe-spaces-section');
+                          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        style={{ color: resolvedAccentHex }}
+                        className="font-bold hover:underline shrink-0 cursor-pointer whitespace-nowrap"
+                      >
+                        {selectedResource ? 'تغییر میز' : 'نقشه میزها'}
+                      </button>
+                    </div>
+                  ) : (specialistPickerEnabled || showGameNetStations) && serviceFilteredResources.length > 0 ? (
                     <div className="space-y-2">
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                         <UserRound className="w-4 h-4 text-slate-400" />
                         <span>{terms.resourcePickerLabel}</span>
                       </div>
                       <select
-                        value={selectedResourceId}
+                        value={
+                          selectedResource && serviceFilteredResources.some((r) => r.id === selectedResource.id)
+                            ? selectedResourceId
+                            : ''
+                        }
                         onChange={(e) => {
                           setSelectedResourceId(e.target.value);
                           setSelectedSlot(null);
@@ -1446,13 +2340,34 @@ export function TenantProfileView({
                         className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none cursor-pointer"
                       >
                         <option value="">اولین گزینه آزاد (پیشنهادی)</option>
-                        {bookingResources.map((res) => (
+                        {serviceFilteredResources.map((res) => (
                           <option key={res.id} value={res.id}>
+                            {res.tableCode ? `[${res.tableCode}] ` : ''}
                             {res.name}
+                            {res.specialty ? ` — ${res.specialty}` : ''}
                             {res.capacity > 1 ? ` (ظرفیت ${toPersianDigits(res.capacity)})` : ''}
                           </option>
                         ))}
                       </select>
+                      {selectedResource &&
+                        serviceFilteredResources.some((r) => r.id === selectedResource.id) &&
+                        (selectedResource.specialty ||
+                          selectedResource.description ||
+                          (selectedResource.amenities && selectedResource.amenities.length > 0)) && (
+                          <div className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 space-y-0.5 pt-0.5">
+                            {selectedResource.specialty && (
+                              <div className="font-semibold text-teal-800 dark:text-teal-300">
+                                تخصص / کاربری: {selectedResource.specialty}
+                              </div>
+                            )}
+                            {selectedResource.description && <div>{selectedResource.description}</div>}
+                            {selectedResource.amenities && selectedResource.amenities.length > 0 && (
+                              <div className="text-slate-500 dark:text-slate-400">
+                                امکانات: {selectedResource.amenities.join(' · ')}
+                              </div>
+                            )}
+                          </div>
+                        )}
                     </div>
                   ) : null}
 
@@ -1572,6 +2487,55 @@ export function TenantProfileView({
                     />
                   </div>
 
+                  {/* Promo / Gift card redemption */}
+                  {showPrices && baseBookingPrice > 0 && ((db.discountCodes?.some((d) => d.tenantId === tenant.id && d.isActive)) || (db.giftCards?.some((g) => g.tenantId === tenant.id && g.status === 'active'))) && (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                        کد تخفیف یا گیفت‌کارت (اختیاری)
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={promoInput}
+                          onChange={(e) => {
+                            setPromoInput(e.target.value.toUpperCase());
+                            setPromoError('');
+                          }}
+                          placeholder="مثلاً KEYKHALIE15"
+                          dir="ltr"
+                          className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num uppercase text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleApplyPromo}
+                          className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-[var(--kk-tenant-accent)] cursor-pointer shrink-0"
+                        >
+                          اعمال
+                        </button>
+                      </div>
+                      {promoError && (
+                        <p className="text-[11px] text-rose-600 dark:text-rose-400">{promoError}</p>
+                      )}
+                      {appliedPromo && (
+                        <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                          <span>
+                            {appliedPromo.code} اعمال شد ({formatPersianPrice(appliedPromoDeduction)} کسر)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAppliedPromo(null);
+                              setPromoInput('');
+                            }}
+                            className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                          >
+                            حذف
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Action CTA */}
                   <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
                     <button
@@ -1585,8 +2549,10 @@ export function TenantProfileView({
                       <span>
                         {!currentUser
                           ? terms.loginSubmitLabel
-                          : onlinePaymentEnabled && selectedService && selectedService.price > 0
-                            ? `ادامه و پرداخت (${formatPersianPrice(selectedService.price)})`
+                          : onlinePaymentEnabled && effectiveBookingPrice > 0
+                            ? depositBreakdown.hasDeposit
+                              ? `پرداخت بیعانه (${formatPersianPrice(onlineChargeAmount)})`
+                              : `ادامه و پرداخت (${formatPersianPrice(effectiveBookingPrice)})`
                             : terms.submitLabel}
                       </span>
                     </button>
@@ -1615,64 +2581,208 @@ export function TenantProfileView({
         )}
       </div>
 
-      {/* Mobile sticky quick-book card: Row 1 = Service selector + Time button, Row 2 = Price & Duration underneath both */}
+      {/* Mobile sticky quick-book card */}
       {tenant.isActive && selectedService && !confirmedAppointment && (
         <div
           className="lg:hidden fixed inset-x-0 z-30 px-3 pointer-events-none"
-          style={{ bottom: 'calc(5.1rem + env(safe-area-inset-bottom))' }}
+          style={{ bottom: 'calc(5.15rem + env(safe-area-inset-bottom))' }}
         >
-          <div className="pointer-events-auto max-w-lg mx-auto rounded-2xl border border-slate-300/90 dark:border-slate-700/90 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-lg px-3 py-2.5 shadow-[0_12px_28px_-10px_rgba(15,23,42,0.28)] dark:shadow-[0_14px_32px_-10px_rgba(0,0,0,0.7)] space-y-2">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1 min-w-0">
-                <select
-                  aria-label="انتخاب نوع خدمت"
-                  value={selectedService.id}
-                  onChange={(e) => {
-                    setSelectedServiceId(e.target.value);
-                    setSelectedSlot(null);
-                    setWaitlistSlotTime(null);
-                    setConfirmedAppointment(null);
-                    setPaymentStep(false);
-                  }}
-                  className="w-full min-h-[42px] appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 py-2 pr-3 pl-8 text-xs font-bold text-slate-900 dark:text-slate-50 focus:outline-none focus:border-[var(--kk-tenant-accent)] truncate cursor-pointer"
-                >
-                  {services.map((svc) => (
-                    <option key={svc.id} value={svc.id}>
-                      {svc.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
-                />
-              </div>
+          <div className="pointer-events-auto w-full max-w-lg mx-auto overflow-hidden rounded-2xl border border-slate-300/90 dark:border-slate-700/90 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-lg px-2.5 py-2 shadow-[0_12px_28px_-10px_rgba(15,23,42,0.28)] dark:shadow-[0_14px_32px_-10px_rgba(0,0,0,0.7)] space-y-1.5">
+            {showCafeZones || showCafeFloorPlanInServices ? (
+              <>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {indoorCafeTables.length > 0 && outdoorCafeTables.length > 0 && (
+                    <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 shrink-0 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSeatingZone('indoor');
+                          setSelectedSlot(null);
+                        }}
+                        style={effectiveCafeZone === 'indoor' ? accentBtnStyle : undefined}
+                        className={`min-h-[36px] px-2 rounded-lg cursor-pointer whitespace-nowrap ${
+                          effectiveCafeZone === 'indoor' ? '' : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        داخلی
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSeatingZone('outdoor');
+                          setSelectedSlot(null);
+                        }}
+                        style={effectiveCafeZone === 'outdoor' ? accentBtnStyle : undefined}
+                        className={`min-h-[36px] px-2 rounded-lg cursor-pointer whitespace-nowrap ${
+                          effectiveCafeZone === 'outdoor' ? '' : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        باز
+                      </button>
+                    </div>
+                  )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  const el = document.getElementById('kk-booking-panel');
-                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-                className="min-h-[42px] shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold shadow-sm transition-opacity hover:opacity-92 cursor-pointer whitespace-nowrap"
-                style={accentBtnStyle}
-              >
-                <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />
-                <span>{selectedSlot ? terms.submitLabel : 'انتخاب ساعت'}</span>
-              </button>
-            </div>
+                  <div className="relative flex-1 min-w-0">
+                    <select
+                      aria-label="انتخاب میز"
+                      value={selectedResourceId}
+                      onChange={(e) => {
+                        setSelectedResourceId(e.target.value);
+                        setSelectedSlot(null);
+                        setWaitlistSlotTime(null);
+                        setConfirmedAppointment(null);
+                        setPaymentStep(false);
+                      }}
+                      className="w-full min-h-[38px] appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 py-1.5 pr-2 pl-6 text-xs font-bold text-slate-900 dark:text-slate-50 focus:outline-none focus:border-[var(--kk-tenant-accent)] truncate cursor-pointer"
+                    >
+                      <option value="">انتخاب میز ({effectiveCafeZone === 'outdoor' ? 'باز' : 'داخلی'})</option>
+                      {(effectiveCafeZone === 'outdoor' ? outdoorCafeTables : indoorCafeTables).map((tbl) => (
+                        <option key={tbl.id} value={tbl.id}>
+                          {tbl.name} ({toPersianDigits(tbl.seats ?? tbl.capacity)} نفره)
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2"
+                    />
+                  </div>
 
-            <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 px-0.5 text-[11px] tabular-nums">
-              <span
-                className="font-extrabold"
-                style={{ color: resolvedAccentHex }}
-              >
-                {showPrices ? formatPersianPrice(selectedService.price) : 'استعلام در محل'}
-              </span>
-              <span className="text-slate-500 dark:text-slate-400">
-                مدت خدمت: {toPersianDigits(selectedService.durationMinutes)} دقیقه
-              </span>
-            </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById('kk-booking-panel');
+                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="min-h-[38px] shrink-0 inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold shadow-sm transition-opacity hover:opacity-92 cursor-pointer whitespace-nowrap"
+                    style={accentBtnStyle}
+                  >
+                    <span>{selectedSlot ? terms.submitLabel : 'رزرو میز'}</span>
+                  </button>
+                </div>
+
+                <div className="pt-1 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 px-0.5 text-[11px] tabular-nums">
+                  <span className="font-extrabold whitespace-nowrap" style={{ color: resolvedAccentHex }}>
+                    {showPrices
+                      ? effectiveBookingPrice > 0
+                        ? formatPersianPrice(effectiveBookingPrice)
+                        : 'استعلام در محل'
+                      : 'استعلام در محل'}
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400 truncate">
+                    {activePricing
+                      ? activePricing.basis === 'per_person'
+                        ? `${toPersianDigits(activePricing.seats)} نفر · ${toPersianDigits(effectiveBookingDuration)} دقیقه`
+                        : `کل میز · ${toPersianDigits(effectiveBookingDuration)} دقیقه`
+                      : `مدت رزرو: ${toPersianDigits(effectiveBookingDuration)} دقیقه`}
+                  </span>
+                </div>
+              </>
+            ) : showGameNetStations ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1 min-w-0">
+                    <select
+                      aria-label="انتخاب کنسول یا سیستم"
+                      value={selectedResourceId}
+                      onChange={(e) => {
+                        setSelectedResourceId(e.target.value);
+                        setSelectedSlot(null);
+                        setWaitlistSlotTime(null);
+                        setConfirmedAppointment(null);
+                        setPaymentStep(false);
+                      }}
+                      className="w-full min-h-[42px] appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 py-2 pr-3 pl-8 text-xs font-bold text-slate-900 dark:text-slate-50 focus:outline-none focus:border-[var(--kk-tenant-accent)] truncate cursor-pointer"
+                    >
+                      <option value="">انتخاب کنسول / سیستم بازی</option>
+                      {activeGameStations.map((st) => (
+                        <option key={st.id} value={st.id}>
+                          {st.name}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById('kk-booking-panel');
+                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="min-h-[42px] shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap"
+                    style={accentBtnStyle}
+                  >
+                    <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>{selectedSlot ? terms.submitLabel : 'انتخاب ساعت'}</span>
+                  </button>
+                </div>
+                <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 px-0.5 text-[11px] tabular-nums">
+                  <span className="font-extrabold" style={{ color: resolvedAccentHex }}>
+                    {showPrices ? formatPersianPrice(effectiveBookingPrice) : 'استعلام در محل'}
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    مدت سانس: {toPersianDigits(effectiveBookingDuration)} دقیقه
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1 min-w-0">
+                    <select
+                      aria-label="انتخاب نوع خدمت"
+                      value={selectedService.id}
+                      onChange={(e) => {
+                        setSelectedServiceId(e.target.value);
+                        setSelectedSlot(null);
+                        setWaitlistSlotTime(null);
+                        setConfirmedAppointment(null);
+                        setPaymentStep(false);
+                      }}
+                      className="w-full min-h-[42px] appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 py-2 pr-3 pl-8 text-xs font-bold text-slate-900 dark:text-slate-50 focus:outline-none focus:border-[var(--kk-tenant-accent)] truncate cursor-pointer"
+                    >
+                      {services.map((svc) => (
+                        <option key={svc.id} value={svc.id}>
+                          {svc.name}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById('kk-booking-panel');
+                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="min-h-[42px] shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold shadow-sm transition-opacity hover:opacity-92 cursor-pointer whitespace-nowrap"
+                    style={accentBtnStyle}
+                  >
+                    <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />
+                    <span>{selectedSlot ? terms.submitLabel : 'انتخاب ساعت'}</span>
+                  </button>
+                </div>
+
+                <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 px-0.5 text-[11px] tabular-nums">
+                  <span
+                    className="font-extrabold"
+                    style={{ color: resolvedAccentHex }}
+                  >
+                    {showPrices ? formatPersianPrice(selectedService.price) : 'استعلام در محل'}
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    مدت خدمت: {toPersianDigits(selectedService.durationMinutes)} دقیقه
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

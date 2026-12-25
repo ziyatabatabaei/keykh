@@ -49,12 +49,16 @@ class KK_Admin_Page {
 
 		if ( 'general' === $tab ) {
 			if ( isset( $_POST['header'] ) && is_array( $_POST['header'] ) ) {
-				foreach ( wp_unslash( $_POST['header'] ) as $k => $v ) {
-					$key = sanitize_key( (string) $k );
-					if ( 'brandLogoImage' === $key ) {
-						$site_config['header'][ $key ] = KK_Security::sanitize_safe_image_src( (string) $v, '' );
+				$posted_header = wp_unslash( $_POST['header'] );
+				$site_config['header']['showSecondaryCta'] = ! empty( $posted_header['showSecondaryCta'] );
+				foreach ( $posted_header as $k => $v ) {
+					if ( 'showSecondaryCta' === $k ) {
+						continue;
+					}
+					if ( 'brandLogoImage' === $k ) {
+						$site_config['header']['brandLogoImage'] = KK_Security::sanitize_safe_image_src( (string) $v, '' );
 					} else {
-						$site_config['header'][ $key ] = sanitize_text_field( (string) $v );
+						$site_config['header'][ sanitize_text_field( (string) $k ) ] = sanitize_text_field( (string) $v );
 					}
 				}
 			}
@@ -231,12 +235,27 @@ class KK_Admin_Page {
 							<td><input type="text" name="header[brandSecond]" value="<?php echo esc_attr( $site_config['header']['brandSecond'] ?? 'خالیه' ); ?>" class="regular-text" /></td>
 						</tr>
 						<tr>
+							<th>شعار کوتاه برند (در صفحات اختصاصی)</th>
+							<td><input type="text" name="header[brandTagline]" value="<?php echo esc_attr( $site_config['header']['brandTagline'] ?? '' ); ?>" class="regular-text" /></td>
+						</tr>
+						<tr>
 							<th>دکمه اصلی هدر</th>
 							<td><input type="text" name="header[primaryCtaLabel]" value="<?php echo esc_attr( $site_config['header']['primaryCtaLabel'] ?? '' ); ?>" class="regular-text" /></td>
 						</tr>
 						<tr>
+							<th>دکمه دوم هدر (ثبت کسب‌وکار)</th>
+							<td>
+								<label><input type="checkbox" name="header[showSecondaryCta]" value="1" <?php checked( ! empty( $site_config['header']['showSecondaryCta'] ) ); ?> /> نمایش دکمه دوم</label><br/>
+								<input type="text" name="header[secondaryCtaLabel]" value="<?php echo esc_attr( $site_config['header']['secondaryCtaLabel'] ?? 'ثبت کسب‌وکار' ); ?>" class="regular-text" style="margin-top:6px;" />
+							</td>
+						</tr>
+						<tr>
 							<th>دکمه ورود هدر</th>
 							<td><input type="text" name="header[loginCtaLabel]" value="<?php echo esc_attr( $site_config['header']['loginCtaLabel'] ?? '' ); ?>" class="regular-text" /></td>
+						</tr>
+						<tr>
+							<th>برچسب دکمه پنل پس از ورود</th>
+							<td><input type="text" name="header[panelCtaLabel]" value="<?php echo esc_attr( $site_config['header']['panelCtaLabel'] ?? 'پنل کاربری' ); ?>" class="regular-text" /></td>
 						</tr>
 						<tr>
 							<th>آدرس لوگو تصویر (اختیاری)</th>

@@ -7,11 +7,14 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Heart,
+  MapPin,
   Pencil,
   Phone,
   RefreshCw,
   Star,
   Trash2,
+  Upload,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -24,6 +27,7 @@ import {
   toPersianDigits,
 } from '@/src/lib/booking';
 import { getAppointmentStatusMeta, getPaymentStatusMeta } from '@/src/lib/statusLabels';
+import { evaluateCancellationPolicy, formatPolicyShortSummary } from '@/src/lib/bookingPolicy';
 import { getQueueAheadCount, validateReviewInput } from '@/src/lib/reviews';
 import { useOnlineStatus } from '@/src/hooks/useOnlineStatus';
 import { loadCachedCustomerAppointments } from '@/src/lib/offlineCache';
@@ -33,6 +37,7 @@ import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
 import { hexToRgba, resolveTenantAccentHex } from '@/src/lib/categoryDecor';
 import { sanitizeSafeHref } from '@/src/lib/security';
+import { uploadMediaFile } from '@/src/lib/mediaStorage';
 
 function TenantThumb({
   tenant,
@@ -44,7 +49,7 @@ function TenantThumb({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const dim =
-    size === 'sm' ? 'w-9 h-9 rounded-lg text-xs' : size === 'lg' ? 'w-12 h-12 rounded-xl text-sm' : 'w-11 h-11 rounded-xl text-xs';
+    size === 'sm' ? 'w-9 h-9 rounded-full text-xs' : size === 'lg' ? 'w-12 h-12 rounded-full text-sm' : 'w-11 h-11 rounded-full text-xs';
   const imgSrc = tenant?.logoImage && isSafeImageSrc(tenant.logoImage)
     ? tenant.logoImage
     : tenant?.coverImage && isSafeImageSrc(tenant.coverImage)
@@ -93,7 +98,16 @@ interface CustomerPanelViewProps {
     resourceId?: string;
     resourceName?: string;
   }) => boolean;
-  onUpdateProfile: (name: string, phone: string) => void;
+  onUpdateProfile: (patch: {
+    name?: string;
+    phone?: string;
+    email?: string;
+    city?: string;
+    bio?: string;
+    birthDate?: string;
+    avatarImage?: string;
+  }) => void;
+  onToggleFavoriteTenant?: (tenantId: string) => void;
   onSubmitReview: (payload: {
     appointmentId: string;
     tenantId: string;
@@ -110,11 +124,18 @@ export function CustomerPanelView({
   onCancelAppointment,
   onRescheduleAppointment,
   onUpdateProfile,
+  onToggleFavoriteTenant,
   onSubmitReview,
 }: CustomerPanelViewProps) {
   const [filter, setFilter] = useState<'all' | 'active' | 'past'>('all');
   const [nameDraft, setNameDraft] = useState(currentUser?.name ?? '');
   const [phoneDraft, setPhoneDraft] = useState(currentUser?.phone ?? '');
+  const [emailDraft, setEmailDraft] = useState(currentUser?.email ?? '');
+  const [cityDraft, setCityDraft] = useState(currentUser?.city ?? '');
+  const [birthDateDraft, setBirthDateDraft] = useState(currentUser?.birthDate ?? '');
+  const [bioDraft, setBioDraft] = useState(currentUser?.bio ?? '');
+  const [avatarDraft, setAvatarDraft] = useState(currentUser?.avatarImage ?? '');
+  const [profileImageError, setProfileImageError] = useState<string | null>(null);
   const [editingProfile, setEditingProfile] = useState(false);
   const [reviewTarget, setReviewTarget] = useState<{ appointmentId: string; tenantId: string; label: string } | null>(null);
   const [ratingDraft, setRatingDraft] = useState(5);
@@ -176,6 +197,34 @@ export function CustomerPanelView({
     return (db.waitlist ?? []).filter((w) => w.customerId === currentUser.id);
   }, [db.waitlist, currentUser]);
 
+  const favoriteIds = useMemo(
+    () => new Set(currentUser?.favoriteTenantIds ?? []),
+    [currentUser?.favoriteTenantIds],
+  );
+
+  const quickAccessTenants = useMemo(() => {
+    if (!currentUser) return [];
+    const seen = new Set<string>();
+    const list: { tenant: Tenant; isFavorite: boolean }[] = [];
+    for (const id of currentUser.favoriteTenantIds ?? []) {
+      const t = db.tenants.find((item) => item.id === id && item.isActive);
+      if (t && !seen.has(t.id)) {
+        seen.add(t.id);
+        list.push({ tenant: t, isFavorite: true });
+      }
+    }
+    for (const appt of myAppointments) {
+      if (seen.has(appt.tenantId)) continue;
+      const t = db.tenants.find((item) => item.id === appt.tenantId && item.isActive);
+      if (t) {
+        seen.add(t.id);
+        list.push({ tenant: t, isFavorite: false });
+      }
+      if (list.length >= 8) break;
+    }
+    return list;
+  }, [currentUser, db.tenants, myAppointments]);
+
   const filtered = useMemo(() => {
     return myAppointments.filter((a) => {
       if (filter === 'active') return a.status === 'confirmed' || a.status === 'pending' || a.status === 'pending_payment';
@@ -232,71 +281,323 @@ export function CustomerPanelView({
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     if (nameDraft.trim().length < 2) return;
-    onUpdateProfile(nameDraft.trim(), phoneDraft.trim());
+    onUpdateProfile({
+      name: nameDraft.trim(),
+      phone: phoneDraft.trim(),
+      email: emailDraft.trim(),
+      city: cityDraft.trim(),
+      birthDate: birthDateDraft.trim(),
+      bio: bioDraft.trim(),
+      avatarImage: avatarDraft,
+    });
     setEditingProfile(false);
   };
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !currentUser) return;
+    setProfileImageError(null);
+    try {
+      const uploaded = await uploadMediaFile(file, {
+        tenantId: currentUser.id,
+        kind: 'logo',
+        altText: `تصویر پروفایل ${currentUser.name}`,
+      });
+      setAvatarDraft(uploaded.url);
+    } catch (err) {
+      setProfileImageError(err instanceof Error ? err.message : 'آپلود تصویر پروفایل انجام نشد.');
+    }
+  };
+
+  const userAvatarSrc = currentUser.avatarImage && isSafeImageSrc(currentUser.avatarImage) ? currentUser.avatarImage : '';
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-50">
-            نوبت‌های من
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {currentUser.name} · <span className="font-mono-num">{toPersianDigits(currentUser.phone)}</span>
-          </p>
+        <div className="flex items-center gap-3.5 min-w-0">
+          {userAvatarSrc ? (
+            <div className="w-14 h-14 rounded-full overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0">
+              <SafeImage
+                src={userAvatarSrc}
+                alt={currentUser.name}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          ) : (
+            <div className="w-14 h-14 rounded-full bg-teal-700/12 dark:bg-blue-500/15 border border-teal-700/30 dark:border-blue-400/35 text-teal-800 dark:text-blue-300 flex items-center justify-center text-lg font-extrabold shrink-0">
+              {currentUser.name.trim().slice(0, 1) || 'ک'}
+            </div>
+          )}
+          <div className="space-y-1 min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-50 truncate">
+              نوبت‌های من
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              {currentUser.name} · <span className="font-mono-num">{toPersianDigits(currentUser.phone)}</span>
+              {currentUser.city ? ` · ${currentUser.city}` : ''}
+              {currentUser.email ? ` · ${currentUser.email}` : ''}
+            </p>
+          </div>
         </div>
         <button
           type="button"
           onClick={() => {
             setNameDraft(currentUser.name);
             setPhoneDraft(currentUser.phone);
+            setEmailDraft(currentUser.email ?? '');
+            setCityDraft(currentUser.city ?? '');
+            setBirthDateDraft(currentUser.birthDate ?? '');
+            setBioDraft(currentUser.bio ?? '');
+            setAvatarDraft(currentUser.avatarImage ?? '');
+            setProfileImageError(null);
             setEditingProfile((v) => !v);
           }}
           className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
         >
-          {editingProfile ? 'بستن ویرایش حساب' : 'ویرایش اطلاعات حساب'}
+          {editingProfile ? 'بستن ویرایش حساب' : 'تکمیل و ویرایش پروفایل'}
         </button>
       </div>
 
       {editingProfile && (
         <form
           onSubmit={handleSaveProfile}
-          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 items-end"
+          className="kk-surface rounded-2xl p-4 sm:p-6 space-y-5"
         >
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-              نام و نام خانوادگی
-            </label>
-            <input
-              type="text"
-              value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-            />
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex items-center gap-3.5">
+              {avatarDraft && isSafeImageSrc(avatarDraft) ? (
+                <div className="w-16 h-16 rounded-full overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0">
+                  <SafeImage src={avatarDraft} alt={nameDraft || currentUser.name} className="w-full h-full object-cover" />
+                </div>
+              ) : (
+                <div className="w-16 h-16 rounded-full bg-teal-700/12 dark:bg-blue-500/15 border border-teal-700/30 dark:border-blue-400/35 text-teal-800 dark:text-blue-300 flex items-center justify-center text-xl font-extrabold shrink-0">
+                  {(nameDraft || currentUser.name).trim().slice(0, 1) || 'ک'}
+                </div>
+              )}
+              <div className="space-y-1">
+                <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                  تصویر پروفایل کاربری
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  این تصویر کنار نظرات ثبت‌شده شما در پروفایل کسب‌وکارها نمایش داده می‌شود.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>آپلود تصویر</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleAvatarUpload}
+                  className="hidden"
+                />
+              </label>
+              {avatarDraft && (
+                <button
+                  type="button"
+                  onClick={() => setAvatarDraft('')}
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                >
+                  حذف عکس
+                </button>
+              )}
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-              شماره موبایل
-            </label>
-            <input
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              value={phoneDraft}
-              onChange={(e) => setPhoneDraft(e.target.value)}
-              dir="ltr"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-            />
+
+          {profileImageError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-500/45 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs font-semibold text-rose-800 dark:text-rose-200"
+            >
+              {profileImageError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
+                نام و نام خانوادگی
+              </label>
+              <input
+                type="text"
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                placeholder="مثال: سارا احمدی"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                روی کارت نوبت و پرونده شما در مجموعه نمایش داده می‌شود.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
+                شماره موبایل
+              </label>
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phoneDraft}
+                onChange={(e) => setPhoneDraft(e.target.value)}
+                dir="ltr"
+                placeholder="09120000000"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                برای ارسال یادآور پیامکی و هماهنگی تغییرات نوبت.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
+                ایمیل (اختیاری)
+              </label>
+              <input
+                type="email"
+                inputMode="email"
+                value={emailDraft}
+                onChange={(e) => setEmailDraft(e.target.value)}
+                dir="ltr"
+                placeholder="you@example.com"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                برای دریافت رسید و اطلاع‌رسانی تغییر وضعیت رزرو.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
+                شهر سکونت (اختیاری)
+              </label>
+              <input
+                type="text"
+                value={cityDraft}
+                onChange={(e) => setCityDraft(e.target.value)}
+                placeholder="مثال: تهران"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                جهت پیشنهاد سریع‌تر کسب‌وکارهای نزدیک به شما.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
+                تاریخ تولد (اختیاری)
+              </label>
+              <input
+                type="text"
+                value={birthDateDraft}
+                onChange={(e) => setBirthDateDraft(e.target.value)}
+                placeholder="مثال: ۱۳۷۶/۰۴/۱۵"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                برای دریافت هدیه یا تخفیف روز تولد از مجموعه‌ها.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
+                توضیح کوتاه / یادداشت شخصی
+              </label>
+              <input
+                type="text"
+                value={bioDraft}
+                onChange={(e) => setBioDraft(e.target.value)}
+                placeholder="مثال: ترجیح می‌دهم نوبت‌های عصر رزرو کنم"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                توضیح کوتاه پروفایل شما در پنل کاربری.
+              </p>
+            </div>
           </div>
-          <button
-            type="submit"
-            className="col-span-2 sm:col-span-1 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 py-2.5 px-5 text-sm font-semibold cursor-pointer"
-          >
-            ذخیره تغییرات
-          </button>
+
+          <div className="flex justify-end pt-2 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="submit"
+              className="rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 py-2.5 px-6 text-sm font-semibold cursor-pointer"
+            >
+              ذخیره اطلاعات حساب
+            </button>
+          </div>
         </form>
+      )}
+
+      {/* Quick-Book Favorite & Recent Businesses Strip */}
+      {quickAccessTenants.length > 0 && (
+        <section className="space-y-3" aria-label="کسب‌وکارهای سریع و محبوب من">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-50">
+                کسب‌وکارهای سریع و محبوب من
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                مجموعه‌های نشان‌شده و نوبت‌های قبلی شما برای دسترسی یک‌لمسی و رزرو سریع در موبایل
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 kk-scrollbar-none sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible">
+            {quickAccessTenants.map(({ tenant: t, isFavorite }) => {
+              const cat = db.categories.find((c) => c.id === t.categoryId);
+              const accentHex = resolveTenantAccentHex(
+                t.accentOverride,
+                t.themePresetOverride,
+                cat?.themePreset,
+              );
+              const isFav = favoriteIds.has(t.id) || isFavorite;
+              return (
+                <article
+                  key={`quick-${t.id}`}
+                  className="kk-surface rounded-2xl p-3.5 sm:p-4 min-w-[245px] sm:min-w-0 snap-start flex flex-col justify-between gap-3 shrink-0"
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <TenantThumb tenant={t} accentHex={accentHex} size="md" />
+                      <div className="min-w-0 space-y-0.5">
+                        <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                          {t.name}
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate">
+                          <span>{cat?.name ?? 'کسب‌وکار'}</span>
+                          <span aria-hidden="true">·</span>
+                          <MapPin className="w-3 h-3 shrink-0" />
+                          <span>{t.city}</span>
+                        </p>
+                      </div>
+                    </div>
+                    {onToggleFavoriteTenant && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleFavoriteTenant(t.id)}
+                        aria-label={isFav ? `حذف ${t.name} از علاقه‌مندی‌ها` : `افزودن ${t.name} به علاقه‌مندی‌ها`}
+                        className="w-8 h-8 rounded-lg inline-flex items-center justify-center border border-slate-200 dark:border-slate-700 hover:border-rose-400 cursor-pointer shrink-0"
+                      >
+                        <Heart
+                          className={`w-4 h-4 ${
+                            isFav
+                              ? 'fill-rose-500 text-rose-500'
+                              : 'text-slate-400 dark:text-slate-500'
+                          }`}
+                        />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenTenant(t.slug)}
+                    className="w-full min-h-[38px] rounded-xl text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    style={{ backgroundColor: accentHex }}
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>رزرو سریع / مشاهده صفحه</span>
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* Compact 2-Column Mobile KPI Summary */}
@@ -493,6 +794,14 @@ export function CustomerPanelView({
                           </span>
                           <span className={payMeta.className}>{payMeta.label}</span>
                         </div>
+                        {appt.depositAmount !== undefined &&
+                          appt.depositAmount > 0 &&
+                          (appt.remainingAmount ?? 0) > 0 && (
+                            <div className="text-[11px] font-medium text-teal-800 dark:text-teal-300 tabular-nums">
+                              بیعانه: {formatPersianPrice(appt.depositAmount)} · باقی‌مانده در محل:{' '}
+                              {formatPersianPrice(appt.remainingAmount ?? 0)}
+                            </div>
+                          )}
                         {queueAhead !== null && (
                           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
                             {queueAhead === 0
@@ -658,6 +967,29 @@ export function CustomerPanelView({
                 </button>
               </div>
 
+              {(appt.depositAmount !== undefined && appt.depositAmount > 0 && (appt.remainingAmount ?? 0) > 0) ||
+              formatPolicyShortSummary(appt) ? (
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1 text-xs">
+                  {appt.depositAmount !== undefined &&
+                    appt.depositAmount > 0 &&
+                    (appt.remainingAmount ?? 0) > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                        <span className="text-slate-600 dark:text-slate-300">
+                          بیعانه پرداخت‌شده: <strong className="text-emerald-700 dark:text-emerald-400">{formatPersianPrice(appt.depositAmount)}</strong>
+                        </span>
+                        <span className="text-slate-600 dark:text-slate-300">
+                          باقی‌مانده در محل: <strong className="text-slate-900 dark:text-slate-100">{formatPersianPrice(appt.remainingAmount ?? 0)}</strong>
+                        </span>
+                      </div>
+                    )}
+                  {formatPolicyShortSummary(appt) && (
+                    <div className="text-[11px] font-medium text-teal-800 dark:text-teal-300">
+                      {formatPolicyShortSummary(appt)}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
               {/* Action Buttons Grid */}
               <div className="grid grid-cols-2 gap-2.5">
                 {canModify && onRescheduleAppointment && (
@@ -822,18 +1154,30 @@ export function CustomerPanelView({
                 <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const paidAmt =
+                        appt.paymentStatus === 'paid'
+                          ? (appt.depositAmount && appt.depositAmount > 0 ? appt.depositAmount : appt.price)
+                          : 0;
+                      const evalResult = evaluateCancellationPolicy({
+                        date: appt.date,
+                        startTime: appt.startTime,
+                        freeCancelHours: appt.freeCancelHours,
+                        noShowPenaltyPercent: appt.noShowPenaltyPercent,
+                        paidAmount: paidAmt,
+                        price: appt.price,
+                      });
                       setConfirmDialog({
                         title: 'لغو نوبت ثبت‌شده',
-                        message: `آیا از لغو نوبت «${appt.serviceName}» در ${tenant?.name ?? 'این کسب‌وکار'} مطمئن هستید؟`,
+                        message: `آیا از لغو نوبت «${appt.serviceName}» در ${tenant?.name ?? 'این کسب‌وکار'} مطمئن هستید؟ ${evalResult.summaryText}`,
                         confirmLabel: 'بله، لغو نوبت',
                         tone: 'danger',
                         onConfirm: () => {
                           onCancelAppointment(appt.id);
                           closeEditModal();
                         },
-                      })
-                    }
+                      });
+                    }}
                     className="w-full min-h-[40px] rounded-xl border border-rose-300 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

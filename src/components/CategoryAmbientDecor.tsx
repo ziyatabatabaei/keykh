@@ -1,4 +1,5 @@
 import {
+  Activity,
   CalendarCheck,
   Car,
   Clock,
@@ -7,12 +8,17 @@ import {
   Compass,
   Cpu,
   CupSoda,
+  Dumbbell,
   Flower2,
   Gamepad2,
   Heart,
   Joystick,
   Scissors,
+  ShieldPlus,
   Sparkles,
+  Stethoscope,
+  Timer,
+  Trophy,
   Utensils,
   Wrench,
 } from 'lucide-react';
@@ -47,6 +53,18 @@ function renderAmbientGlyph(name: AmbientGlyphName, className: string) {
       return <CupSoda className={className} strokeWidth={1.5} />;
     case 'utensils':
       return <Utensils className={className} strokeWidth={1.5} />;
+    case 'stethoscope':
+      return <Stethoscope className={className} strokeWidth={1.5} />;
+    case 'activity':
+      return <Activity className={className} strokeWidth={1.5} />;
+    case 'shield-plus':
+      return <ShieldPlus className={className} strokeWidth={1.5} />;
+    case 'dumbbell':
+      return <Dumbbell className={className} strokeWidth={1.5} />;
+    case 'trophy':
+      return <Trophy className={className} strokeWidth={1.5} />;
+    case 'timer':
+      return <Timer className={className} strokeWidth={1.5} />;
     case 'clock':
       return <Clock className={className} strokeWidth={1.5} />;
     case 'compass':

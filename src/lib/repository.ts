@@ -130,7 +130,21 @@ export function loadDatabase(): KeyKhalieDatabase {
     parsed.gallery = parsed.gallery.map((g) => ({
       ...g,
       imageUrl: remapImage(g.imageUrl),
+      galleryType: g.galleryType ?? (g.id.startsWith('pf-') ? 'portfolio' : 'gallery'),
     }));
+    parsed.users = parsed.users.map((u) => {
+      const seedUser = seedRef.users.find((su) => su.id === u.id);
+      if (seedUser && !Array.isArray(u.favoriteTenantIds) && Array.isArray(seedUser.favoriteTenantIds)) {
+        migrated = true;
+        return {
+          ...u,
+          favoriteTenantIds: [...seedUser.favoriteTenantIds],
+          city: u.city ?? seedUser.city,
+          bio: u.bio ?? seedUser.bio,
+        };
+      }
+      return u;
+    });
     parsed.tenants = parsed.tenants.map((t) => {
       const remappedCover = remapImage(t.coverImage);
       const match = seedRef.tenants.find((st) => st.id === t.id);
@@ -174,6 +188,77 @@ export function loadDatabase(): KeyKhalieDatabase {
     if (!Array.isArray(parsed.mediaAssets)) {
       parsed.mediaAssets = [];
       migrated = true;
+    }
+    // Additive migration: append newly introduced default categories & demo test profiles
+    for (const seedCat of seedRef.categories) {
+      if (!parsed.categories.some((c) => c.id === seedCat.id)) {
+        parsed.categories.push(seedCat);
+        migrated = true;
+      }
+    }
+    const navBizItem = parsed.navMenu.find((m) => m.id === 'nav-businesses');
+    const seedNavBiz = DEFAULT_NAV_MENU.find((m) => m.id === 'nav-businesses');
+    if (navBizItem && seedNavBiz) {
+      for (const seedSub of seedNavBiz.children) {
+        if (!navBizItem.children.some((sub) => sub.id === seedSub.id || sub.target === seedSub.target)) {
+          navBizItem.children.push({ ...seedSub });
+          migrated = true;
+        }
+      }
+    }
+    for (const seedTenant of seedRef.tenants) {
+      if (!parsed.tenants.some((t) => t.id === seedTenant.id)) {
+        parsed.tenants.push(seedTenant);
+        migrated = true;
+      }
+    }
+    for (const seedUser of seedRef.users) {
+      if (!parsed.users.some((u) => u.id === seedUser.id)) {
+        parsed.users.push(seedUser);
+        migrated = true;
+      }
+    }
+    for (const seedMem of seedRef.memberships ?? []) {
+      if (!parsed.memberships.some((m) => m.id === seedMem.id)) {
+        parsed.memberships.push(seedMem);
+        migrated = true;
+      }
+    }
+    for (const seedRes of seedRef.resources ?? []) {
+      if (!parsed.resources.some((r) => r.id === seedRes.id)) {
+        parsed.resources.push(seedRes);
+        migrated = true;
+      }
+    }
+    for (const seedSrv of seedRef.services) {
+      if (!parsed.services.some((s) => s.id === seedSrv.id)) {
+        parsed.services.push(seedSrv);
+        migrated = true;
+      }
+    }
+    for (const seedGal of seedRef.gallery) {
+      if (!parsed.gallery.some((g) => g.id === seedGal.id)) {
+        parsed.gallery.push(seedGal);
+        migrated = true;
+      }
+    }
+    for (const seedAppt of seedRef.appointments) {
+      if (
+        (seedAppt.tenantId === 't-clinic' || seedAppt.tenantId === 't-sports') &&
+        !parsed.appointments.some((a) => a.id === seedAppt.id)
+      ) {
+        parsed.appointments.push(seedAppt);
+        migrated = true;
+      }
+    }
+    for (const seedRev of seedRef.reviews ?? []) {
+      if (
+        (seedRev.tenantId === 't-clinic' || seedRev.tenantId === 't-sports') &&
+        !parsed.reviews.some((r) => r.id === seedRev.id)
+      ) {
+        parsed.reviews.push(seedRev);
+        migrated = true;
+      }
     }
     // Ensure unified feature keys exist in persisted featureCatalog & plans
     for (const seedFeat of seedRef.featureCatalog) {
@@ -219,6 +304,21 @@ export function loadDatabase(): KeyKhalieDatabase {
         customPages: Array.isArray(parsed.siteConfig.customPages)
           ? parsed.siteConfig.customPages
           : defaults.customPages,
+        mobileNav: (() => {
+          const existingNav = Array.isArray(parsed.siteConfig.mobileNav) && parsed.siteConfig.mobileNav.length > 0
+            ? parsed.siteConfig.mobileNav
+            : defaults.mobileNav ?? [];
+          if (!existingNav.some((item) => item.actionType === 'search') && existingNav.length < 5) {
+            const searchDefault = (defaults.mobileNav ?? []).find((item) => item.actionType === 'search');
+            if (searchDefault) {
+              const next = [...existingNav];
+              next.splice(Math.min(2, next.length), 0, searchDefault);
+              migrated = true;
+              return next;
+            }
+          }
+          return existingNav;
+        })(),
       };
     }
 

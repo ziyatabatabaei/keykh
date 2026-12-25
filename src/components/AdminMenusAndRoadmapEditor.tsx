@@ -48,6 +48,7 @@ const MOBILE_ICON_OPTIONS: { value: MobileNavIconName; label: string }[] = [
 
 const MOBILE_ACTION_OPTIONS: { value: MobileNavActionType; label: string }[] = [
   { value: 'view', label: 'صفحه داخلی' },
+  { value: 'search', label: 'پاپ‌آپ جستجوی کسب‌وکار' },
   { value: 'map', label: 'نقشه اطراف' },
   { value: 'panel_or_auth', label: 'پنل کاربری / ورود' },
   { value: 'ticket', label: 'تیکت پشتیبانی مدیر' },

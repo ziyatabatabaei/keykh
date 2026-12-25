@@ -70,15 +70,15 @@ export function Footer({
   return (
     <footer className="border-t border-slate-300 dark:border-slate-700/85 bg-white/85 dark:bg-[#090E1B] mt-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-9 pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-9 space-y-6">
-        {/* Open 3-Column Typographic Footer Grid (clean hairlines, zero floating card boxes) */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-0 md:divide-x md:divide-x-reverse md:divide-slate-200 dark:md:divide-slate-800 items-start">
+        {/* Open 3-Column Typographic Footer Grid (balanced whitespace + clean header hairlines, zero broken vertical cuts) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-12 items-start">
           {/* Section 1: About Us */}
           <section
             aria-label={content.aboutTitle}
-            className="md:pl-7 flex flex-col justify-between gap-4"
+            className="flex flex-col justify-between gap-4"
           >
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
                   <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
@@ -107,7 +107,7 @@ export function Footer({
           {/* Section 2: Customer Services List */}
           <section
             aria-label={content.customerServicesTitle}
-            className="md:px-7 flex flex-col gap-3"
+            className="pt-6 border-t border-slate-200/80 dark:border-slate-800 md:pt-0 md:border-t-0 flex flex-col gap-3"
           >
             <div className="flex items-center gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
               <Users className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
@@ -143,7 +143,7 @@ export function Footer({
           {/* Section 3: Business Manager Services List */}
           <section
             aria-label={content.managerServicesTitle}
-            className="md:pr-7 flex flex-col gap-3"
+            className="pt-6 border-t border-slate-200/80 dark:border-slate-800 md:pt-0 md:border-t-0 flex flex-col gap-3"
           >
             <div className="flex items-center gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
               <Briefcase className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" aria-hidden="true" />

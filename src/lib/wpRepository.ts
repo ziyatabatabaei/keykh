@@ -326,7 +326,10 @@ export function mergeWpBootstrapWithFallback(payload: WpBootstrapPayload): KeyKh
         : fallback.memberships,
     gallery:
       Array.isArray(payload.gallery) && payload.gallery.length > 0
-        ? payload.gallery
+        ? payload.gallery.map((g) => ({
+            ...g,
+            galleryType: g.galleryType === 'portfolio' ? 'portfolio' : 'gallery',
+          }))
         : fallback.gallery,
     reviews:
       Array.isArray(payload.reviews) && payload.reviews.length > 0

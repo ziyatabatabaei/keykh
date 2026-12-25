@@ -1088,8 +1088,8 @@ test('Continuous transparent street, interior hover lamps, preview switcher, mob
 
   // 3) MobileBottomTabBar center elevated badge is compact with vertical gap separating icon & text
   const mobileBar = read('src/components/MobileBottomTabBar.tsx');
-  assert.ok(mobileBar.includes('w-11 h-11'));
-  assert.ok(mobileBar.includes('gap-1.5'));
+  assert.ok(mobileBar.includes('w-10 h-10'));
+  assert.ok(mobileBar.includes('gap-1'));
   assert.ok(!mobileBar.includes('w-[54px] h-[54px]'));
 
   // 4) AuthModal preview switcher is strictly gated by !isWordPressApiEnabled()
@@ -1145,7 +1145,7 @@ test('Architectural signboards, cobblestone street props, original booking flow,
   const tenantTsx = read('src/pages/TenantProfileView.tsx');
   assert.ok(tenantTsx.includes('applyTenantPwaHead'));
   assert.ok(tenantTsx.includes('CategoryBoxCornerDecor'));
-  assert.ok(tenantTsx.includes('CategoryHeadingBadge'));
+  assert.ok(tenantTsx.includes('CategoryActionIcon'));
   assert.ok(tenantTsx.includes('kk-box-glow'));
 
   // 4) Street showcase renders architectural signboards, sidewalk props & realistic asphalt street
@@ -1165,7 +1165,7 @@ test('Architectural signboards, cobblestone street props, original booking flow,
   assert.ok(!boardTsx.includes('تابلوی زنده نوبت‌ها'));
   const tabsTsx = read('src/components/FeaturesTabShowcase.tsx');
   assert.ok(tabsTsx.includes('kk-radar-ring'));
-  assert.ok(!tabsTsx.includes('activeTab.highlights'));
+  assert.ok(tabsTsx.includes('renderStageById(activeTab.sceneId)'));
 
   // 6) Mobile 2-column grids present across Manager, Admin & Customer panels
   assert.ok(read('src/pages/ManagerPanelView.tsx').includes('grid-cols-2 lg:grid-cols-4'));
@@ -1542,7 +1542,7 @@ test('Phase 3.1: unified split map/features containers, auto-rotation fix, minim
   assert.ok(featTsx.includes("animationDuration: '4200ms'"));
   assert.ok(!featTsx.includes('isPaused'));
   assert.ok(!featTsx.includes('onMouseEnter'));
-  assert.ok(featTsx.includes('h-[390px] sm:h-[405px] lg:h-[420px] overflow-hidden'));
+  assert.ok(featTsx.includes('h-[420px] sm:h-[435px] lg:h-[445px] overflow-hidden'));
 });
 
 test('Phase 3.3: strict tenant accent color, safe hero background palette, tenant-scoped floating contact, Instagram link, 2-col compact services & orphan-wrap fixes', async () => {
@@ -1946,7 +1946,8 @@ test('Terminology, Articles archive/detail, Jalali calendar, dateOverrides, Cafe
   assert.ok(managerSrc.includes('Time24Select'));
   assert.ok(!managerSrc.includes('type="time"'));
   assert.ok(managerSrc.includes('onReplaceZoneTables'));
-  assert.ok(managerSrc.includes('اعمال چیدمان این فضا'));
+  assert.ok(managerSrc.includes('SpaceAndStationManager'));
+  assert.ok(read('src/components/SpaceAndStationManager.tsx').includes('اعمال چیدمان این فضا'));
 
   const floorSrc = read('src/components/CafeFloorPlanPicker.tsx');
   assert.ok(floorSrc.includes('floor-zone-${zone}'));
@@ -1967,4 +1968,541 @@ test('Terminology, Articles archive/detail, Jalali calendar, dateOverrides, Cafe
   assert.ok(wpRestPhp.includes('kk_resource_seating_meta'));
 });
 
+test('Phase 4: mobile horizontal articles, global search popup, grouped manager tabs, cafe & gamenet pricing planners', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const { computeResourcePricing, isGameNetCategory } = await import('../src/lib/terminology');
+
+  // 1) computeResourcePricing calculates per_table and per_person totals with discounts accurately
+  const perPerson = computeResourcePricing({
+    price: 100000,
+    pricingBasis: 'per_person',
+    discountPercent: 10,
+    seats: 4,
+  });
+  assert.equal(perPerson.discountedUnitPrice, 90000);
+  assert.equal(perPerson.baseTotal, 400000);
+  assert.equal(perPerson.finalTotal, 360000);
+  assert.equal(perPerson.hasDiscount, true);
+
+  const perTable = computeResourcePricing({
+    price: 350000,
+    pricingBasis: 'per_table',
+    discountPercent: 0,
+    seats: 6,
+  });
+  assert.equal(perTable.finalTotal, 350000);
+  assert.equal(perTable.hasDiscount, false);
+
+  // 2) isGameNetCategory detects gamenet categories
+  assert.equal(isGameNetCategory({ themePreset: 'gamenet', slug: 'arena', name: 'گیم سنتر' }), true);
+  assert.equal(isGameNetCategory({ themePreset: 'cafe', slug: 'cafe', name: 'کافه' }), false);
+
+  // 3) Seed database includes cafe_seating_planner & gamenet_station_planner feature flags
+  const db = createSeedDatabase();
+  assert.ok(db.featureCatalog.some((f) => f.key === 'cafe_seating_planner'));
+  assert.ok(db.featureCatalog.some((f) => f.key === 'gamenet_station_planner'));
+
+  // 4) Articles mobile horizontal layout
+  const articlesSrc = read('src/pages/ArticlesView.tsx');
+  assert.ok(articlesSrc.includes('flex-row'));
+
+  // 5) GlobalSearchModal wired in Navbar, MobileBottomTabBar, and App.tsx
+  assert.ok(read('src/components/GlobalSearchModal.tsx').includes('onSelectTenant'));
+  assert.ok(read('src/components/Navbar.tsx').includes('onOpenSearch'));
+  assert.ok(read('src/components/MobileBottomTabBar.tsx').includes('onOpenSearch'));
+  assert.ok(read('src/App.tsx').includes('GlobalSearchModal'));
+  assert.ok(read('src/data/landingContent.ts').includes("actionType: 'search'"));
+
+  // 6) ManagerPanelView grouped tabs + SpaceAndStationManager + Cafe/GameNet profile views
+  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(managerSrc.includes('عملیات روزانه'));
+  assert.ok(managerSrc.includes('چیدمان و خدمات'));
+  assert.ok(managerSrc.includes("activeTab === 'spaces'"));
+  assert.ok(managerSrc.includes('mergedSpacesAndServices'));
+
+  const profileSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(profileSrc.includes('showCafeZones'));
+  assert.ok(profileSrc.includes('showGameNetStations'));
+  assert.ok(profileSrc.includes('انتخاب فضا و میز'));
+  assert.ok(profileSrc.includes('انتخاب کنسول و سیستم بازی'));
+  const floorPickerIdx = profileSrc.indexOf('<CafeFloorPlanPicker');
+  const bookingAsideIdx = profileSrc.indexOf('id="kk-booking-panel"');
+  assert.ok(floorPickerIdx > 0 && bookingAsideIdx > 0 && floorPickerIdx < bookingAsideIdx);
+});
+
+test('Stage 1: percentage deposit, free cancellation window, no-show penalty & status wiring', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const {
+    computeDepositBreakdown,
+    evaluateCancellationPolicy,
+    formatPolicyShortSummary,
+    normalizeFreeCancelHours,
+    normalizePolicyPercent,
+  } = await import('../src/lib/bookingPolicy');
+  const { getAppointmentStatusMeta } = await import('../src/lib/statusLabels');
+
+  // 1) Normalizers clamp out-of-range inputs safely
+  assert.equal(normalizePolicyPercent(-10), 0);
+  assert.equal(normalizePolicyPercent(135), 100);
+  assert.equal(normalizePolicyPercent(29.6), 30);
+  assert.equal(normalizeFreeCancelHours(-5), 0);
+  assert.equal(normalizeFreeCancelHours(250), 168);
+
+  // 2) Deposit breakdown handles 0%, 30%, 100%, and zero price
+  const noDep = computeDepositBreakdown(500000, 0);
+  assert.equal(noDep.hasDeposit, false);
+  assert.equal(noDep.depositAmount, 0);
+  assert.equal(noDep.remainingAmount, 500000);
+
+  const partial = computeDepositBreakdown(680000, 30);
+  assert.equal(partial.hasDeposit, true);
+  assert.equal(partial.isFullPrepayment, false);
+  assert.equal(partial.depositAmount, 204000);
+  assert.equal(partial.remainingAmount, 476000);
+
+  const full = computeDepositBreakdown(400000, 100);
+  assert.equal(full.hasDeposit, true);
+  assert.equal(full.isFullPrepayment, true);
+  assert.equal(full.depositAmount, 400000);
+  assert.equal(full.remainingAmount, 0);
+
+  const zeroPrice = computeDepositBreakdown(0, 50);
+  assert.equal(zeroPrice.hasDeposit, false);
+  assert.equal(zeroPrice.depositAmount, 0);
+
+  // 3) Cancellation policy evaluation (free window vs late cancel penalty & refund)
+  const freeEval = evaluateCancellationPolicy({
+    date: '2026-12-25',
+    startTime: '18:00',
+    freeCancelHours: 12,
+    noShowPenaltyPercent: 50,
+    paidAmount: 200000,
+    price: 600000,
+    now: new Date(2026, 11, 24, 18, 0, 0),
+  });
+  assert.equal(freeEval.canCancelFree, true);
+  assert.equal(freeEval.isLateCancel, false);
+  assert.equal(freeEval.penaltyAmount, 0);
+  assert.equal(freeEval.refundAmount, 200000);
+
+  const lateEval = evaluateCancellationPolicy({
+    date: '2026-12-25',
+    startTime: '18:00',
+    freeCancelHours: 12,
+    noShowPenaltyPercent: 50,
+    paidAmount: 200000,
+    price: 600000,
+    now: new Date(2026, 11, 25, 14, 0, 0),
+  });
+  assert.equal(lateEval.canCancelFree, false);
+  assert.equal(lateEval.isLateCancel, true);
+  assert.equal(lateEval.penaltyAmount, 100000);
+  assert.equal(lateEval.refundAmount, 100000);
+
+  // 4) Policy summary text & no_show status label
+  assert.equal(formatPolicyShortSummary({}), null);
+  const summary = formatPolicyShortSummary({
+    depositPercent: 30,
+    freeCancelHours: 12,
+    noShowPenaltyPercent: 50,
+  });
+  assert.ok(summary && summary.includes('بیعانه') && summary.includes('لغو رایگان') && summary.includes('عدم حضور'));
+  assert.ok(formatPolicyShortSummary({ depositPercent: 100 })?.includes('پیش‌پرداخت کامل'));
+
+  const noShowMeta = getAppointmentStatusMeta('no_show');
+  assert.ok(noShowMeta.label.includes('عدم حضور'));
+
+  // 5) Seed data includes sample Stage 1 policy fields
+  const db = createSeedDatabase();
+  assert.ok(db.resources?.some((r) => r.id === 'res-c-4' && r.depositPercent === 30));
+  assert.ok(db.services.some((s) => s.id === 's-be-2' && s.depositPercent === 30));
+
+  // 6) UI & WordPress sync wiring assertions
+  assert.ok(read('src/components/SpaceAndStationManager.tsx').includes('depositPercent'));
+  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(managerSrc.includes('renderServicePolicyFields'));
+  assert.ok(managerSrc.includes('value="no_show"'));
+  const profileSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(profileSrc.includes('computeDepositBreakdown'));
+  assert.ok(profileSrc.includes('پرداخت بیعانه'));
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('evaluateCancellationPolicy'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php').includes('_kk_deposit_percent'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php').includes('_kk_no_show_penalty_percent'));
+});
+
+test('Stage 2: specialized resource/space configuration for non-cafe/gamenet verticals, service linking & WP serviceIds sync', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const { detectResourceVertical, getVerticalResourceConfig, getCategoryTerms } = await import('../src/lib/terminology');
+
+  // 1) Vertical detection covers all 7 verticals in Persian and English
+  assert.equal(detectResourceVertical({ slug: 'cafe', name: 'کافه و رستوران', themePreset: 'cafe' }), 'cafe');
+  assert.equal(detectResourceVertical({ slug: 'gamenet', name: 'گیم‌نت', themePreset: 'gamenet' }), 'gamenet');
+  assert.equal(detectResourceVertical({ slug: 'barber', name: 'آرایشگاه مردانه', themePreset: 'barber' }), 'barber_beauty');
+  assert.equal(detectResourceVertical({ slug: 'beauty-salon', name: 'سالن زیبایی', themePreset: 'beauty' }), 'barber_beauty');
+  assert.equal(detectResourceVertical({ slug: 'mechanic', name: 'مکانیکی و تعمیرگاه', themePreset: 'mechanic' }), 'mechanic');
+  assert.equal(detectResourceVertical({ slug: 'dental-clinic', name: 'کلینیک دندانپزشکی', themePreset: 'neutral' }), 'clinic');
+  assert.equal(detectResourceVertical({ slug: 'coworking', name: 'فضای کار اشتراکی', themePreset: 'neutral' }), 'sports_coworking');
+  assert.equal(detectResourceVertical({ slug: 'padel-club', name: 'باشگاه پدل', themePreset: 'neutral' }), 'sports_coworking');
+  assert.equal(detectResourceVertical({ slug: 'other', name: 'سایر کسب‌وکارها', themePreset: 'neutral' }), 'general');
+
+  // 2) getCategoryTerms exposes matching vertical & tailored configs include Persian labels, presets & amenities
+  const barberTerms = getCategoryTerms({
+    slug: 'barber',
+    name: 'آرایشگاه مردانه',
+    themePreset: 'barber',
+    serviceLabel: 'خدمات',
+    bookingVerb: 'رزرو نوبت',
+  });
+  assert.equal(barberTerms.vertical, 'barber_beauty');
+  for (const v of ['barber_beauty', 'mechanic', 'clinic', 'sports_coworking', 'general'] as const) {
+    const cfg = getVerticalResourceConfig(v);
+    assert.ok(cfg.tabLabel.length > 0);
+    assert.ok(cfg.kindOptions.length >= 1);
+    assert.ok(cfg.amenityPresets.length >= 3);
+    if (v !== 'general') {
+      assert.ok(cfg.quickPresets.length >= 1);
+    }
+  }
+  assert.equal(getVerticalResourceConfig('sports_coworking').supportsDedicatedPricing, true);
+
+  // 3) Seed barber, beauty, and mechanic resources carry specialty, tableCode, serviceIds & amenities
+  const db = createSeedDatabase();
+  for (const id of ['res-b-1', 'res-b-2', 'res-be-1', 'res-be-2', 'res-m-1', 'res-m-2']) {
+    const res = db.resources?.find((r) => r.id === id);
+    assert.ok(res, `Missing seeded resource ${id}`);
+    assert.ok(res!.specialty && res!.specialty.length > 0, `Missing specialty on ${id}`);
+    assert.ok(res!.tableCode && res!.tableCode.length > 0, `Missing tableCode on ${id}`);
+    assert.ok(Array.isArray(res!.serviceIds) && res!.serviceIds.length > 0, `Missing serviceIds on ${id}`);
+    assert.ok(Array.isArray(res!.amenities) && res!.amenities.length > 0, `Missing amenities on ${id}`);
+  }
+
+  // 4) UI & WordPress REST/Sync wiring for vertical config & serviceIds
+  const mgrSpaceSrc = read('src/components/SpaceAndStationManager.tsx');
+  assert.ok(mgrSpaceSrc.includes('getVerticalResourceConfig'));
+  assert.ok(mgrSpaceSrc.includes('serviceIds'));
+  assert.ok(mgrSpaceSrc.includes('specialty'));
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('services={tenantServices}'));
+  const profileSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(profileSrc.includes('serviceFilteredResources'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php').includes("'serviceIds'"));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php').includes("'serviceIds'"));
+});
+
+test('Stage 3: Manager CRM profiles, customer segmentation, private notes/tags, CSV formula safety & protected WP endpoints', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const {
+    normalizeCustomerPhone,
+    buildCustomerSummaries,
+    filterAndSortCustomers,
+    sanitizeCrmRecord,
+    buildCrmCsv,
+    getCrmNotePlaceholder,
+  } = await import('../src/lib/customerCrm');
+
+  // 1) Phone normalization handles Persian digits, +98 and 0098 prefixes
+  assert.equal(normalizeCustomerPhone('۰۹۱۲-۳۴۵-۶۷۸۹'), '09123456789');
+  assert.equal(normalizeCustomerPhone('+98 912 345 6789'), '09123456789');
+  assert.equal(normalizeCustomerPhone('00989123456789'), '09123456789');
+
+  // 2) Sanitization strips invalid tags and control characters, clamps notes
+  const clean = sanitizeCrmRecord({
+    tenantId: 't-barber',
+    phone: '۰۹۱۲۳۴۵۶۷۸۹',
+    name: '  سارا  \u0007',
+    tags: ['vip', 'invalid_tag' as unknown as 'vip', 'vip'],
+    notes: 'x'.repeat(1200),
+    birthDate: '۱۳۷۵/۰۴/۱۸',
+    updatedAt: '2026-12-24T00:00:00.000Z',
+  });
+  assert.equal(clean.phone, '09123456789');
+  assert.equal(clean.name, 'سارا');
+  assert.deepEqual(clean.tags, ['vip']);
+  assert.equal(clean.notes?.length, 800);
+
+  // 3) Customer aggregation computes VIP, risk, totalSpent, noShowVisits, reviews & CRM overrides
+  const db = createSeedDatabase();
+  const summaries = buildCustomerSummaries({
+    tenantId: 't-barber',
+    appointments: db.appointments,
+    reviews: db.reviews,
+    crmRecords: db.customerCrm,
+    todayIso: '2026-12-24',
+  });
+  const sara = summaries.find((c) => c.phone === '09123456789');
+  const milad = summaries.find((c) => c.phone === '09129991122');
+  assert.ok(sara, 'Missing aggregated customer Sara in t-barber');
+  assert.equal(sara!.totalVisits >= 3, true);
+  assert.equal(sara!.completedVisits >= 2, true);
+  assert.equal(sara!.autoSegment, 'vip');
+  assert.ok(sara!.tags.includes('vip') && sara!.tags.includes('sensitive'));
+  assert.ok(sara!.notes.length > 0);
+  assert.ok(milad, 'Missing aggregated no-show customer Milad in t-barber');
+  assert.equal(milad!.noShowVisits, 1);
+  assert.equal(milad!.autoSegment, 'risk');
+
+  // 4) Filtering, sorting & vertical note helper
+  const riskOnly = filterAndSortCustomers(summaries, { filter: 'risk' });
+  assert.ok(riskOnly.some((c) => c.phone === '09129991122'));
+  const bySearch = filterAndSortCustomers(summaries, { query: 'امیر' });
+  assert.ok(bySearch.some((c) => c.phone === '09123456789'));
+  assert.ok(getCrmNotePlaceholder('mechanic').placeholder.includes('دنا'));
+
+  // 5) CSV export includes BOM and neutralizes formula injection
+  const csv = buildCrmCsv([
+    {
+      ...sara!,
+      notes: '=SUM(A1:A2)',
+    },
+  ]);
+  assert.ok(csv.startsWith('\uFEFF'));
+  assert.ok(csv.includes('"\'=SUM(A1:A2)"'));
+
+  // 6) Security parity: CRM is NEVER returned inside public serialize_tenant(), only behind RBAC routes
+  const restPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(restPhp.includes("/crm"));
+  assert.ok(restPhp.includes('handle_get_tenant_crm'));
+  assert.ok(restPhp.includes('handle_save_tenant_crm'));
+  assert.ok(restPhp.includes('_kk_customer_crm'));
+  assert.ok(!read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php').includes('_kk_customer_crm'));
+
+  // 7) UI wiring across ManagerPanelView, CustomerCrmTab, apiClient & App
+  assert.ok(read('src/components/CustomerCrmTab.tsx').includes('role="dialog"'));
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('<CustomerCrmTab'));
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('پرونده مشتری'));
+  assert.ok(read('src/lib/apiClient.ts').includes('saveTenantCustomerCrm'));
+  assert.ok(read('src/App.tsx').includes('handleSaveCustomerCrm'));
+});
+
+test('Stages 4-7: Revenue analytics, SMS/loyalty automation, discount/packages/gift cards, NFC stand & protected WP growth suite', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const { computeTenantAnalytics, buildAnalyticsCsv } = await import('../src/lib/analyticsEngine');
+  const {
+    createDefaultSmsRules,
+    renderSmsTemplate,
+    estimateSmsSegments,
+    computeLoyaltyPoints,
+    validateDiscountCode,
+    validateGiftCard,
+    computePackageSavings,
+    generateGiftCardCode,
+  } = await import('../src/lib/marketingAndOffers');
+  const { buildNfcTargetUrl, buildNfcStandSvgMarkup, DEFAULT_NFC_STAND_CONFIG } = await import('../src/lib/nfcStand');
+
+  const db = createSeedDatabase();
+  const barber = db.tenants.find((t) => t.id === 't-barber')!;
+
+  // Stage 4: Revenue & profit analytics + CSV formula neutralization
+  const analytics = computeTenantAnalytics({
+    tenantId: 't-barber',
+    appointments: db.appointments,
+    resources: db.resources,
+    finance: { fixedMonthlyCost: 500000, variableCostPercent: 10, staffCommissionPercent: 20 },
+    range: 'all',
+    todayIso: '2026-12-24',
+  });
+  assert.ok(analytics.grossRevenue > 0);
+  assert.equal(analytics.noShowBookings, 1);
+  assert.ok(analytics.lostNoShowRevenue > 0);
+  assert.ok(analytics.byService.length > 0);
+  assert.equal(analytics.hourlyLoad.length, 14);
+  const csv = buildAnalyticsCsv(analytics, '=BAD');
+  assert.ok(csv.startsWith('\uFEFF'));
+  assert.ok(csv.includes('"\'=BAD"'));
+
+  // Stage 5: SMS templates, UCS-2 segment estimator & loyalty points
+  const rules = createDefaultSmsRules();
+  assert.equal(rules.length, 5);
+  const rendered = renderSmsTemplate('{name} در {business}', { name: 'سارا', business: 'رادین' });
+  assert.equal(rendered, 'سارا در رادین');
+  assert.equal(estimateSmsSegments('سلام').isUnicode, true);
+  assert.equal(estimateSmsSegments('سلام').segments, 1);
+  assert.equal(estimateSmsSegments('ا'.repeat(140)).segments, 3);
+  const lp = computeLoyaltyPoints(1_200_000, {
+    enabled: true,
+    pointsPer10kToman: 1,
+    rewardThresholdPoints: 100,
+    rewardDiscountPercent: 20,
+    rewardTitle: 'جایزه',
+  });
+  assert.equal(lp.points, 120);
+  assert.equal(lp.isRewardUnlocked, true);
+
+  // Stage 6: Discount codes, gift cards & package savings
+  const dcOk = validateDiscountCode({
+    rawCode: 'keykhalie15',
+    orderAmount: 500000,
+    tenantId: 't-barber',
+    codes: db.discountCodes ?? [],
+    todayIso: '2026-12-24',
+  });
+  assert.equal(dcOk.ok, true);
+  assert.equal(dcOk.discountAmount, 75000);
+  assert.equal(dcOk.finalPrice, 425000);
+
+  const dcBad = validateDiscountCode({
+    rawCode: 'KEYKHALIE15',
+    orderAmount: 100000,
+    tenantId: 't-barber',
+    codes: db.discountCodes ?? [],
+    todayIso: '2026-12-24',
+  });
+  assert.equal(dcBad.ok, false);
+
+  const gfOk = validateGiftCard({
+    rawCode: 'GFT-RADIN1',
+    orderAmount: 350000,
+    tenantId: 't-barber',
+    giftCards: db.giftCards ?? [],
+    todayIso: '2026-12-24',
+  });
+  assert.equal(gfOk.ok, true);
+  assert.equal(gfOk.discountAmount, 350000);
+  assert.equal(gfOk.finalPrice, 0);
+  assert.match(generateGiftCardCode('VIP'), /^VIP-[A-Z0-9]{6}$/);
+  assert.equal(computePackageSavings(1800000, 1500000).savingsPercent, 17);
+
+  // Stage 7: NFC stand URL sanitization & printable SVG generator
+  assert.equal(buildNfcTargetUrl(barber, 'book<script>'), `https://${barber.slug}.keykhalie.ir/bookscript`);
+  const svg = buildNfcStandSvgMarkup({ tenant: barber, config: DEFAULT_NFC_STAND_CONFIG });
+  assert.ok(svg.includes('<svg') && svg.includes(barber.name) && svg.includes(`${barber.slug}.keykhalie.ir`));
+
+  // Wiring & WordPress private growth endpoint parity (never leaked publicly)
+  const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(mgrSrc.includes('<AnalyticsReportTab'));
+  assert.ok(mgrSrc.includes('<SmsMarketingTab'));
+  assert.ok(mgrSrc.includes('<OffersAndGiftCardsTab'));
+  assert.ok(mgrSrc.includes('<BranchesAndNfcTab'));
+  assert.ok(read('src/pages/TenantProfileView.tsx').includes('handleApplyPromo'));
+  const restPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(restPhp.includes('/growth'));
+  assert.ok(restPhp.includes('handle_get_tenant_growth'));
+  assert.ok(restPhp.includes('handle_save_tenant_growth'));
+  assert.ok(!read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php').includes('_kk_tenant_growth'));
+});
+
+test('Clinic and Sports categories, test profiles, street showcase blueprints, lightweight WebPs & WP parity', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const { detectResourceVertical, getCategoryTerms } = await import('../src/lib/terminology');
+  const { CATEGORY_THEMES } = await import('../src/lib/themes');
+  const { CATEGORY_DECOR_MAP } = await import('../src/lib/categoryDecor');
+
+  const db = createSeedDatabase();
+  const catClinic = db.categories.find((c) => c.id === 'cat-clinic');
+  const catSports = db.categories.find((c) => c.id === 'cat-sports');
+  assert.ok(catClinic && catSports, 'Both cat-clinic and cat-sports must exist');
+  assert.equal(catClinic!.themePreset, 'clinic');
+  assert.equal(catSports!.themePreset, 'sports');
+  assert.ok(CATEGORY_THEMES.clinic && CATEGORY_THEMES.sports);
+  assert.ok(CATEGORY_DECOR_MAP.clinic && CATEGORY_DECOR_MAP.sports);
+
+  // Vertical detection & terminology
+  assert.equal(detectResourceVertical(catClinic), 'clinic');
+  assert.equal(detectResourceVertical(catSports), 'sports_coworking');
+  assert.ok(getCategoryTerms(catClinic).resourcePickerLabel.includes('پزشک'));
+  assert.ok(getCategoryTerms(catSports).resourcePickerLabel.includes('زمین'));
+
+  // Test profiles wired end-to-end
+  const tClinic = db.tenants.find((t) => t.id === 't-clinic');
+  const tSports = db.tenants.find((t) => t.id === 't-sports');
+  assert.ok(tClinic && tSports, 'Demo profiles t-clinic and t-sports must exist');
+  assert.ok(db.users.some((u) => u.id === 'u-mgr-clinic' && u.tenantId === 't-clinic'));
+  assert.ok(db.users.some((u) => u.id === 'u-mgr-sports' && u.tenantId === 't-sports'));
+  assert.ok((db.memberships ?? []).some((m) => m.tenantId === 't-clinic'));
+  assert.ok((db.memberships ?? []).some((m) => m.tenantId === 't-sports'));
+  assert.ok(db.services.filter((s) => s.tenantId === 't-clinic').length >= 3);
+  assert.ok(db.services.filter((s) => s.tenantId === 't-sports').length >= 3);
+  assert.ok((db.resources ?? []).filter((r) => r.tenantId === 't-clinic').length >= 3);
+  assert.ok((db.resources ?? []).filter((r) => r.tenantId === 't-sports').length >= 3);
+  assert.ok(db.gallery.some((g) => g.tenantId === 't-clinic'));
+  assert.ok(db.gallery.some((g) => g.tenantId === 't-sports'));
+  assert.ok(db.appointments.some((a) => a.tenantId === 't-clinic'));
+  assert.ok(db.appointments.some((a) => a.tenantId === 't-sports'));
+  assert.ok((db.reviews ?? []).some((r) => r.tenantId === 't-clinic'));
+  assert.ok((db.reviews ?? []).some((r) => r.tenantId === 't-sports'));
+
+  // Street showcase & lightweight WebP assets (<120KB each)
+  const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(streetSrc.includes('STREET_ELEVATION_IMAGES.clinic'));
+  assert.ok(streetSrc.includes('STREET_ELEVATION_IMAGES.sports'));
+  for (const file of [
+    'public/images/biz-clinic.webp',
+    'public/images/biz-sports.webp',
+    'public/images/street-clinic.webp',
+    'public/images/street-sports.webp',
+    'public/images/street-elev-clinic.webp',
+    'public/images/street-elev-sports.webp',
+  ]) {
+    const stat = fs.statSync(path.resolve(process.cwd(), file));
+    assert.ok(stat.size > 0 && stat.size < 120 * 1024, `${file} must be non-empty and <120KB`);
+  }
+
+  // WP sync & additive repository migration
+  const wpSync = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  assert.ok(wpSync.includes('cat-clinic') && wpSync.includes('cat-sports'));
+  const repoSrc = read('src/lib/repository.ts');
+  assert.ok(repoSrc.includes("seedAppt.tenantId === 't-clinic'"));
+});
+
+test('Phase 5: visual overhaul, separated portfolio/gallery, extended profiles, role-adaptive mobile bar, manual manager booking & admin plan CRUD', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const profileSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(!profileSrc.includes('نمایش میزها به صورت:'));
+  assert.ok(profileSrc.includes('نمونه‌کارهای تخصصی'));
+  assert.ok(profileSrc.includes('گالری فضای مجموعه'));
+  assert.ok(profileSrc.includes('onToggleFavoriteTenant'));
+  assert.ok(profileSrc.includes('max-w-lg mx-auto overflow-hidden'));
+  assert.ok(profileSrc.includes('rounded-full'));
+
+  const customerSrc = read('src/pages/CustomerPanelView.tsx');
+  assert.ok(customerSrc.includes('کسب‌وکارهای سریع و محبوب من'));
+  assert.ok(customerSrc.includes('onToggleFavoriteTenant'));
+  assert.ok(customerSrc.includes('avatarImage'));
+  assert.ok(customerSrc.includes('birthDate'));
+
+  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(managerSrc.includes('مدیریت سریع امروز'));
+  assert.ok(managerSrc.includes('onCreateManualAppointment'));
+  assert.ok(managerSrc.includes('manualBookingOpen'));
+  assert.ok(managerSrc.includes('پروفایل شخصی مدیر مجموعه'));
+  assert.ok(managerSrc.includes("galType === 'portfolio'"));
+  assert.ok(managerSrc.includes('inline-block whitespace-nowrap'));
+
+  const mobileBarSrc = read('src/components/MobileBottomTabBar.tsx');
+  assert.ok(mobileBarSrc.includes('currentUser?.role'));
+  assert.ok(mobileBarSrc.includes('برنامه امروز'));
+  assert.ok(mobileBarSrc.includes('نوبت و محبوب‌ها'));
+
+  const adminSrc = read('src/pages/AdminPanelView.tsx');
+  assert.ok(adminSrc.includes('onCreatePlan'));
+  assert.ok(adminSrc.includes('onDeletePlan'));
+  assert.ok(adminSrc.includes('+ افزودن پلن جدید'));
+  assert.ok(adminSrc.includes('customHighlightBullets'));
+  assert.ok(adminSrc.includes('brandTagline'));
+  assert.ok(adminSrc.includes('panelCtaLabel'));
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('handleToggleFavoriteTenant'));
+  assert.ok(appSrc.includes('handleUpdateUserProfile'));
+  assert.ok(appSrc.includes('handleCreatePlan'));
+  assert.ok(appSrc.includes('handleDeletePlan'));
+});
 

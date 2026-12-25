@@ -103,6 +103,8 @@ interface AdminPanelViewProps {
   onToggleGlobalFeature: (featureKey: string) => void;
   onAddFeatureCatalogItem: (item: FeatureCatalogItem) => void;
   onUpdatePlan: (plan: SubscriptionPlan) => void;
+  onCreatePlan?: (plan: SubscriptionPlan) => void;
+  onDeletePlan?: (planId: string) => void;
   onAddNavItem: (
     label: string,
     actionType: NavActionType,
@@ -147,6 +149,8 @@ export function AdminPanelView({
   onToggleGlobalFeature,
   onAddFeatureCatalogItem,
   onUpdatePlan,
+  onCreatePlan,
+  onDeletePlan,
   onAddNavItem,
   onUpdateNavItem,
   onToggleNavItem,
@@ -210,6 +214,21 @@ export function AdminPanelView({
   const [featName, setFeatName] = useState('');
   const [featDesc, setFeatDesc] = useState('');
   const [featGroup, setFeatGroup] = useState<FeatureCatalogItem['group']>('growth');
+
+  // New Subscription Plan form state
+  const [newPlanOpen, setNewPlanOpen] = useState(false);
+  const [newPlanName, setNewPlanName] = useState('');
+  const [newPlanPrice, setNewPlanPrice] = useState('490000');
+  const [newPlanAudience, setNewPlanAudience] = useState('');
+  const [newPlanBadge, setNewPlanBadge] = useState('');
+  const [newPlanOrder, setNewPlanOrder] = useState('');
+  const [newPlanMaxServices, setNewPlanMaxServices] = useState('20');
+  const [newPlanMaxGallery, setNewPlanMaxGallery] = useState('15');
+  const [newPlanMaxBookings, setNewPlanMaxBookings] = useState('-1');
+  const [newPlanRecommended, setNewPlanRecommended] = useState(false);
+  const [newPlanActive, setNewPlanActive] = useState(true);
+  const [newPlanHighlights, setNewPlanHighlights] = useState('');
+  const [newPlanFeatures, setNewPlanFeatures] = useState<Record<string, boolean>>({});
 
   // Modular Menu form
   const [newMenuLabel, setNewMenuLabel] = useState('');
@@ -591,166 +610,564 @@ export function AdminPanelView({
 
           {tab === 'plans' && (
             <div className="space-y-6">
-              <div className="space-y-1">
-                <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                  مدیریت پلن‌های اشتراک، قیمت و محدودیت‌ها
-                </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  هر تغییری اینجا ذخیره شود، بلافاصله در صفحه تعرفه‌ها، پنل مدیر و صفحه رزرو مشتری اعمال می‌شود. برای مقدار «نامحدود» عدد ۱- وارد کنید.
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
+                    مدیریت پلن‌های اشتراک، قیمت و محدودیت‌ها
+                  </h1>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    هر تغییری اینجا ذخیره شود، بلافاصله در صفحه تعرفه‌ها، پنل مدیر و صفحه رزرو مشتری اعمال می‌شود. برای مقدار «نامحدود» عدد ۱- وارد کنید.
+                  </p>
+                </div>
+                {onCreatePlan && (
+                  <button
+                    type="button"
+                    onClick={() => setNewPlanOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-bold whitespace-nowrap cursor-pointer"
+                  >
+                    {newPlanOpen ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                    <span>{newPlanOpen ? 'بستن فرم پلن جدید' : '+ افزودن پلن جدید'}</span>
+                  </button>
+                )}
               </div>
 
-              <div className="space-y-6">
-                {db.plans.map((plan) => (
-                  <div
-                    key={plan.id}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5"
-                  >
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 items-end">
-                      <div className="space-y-1">
-                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                          نام پلن
-                        </label>
-                        <input
-                          type="text"
-                          value={plan.name}
-                          onChange={(e) => onUpdatePlan({ ...plan, name: e.target.value })}
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 font-bold"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                          قیمت ماهانه (تومان)
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          step={50000}
-                          value={plan.monthlyPrice}
-                          onChange={(e) =>
-                            onUpdatePlan({
-                              ...plan,
-                              monthlyPrice: Math.max(0, Number(e.target.value) || 0),
-                            })
-                          }
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                          سقف خدمات ({formatLimitValue(plan.limits.maxServices)})
-                        </label>
-                        <input
-                          type="number"
-                          min={-1}
-                          value={plan.limits.maxServices}
-                          onChange={(e) =>
-                            onUpdatePlan({
-                              ...plan,
-                              limits: {
-                                ...plan.limits,
-                                maxServices: parseInt(e.target.value, 10) || -1,
-                              },
-                            })
-                          }
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                          سقف گالری ({formatLimitValue(plan.limits.maxGalleryItems)})
-                        </label>
-                        <input
-                          type="number"
-                          min={-1}
-                          value={plan.limits.maxGalleryItems}
-                          onChange={(e) =>
-                            onUpdatePlan({
-                              ...plan,
-                              limits: {
-                                ...plan.limits,
-                                maxGalleryItems: parseInt(e.target.value, 10) || -1,
-                              },
-                            })
-                          }
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
-                        />
-                      </div>
-                    </div>
+              {newPlanOpen && onCreatePlan && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newPlanName.trim()) return;
+                    const createdId = `plan-${Date.now().toString(36)}`;
+                    const parsedOrder = parseInt(newPlanOrder, 10);
+                    const highlights = newPlanHighlights
+                      .split('\n')
+                      .map((line) => line.trim())
+                      .filter(Boolean);
+                    onCreatePlan({
+                      id: createdId,
+                      name: newPlanName.trim(),
+                      audience: newPlanAudience.trim() || 'مناسب کسب‌وکارهای در حال رشد',
+                      monthlyPrice: Math.max(0, Number(newPlanPrice) || 0),
+                      isRecommended: newPlanRecommended,
+                      isActive: newPlanActive,
+                      badgeText: newPlanBadge.trim() || undefined,
+                      displayOrder: Number.isFinite(parsedOrder) ? parsedOrder : db.plans.length + 1,
+                      customHighlightBullets: highlights.length > 0 ? highlights : undefined,
+                      features: newPlanFeatures,
+                      limits: {
+                        maxServices: parseInt(newPlanMaxServices, 10) || -1,
+                        maxGalleryItems: parseInt(newPlanMaxGallery, 10) || -1,
+                        maxMonthlyBookings: parseInt(newPlanMaxBookings, 10) || -1,
+                      },
+                    });
+                    setNewPlanOpen(false);
+                    setNewPlanName('');
+                    setNewPlanPrice('490000');
+                    setNewPlanAudience('');
+                    setNewPlanBadge('');
+                    setNewPlanOrder('');
+                    setNewPlanHighlights('');
+                    setNewPlanFeatures({});
+                    setNewPlanRecommended(false);
+                    setNewPlanActive(true);
+                  }}
+                  className="kk-surface rounded-2xl p-6 space-y-5"
+                >
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
+                      ساخت پلن اشتراک جدید
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      پس از ثبت، این پلن در صفحه تعرفه‌ها نمایش داده می‌شود و قابل اختصاص به کسب‌وکارها خواهد بود.
+                    </p>
+                  </div>
 
-                    <div className="grid grid-cols-2 gap-3 sm:gap-4 items-center">
-                      <div className="space-y-1">
-                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                          سقف نوبت ماهانه ({formatLimitValue(plan.limits.maxMonthlyBookings)})
-                        </label>
-                        <input
-                          type="number"
-                          min={-1}
-                          value={plan.limits.maxMonthlyBookings}
-                          onChange={(e) =>
-                            onUpdatePlan({
-                              ...plan,
-                              limits: {
-                                ...plan.limits,
-                                maxMonthlyBookings: parseInt(e.target.value, 10) || -1,
-                              },
-                            })
-                          }
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
-                        />
-                      </div>
-                      <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 mt-4 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(plan.isRecommended)}
-                          onChange={(e) =>
-                            onUpdatePlan({ ...plan, isRecommended: e.target.checked })
-                          }
-                          className="accent-teal-600 w-4 h-4"
-                        />
-                        <span>نمایش به‌عنوان پلن پیشنهادی</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        نام پلن جدید
                       </label>
+                      <input
+                        type="text"
+                        required
+                        value={newPlanName}
+                        onChange={(e) => setNewPlanName(e.target.value)}
+                        placeholder="مثلاً: سازمانی یا وی‌آی‌پی"
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+                      />
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                        تیتر اصلی کارت تعرفه برای کاربران و مدیران
+                      </span>
                     </div>
-
-                    {/* Dynamic Feature Toggles */}
-                    <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        امکانات فعال روی پلن {plan.name}:
-                      </div>
-                      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
-                        {db.featureCatalog.map((feat) => {
-                          const checked = Boolean(plan.features[feat.key]);
-                          return (
-                            <label
-                              key={feat.key}
-                              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors ${
-                                checked
-                                  ? 'border-teal-600/50 bg-teal-50/70 dark:bg-teal-950/30 text-teal-900 dark:text-teal-200'
-                                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(e) =>
-                                  onUpdatePlan({
-                                    ...plan,
-                                    features: {
-                                      ...plan.features,
-                                      [feat.key]: e.target.checked,
-                                    },
-                                  })
-                                }
-                                className="accent-teal-600 shrink-0"
-                              />
-                              <span className="truncate">{feat.name}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        قیمت ماهانه (تومان)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={50000}
+                        value={newPlanPrice}
+                        onChange={(e) => setNewPlanPrice(e.target.value)}
+                        placeholder="490000"
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
+                      />
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                        برای پلن رایگان عدد ۰ وارد کنید
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        مخاطب هدف / زیرعنوان کوتاه
+                      </label>
+                      <input
+                        type="text"
+                        value={newPlanAudience}
+                        onChange={(e) => setNewPlanAudience(e.target.value)}
+                        placeholder="مثلاً: کلینیک‌ها و مجموعه‌های چندشعبه‌ای"
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+                      />
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                        زیر نام پلن در کارت تعرفه‌ها نمایش داده می‌شود
+                      </span>
                     </div>
                   </div>
-                ))}
+
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        برچسب ویژه کارت
+                      </label>
+                      <input
+                        type="text"
+                        value={newPlanBadge}
+                        onChange={(e) => setNewPlanBadge(e.target.value)}
+                        placeholder="مثلاً: پرفروش"
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        ترتیب نمایش
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={newPlanOrder}
+                        onChange={(e) => setNewPlanOrder(e.target.value)}
+                        placeholder={String(db.plans.length + 1)}
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        سقف خدمات (۱- = نامحدود)
+                      </label>
+                      <input
+                        type="number"
+                        min={-1}
+                        value={newPlanMaxServices}
+                        onChange={(e) => setNewPlanMaxServices(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        سقف گالری (۱- = نامحدود)
+                      </label>
+                      <input
+                        type="number"
+                        min={-1}
+                        value={newPlanMaxGallery}
+                        onChange={(e) => setNewPlanMaxGallery(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        سقف نوبت ماهانه
+                      </label>
+                      <input
+                        type="number"
+                        min={-1}
+                        value={newPlanMaxBookings}
+                        onChange={(e) => setNewPlanMaxBookings(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      نکات برجسته اختصاصی کارت پلن (اختیاری - هر خط یک مورد)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={newPlanHighlights}
+                      onChange={(e) => setNewPlanHighlights(e.target.value)}
+                      placeholder="ثبت تا ۲۰ خدمت و پکیج تخصصی&#10;درگاه رزرو آنلاین با محاسبه خودکار بیعانه"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-5">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={newPlanActive}
+                        onChange={(e) => setNewPlanActive(e.target.checked)}
+                        className="accent-teal-600 w-4 h-4"
+                      />
+                      <span>فعال و قابل انتخاب در صفحه تعرفه‌ها</span>
+                    </label>
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={newPlanRecommended}
+                        onChange={(e) => setNewPlanRecommended(e.target.checked)}
+                        className="accent-teal-600 w-4 h-4"
+                      />
+                      <span>نمایش به‌عنوان پلن پیشنهادی</span>
+                    </label>
+                  </div>
+
+                  <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      امکانات فعال روی پلن جدید:
+                    </div>
+                    <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
+                      {db.featureCatalog.map((feat) => {
+                        const checked = Boolean(newPlanFeatures[feat.key]);
+                        return (
+                          <label
+                            key={feat.key}
+                            className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors ${
+                              checked
+                                ? 'border-teal-600/50 bg-teal-50/70 dark:bg-teal-950/30 text-teal-900 dark:text-teal-200'
+                                : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) =>
+                                setNewPlanFeatures((prev) => ({
+                                  ...prev,
+                                  [feat.key]: e.target.checked,
+                                }))
+                              }
+                              className="accent-teal-600 shrink-0"
+                            />
+                            <span className="truncate">{feat.name}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNewPlanOpen(false)}
+                      className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                    >
+                      انصراف
+                    </button>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-bold cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>ذخیره و ایجاد پلن</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="space-y-6">
+                {db.plans
+                  .slice()
+                  .sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99))
+                  .map((plan) => {
+                    const assignedTenantsCount = db.tenants.filter((t) => t.planId === plan.id).length;
+                    return (
+                      <div
+                        key={plan.id}
+                        className="kk-surface rounded-2xl p-6 space-y-5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-slate-900 dark:text-slate-50">
+                              {plan.name}
+                            </span>
+                            <span className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400">
+                              ({toPersianDigits(assignedTenantsCount)} کسب‌وکار متصل)
+                            </span>
+                          </div>
+                          {onDeletePlan && (
+                            <div className="flex items-center gap-2">
+                              {assignedTenantsCount > 0 && (
+                                <span className="text-[11px] text-amber-700 dark:text-amber-300">
+                                  ابتدا کسب‌وکارهای متصل به این پلن را جابجا کنید
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                disabled={assignedTenantsCount > 0 || db.plans.length <= 1}
+                                onClick={() =>
+                                  setConfirmDialog({
+                                    title: 'حذف پلن اشتراک',
+                                    message: `آیا از حذف دائمی پلن «${plan.name}» مطمئن هستید؟`,
+                                    confirmLabel: 'حذف پلن',
+                                    tone: 'danger',
+                                    onConfirm: () => onDeletePlan(plan.id),
+                                  })
+                                }
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                                  assignedTenantsCount > 0 || db.plans.length <= 1
+                                    ? 'border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed'
+                                    : 'border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer'
+                                }`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>حذف پلن</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 items-end">
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                              نام پلن
+                            </label>
+                            <input
+                              type="text"
+                              value={plan.name}
+                              onChange={(e) => onUpdatePlan({ ...plan, name: e.target.value })}
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 font-bold"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                              قیمت ماهانه (تومان)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step={50000}
+                              value={plan.monthlyPrice}
+                              onChange={(e) =>
+                                onUpdatePlan({
+                                  ...plan,
+                                  monthlyPrice: Math.max(0, Number(e.target.value) || 0),
+                                })
+                              }
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                              سقف خدمات ({formatLimitValue(plan.limits.maxServices)})
+                            </label>
+                            <input
+                              type="number"
+                              min={-1}
+                              value={plan.limits.maxServices}
+                              onChange={(e) =>
+                                onUpdatePlan({
+                                  ...plan,
+                                  limits: {
+                                    ...plan.limits,
+                                    maxServices: parseInt(e.target.value, 10) || -1,
+                                  },
+                                })
+                              }
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                              سقف گالری ({formatLimitValue(plan.limits.maxGalleryItems)})
+                            </label>
+                            <input
+                              type="number"
+                              min={-1}
+                              value={plan.limits.maxGalleryItems}
+                              onChange={(e) =>
+                                onUpdatePlan({
+                                  ...plan,
+                                  limits: {
+                                    ...plan.limits,
+                                    maxGalleryItems: parseInt(e.target.value, 10) || -1,
+                                  },
+                                })
+                              }
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 sm:gap-4 items-end">
+                          <div className="space-y-1 sm:col-span-2">
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                              مخاطب هدف و توضیح زیر تیتر پلن
+                            </label>
+                            <input
+                              type="text"
+                              value={plan.audience ?? ''}
+                              onChange={(e) => onUpdatePlan({ ...plan, audience: e.target.value })}
+                              placeholder="مثلاً: مناسب سالن‌ها و مجموعه‌های پرمراجعه"
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                              برچسب ویژه کارت (اختیاری)
+                            </label>
+                            <input
+                              type="text"
+                              value={plan.badgeText ?? ''}
+                              onChange={(e) =>
+                                onUpdatePlan({
+                                  ...plan,
+                                  badgeText: e.target.value.trim() ? e.target.value : undefined,
+                                })
+                              }
+                              placeholder="مثلاً: پرفروش / اقتصادی"
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                              ترتیب نمایش در صفحه تعرفه‌ها
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              value={plan.displayOrder ?? ''}
+                              onChange={(e) => {
+                                const v = parseInt(e.target.value, 10);
+                                onUpdatePlan({
+                                  ...plan,
+                                  displayOrder: Number.isFinite(v) ? v : undefined,
+                                });
+                              }}
+                              placeholder="۱، ۲، ۳..."
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums text-slate-900 dark:text-slate-100"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 items-center">
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                              سقف نوبت ماهانه ({formatLimitValue(plan.limits.maxMonthlyBookings)})
+                            </label>
+                            <input
+                              type="number"
+                              min={-1}
+                              value={plan.limits.maxMonthlyBookings}
+                              onChange={(e) =>
+                                onUpdatePlan({
+                                  ...plan,
+                                  limits: {
+                                    ...plan.limits,
+                                    maxMonthlyBookings: parseInt(e.target.value, 10) || -1,
+                                  },
+                                })
+                              }
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
+                            />
+                          </div>
+                          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 sm:mt-4 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={plan.isActive !== false}
+                              onChange={(e) =>
+                                onUpdatePlan({ ...plan, isActive: e.target.checked })
+                              }
+                              className="accent-teal-600 w-4 h-4"
+                            />
+                            <span>نمایش و فعال در صفحه تعرفه‌ها</span>
+                          </label>
+                          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 sm:mt-4 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(plan.isRecommended)}
+                              onChange={(e) =>
+                                onUpdatePlan({ ...plan, isRecommended: e.target.checked })
+                              }
+                              className="accent-teal-600 w-4 h-4"
+                            />
+                            <span>نمایش به‌عنوان پلن پیشنهادی</span>
+                          </label>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                            نکات برجسته اختصاصی کارت پلن (هر خط یک مورد)
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={(plan.customHighlightBullets ?? []).join('\n')}
+                            onChange={(e) => {
+                              const bullets = e.target.value
+                                .split('\n')
+                                .map((l) => l.trim())
+                                .filter(Boolean);
+                              onUpdatePlan({
+                                ...plan,
+                                customHighlightBullets: bullets.length > 0 ? bullets : undefined,
+                              });
+                            }}
+                            placeholder="اگر پر شود، جایگزین لیست خودکار امکانات در کارت صفحه تعرفه‌ها می‌شود..."
+                            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                          />
+                          <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                            خالی بگذارید تا امکانات تیک‌خورده زیر به‌طور خودکار در کارت پلن فهرست شوند.
+                          </span>
+                        </div>
+
+                        {/* Dynamic Feature Toggles */}
+                        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                          <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            امکانات فعال روی پلن {plan.name}:
+                          </div>
+                          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
+                            {db.featureCatalog.map((feat) => {
+                              const checked = Boolean(plan.features[feat.key]);
+                              return (
+                                <label
+                                  key={feat.key}
+                                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors ${
+                                    checked
+                                      ? 'border-teal-600/50 bg-teal-50/70 dark:bg-teal-950/30 text-teal-900 dark:text-teal-200'
+                                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={(e) =>
+                                      onUpdatePlan({
+                                        ...plan,
+                                        features: {
+                                          ...plan.features,
+                                          [feat.key]: e.target.checked,
+                                        },
+                                      })
+                                    }
+                                    className="accent-teal-600 shrink-0"
+                                  />
+                                  <span className="truncate">{feat.name}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
             </div>
           )}
@@ -1134,44 +1551,59 @@ export function AdminPanelView({
                       )}
 
                       {/* Add submenu inline */}
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1">
-                        <input
-                          type="text"
-                          value={subDraft.label}
-                          onChange={(e) =>
-                            setSubDraftByMenu((prev) => ({
-                              ...prev,
-                              [menu.id]: { ...subDraft, label: e.target.value },
-                            }))
-                          }
-                          placeholder="عنوان زیرمنو..."
-                          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
-                        />
-                        <input
-                          type="text"
-                          value={subDraft.description}
-                          onChange={(e) =>
-                            setSubDraftByMenu((prev) => ({
-                              ...prev,
-                              [menu.id]: { ...subDraft, description: e.target.value },
-                            }))
-                          }
-                          placeholder="توضیح کوتاه..."
-                          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
-                        />
-                        <input
-                          type="text"
-                          dir="ltr"
-                          value={subDraft.target}
-                          onChange={(e) =>
-                            setSubDraftByMenu((prev) => ({
-                              ...prev,
-                              [menu.id]: { ...subDraft, target: e.target.value },
-                            }))
-                          }
-                          placeholder="plans / cat-cafe"
-                          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-mono-num text-slate-900 dark:text-slate-100"
-                        />
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2 items-end">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                            عنوان زیرمنو
+                          </label>
+                          <input
+                            type="text"
+                            value={subDraft.label}
+                            onChange={(e) =>
+                              setSubDraftByMenu((prev) => ({
+                                ...prev,
+                                [menu.id]: { ...subDraft, label: e.target.value },
+                              }))
+                            }
+                            placeholder="مثلاً: قوانین رزرو"
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                            توضیح کوتاه زیر عنوان
+                          </label>
+                          <input
+                            type="text"
+                            value={subDraft.description}
+                            onChange={(e) =>
+                              setSubDraftByMenu((prev) => ({
+                                ...prev,
+                                [menu.id]: { ...subDraft, description: e.target.value },
+                              }))
+                            }
+                            placeholder="نمایش زیر لینک در منوی کشویی..."
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                            مقصد لینک یا شناسه دسته
+                          </label>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={subDraft.target}
+                            onChange={(e) =>
+                              setSubDraftByMenu((prev) => ({
+                                ...prev,
+                                [menu.id]: { ...subDraft, target: e.target.value },
+                              }))
+                            }
+                            placeholder="plans / cat-cafe"
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-mono-num text-slate-900 dark:text-slate-100"
+                          />
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
@@ -1193,7 +1625,7 @@ export function AdminPanelView({
                               },
                             }));
                           }}
-                          className="rounded-lg border border-teal-600/50 text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/30 py-1.5 px-3 text-xs font-semibold cursor-pointer"
+                          className="rounded-lg border border-teal-600/50 text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/30 py-1.5 px-3 text-xs font-semibold cursor-pointer whitespace-nowrap"
                         >
                           + افزودن زیرمنو
                         </button>
@@ -1223,45 +1655,71 @@ export function AdminPanelView({
 
               <form
                 onSubmit={handleAddFeatSubmit}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4"
+                className="kk-surface rounded-2xl p-6 space-y-4"
               >
                 <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   ثبت قابلیت جدید در سیستم
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={featKey}
-                    onChange={(e) => setFeatKey(e.target.value)}
-                    placeholder="discount_codes"
-                    className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
-                  />
-                  <input
-                    type="text"
-                    value={featName}
-                    onChange={(e) => setFeatName(e.target.value)}
-                    placeholder="کدهای تخفیف اختصاصی"
-                    className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                  />
-                  <select
-                    value={featGroup}
-                    onChange={(e) => setFeatGroup(e.target.value as FeatureCatalogItem['group'])}
-                    className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="profile">پروفایل</option>
-                    <option value="booking">رزرو و پرداخت</option>
-                    <option value="growth">رشد و بازاریابی</option>
-                    <option value="branding">برندسازی</option>
-                  </select>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      کلید سیستمی قابلیت (انگلیسی)
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={featKey}
+                      onChange={(e) => setFeatKey(e.target.value)}
+                      placeholder="discount_codes"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
+                    />
+                    <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                      فقط حروف انگلیسی کوچک و زیرخط (مثل vip_club)
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      عنوان فارسی قابلیت
+                    </label>
+                    <input
+                      type="text"
+                      value={featName}
+                      onChange={(e) => setFeatName(e.target.value)}
+                      placeholder="کدهای تخفیف اختصاصی"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+                    />
+                    <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                      در کارت تعرفه‌ها و پنل مدیران نمایش داده می‌شود
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      گروه دسته‌بندی قابلیت
+                    </label>
+                    <select
+                      value={featGroup}
+                      onChange={(e) => setFeatGroup(e.target.value as FeatureCatalogItem['group'])}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+                    >
+                      <option value="profile">پروفایل</option>
+                      <option value="booking">رزرو و پرداخت</option>
+                      <option value="growth">رشد و بازاریابی</option>
+                      <option value="branding">برندسازی</option>
+                    </select>
+                  </div>
                 </div>
-                <input
-                  type="text"
-                  value={featDesc}
-                  onChange={(e) => setFeatDesc(e.target.value)}
-                  placeholder="توضیح کوتاه قابلیت..."
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                />
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    توضیح کاربرد قابلیت برای مدیران
+                  </label>
+                  <input
+                    type="text"
+                    value={featDesc}
+                    onChange={(e) => setFeatDesc(e.target.value)}
+                    placeholder="مثلاً: صدور کد تخفیف درصدی و مناسبتی برای مشتریان بازگشتی..."
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+                  />
+                </div>
                 <button
                   type="submit"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-semibold cursor-pointer"
@@ -2097,6 +2555,75 @@ export function AdminPanelView({
                       </div>
                     </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 items-end">
+                      <div className="space-y-1">
+                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                          شعار یا زیرعنوان کنار لوگو
+                        </label>
+                        <input
+                          type="text"
+                          value={siteConfig.header.brandTagline ?? ''}
+                          onChange={(e) =>
+                            patchSiteConfig((prev) => ({
+                              ...prev,
+                              header: { ...prev.header, brandTagline: e.target.value },
+                            }))
+                          }
+                          placeholder="مثلاً: نوبت‌دهی آنلاین کسب‌وکارها"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                          متن دکمه پنل (پس از ورود کاربر)
+                        </label>
+                        <input
+                          type="text"
+                          value={siteConfig.header.panelCtaLabel ?? ''}
+                          onChange={(e) =>
+                            patchSiteConfig((prev) => ({
+                              ...prev,
+                              header: { ...prev.header, panelCtaLabel: e.target.value },
+                            }))
+                          }
+                          placeholder="مثلاً: ورود به پنل"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                          متن دکمه ثانویه هدر
+                        </label>
+                        <input
+                          type="text"
+                          value={siteConfig.header.secondaryCtaLabel ?? ''}
+                          onChange={(e) =>
+                            patchSiteConfig((prev) => ({
+                              ...prev,
+                              header: { ...prev.header, secondaryCtaLabel: e.target.value },
+                            }))
+                          }
+                          placeholder="مثلاً: مشاهده تعرفه‌ها"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={siteConfig.header.showSecondaryCta !== false}
+                        onChange={(e) =>
+                          patchSiteConfig((prev) => ({
+                            ...prev,
+                            header: { ...prev.header, showSecondaryCta: e.target.checked },
+                          }))
+                        }
+                        className="accent-teal-600 w-4 h-4"
+                      />
+                      <span>نمایش دکمه ثانویه در هدر دسکتاپ</span>
+                    </label>
+
                     <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                       {siteConfig.header.brandLogoImage &&
                         isSafeImageSrc(siteConfig.header.brandLogoImage) && (
@@ -2430,114 +2957,154 @@ export function AdminPanelView({
                       <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
                         متون صفحه «درباره ما»
                       </h2>
-                      <input
-                        type="text"
-                        value={siteConfig.aboutPage.title}
-                        onChange={(e) =>
-                          patchSiteConfig((prev) => ({
-                            ...prev,
-                            aboutPage: { ...prev.aboutPage, title: e.target.value },
-                          }))
-                        }
-                        placeholder="عنوان صفحه درباره ما"
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
-                      <textarea
-                        rows={2}
-                        value={siteConfig.aboutPage.lead}
-                        onChange={(e) =>
-                          patchSiteConfig((prev) => ({
-                            ...prev,
-                            aboutPage: { ...prev.aboutPage, lead: e.target.value },
-                          }))
-                        }
-                        placeholder="مقدمه اصلی"
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
-                      <input
-                        type="text"
-                        value={siteConfig.aboutPage.storyHeading}
-                        onChange={(e) =>
-                          patchSiteConfig((prev) => ({
-                            ...prev,
-                            aboutPage: { ...prev.aboutPage, storyHeading: e.target.value },
-                          }))
-                        }
-                        placeholder="تیتر داستان"
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
-                      <textarea
-                        rows={3}
-                        value={siteConfig.aboutPage.storyParagraphs.join('\n')}
-                        onChange={(e) =>
-                          patchSiteConfig((prev) => ({
-                            ...prev,
-                            aboutPage: {
-                              ...prev.aboutPage,
-                              storyParagraphs: e.target.value.split('\n').filter(Boolean),
-                            },
-                          }))
-                        }
-                        placeholder="پاراگراف‌های داستان (هر خط یک پاراگراف)"
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          تیتر اصلی صفحه درباره ما
+                        </label>
+                        <input
+                          type="text"
+                          value={siteConfig.aboutPage.title}
+                          onChange={(e) =>
+                            patchSiteConfig((prev) => ({
+                              ...prev,
+                              aboutPage: { ...prev.aboutPage, title: e.target.value },
+                            }))
+                          }
+                          placeholder="عنوان صفحه درباره ما"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          متن معرفی کوتاه زیر تیتر
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={siteConfig.aboutPage.lead}
+                          onChange={(e) =>
+                            patchSiteConfig((prev) => ({
+                              ...prev,
+                              aboutPage: { ...prev.aboutPage, lead: e.target.value },
+                            }))
+                          }
+                          placeholder="مقدمه اصلی"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          عنوان بخش داستان کی‌خالیه
+                        </label>
+                        <input
+                          type="text"
+                          value={siteConfig.aboutPage.storyHeading}
+                          onChange={(e) =>
+                            patchSiteConfig((prev) => ({
+                              ...prev,
+                              aboutPage: { ...prev.aboutPage, storyHeading: e.target.value },
+                            }))
+                          }
+                          placeholder="تیتر داستان"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          پاراگراف‌های داستان (هر خط یک پاراگراف)
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={siteConfig.aboutPage.storyParagraphs.join('\n')}
+                          onChange={(e) =>
+                            patchSiteConfig((prev) => ({
+                              ...prev,
+                              aboutPage: {
+                                ...prev.aboutPage,
+                                storyParagraphs: e.target.value.split('\n').filter(Boolean),
+                              },
+                            }))
+                          }
+                          placeholder="پاراگراف‌های داستان (هر خط یک پاراگراف)"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
                     </div>
 
                     <div className="kk-surface rounded-2xl p-6 space-y-3.5">
                       <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
                         متون صفحه «تماس با ما»
                       </h2>
-                      <input
-                        type="text"
-                        value={siteConfig.contactPage.title}
-                        onChange={(e) =>
-                          patchSiteConfig((prev) => ({
-                            ...prev,
-                            contactPage: { ...prev.contactPage, title: e.target.value },
-                          }))
-                        }
-                        placeholder="عنوان تماس با ما"
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
-                      <textarea
-                        rows={2}
-                        value={siteConfig.contactPage.subtitle}
-                        onChange={(e) =>
-                          patchSiteConfig((prev) => ({
-                            ...prev,
-                            contactPage: { ...prev.contactPage, subtitle: e.target.value },
-                          }))
-                        }
-                        placeholder="زیرعنوان تماس با ما"
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
-                      <input
-                        type="text"
-                        value={siteConfig.contactPage.officeAddress}
-                        onChange={(e) =>
-                          patchSiteConfig((prev) => ({
-                            ...prev,
-                            contactPage: { ...prev.contactPage, officeAddress: e.target.value },
-                          }))
-                        }
-                        placeholder="آدرس دفتر"
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
-                      <input
-                        type="text"
-                        value={siteConfig.contactPage.workingHoursText}
-                        onChange={(e) =>
-                          patchSiteConfig((prev) => ({
-                            ...prev,
-                            contactPage: {
-                              ...prev.contactPage,
-                              workingHoursText: e.target.value,
-                            },
-                          }))
-                        }
-                        placeholder="ساعات پاسخگویی"
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          تیتر اصلی صفحه تماس با ما
+                        </label>
+                        <input
+                          type="text"
+                          value={siteConfig.contactPage.title}
+                          onChange={(e) =>
+                            patchSiteConfig((prev) => ({
+                              ...prev,
+                              contactPage: { ...prev.contactPage, title: e.target.value },
+                            }))
+                          }
+                          placeholder="عنوان تماس با ما"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          زیرعنوان و راهنمای ارسال پیام
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={siteConfig.contactPage.subtitle}
+                          onChange={(e) =>
+                            patchSiteConfig((prev) => ({
+                              ...prev,
+                              contactPage: { ...prev.contactPage, subtitle: e.target.value },
+                            }))
+                          }
+                          placeholder="زیرعنوان تماس با ما"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          نشانی دفتر مرکزی
+                        </label>
+                        <input
+                          type="text"
+                          value={siteConfig.contactPage.officeAddress}
+                          onChange={(e) =>
+                            patchSiteConfig((prev) => ({
+                              ...prev,
+                              contactPage: { ...prev.contactPage, officeAddress: e.target.value },
+                            }))
+                          }
+                          placeholder="آدرس دفتر"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          ساعات پاسخگویی پشتیبانی
+                        </label>
+                        <input
+                          type="text"
+                          value={siteConfig.contactPage.workingHoursText}
+                          onChange={(e) =>
+                            patchSiteConfig((prev) => ({
+                              ...prev,
+                              contactPage: {
+                                ...prev.contactPage,
+                                workingHoursText: e.target.value,
+                              },
+                            }))
+                          }
+                          placeholder="ساعات پاسخگویی"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -2546,7 +3113,7 @@ export function AdminPanelView({
                     <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
                       عنوان و متای سئو (SEO Title & Meta Description) صفحات داخلی
                     </h2>
-                    <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                       {(
                         [
                           { key: 'home', path: '/' },
@@ -2559,7 +3126,7 @@ export function AdminPanelView({
                       ).map((routeItem) => {
                         const meta = siteConfig.pageMeta[routeItem.key];
                         return (
-                          <div key={routeItem.key} className="kk-box-sub rounded-xl p-4 space-y-2">
+                          <div key={routeItem.key} className="kk-box-sub rounded-xl p-4 space-y-2.5">
                             <div className="flex items-center justify-between text-xs">
                               <span className="font-bold text-slate-900 dark:text-slate-100">
                                 {meta.title}
@@ -2568,39 +3135,49 @@ export function AdminPanelView({
                                 {routeItem.path}
                               </span>
                             </div>
-                            <input
-                              type="text"
-                              value={meta.seoTitle}
-                              onChange={(e) =>
-                                patchSiteConfig((prev) => ({
-                                  ...prev,
-                                  pageMeta: {
-                                    ...prev.pageMeta,
-                                    [routeItem.key]: { ...meta, seoTitle: e.target.value },
-                                  },
-                                }))
-                              }
-                              placeholder="عنوان سئو مرورگر"
-                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
-                            />
-                            <textarea
-                              rows={2}
-                              value={meta.metaDescription}
-                              onChange={(e) =>
-                                patchSiteConfig((prev) => ({
-                                  ...prev,
-                                  pageMeta: {
-                                    ...prev.pageMeta,
-                                    [routeItem.key]: {
-                                      ...meta,
-                                      metaDescription: e.target.value,
+                            <div className="space-y-1">
+                              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                عنوان سئو مرورگر (۳۰ تا ۶۰ کاراکتر)
+                              </label>
+                              <input
+                                type="text"
+                                value={meta.seoTitle}
+                                onChange={(e) =>
+                                  patchSiteConfig((prev) => ({
+                                    ...prev,
+                                    pageMeta: {
+                                      ...prev.pageMeta,
+                                      [routeItem.key]: { ...meta, seoTitle: e.target.value },
                                     },
-                                  },
-                                }))
-                              }
-                              placeholder="توضیحات متا سئو (Meta Description)"
-                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
-                            />
+                                  }))
+                                }
+                                placeholder="عنوان سئو مرورگر"
+                                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                توضیحات متا برای گوگل (۱۲۰ تا ۱۶۰ کاراکتر)
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={meta.metaDescription}
+                                onChange={(e) =>
+                                  patchSiteConfig((prev) => ({
+                                    ...prev,
+                                    pageMeta: {
+                                      ...prev.pageMeta,
+                                      [routeItem.key]: {
+                                        ...meta,
+                                        metaDescription: e.target.value,
+                                      },
+                                    },
+                                  }))
+                                }
+                                placeholder="توضیحات متا سئو (Meta Description)"
+                                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
+                              />
+                            </div>
                           </div>
                         );
                       })}
@@ -2671,69 +3248,109 @@ export function AdminPanelView({
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <input
-                        type="text"
-                        value={newArtTitle}
-                        onChange={(e) => setNewArtTitle(e.target.value)}
-                        placeholder="عنوان مقاله..."
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
-                      <input
-                        type="text"
-                        dir="ltr"
-                        value={newArtSlug}
-                        onChange={(e) => setNewArtSlug(e.target.value)}
-                        placeholder="slug (مثلاً cafe-booking-guide)"
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-                      />
-                      <input
-                        type="text"
-                        value={newArtAuthor}
-                        onChange={(e) => setNewArtAuthor(e.target.value)}
-                        placeholder="نام نویسنده"
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          عنوان مقاله
+                        </label>
+                        <input
+                          type="text"
+                          value={newArtTitle}
+                          onChange={(e) => setNewArtTitle(e.target.value)}
+                          placeholder="مثلاً: راهنمای رزرو میز در کافه"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          نامک لینک مقاله (URL Slug)
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={newArtSlug}
+                          onChange={(e) => setNewArtSlug(e.target.value)}
+                          placeholder="cafe-booking-guide"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          نام نویسنده
+                        </label>
+                        <input
+                          type="text"
+                          value={newArtAuthor}
+                          onChange={(e) => setNewArtAuthor(e.target.value)}
+                          placeholder="نام نویسنده"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <input
-                        type="text"
-                        value={newArtCategory}
-                        onChange={(e) => setNewArtCategory(e.target.value)}
-                        placeholder="دسته‌بندی اصلی"
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
-                      <input
-                        type="text"
-                        value={newArtCategories}
-                        onChange={(e) => setNewArtCategories(e.target.value)}
-                        placeholder="دسته‌ها با ویرگول انگلیسی (,)"
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
-                      <input
-                        type="text"
-                        value={newArtTags}
-                        onChange={(e) => setNewArtTags(e.target.value)}
-                        placeholder="برچسب‌ها با ویرگول (,)"
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          دسته اصلی مقاله
+                        </label>
+                        <input
+                          type="text"
+                          value={newArtCategory}
+                          onChange={(e) => setNewArtCategory(e.target.value)}
+                          placeholder="دسته‌بندی اصلی"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          دسته‌های فرعی (با ویرگول انگلیسی)
+                        </label>
+                        <input
+                          type="text"
+                          value={newArtCategories}
+                          onChange={(e) => setNewArtCategories(e.target.value)}
+                          placeholder="مثلاً: مدیریت نوبت, کافه‌داری"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          برچسب‌های جستجو (با ویرگول انگلیسی)
+                        </label>
+                        <input
+                          type="text"
+                          value={newArtTags}
+                          onChange={(e) => setNewArtTags(e.target.value)}
+                          placeholder="مثلاً: رزرو, کاهش لغو"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <input
-                        type="text"
-                        value={newArtReadTime}
-                        onChange={(e) => setNewArtReadTime(e.target.value)}
-                        placeholder="متن زمان مطالعه (مثلاً ۵ دقیقه مطالعه)"
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
-                      <input
-                        type="number"
-                        min={1}
-                        max={60}
-                        value={newArtReadMinutes}
-                        onChange={(e) => setNewArtReadMinutes(e.target.value)}
-                        placeholder="زمان مطالعه عددی به دقیقه (اختیاری)"
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums"
-                      />
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          متن نمایشی زمان مطالعه
+                        </label>
+                        <input
+                          type="text"
+                          value={newArtReadTime}
+                          onChange={(e) => setNewArtReadTime(e.target.value)}
+                          placeholder="مثلاً ۵ دقیقه مطالعه"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          زمان مطالعه به دقیقه (عددی)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={60}
+                          value={newArtReadMinutes}
+                          onChange={(e) => setNewArtReadMinutes(e.target.value)}
+                          placeholder="مثلاً 5"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums"
+                        />
+                      </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="w-24 aspect-[16/10] rounded-lg overflow-hidden border border-slate-300 dark:border-slate-700 shrink-0">
@@ -2743,15 +3360,20 @@ export function AdminPanelView({
                           className="w-full h-full object-cover"
                         />
                       </div>
-                      <input
-                        type="text"
-                        dir="ltr"
-                        value={newArtImage}
-                        onChange={(e) => setNewArtImage(e.target.value)}
-                        placeholder="مسیر تصویر شاخص (اختیاری - خالی = تصویر ثابت)"
-                        className="flex-1 min-w-[200px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-                      />
-                      <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold cursor-pointer hover:border-teal-600">
+                      <div className="flex-1 min-w-[200px] space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          نشانی تصویر شاخص مقاله
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={newArtImage}
+                          onChange={(e) => setNewArtImage(e.target.value)}
+                          placeholder="مسیر تصویر شاخص (خالی = تصویر ثابت)"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
+                        />
+                      </div>
+                      <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold cursor-pointer hover:border-teal-600 sm:mt-4">
                         <Upload className="w-3.5 h-3.5" />
                         <span>آپلود تصویر شاخص</span>
                         <input
@@ -2774,20 +3396,30 @@ export function AdminPanelView({
                         />
                       </label>
                     </div>
-                    <input
-                      type="text"
-                      value={newArtExcerpt}
-                      onChange={(e) => setNewArtExcerpt(e.target.value)}
-                      placeholder="خلاصه کوتاه مقاله برای کارت کروسل..."
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                    />
-                    <textarea
-                      rows={3}
-                      value={newArtBody}
-                      onChange={(e) => setNewArtBody(e.target.value)}
-                      placeholder="متن کامل مقاله (هر پاراگراف در یک خط)..."
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                    />
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        خلاصه مقاله (نمایش در کارت لیست مقالات)
+                      </label>
+                      <input
+                        type="text"
+                        value={newArtExcerpt}
+                        onChange={(e) => setNewArtExcerpt(e.target.value)}
+                        placeholder="خلاصه کوتاه مقاله برای کارت مقالات..."
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        متن کامل مقاله (هر پاراگراف در یک خط)
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={newArtBody}
+                        onChange={(e) => setNewArtBody(e.target.value)}
+                        placeholder="متن کامل مقاله (هر پاراگراف در یک خط)..."
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                      />
+                    </div>
                     <button
                       type="submit"
                       className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-bold cursor-pointer"
@@ -2999,20 +3631,25 @@ export function AdminPanelView({
                       <div className="divide-y divide-slate-200 dark:divide-slate-800">
                       {siteConfig.testimonials.map((tm, idx) => (
                         <div key={tm.id} className="py-3 first:pt-1 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <input
-                              type="text"
-                              value={tm.managerName}
-                              onChange={(e) =>
-                                patchSiteConfig((prev) => ({
-                                  ...prev,
-                                  testimonials: prev.testimonials.map((item, i) =>
-                                    i === idx ? { ...item, managerName: e.target.value } : item,
-                                  ),
-                                }))
-                              }
-                              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-bold"
-                            />
+                          <div className="flex items-end justify-between gap-2">
+                            <div className="flex-1 space-y-1">
+                              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                نام مدیر یا کسب‌وکار
+                              </label>
+                              <input
+                                type="text"
+                                value={tm.managerName}
+                                onChange={(e) =>
+                                  patchSiteConfig((prev) => ({
+                                    ...prev,
+                                    testimonials: prev.testimonials.map((item, i) =>
+                                      i === idx ? { ...item, managerName: e.target.value } : item,
+                                    ),
+                                  }))
+                                }
+                                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-bold"
+                              />
+                            </div>
                             <button
                               type="button"
                               onClick={() =>
@@ -3023,26 +3660,31 @@ export function AdminPanelView({
                                   ),
                                 }))
                               }
-                              className={`text-xs font-semibold cursor-pointer ${
+                              className={`text-xs font-semibold cursor-pointer pb-1 ${
                                 tm.enabled ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400'
                               }`}
                             >
                               {tm.enabled ? 'نمایش' : 'مخفی'}
                             </button>
                           </div>
-                          <textarea
-                            rows={2}
-                            value={tm.quote}
-                            onChange={(e) =>
-                              patchSiteConfig((prev) => ({
-                                ...prev,
-                                testimonials: prev.testimonials.map((item, i) =>
-                                  i === idx ? { ...item, quote: e.target.value } : item,
-                                ),
-                              }))
-                            }
-                            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
-                          />
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                              متن نقل‌قول / تجربه مدیر
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={tm.quote}
+                              onChange={(e) =>
+                                patchSiteConfig((prev) => ({
+                                  ...prev,
+                                  testimonials: prev.testimonials.map((item, i) =>
+                                    i === idx ? { ...item, quote: e.target.value } : item,
+                                  ),
+                                }))
+                              }
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
+                            />
+                          </div>
                         </div>
                       ))}
                       </div>
@@ -3054,20 +3696,25 @@ export function AdminPanelView({
                       </h3>
                       {siteConfig.supportChannels.map((ch, idx) => (
                         <div key={ch.id} className="py-3 first:pt-1 border-b border-slate-200 dark:border-slate-800 last:border-b-0 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <input
-                              type="text"
-                              value={ch.label}
-                              onChange={(e) =>
-                                patchSiteConfig((prev) => ({
-                                  ...prev,
-                                  supportChannels: prev.supportChannels.map((item, i) =>
-                                    i === idx ? { ...item, label: e.target.value } : item,
-                                  ),
-                                }))
-                              }
-                              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-bold"
-                            />
+                          <div className="flex items-end justify-between gap-2">
+                            <div className="flex-1 space-y-1">
+                              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                عنوان کانال ارتباطی
+                              </label>
+                              <input
+                                type="text"
+                                value={ch.label}
+                                onChange={(e) =>
+                                  patchSiteConfig((prev) => ({
+                                    ...prev,
+                                    supportChannels: prev.supportChannels.map((item, i) =>
+                                      i === idx ? { ...item, label: e.target.value } : item,
+                                    ),
+                                  }))
+                                }
+                                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-bold"
+                              />
+                            </div>
                             <button
                               type="button"
                               onClick={() =>
@@ -3078,7 +3725,7 @@ export function AdminPanelView({
                                   ),
                                 }))
                               }
-                              className={`text-xs font-semibold cursor-pointer ${
+                              className={`text-xs font-semibold cursor-pointer pb-1 ${
                                 ch.enabled ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400'
                               }`}
                             >
@@ -3086,32 +3733,42 @@ export function AdminPanelView({
                             </button>
                           </div>
                           <div className="grid grid-cols-2 gap-2">
-                            <input
-                              type="text"
-                              value={ch.value}
-                              onChange={(e) =>
-                                patchSiteConfig((prev) => ({
-                                  ...prev,
-                                  supportChannels: prev.supportChannels.map((item, i) =>
-                                    i === idx ? { ...item, value: e.target.value } : item,
-                                  ),
-                                }))
-                              }
-                              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs"
-                            />
-                            <input
-                              type="text"
-                              value={ch.hint}
-                              onChange={(e) =>
-                                patchSiteConfig((prev) => ({
-                                  ...prev,
-                                  supportChannels: prev.supportChannels.map((item, i) =>
-                                    i === idx ? { ...item, hint: e.target.value } : item,
-                                  ),
-                                }))
-                              }
-                              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs"
-                            />
+                            <div className="space-y-1">
+                              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                شماره، آیدی یا لینک کانال
+                              </label>
+                              <input
+                                type="text"
+                                value={ch.value}
+                                onChange={(e) =>
+                                  patchSiteConfig((prev) => ({
+                                    ...prev,
+                                    supportChannels: prev.supportChannels.map((item, i) =>
+                                      i === idx ? { ...item, value: e.target.value } : item,
+                                    ),
+                                  }))
+                                }
+                                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                راهنمای کوتاه زیر کانال
+                              </label>
+                              <input
+                                type="text"
+                                value={ch.hint}
+                                onChange={(e) =>
+                                  patchSiteConfig((prev) => ({
+                                    ...prev,
+                                    supportChannels: prev.supportChannels.map((item, i) =>
+                                      i === idx ? { ...item, hint: e.target.value } : item,
+                                    ),
+                                  }))
+                                }
+                                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs"
+                              />
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -3162,51 +3819,81 @@ export function AdminPanelView({
                     <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
                       ساخت برگه سفارشی جدید با پیوند یکتای سئویی (/page/slug)
                     </h2>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          عنوان برگه
+                        </label>
+                        <input
+                          type="text"
+                          value={newPageTitle}
+                          onChange={(e) => setNewPageTitle(e.target.value)}
+                          placeholder="مثلاً قوانین و حریم خصوصی"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          نامک پیوند یکتا (URL Slug انگلیسی)
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={newPageSlug}
+                          onChange={(e) => setNewPageSlug(e.target.value)}
+                          placeholder="privacy-policy"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          زیرعنوان کوتاه برگه
+                        </label>
+                        <input
+                          type="text"
+                          value={newPageSubtitle}
+                          onChange={(e) => setNewPageSubtitle(e.target.value)}
+                          placeholder="زیرعنوان کوتاه صفحه"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          توضیحات متا سئو (Meta Description)
+                        </label>
+                        <input
+                          type="text"
+                          value={newPageMetaDesc}
+                          onChange={(e) => setNewPageMetaDesc(e.target.value)}
+                          placeholder="توضیحات متا برای گوگل..."
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        تیتر بخش اول برگه
+                      </label>
                       <input
                         type="text"
-                        value={newPageTitle}
-                        onChange={(e) => setNewPageTitle(e.target.value)}
-                        placeholder="عنوان برگه (مثلاً قوانین و حریم خصوصی)"
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
-                      <input
-                        type="text"
-                        dir="ltr"
-                        value={newPageSlug}
-                        onChange={(e) => setNewPageSlug(e.target.value)}
-                        placeholder="privacy-policy (نامک پیوند یکتا)"
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-                      />
-                      <input
-                        type="text"
-                        value={newPageSubtitle}
-                        onChange={(e) => setNewPageSubtitle(e.target.value)}
-                        placeholder="زیرعنوان کوتاه صفحه"
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                      />
-                      <input
-                        type="text"
-                        value={newPageMetaDesc}
-                        onChange={(e) => setNewPageMetaDesc(e.target.value)}
-                        placeholder="توضیحات متا برای گوگل (Meta Description)"
-                        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                        value={newPageSectionHeading}
+                        onChange={(e) => setNewPageSectionHeading(e.target.value)}
+                        placeholder="تیتر بخش اول صفحه..."
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                       />
                     </div>
-                    <input
-                      type="text"
-                      value={newPageSectionHeading}
-                      onChange={(e) => setNewPageSectionHeading(e.target.value)}
-                      placeholder="تیتر بخش اول صفحه..."
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                    />
-                    <textarea
-                      rows={3}
-                      value={newPageSectionBody}
-                      onChange={(e) => setNewPageSectionBody(e.target.value)}
-                      placeholder="متن کامل بخش اول..."
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
-                    />
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        متن کامل بخش اول
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={newPageSectionBody}
+                        onChange={(e) => setNewPageSectionBody(e.target.value)}
+                        placeholder="متن کامل بخش اول..."
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
+                      />
+                    </div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
                         <input

@@ -31,6 +31,12 @@ export type AmbientGlyphName =
   | 'coffee'
   | 'cup-soda'
   | 'utensils'
+  | 'stethoscope'
+  | 'activity'
+  | 'shield-plus'
+  | 'dumbbell'
+  | 'trophy'
+  | 'timer'
   | 'calendar'
   | 'clock'
   | 'compass';
@@ -72,6 +78,18 @@ export const CATEGORY_DECOR_MAP: Record<ThemePresetId, CategoryDecorMeta> = {
     actionGlyph: 'coffee',
     ambientGlyphs: ['coffee', 'cup-soda', 'utensils'],
     recommendedHex: '#047857',
+  },
+  clinic: {
+    presetId: 'clinic',
+    actionGlyph: 'stethoscope',
+    ambientGlyphs: ['stethoscope', 'shield-plus', 'activity'],
+    recommendedHex: '#0F766E',
+  },
+  sports: {
+    presetId: 'sports',
+    actionGlyph: 'dumbbell',
+    ambientGlyphs: ['dumbbell', 'trophy', 'timer'],
+    recommendedHex: '#1D4ED8',
   },
   neutral: {
     presetId: 'neutral',

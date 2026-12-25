@@ -776,10 +776,20 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
         </div>
 
         {/* Fixed-height Interactive Animation Stage prevents vertical layout jump between scenes */}
-        <div className="lg:col-span-8 bg-slate-50/85 dark:bg-slate-950/55 px-4 sm:px-8 flex items-center justify-center h-[390px] sm:h-[405px] lg:h-[420px] overflow-hidden">
-          <div ref={stageRef} className="w-full">
+        <div className="lg:col-span-8 bg-slate-50/85 dark:bg-slate-950/55 px-4 sm:px-8 py-4 flex flex-col justify-between h-[420px] sm:h-[435px] lg:h-[445px] overflow-hidden">
+          <div ref={stageRef} className="w-full flex-1 flex items-center justify-center min-h-0">
             {renderStageById(activeTab.sceneId)}
           </div>
+          {activeTab.highlights && activeTab.highlights.length > 0 && (
+            <div className="pt-3 mt-3 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              {activeTab.highlights.slice(0, 3).map((item) => (
+                <span key={item} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>{item}</span>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </section>

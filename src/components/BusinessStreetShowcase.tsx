@@ -40,7 +40,7 @@ interface ShopBlueprint {
   ambientPoints?: { x: number; y: number; r: number }[];
 }
 
-const STREET_ASSET_REV = '20261223b';
+const STREET_ASSET_REV = '20261224a';
 
 function withStreetRev(src: string): string {
   return src.startsWith('/images/') ? `${src}?v=${STREET_ASSET_REV}` : src;
@@ -142,10 +142,46 @@ const BUILTIN_SHOP_BLUEPRINTS: Record<string, ShopBlueprint> = {
       { x: 81.0, y: 62.0, r: 22 },
     ],
   },
+  clinic: {
+    src: STREET_ELEVATION_IMAGES.clinic,
+    aspect: '837 / 500',
+    ratio: 837 / 500,
+    signTop: 6.8,
+    signHeight: 15.8,
+    signLeft: 24.4,
+    signRight: 25.6,
+    lamps: [
+      { x: 33.7, y: 54.9, spread: 13, length: 24 },
+      { x: 64.9, y: 54.9, spread: 13, length: 24 },
+    ],
+    ambientPoints: [
+      { x: 18.0, y: 64.0, r: 22 },
+      { x: 50.0, y: 62.0, r: 18 },
+      { x: 80.0, y: 64.0, r: 22 },
+    ],
+  },
+  sports: {
+    src: STREET_ELEVATION_IMAGES.sports,
+    aspect: '917 / 500',
+    ratio: 917 / 500,
+    signTop: 17.6,
+    signHeight: 15.0,
+    signLeft: 38.1,
+    signRight: 38.3,
+    lamps: [
+      { x: 30.8, y: 52.0, spread: 13, length: 26 },
+      { x: 69.0, y: 51.8, spread: 13, length: 26 },
+    ],
+    ambientPoints: [
+      { x: 20.0, y: 68.0, r: 22 },
+      { x: 50.0, y: 64.0, r: 24 },
+      { x: 80.0, y: 68.0, r: 22 },
+    ],
+  },
 };
 
 function resolvePresetFromCategory(cat: BusinessCategory): ThemePresetId {
-  const valid: ThemePresetId[] = ['gamenet', 'barber', 'beauty', 'mechanic', 'cafe', 'neutral'];
+  const valid: ThemePresetId[] = ['gamenet', 'barber', 'beauty', 'mechanic', 'cafe', 'clinic', 'sports', 'neutral'];
   return valid.includes(cat.themePreset) ? cat.themePreset : 'neutral';
 }
 

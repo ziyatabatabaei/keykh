@@ -273,6 +273,9 @@ export function ContactView({
                   dir="ltr"
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs sm:text-sm text-left font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-700 dark:focus:border-teal-400"
                 />
+                <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                  برای پاسخ‌گویی سریع تیم پشتیبانی وارد کنید.
+                </span>
               </label>
             </div>
 
@@ -316,6 +319,9 @@ export function ContactView({
                 placeholder="توضیحات یا سوال خود را بنویسید..."
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs sm:text-sm leading-6 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-700 dark:focus:border-teal-400"
               />
+              <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                حداقل ۱۰ کاراکتر بنویسید تا پیام به واحد مربوطه ارجاع شود.
+              </span>
             </label>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

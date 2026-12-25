@@ -30,6 +30,11 @@ export function getAppointmentStatusMeta(status: AppointmentStatus): {
         label: 'لغو شده',
         className: 'text-rose-700 dark:text-rose-400',
       };
+    case 'no_show':
+      return {
+        label: 'عدم حضور (No-Show)',
+        className: 'text-rose-700 dark:text-rose-400',
+      };
   }
 }
 

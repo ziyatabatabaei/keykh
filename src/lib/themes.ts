@@ -86,6 +86,30 @@ export const CATEGORY_THEMES: Record<ThemePresetId, CategoryThemeTokens> = {
     surfaceTint: 'from-emerald-700/5 to-transparent dark:from-emerald-400/5',
     moodNote: 'معرفی فضا، ساعات پذیرایی و رزرو سریع میز و رویداد',
   },
+  clinic: {
+    id: 'clinic',
+    label: 'پزشکی و آرام (سبزآبی روشن)',
+    swatchHex: '#0e7490',
+    accentText: 'text-teal-700 dark:text-teal-300',
+    accentBg: 'bg-teal-700 dark:bg-teal-500',
+    accentBgHover: 'hover:bg-teal-800 dark:hover:bg-teal-400',
+    accentBorder: 'border-teal-600/35 dark:border-teal-400/40',
+    accentSoft: 'bg-teal-50/80 dark:bg-teal-950/35',
+    surfaceTint: 'from-teal-700/5 to-transparent dark:from-teal-400/5',
+    moodNote: 'محیط آرام، تمیز و قابل اعتماد برای کلینیک، مطب و مراکز درمانی',
+  },
+  sports: {
+    id: 'sports',
+    label: 'ورزشی و پرانرژی (کبالت و گرافیت)',
+    swatchHex: '#1d4ed8',
+    accentText: 'text-blue-700 dark:text-blue-400',
+    accentBg: 'bg-blue-700 dark:bg-blue-500',
+    accentBgHover: 'hover:bg-blue-800 dark:hover:bg-blue-400',
+    accentBorder: 'border-blue-600/35 dark:border-blue-400/40',
+    accentSoft: 'bg-blue-50/80 dark:bg-blue-950/35',
+    surfaceTint: 'from-blue-700/5 to-transparent dark:from-blue-400/5',
+    moodNote: 'مناسب رزرو سانس سالن، زمین پدل، باشگاه و مربی اختصاصی',
+  },
 };
 
 export const THEME_STORAGE_KEY = 'keykhalie_theme_mode_v1';

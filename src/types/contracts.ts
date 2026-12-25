@@ -11,6 +11,8 @@ export type ThemePresetId =
   | 'gamenet'
   | 'mechanic'
   | 'cafe'
+  | 'clinic'
+  | 'sports'
   | 'neutral';
 
 export type AppView =
@@ -33,7 +35,8 @@ export type AppointmentStatus =
   | 'pending'
   | 'confirmed'
   | 'completed'
-  | 'cancelled';
+  | 'cancelled'
+  | 'no_show';
 
 export type PaymentStatus = 'not_required' | 'pending' | 'paid' | 'failed';
 
@@ -41,9 +44,19 @@ export type ResourceKind = 'staff' | 'system' | 'table' | 'bay' | 'room';
 
 export type SeatingZone = 'indoor' | 'outdoor';
 
+export type PricingBasis = 'per_person' | 'per_table';
+
+export type GameDeviceType = 'ps5' | 'ps4' | 'xbox_series' | 'pc' | 'vr' | 'other';
+
 export interface SeatingLayoutConfig {
   hasIndoor: boolean;
   hasOutdoor: boolean;
+}
+
+export interface GameNetLayoutConfig {
+  enabledDevices: GameDeviceType[];
+  hasPc: boolean;
+  hasConsole: boolean;
 }
 
 export interface DateScheduleOverride {
@@ -60,6 +73,12 @@ export interface User {
   name: string;
   phone: string;
   email?: string;
+  avatarImage?: string;
+  city?: string;
+  bio?: string;
+  birthDate?: string;
+  specialtyTitle?: string;
+  favoriteTenantIds?: string[];
   passwordHash: string; // PBKDF2-SHA256 salted hash (preview); WordPress uses phpass/bcrypt
   role: UserRole;
   tenantId?: string;
@@ -80,13 +99,26 @@ export interface BookingResource {
   id: string;
   tenantId: string;
   name: string;
+  specialty?: string; // Specialist skill, bay type, doctor field, or room purpose
   kind: ResourceKind;
   capacity: number; // Concurrent bookings supported on this resource (>= 1)
   isActive: boolean;
   serviceIds?: string[]; // Optional restriction to specific services
   zone?: SeatingZone; // Cafe/restaurant indoor or outdoor seating zone
-  seats?: number; // People per table (e.g., 2, 4, 6)
-  tableCode?: string; // Optional short display code (e.g., "A1", "T3")
+  seats?: number; // People per table / station (e.g., 2, 4, 6)
+  tableCode?: string; // Optional short display code (e.g., "A1", "T3", "PC-01")
+  price?: number; // Optional dedicated reservation price (Toman)
+  pricingBasis?: PricingBasis; // "per_table" (whole table/station) or "per_person" (× seats)
+  discountPercent?: number; // Optional discount percentage (0..90)
+  durationMinutes?: number; // Optional default reservation duration (minutes)
+  description?: string; // Optional note/description shown to customers
+  amenities?: string[]; // Optional tags (e.g. "پریز برق", "کنار پنجره", "مانیتور ۲۴۰ هرتز")
+  minOrderAmount?: number; // Optional minimum order amount for cafe tables (Toman)
+  deviceType?: GameDeviceType; // Optional device type for gamenet stations
+  bookingMode?: 'online_and_walkin' | 'online_only';
+  depositPercent?: number; // Optional upfront deposit percentage (0..100)
+  freeCancelHours?: number; // Hours before start time allowing free cancellation
+  noShowPenaltyPercent?: number; // Penalty % applied on late cancel or no-show (0..100)
 }
 
 export interface MediaAsset {
@@ -136,6 +168,9 @@ export interface SubscriptionPlan {
   monthlyPrice: number; // Toman
   isRecommended?: boolean;
   isActive: boolean;
+  badgeText?: string;
+  customHighlightBullets?: string[];
+  displayOrder?: number;
   features: Record<string, boolean>; // keyed by FeatureCatalogItem.key
   limits: PlanLimits;
 }
@@ -191,6 +226,7 @@ export interface Tenant {
   dateOverrides?: Record<string, DateScheduleOverride>; // Per-date custom hours / closures for upcoming weeks & month
   bookingWindowDays?: number; // Days ahead customers can book (default 35)
   seatingConfig?: SeatingLayoutConfig; // Cafe/restaurant indoor & outdoor floor toggle
+  gameNetConfig?: GameNetLayoutConfig; // GameNet console/PC setup toggle
   visibleSections: TenantVisibleSections;
   profileSectionOrder?: ProfileSectionKey[]; // Drag-and-drop order of public profile sections
   staffMembers?: string[];
@@ -216,8 +252,13 @@ export interface ServiceItem {
   durationMinutes: number;
   durationNote?: string; // Optional explanation for long or flexible-duration services
   price: number;
+  depositPercent?: number; // Optional upfront deposit percentage (0..100)
+  freeCancelHours?: number; // Hours before start time allowing free cancellation
+  noShowPenaltyPercent?: number; // Penalty % applied on late cancel or no-show (0..100)
   isActive: boolean;
 }
+
+export type GalleryItemType = 'portfolio' | 'gallery';
 
 export interface GalleryItem {
   id: string;
@@ -225,6 +266,8 @@ export interface GalleryItem {
   title: string;
   caption: string;
   imageUrl: string;
+  galleryType?: GalleryItemType; // 'portfolio' (نمونه‌کارها) | 'gallery' (گالری محیط و فضا)
+  serviceName?: string; // Optional associated service/work label for portfolio items
   isVisible: boolean;
   createdAt: string;
 }
@@ -247,9 +290,133 @@ export interface Appointment {
   price: number;
   staffName?: string;
   note?: string;
+  partySize?: number;
+  pricingBasis?: PricingBasis;
+  depositPercent?: number;
+  depositAmount?: number;
+  remainingAmount?: number;
+  freeCancelHours?: number;
+  noShowPenaltyPercent?: number;
+  discountCode?: string;
+  discountAmount?: number;
+  giftCardCode?: string;
+  giftCardAmount?: number;
   status: AppointmentStatus;
   paymentStatus: PaymentStatus;
+  isManualByManager?: boolean;
   createdAt: string;
+}
+
+export interface TenantFinanceConfig {
+  fixedMonthlyCost: number; // Rent, utilities, fixed overhead (Toman)
+  variableCostPercent: number; // Consumables/supplies % of gross revenue (0..90)
+  staffCommissionPercent: number; // Staff payout % of net service revenue (0..90)
+}
+
+export type SmsAutomationTrigger =
+  | 'reminder_24h'
+  | 'post_visit_review'
+  | 'winback_30d'
+  | 'birthday'
+  | 'vip_offer';
+
+export interface SmsAutomationRule {
+  id: string;
+  trigger: SmsAutomationTrigger;
+  title: string;
+  description: string;
+  enabled: boolean;
+  delayDays?: number;
+  discountPercent?: number;
+  template: string;
+}
+
+export interface LoyaltyConfig {
+  enabled: boolean;
+  pointsPer10kToman: number;
+  rewardThresholdPoints: number;
+  rewardDiscountPercent: number;
+  rewardTitle: string;
+}
+
+export interface DiscountCode {
+  id: string;
+  tenantId: string;
+  code: string; // Uppercase alphanumeric
+  type: 'percent' | 'fixed';
+  value: number;
+  minOrderAmount?: number;
+  maxDiscountAmount?: number;
+  maxUses?: number;
+  usedCount: number;
+  expiresAt?: string; // YYYY-MM-DD
+  description?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface ServicePackage {
+  id: string;
+  tenantId: string;
+  name: string;
+  description: string;
+  serviceId?: string;
+  sessionsCount: number;
+  price: number;
+  originalPrice: number;
+  validityDays: number;
+  isActive: boolean;
+}
+
+export interface GiftCard {
+  id: string;
+  tenantId: string;
+  code: string;
+  initialBalance: number;
+  remainingBalance: number;
+  recipientName?: string;
+  buyerName?: string;
+  expiresAt?: string; // YYYY-MM-DD
+  status: 'active' | 'used' | 'expired';
+  createdAt: string;
+}
+
+export interface NfcStandConfig {
+  standTitle: string;
+  tagline: string;
+  ctaLabel: string;
+  cardTheme: 'accent' | 'dark' | 'light' | 'custom';
+  cardStyle?: 'classic' | 'minimal' | 'framed';
+  customBgHex?: string;
+  customAccentHex?: string;
+  badgeText?: string;
+  showLogo?: boolean;
+  cornerStyle?: 'rounded' | 'sharp';
+  includeQrFallback: boolean;
+  targetPath?: string; // "" for home, "/book" or custom subpath
+}
+
+export interface TenantGrowthConfig {
+  tenantId: string;
+  finance: TenantFinanceConfig;
+  smsRules: SmsAutomationRule[];
+  loyalty: LoyaltyConfig;
+  nfcStand: NfcStandConfig;
+  branchGroupId?: string;
+  branchLabel?: string;
+  updatedAt: string;
+}
+
+export type CustomerTag = 'vip' | 'regular' | 'new' | 'risk' | 'sensitive';
+
+export interface CustomerCrmRecord {
+  tenantId: string;
+  phone: string; // Normalized Iranian mobile / lookup key within tenant
+  name?: string; // Optional preferred label override set by manager
+  tags?: CustomerTag[];
+  notes?: string; // Private internal notes (preferences, allergies, car model, etc.)
+  birthDate?: string; // Optional birthday / occasion text note
+  updatedAt: string;
 }
 
 export interface ReviewItem {
@@ -310,6 +477,8 @@ export interface NavSubMenuItem {
     | 'gamepad'
     | 'wrench'
     | 'coffee'
+    | 'stethoscope'
+    | 'dumbbell'
     | 'layers'
     | 'grid'
     | 'user'
@@ -407,9 +576,13 @@ export interface ContactMessage {
 export interface HeaderConfig {
   brandFirst: string;
   brandSecond: string;
+  brandTagline?: string;
   brandLogoImage?: string;
   primaryCtaLabel: string;
+  secondaryCtaLabel?: string;
+  showSecondaryCta?: boolean;
   loginCtaLabel: string;
+  panelCtaLabel?: string;
 }
 
 export interface HomeTextConfig {
@@ -532,6 +705,7 @@ export type MobileNavIconName =
 export type MobileNavActionType =
   | 'view'
   | 'map'
+  | 'search'
   | 'panel_or_auth'
   | 'ticket'
   | 'custom_page'
@@ -613,6 +787,11 @@ export interface KeyKhalieDatabase {
   articleComments?: ArticleComment[];
   waitlist?: WaitlistEntry[];
   tickets?: SupportTicket[];
+  customerCrm?: CustomerCrmRecord[];
+  discountCodes?: DiscountCode[];
+  servicePackages?: ServicePackage[];
+  giftCards?: GiftCard[];
+  tenantGrowth?: TenantGrowthConfig[];
   siteConfig?: SiteConfig;
   contactMessages?: ContactMessage[];
 }

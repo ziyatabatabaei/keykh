@@ -224,6 +224,40 @@ class KK_REST_API {
 			)
 		);
 
+		register_rest_route(
+			self::NAMESPACE,
+			'/tenants/(?P<slug>[a-zA-Z0-9-]+)/crm',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( __CLASS__, 'handle_get_tenant_crm' ),
+					'permission_callback' => array( 'KK_Security', 'can_access_manager_or_admin' ),
+				),
+				array(
+					'methods'             => WP_REST_Server::EDITABLE,
+					'callback'            => array( __CLASS__, 'handle_save_tenant_crm' ),
+					'permission_callback' => array( 'KK_Security', 'can_access_manager_or_admin' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/tenants/(?P<slug>[a-zA-Z0-9-]+)/growth',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( __CLASS__, 'handle_get_tenant_growth' ),
+					'permission_callback' => array( 'KK_Security', 'can_access_manager_or_admin' ),
+				),
+				array(
+					'methods'             => WP_REST_Server::EDITABLE,
+					'callback'            => array( __CLASS__, 'handle_save_tenant_growth' ),
+					'permission_callback' => array( 'KK_Security', 'can_access_manager_or_admin' ),
+				),
+			)
+		);
+
 		// Services CRUD
 		register_rest_route(
 			self::NAMESPACE,
@@ -434,6 +468,17 @@ class KK_REST_API {
 					'callback'            => array( __CLASS__, 'handle_create_contact_message' ),
 					'permission_callback' => '__return_true',
 				),
+			)
+		);
+
+		// Authenticated Current User Profile & Favorites Update
+		register_rest_route(
+			self::NAMESPACE,
+			'/users/me',
+			array(
+				'methods'             => WP_REST_Server::EDITABLE,
+				'callback'            => array( __CLASS__, 'handle_update_current_user' ),
+				'permission_callback' => array( 'KK_Security', 'can_access_authenticated' ),
 			)
 		);
 	}
@@ -758,6 +803,142 @@ class KK_REST_API {
 		);
 	}
 
+	/**
+	 * Private CRM endpoint: list manager-only customer profiles/notes for a tenant.
+	 * Never included in public serialize_tenant() or bootstrap payloads.
+	 */
+	public static function handle_get_tenant_crm( WP_REST_Request $request ) {
+		$slug_or_id = sanitize_text_field( (string) $request->get_param( 'slug' ) );
+		$tenant_id  = KK_Booking_Engine::resolve_tenant_post_id( $slug_or_id );
+		if ( $tenant_id <= 0 || 'kk_tenant' !== get_post_type( $tenant_id ) ) {
+			return new WP_Error( 'kk_tenant_not_found', 'کسب‌وکار یافت نشد.', array( 'status' => 404 ) );
+		}
+		$actor = KK_Security::get_actor_context( $request );
+		if ( ! KK_Security::actor_owns_tenant( $actor, $tenant_id ) ) {
+			return new WP_Error( 'kk_forbidden', 'شما مجوز مشاهده پرونده مشتریان این کسب‌وکار را ندارید.', array( 'status' => 403 ) );
+		}
+		$raw     = json_decode( (string) get_post_meta( $tenant_id, '_kk_customer_crm', true ), true );
+		$records = is_array( $raw ) ? array_values( $raw ) : array();
+		return rest_ensure_response(
+			array(
+				'ok'      => true,
+				'records' => $records,
+			)
+		);
+	}
+
+	/**
+	 * Private CRM endpoint: create or update a customer note/tag record for a tenant.
+	 */
+	public static function handle_save_tenant_crm( WP_REST_Request $request ) {
+		$slug_or_id = sanitize_text_field( (string) $request->get_param( 'slug' ) );
+		$tenant_id  = KK_Booking_Engine::resolve_tenant_post_id( $slug_or_id );
+		if ( $tenant_id <= 0 || 'kk_tenant' !== get_post_type( $tenant_id ) ) {
+			return new WP_Error( 'kk_tenant_not_found', 'کسب‌وکار یافت نشد.', array( 'status' => 404 ) );
+		}
+		$actor = KK_Security::get_actor_context( $request );
+		if ( ! KK_Security::actor_owns_tenant( $actor, $tenant_id ) ) {
+			return new WP_Error( 'kk_forbidden', 'شما مجوز ویرایش پرونده مشتریان این کسب‌وکار را ندارید.', array( 'status' => 403 ) );
+		}
+		$body  = $request->get_json_params();
+		$phone = is_array( $body ) && isset( $body['phone'] ) ? preg_replace( '/[^0-9]/', '', (string) $body['phone'] ) : '';
+		if ( strlen( $phone ) < 8 || strlen( $phone ) > 15 ) {
+			return new WP_Error( 'kk_invalid_phone', 'شماره موبایل مشتری نامعتبر است.', array( 'status' => 400 ) );
+		}
+		$allowed_tags = array( 'vip', 'regular', 'new', 'risk', 'sensitive' );
+		$clean_tags   = array();
+		if ( isset( $body['tags'] ) && is_array( $body['tags'] ) ) {
+			foreach ( array_slice( $body['tags'], 0, 8 ) as $t ) {
+				$kt = sanitize_key( (string) $t );
+				if ( in_array( $kt, $allowed_tags, true ) && ! in_array( $kt, $clean_tags, true ) ) {
+					$clean_tags[] = $kt;
+				}
+			}
+		}
+		$canonical_tid = 'wp-tenant-' . $tenant_id;
+		$record        = array(
+			'tenantId'  => $canonical_tid,
+			'phone'     => $phone,
+			'tags'      => $clean_tags,
+			'notes'     => isset( $body['notes'] ) ? mb_substr( sanitize_textarea_field( (string) $body['notes'] ), 0, 800 ) : '',
+			'birthDate' => isset( $body['birthDate'] ) ? mb_substr( sanitize_text_field( (string) $body['birthDate'] ), 0, 30 ) : '',
+			'updatedAt' => gmdate( 'c' ),
+		);
+		if ( isset( $body['name'] ) && '' !== trim( (string) $body['name'] ) ) {
+			$record['name'] = mb_substr( sanitize_text_field( (string) $body['name'] ), 0, 80 );
+		}
+
+		$raw = json_decode( (string) get_post_meta( $tenant_id, '_kk_customer_crm', true ), true );
+		$map = is_array( $raw ) ? $raw : array();
+		if ( count( $map ) >= 500 && ! isset( $map[ $phone ] ) ) {
+			return new WP_Error( 'kk_crm_limit', 'حداکثر ۵۰۰ پرونده CRM برای هر کسب‌وکار مجاز است.', array( 'status' => 429 ) );
+		}
+		$map[ $phone ] = $record;
+		update_post_meta( $tenant_id, '_kk_customer_crm', wp_json_encode( $map, JSON_UNESCAPED_UNICODE ) );
+
+		return rest_ensure_response(
+			array(
+				'ok'     => true,
+				'record' => $record,
+			)
+		);
+	}
+
+	/**
+	 * Private growth suite endpoint (finance, SMS automation, loyalty, discount codes, packages, gift cards, NFC/branch).
+	 * Strictly restricted to the owning manager or platform admin; never exposed in public bootstrap/tenant payloads.
+	 */
+	public static function handle_get_tenant_growth( WP_REST_Request $request ) {
+		$slug_or_id = sanitize_text_field( (string) $request->get_param( 'slug' ) );
+		$tenant_id  = KK_Booking_Engine::resolve_tenant_post_id( $slug_or_id );
+		if ( $tenant_id <= 0 || 'kk_tenant' !== get_post_type( $tenant_id ) ) {
+			return new WP_Error( 'kk_tenant_not_found', 'کسب‌وکار یافت نشد.', array( 'status' => 404 ) );
+		}
+		$actor = KK_Security::get_actor_context( $request );
+		if ( ! KK_Security::actor_owns_tenant( $actor, $tenant_id ) ) {
+			return new WP_Error( 'kk_forbidden', 'دسترسی غیرمجاز.', array( 'status' => 403 ) );
+		}
+		$raw = json_decode( (string) get_post_meta( $tenant_id, '_kk_tenant_growth', true ), true );
+		$out = is_array( $raw ) ? $raw : array();
+		return rest_ensure_response(
+			array(
+				'ok'              => true,
+				'growth'          => isset( $out['growth'] ) && is_array( $out['growth'] ) ? $out['growth'] : null,
+				'discountCodes'   => isset( $out['discountCodes'] ) && is_array( $out['discountCodes'] ) ? array_values( $out['discountCodes'] ) : array(),
+				'servicePackages' => isset( $out['servicePackages'] ) && is_array( $out['servicePackages'] ) ? array_values( $out['servicePackages'] ) : array(),
+				'giftCards'       => isset( $out['giftCards'] ) && is_array( $out['giftCards'] ) ? array_values( $out['giftCards'] ) : array(),
+			)
+		);
+	}
+
+	public static function handle_save_tenant_growth( WP_REST_Request $request ) {
+		$slug_or_id = sanitize_text_field( (string) $request->get_param( 'slug' ) );
+		$tenant_id  = KK_Booking_Engine::resolve_tenant_post_id( $slug_or_id );
+		if ( $tenant_id <= 0 || 'kk_tenant' !== get_post_type( $tenant_id ) ) {
+			return new WP_Error( 'kk_tenant_not_found', 'کسب‌وکار یافت نشد.', array( 'status' => 404 ) );
+		}
+		$actor = KK_Security::get_actor_context( $request );
+		if ( ! KK_Security::actor_owns_tenant( $actor, $tenant_id ) ) {
+			return new WP_Error( 'kk_forbidden', 'دسترسی غیرمجاز.', array( 'status' => 403 ) );
+		}
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			return new WP_Error( 'kk_invalid_body', 'داده ارسالی نامعتبر است.', array( 'status' => 400 ) );
+		}
+		$existing = json_decode( (string) get_post_meta( $tenant_id, '_kk_tenant_growth', true ), true );
+		$store    = is_array( $existing ) ? $existing : array();
+		if ( isset( $body['growth'] ) && is_array( $body['growth'] ) ) {
+			$store['growth'] = self::sanitize_recursive_text( $body['growth'] );
+		}
+		foreach ( array( 'discountCodes', 'servicePackages', 'giftCards' ) as $list_key ) {
+			if ( isset( $body[ $list_key ] ) && is_array( $body[ $list_key ] ) ) {
+				$store[ $list_key ] = self::sanitize_recursive_text( array_slice( array_values( $body[ $list_key ] ), 0, 200 ) );
+			}
+		}
+		update_post_meta( $tenant_id, '_kk_tenant_growth', wp_json_encode( $store, JSON_UNESCAPED_UNICODE ) );
+		return rest_ensure_response( array( 'ok' => true ) );
+	}
+
 	public static function handle_update_tenant_overrides( WP_REST_Request $request ) {
 		$raw_id    = sanitize_text_field( (string) $request->get_param( 'id' ) );
 		$tenant_id = KK_Booking_Engine::resolve_tenant_post_id( $raw_id );
@@ -817,7 +998,7 @@ class KK_REST_API {
 		$posts = get_posts( $args );
 		$out   = array();
 		foreach ( $posts as $sp ) {
-			$out[] = array(
+			$svc_out = array(
 				'id'              => 'wp-service-' . $sp->ID,
 				'tenantId'        => sanitize_text_field( (string) get_post_meta( $sp->ID, '_kk_tenant_id', true ) ),
 				'name'            => sanitize_text_field( $sp->post_title ),
@@ -826,6 +1007,13 @@ class KK_REST_API {
 				'price'           => absint( get_post_meta( $sp->ID, '_kk_price', true ) ),
 				'isActive'        => '0' !== (string) get_post_meta( $sp->ID, '_kk_is_active', true ),
 			);
+			$dep_pct = min( 100, absint( get_post_meta( $sp->ID, '_kk_deposit_percent', true ) ) );
+			$free_hr = min( 168, absint( get_post_meta( $sp->ID, '_kk_free_cancel_hours', true ) ) );
+			$pen_pct = min( 100, absint( get_post_meta( $sp->ID, '_kk_no_show_penalty_percent', true ) ) );
+			if ( $dep_pct > 0 ) { $svc_out['depositPercent'] = $dep_pct; }
+			if ( $free_hr > 0 ) { $svc_out['freeCancelHours'] = $free_hr; }
+			if ( $pen_pct > 0 ) { $svc_out['noShowPenaltyPercent'] = $pen_pct; }
+			$out[] = $svc_out;
 		}
 		return rest_ensure_response( $out );
 	}
@@ -862,25 +1050,36 @@ class KK_REST_API {
 		$duration      = max( 5, min( 720, absint( $body['durationMinutes'] ?? 30 ) ) );
 		$duration_note = sanitize_text_field( (string) ( $body['durationNote'] ?? '' ) );
 		$price         = absint( $body['price'] ?? 0 );
+		$dep_pct       = min( 100, absint( $body['depositPercent'] ?? 0 ) );
+		$free_hr       = min( 168, absint( $body['freeCancelHours'] ?? 0 ) );
+		$pen_pct       = min( 100, absint( $body['noShowPenaltyPercent'] ?? 0 ) );
 		update_post_meta( $svc_id, '_kk_tenant_id', $canonical_tid );
 		update_post_meta( $svc_id, '_kk_duration_minutes', $duration );
 		update_post_meta( $svc_id, '_kk_duration_note', $duration_note );
 		update_post_meta( $svc_id, '_kk_price', $price );
+		update_post_meta( $svc_id, '_kk_deposit_percent', $dep_pct );
+		update_post_meta( $svc_id, '_kk_free_cancel_hours', $free_hr );
+		update_post_meta( $svc_id, '_kk_no_show_penalty_percent', $pen_pct );
 		update_post_meta( $svc_id, '_kk_is_active', ! isset( $body['isActive'] ) || $body['isActive'] ? '1' : '0' );
+
+		$created_svc = array(
+			'id'              => 'wp-service-' . $svc_id,
+			'tenantId'        => $canonical_tid,
+			'name'            => $name,
+			'description'     => sanitize_textarea_field( (string) ( $body['description'] ?? '' ) ),
+			'durationMinutes' => $duration,
+			'durationNote'    => '' !== $duration_note ? $duration_note : null,
+			'price'           => $price,
+			'isActive'        => true,
+		);
+		if ( $dep_pct > 0 ) { $created_svc['depositPercent'] = $dep_pct; }
+		if ( $free_hr > 0 ) { $created_svc['freeCancelHours'] = $free_hr; }
+		if ( $pen_pct > 0 ) { $created_svc['noShowPenaltyPercent'] = $pen_pct; }
 
 		return new WP_REST_Response(
 			array(
 				'ok'      => true,
-				'service' => array(
-					'id'              => 'wp-service-' . $svc_id,
-					'tenantId'        => $canonical_tid,
-					'name'            => $name,
-					'description'     => sanitize_textarea_field( (string) ( $body['description'] ?? '' ) ),
-					'durationMinutes' => $duration,
-					'durationNote'    => '' !== $duration_note ? $duration_note : null,
-					'price'           => $price,
-					'isActive'        => true,
-				),
+				'service' => $created_svc,
 			),
 			201
 		);
@@ -916,6 +1115,15 @@ class KK_REST_API {
 		}
 		if ( isset( $body['price'] ) ) {
 			update_post_meta( $svc_id, '_kk_price', absint( $body['price'] ) );
+		}
+		if ( array_key_exists( 'depositPercent', $body ) ) {
+			update_post_meta( $svc_id, '_kk_deposit_percent', min( 100, absint( $body['depositPercent'] ?? 0 ) ) );
+		}
+		if ( array_key_exists( 'freeCancelHours', $body ) ) {
+			update_post_meta( $svc_id, '_kk_free_cancel_hours', min( 168, absint( $body['freeCancelHours'] ?? 0 ) ) );
+		}
+		if ( array_key_exists( 'noShowPenaltyPercent', $body ) ) {
+			update_post_meta( $svc_id, '_kk_no_show_penalty_percent', min( 100, absint( $body['noShowPenaltyPercent'] ?? 0 ) ) );
 		}
 		if ( isset( $body['isActive'] ) ) {
 			update_post_meta( $svc_id, '_kk_is_active', $body['isActive'] ? '1' : '0' );
@@ -1052,17 +1260,63 @@ class KK_REST_API {
 		);
 
 		$new_id = (int) $wpdb->insert_id;
-		$zone   = isset( $body['zone'] ) && in_array( (string) $body['zone'], array( 'indoor', 'outdoor' ), true ) ? (string) $body['zone'] : '';
-		$seats  = isset( $body['seats'] ) ? max( 1, min( 20, absint( $body['seats'] ) ) ) : 0;
-		$code   = isset( $body['tableCode'] ) ? sanitize_text_field( (string) $body['tableCode'] ) : '';
-		if ( $zone || $seats > 0 || $code !== '' ) {
+		$zone            = isset( $body['zone'] ) && in_array( (string) $body['zone'], array( 'indoor', 'outdoor' ), true ) ? (string) $body['zone'] : '';
+		$seats           = isset( $body['seats'] ) ? max( 1, min( 20, absint( $body['seats'] ) ) ) : 0;
+		$code            = isset( $body['tableCode'] ) ? sanitize_text_field( (string) $body['tableCode'] ) : '';
+		$price           = isset( $body['price'] ) ? max( 0, absint( $body['price'] ) ) : null;
+		$pricing_basis   = isset( $body['pricingBasis'] ) && in_array( (string) $body['pricingBasis'], array( 'per_table', 'per_person' ), true ) ? (string) $body['pricingBasis'] : '';
+		$discount_pct    = isset( $body['discountPercent'] ) ? max( 0, min( 90, absint( $body['discountPercent'] ) ) ) : null;
+		$duration_min    = isset( $body['durationMinutes'] ) ? max( 15, min( 720, absint( $body['durationMinutes'] ) ) ) : 0;
+		$description     = isset( $body['description'] ) ? sanitize_text_field( (string) $body['description'] ) : '';
+		$min_order       = isset( $body['minOrderAmount'] ) ? max( 0, absint( $body['minOrderAmount'] ) ) : 0;
+		$device_type     = isset( $body['deviceType'] ) && in_array( (string) $body['deviceType'], array( 'pc', 'ps5', 'ps4', 'xbox_series', 'vr', 'other' ), true ) ? (string) $body['deviceType'] : '';
+		$booking_mode    = isset( $body['bookingMode'] ) && in_array( (string) $body['bookingMode'], array( 'instant', 'approval' ), true ) ? (string) $body['bookingMode'] : '';
+		$deposit_pct     = isset( $body['depositPercent'] ) ? min( 100, absint( $body['depositPercent'] ) ) : null;
+		$free_cancel_hrs = isset( $body['freeCancelHours'] ) ? min( 168, absint( $body['freeCancelHours'] ) ) : null;
+		$noshow_pen_pct  = isset( $body['noShowPenaltyPercent'] ) ? min( 100, absint( $body['noShowPenaltyPercent'] ) ) : null;
+		$amenities       = array();
+		if ( isset( $body['amenities'] ) && is_array( $body['amenities'] ) ) {
+			foreach ( array_slice( $body['amenities'], 0, 12 ) as $am ) {
+				$clean_am = sanitize_text_field( (string) $am );
+				if ( $clean_am !== '' ) {
+					$amenities[] = $clean_am;
+				}
+			}
+		}
+
+		$service_ids     = array();
+		if ( isset( $body['serviceIds'] ) && is_array( $body['serviceIds'] ) ) {
+			foreach ( array_slice( $body['serviceIds'], 0, 40 ) as $sid ) {
+				$clean_sid = sanitize_text_field( (string) $sid );
+				if ( $clean_sid !== '' && ! in_array( $clean_sid, $service_ids, true ) ) {
+					$service_ids[] = $clean_sid;
+				}
+			}
+		}
+
+		$has_meta = ( $zone || $seats > 0 || $code !== '' || $price !== null || $pricing_basis || $discount_pct !== null || $duration_min > 0 || $description !== '' || ! empty( $amenities ) || ! empty( $service_ids ) || $min_order > 0 || $device_type || $booking_mode || $deposit_pct !== null || $free_cancel_hrs !== null || $noshow_pen_pct !== null );
+		if ( $has_meta ) {
+			$meta_entry = array();
+			if ( $zone ) { $meta_entry['zone'] = $zone; }
+			if ( $seats > 0 ) { $meta_entry['seats'] = $seats; }
+			if ( $code !== '' ) { $meta_entry['tableCode'] = $code; }
+			if ( $price !== null ) { $meta_entry['price'] = $price; }
+			if ( $pricing_basis ) { $meta_entry['pricingBasis'] = $pricing_basis; }
+			if ( $discount_pct !== null ) { $meta_entry['discountPercent'] = $discount_pct; }
+			if ( $duration_min > 0 ) { $meta_entry['durationMinutes'] = $duration_min; }
+			if ( $description !== '' ) { $meta_entry['description'] = $description; }
+			if ( ! empty( $amenities ) ) { $meta_entry['amenities'] = $amenities; }
+			if ( ! empty( $service_ids ) ) { $meta_entry['serviceIds'] = $service_ids; }
+			if ( $min_order > 0 ) { $meta_entry['minOrderAmount'] = $min_order; }
+			if ( $device_type ) { $meta_entry['deviceType'] = $device_type; }
+			if ( $booking_mode ) { $meta_entry['bookingMode'] = $booking_mode; }
+			if ( $deposit_pct !== null && $deposit_pct > 0 ) { $meta_entry['depositPercent'] = $deposit_pct; }
+			if ( $free_cancel_hrs !== null && $free_cancel_hrs > 0 ) { $meta_entry['freeCancelHours'] = $free_cancel_hrs; }
+			if ( $noshow_pen_pct !== null && $noshow_pen_pct > 0 ) { $meta_entry['noShowPenaltyPercent'] = $noshow_pen_pct; }
+
 			$meta_map            = get_option( 'kk_resource_seating_meta', array() );
 			$meta_map            = is_array( $meta_map ) ? $meta_map : array();
-			$meta_map[ $new_id ] = array(
-				'zone'      => $zone,
-				'seats'     => $seats,
-				'tableCode' => $code,
-			);
+			$meta_map[ $new_id ] = $meta_entry;
 			update_option( 'kk_resource_seating_meta', $meta_map, false );
 		}
 
@@ -1075,15 +1329,22 @@ class KK_REST_API {
 			'specialty' => $specialty,
 			'isActive'  => true,
 		);
-		if ( $zone ) {
-			$response_resource['zone'] = $zone;
-		}
-		if ( $seats > 0 ) {
-			$response_resource['seats'] = $seats;
-		}
-		if ( $code !== '' ) {
-			$response_resource['tableCode'] = $code;
-		}
+		if ( $zone ) { $response_resource['zone'] = $zone; }
+		if ( $seats > 0 ) { $response_resource['seats'] = $seats; }
+		if ( $code !== '' ) { $response_resource['tableCode'] = $code; }
+		if ( $price !== null ) { $response_resource['price'] = $price; }
+		if ( $pricing_basis ) { $response_resource['pricingBasis'] = $pricing_basis; }
+		if ( $discount_pct !== null ) { $response_resource['discountPercent'] = $discount_pct; }
+		if ( $duration_min > 0 ) { $response_resource['durationMinutes'] = $duration_min; }
+		if ( $description !== '' ) { $response_resource['description'] = $description; }
+		if ( ! empty( $amenities ) ) { $response_resource['amenities'] = $amenities; }
+		if ( ! empty( $service_ids ) ) { $response_resource['serviceIds'] = $service_ids; }
+		if ( $min_order > 0 ) { $response_resource['minOrderAmount'] = $min_order; }
+		if ( $device_type ) { $response_resource['deviceType'] = $device_type; }
+		if ( $booking_mode ) { $response_resource['bookingMode'] = $booking_mode; }
+		if ( $deposit_pct !== null && $deposit_pct > 0 ) { $response_resource['depositPercent'] = $deposit_pct; }
+		if ( $free_cancel_hrs !== null && $free_cancel_hrs > 0 ) { $response_resource['freeCancelHours'] = $free_cancel_hrs; }
+		if ( $noshow_pen_pct !== null && $noshow_pen_pct > 0 ) { $response_resource['noShowPenaltyPercent'] = $noshow_pen_pct; }
 
 		return new WP_REST_Response(
 			array(
@@ -1129,7 +1390,15 @@ class KK_REST_API {
 			$wpdb->update( $tbl, $update, array( 'id' => $raw_id ) );
 		}
 
-		if ( isset( $body['zone'] ) || isset( $body['seats'] ) || isset( $body['tableCode'] ) ) {
+		$meta_keys = array( 'zone', 'seats', 'tableCode', 'price', 'pricingBasis', 'discountPercent', 'durationMinutes', 'description', 'amenities', 'serviceIds', 'minOrderAmount', 'deviceType', 'bookingMode', 'depositPercent', 'freeCancelHours', 'noShowPenaltyPercent' );
+		$touched   = false;
+		foreach ( $meta_keys as $mk ) {
+			if ( array_key_exists( $mk, $body ) ) {
+				$touched = true;
+				break;
+			}
+		}
+		if ( $touched ) {
 			$meta_map = get_option( 'kk_resource_seating_meta', array() );
 			$meta_map = is_array( $meta_map ) ? $meta_map : array();
 			$current  = isset( $meta_map[ $raw_id ] ) && is_array( $meta_map[ $raw_id ] ) ? $meta_map[ $raw_id ] : array();
@@ -1141,6 +1410,68 @@ class KK_REST_API {
 			}
 			if ( isset( $body['tableCode'] ) ) {
 				$current['tableCode'] = sanitize_text_field( (string) $body['tableCode'] );
+			}
+			if ( isset( $body['price'] ) ) {
+				$current['price'] = max( 0, absint( $body['price'] ) );
+			}
+			if ( isset( $body['pricingBasis'] ) && in_array( (string) $body['pricingBasis'], array( 'per_table', 'per_person' ), true ) ) {
+				$current['pricingBasis'] = (string) $body['pricingBasis'];
+			}
+			if ( isset( $body['discountPercent'] ) ) {
+				$current['discountPercent'] = max( 0, min( 90, absint( $body['discountPercent'] ) ) );
+			}
+			if ( isset( $body['durationMinutes'] ) ) {
+				$current['durationMinutes'] = max( 15, min( 720, absint( $body['durationMinutes'] ) ) );
+			}
+			if ( isset( $body['description'] ) ) {
+				$current['description'] = sanitize_text_field( (string) $body['description'] );
+			}
+			if ( isset( $body['minOrderAmount'] ) ) {
+				$current['minOrderAmount'] = max( 0, absint( $body['minOrderAmount'] ) );
+			}
+			if ( isset( $body['deviceType'] ) && in_array( (string) $body['deviceType'], array( 'pc', 'ps5', 'ps4', 'xbox_series', 'vr', 'other' ), true ) ) {
+				$current['deviceType'] = (string) $body['deviceType'];
+			}
+			if ( isset( $body['bookingMode'] ) && in_array( (string) $body['bookingMode'], array( 'instant', 'approval' ), true ) ) {
+				$current['bookingMode'] = (string) $body['bookingMode'];
+			}
+			if ( array_key_exists( 'depositPercent', $body ) ) {
+				$val = min( 100, absint( $body['depositPercent'] ?? 0 ) );
+				if ( $val > 0 ) { $current['depositPercent'] = $val; } else { unset( $current['depositPercent'] ); }
+			}
+			if ( array_key_exists( 'freeCancelHours', $body ) ) {
+				$val = min( 168, absint( $body['freeCancelHours'] ?? 0 ) );
+				if ( $val > 0 ) { $current['freeCancelHours'] = $val; } else { unset( $current['freeCancelHours'] ); }
+			}
+			if ( array_key_exists( 'noShowPenaltyPercent', $body ) ) {
+				$val = min( 100, absint( $body['noShowPenaltyPercent'] ?? 0 ) );
+				if ( $val > 0 ) { $current['noShowPenaltyPercent'] = $val; } else { unset( $current['noShowPenaltyPercent'] ); }
+			}
+			if ( isset( $body['amenities'] ) && is_array( $body['amenities'] ) ) {
+				$clean_list = array();
+				foreach ( array_slice( $body['amenities'], 0, 12 ) as $am ) {
+					$val = sanitize_text_field( (string) $am );
+					if ( $val !== '' ) {
+						$clean_list[] = $val;
+					}
+				}
+				$current['amenities'] = $clean_list;
+			}
+			if ( array_key_exists( 'serviceIds', $body ) ) {
+				$clean_svc_ids = array();
+				if ( is_array( $body['serviceIds'] ) ) {
+					foreach ( array_slice( $body['serviceIds'], 0, 40 ) as $sid ) {
+						$val = sanitize_text_field( (string) $sid );
+						if ( $val !== '' && ! in_array( $val, $clean_svc_ids, true ) ) {
+							$clean_svc_ids[] = $val;
+						}
+					}
+				}
+				if ( ! empty( $clean_svc_ids ) ) {
+					$current['serviceIds'] = $clean_svc_ids;
+				} else {
+					unset( $current['serviceIds'] );
+				}
 			}
 			$meta_map[ $raw_id ] = $current;
 			update_option( 'kk_resource_seating_meta', $meta_map, false );
@@ -1184,9 +1515,12 @@ class KK_REST_API {
 		if ( '' === $safe_img ) {
 			return new WP_Error( 'kk_invalid_image', 'نشانی تصویر معتبر نیست.', array( 'status' => 422 ) );
 		}
-		$title   = sanitize_text_field( (string) ( $body['title'] ?? 'نمونه‌کار' ) );
-		$caption = sanitize_text_field( (string) ( $body['caption'] ?? '' ) );
-		$item_id = wp_insert_post(
+		$title        = sanitize_text_field( (string) ( $body['title'] ?? 'نمونه‌کار' ) );
+		$caption      = sanitize_text_field( (string) ( $body['caption'] ?? '' ) );
+		$raw_type     = sanitize_key( (string) ( $body['galleryType'] ?? 'gallery' ) );
+		$gallery_type = in_array( $raw_type, array( 'portfolio', 'gallery' ), true ) ? $raw_type : 'gallery';
+		$service_name = sanitize_text_field( (string) ( $body['serviceName'] ?? '' ) );
+		$item_id      = wp_insert_post(
 			array(
 				'post_type'   => 'kk_gallery',
 				'post_status' => 'publish',
@@ -1201,20 +1535,28 @@ class KK_REST_API {
 		update_post_meta( $item_id, '_kk_tenant_id', $canonical_tid );
 		update_post_meta( $item_id, '_kk_caption', $caption );
 		update_post_meta( $item_id, '_kk_image_url', $safe_img );
+		update_post_meta( $item_id, '_kk_gallery_type', $gallery_type );
+		update_post_meta( $item_id, '_kk_service_name', $service_name );
 		update_post_meta( $item_id, '_kk_is_visible', '1' );
+
+		$created_item = array(
+			'id'          => 'wp-gallery-' . $item_id,
+			'tenantId'    => $canonical_tid,
+			'title'       => $title,
+			'caption'     => $caption,
+			'imageUrl'    => $safe_img,
+			'galleryType' => $gallery_type,
+			'isVisible'   => true,
+			'createdAt'   => gmdate( 'c' ),
+		);
+		if ( '' !== $service_name ) {
+			$created_item['serviceName'] = $service_name;
+		}
 
 		return new WP_REST_Response(
 			array(
 				'ok'   => true,
-				'item' => array(
-					'id'        => 'wp-gallery-' . $item_id,
-					'tenantId'  => $canonical_tid,
-					'title'     => $title,
-					'caption'   => $caption,
-					'imageUrl'  => $safe_img,
-					'isVisible' => true,
-					'createdAt' => gmdate( 'c' ),
-				),
+				'item' => $created_item,
 			),
 			201
 		);
@@ -1231,6 +1573,23 @@ class KK_REST_API {
 			return new WP_Error( 'kk_forbidden', 'دسترسی غیرمجاز.', array( 'status' => 403 ) );
 		}
 		$body = $request->get_json_params();
+		if ( isset( $body['title'] ) ) {
+			wp_update_post(
+				array(
+					'ID'         => $item_id,
+					'post_title' => sanitize_text_field( (string) $body['title'] ),
+				)
+			);
+		}
+		if ( isset( $body['caption'] ) ) {
+			update_post_meta( $item_id, '_kk_caption', sanitize_text_field( (string) $body['caption'] ) );
+		}
+		if ( isset( $body['galleryType'] ) && in_array( sanitize_key( (string) $body['galleryType'] ), array( 'portfolio', 'gallery' ), true ) ) {
+			update_post_meta( $item_id, '_kk_gallery_type', sanitize_key( (string) $body['galleryType'] ) );
+		}
+		if ( array_key_exists( 'serviceName', $body ) ) {
+			update_post_meta( $item_id, '_kk_service_name', sanitize_text_field( (string) ( $body['serviceName'] ?? '' ) ) );
+		}
 		if ( isset( $body['isVisible'] ) ) {
 			update_post_meta( $item_id, '_kk_is_visible', $body['isVisible'] ? '1' : '0' );
 		}
@@ -1394,12 +1753,28 @@ class KK_REST_API {
 
 		// Never trust client-supplied payment status; only server-side payment callbacks may verify payment.
 		$body['paymentVerified'] = false;
-		$body['customerId']      = $actor['user_id'];
-		if ( empty( $body['customerName'] ) && 0 === strpos( $actor['user_id'], 'wp-' ) ) {
-			$u = get_user_by( 'id', absint( substr( $actor['user_id'], 3 ) ) );
-			if ( $u instanceof WP_User ) {
-				$body['customerName']  = $u->display_name ?: $u->user_login;
-				$body['customerPhone'] = (string) get_user_meta( $u->ID, '_kk_phone', true ) ?: $u->user_login;
+		$is_manual_by_manager    = ! empty( $body['isManualByManager'] );
+		if ( $is_manual_by_manager ) {
+			$post_tid = KK_Booking_Engine::resolve_tenant_post_id( sanitize_text_field( (string) ( $body['tenantId'] ?? '' ) ) );
+			if ( 'admin' !== $actor['role'] && ( $post_tid <= 0 || ! KK_Security::actor_owns_tenant( $actor, $post_tid ) ) ) {
+				return new WP_Error( 'kk_forbidden', 'ثبت نوبت دستی فقط توسط مدیر همان کسب‌وکار مجاز است.', array( 'status' => 403 ) );
+			}
+			$manual_name  = sanitize_text_field( (string) ( $body['customerName'] ?? '' ) );
+			$manual_phone = preg_replace( '/[^0-9+]/', '', (string) ( $body['customerPhone'] ?? '' ) );
+			if ( mb_strlen( $manual_name ) < 2 || strlen( $manual_phone ) < 8 ) {
+				return new WP_Error( 'kk_validation', 'نام و شماره موبایل معتبر مشتری برای ثبت دستی الزامی است.', array( 'status' => 422 ) );
+			}
+			$body['customerName']  = $manual_name;
+			$body['customerPhone'] = $manual_phone;
+			$body['customerId']    = 'walkin-' . md5( $manual_phone );
+		} else {
+			$body['customerId'] = $actor['user_id'];
+			if ( empty( $body['customerName'] ) && 0 === strpos( $actor['user_id'], 'wp-' ) ) {
+				$u = get_user_by( 'id', absint( substr( $actor['user_id'], 3 ) ) );
+				if ( $u instanceof WP_User ) {
+					$body['customerName']  = $u->display_name ?: $u->user_login;
+					$body['customerPhone'] = (string) get_user_meta( $u->ID, '_kk_phone', true ) ?: $u->user_login;
+				}
 			}
 		}
 
@@ -1414,6 +1789,88 @@ class KK_REST_API {
 				'appointment' => $result,
 			),
 			201
+		);
+	}
+
+	public static function handle_update_current_user( WP_REST_Request $request ) {
+		$actor = KK_Security::get_actor_context( $request );
+		$body  = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			return new WP_Error( 'kk_invalid_body', 'بدنه درخواست نامعتبر است.', array( 'status' => 400 ) );
+		}
+		if ( 0 !== strpos( $actor['user_id'], 'wp-' ) ) {
+			return new WP_Error( 'kk_forbidden', 'کاربر احراز هویت شده یافت نشد.', array( 'status' => 403 ) );
+		}
+		$wp_uid = absint( substr( $actor['user_id'], 3 ) );
+		$user   = get_user_by( 'id', $wp_uid );
+		if ( ! ( $user instanceof WP_User ) ) {
+			return new WP_Error( 'kk_not_found', 'حساب کاربری یافت نشد.', array( 'status' => 404 ) );
+		}
+
+		$user_update = array( 'ID' => $wp_uid );
+		$should_save = false;
+		if ( isset( $body['name'] ) && '' !== trim( (string) $body['name'] ) ) {
+			$user_update['display_name'] = mb_substr( sanitize_text_field( (string) $body['name'] ), 0, 80 );
+			$should_save                 = true;
+		}
+		if ( isset( $body['email'] ) ) {
+			$email = sanitize_email( (string) $body['email'] );
+			if ( '' === (string) $body['email'] || is_email( $email ) ) {
+				$user_update['user_email'] = $email;
+				$should_save               = true;
+			}
+		}
+		if ( $should_save ) {
+			wp_update_user( $user_update );
+		}
+
+		$meta_text_map = array(
+			'city'           => '_kk_city',
+			'birthDate'      => '_kk_birth_date',
+			'specialtyTitle' => '_kk_specialty_title',
+		);
+		foreach ( $meta_text_map as $json_k => $meta_k ) {
+			if ( array_key_exists( $json_k, $body ) ) {
+				update_user_meta( $wp_uid, $meta_k, mb_substr( sanitize_text_field( (string) ( $body[ $json_k ] ?? '' ) ), 0, 80 ) );
+			}
+		}
+		if ( array_key_exists( 'bio', $body ) ) {
+			update_user_meta( $wp_uid, '_kk_bio', mb_substr( sanitize_textarea_field( (string) ( $body['bio'] ?? '' ) ), 0, 500 ) );
+		}
+		if ( array_key_exists( 'avatarImage', $body ) ) {
+			$safe_avatar = KK_Security::sanitize_safe_image_src( (string) ( $body['avatarImage'] ?? '' ), '' );
+			update_user_meta( $wp_uid, '_kk_avatar_image', $safe_avatar );
+		}
+		if ( isset( $body['favoriteTenantIds'] ) && is_array( $body['favoriteTenantIds'] ) ) {
+			$clean_favs = array();
+			foreach ( array_slice( $body['favoriteTenantIds'], 0, 60 ) as $tid ) {
+				$clean_tid = sanitize_text_field( (string) $tid );
+				if ( '' !== $clean_tid && ! in_array( $clean_tid, $clean_favs, true ) ) {
+					$clean_favs[] = $clean_tid;
+				}
+			}
+			update_user_meta( $wp_uid, '_kk_favorite_tenants', wp_json_encode( $clean_favs, JSON_UNESCAPED_UNICODE ) );
+		}
+
+		$updated = get_user_by( 'id', $wp_uid );
+		$favs    = json_decode( (string) get_user_meta( $wp_uid, '_kk_favorite_tenants', true ), true );
+		return rest_ensure_response(
+			array(
+				'ok'   => true,
+				'user' => array(
+					'id'                => 'wp-' . $wp_uid,
+					'name'              => $updated ? $updated->display_name : $user->display_name,
+					'phone'             => (string) get_user_meta( $wp_uid, '_kk_phone', true ) ?: $user->user_login,
+					'email'             => $updated ? $updated->user_email : '',
+					'city'              => (string) get_user_meta( $wp_uid, '_kk_city', true ),
+					'bio'               => (string) get_user_meta( $wp_uid, '_kk_bio', true ),
+					'birthDate'         => (string) get_user_meta( $wp_uid, '_kk_birth_date', true ),
+					'specialtyTitle'    => (string) get_user_meta( $wp_uid, '_kk_specialty_title', true ),
+					'avatarImage'       => (string) get_user_meta( $wp_uid, '_kk_avatar_image', true ),
+					'favoriteTenantIds' => is_array( $favs ) ? $favs : array(),
+					'role'              => $actor['role'],
+				),
+			)
 		);
 	}
 

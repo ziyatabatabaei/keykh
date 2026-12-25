@@ -155,6 +155,34 @@ const THEME_PALETTES: Record<ThemePresetId, StorefrontPalette[]> = {
       accent: '#b45309',
     },
   ],
+  clinic: [
+    {
+      skyTop: '#dce7ea',
+      skyBottom: '#f2f7f8',
+      wall: '#ebe6dc',
+      wallShade: '#d4ccc0',
+      trim: '#5c4b3b',
+      awningA: '#0f766e',
+      awningB: '#f8fafc',
+      windowGlow: '#fbe7c6',
+      windowFrame: '#334155',
+      accent: '#0f766e',
+    },
+  ],
+  sports: [
+    {
+      skyTop: '#cfd8e3',
+      skyBottom: '#e5ecf3',
+      wall: '#2a3342',
+      wallShade: '#1d2430',
+      trim: '#7c4d32',
+      awningA: '#1d4ed8',
+      awningB: '#0f172a',
+      windowGlow: '#fde6b3',
+      windowFrame: '#111827',
+      accent: '#2563eb',
+    },
+  ],
   neutral: [
     {
       skyTop: '#dce4ea',

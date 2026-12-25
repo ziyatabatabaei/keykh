@@ -31,6 +31,7 @@ interface MobileBottomTabBarProps {
   onOpenCustomPage: (slug: string) => void;
   onOpenManagerTicket: () => void;
   onOpenPanelOrAuth: () => void;
+  onOpenSearch?: () => void;
 }
 
 export function renderMenuGlyph(
@@ -116,6 +117,7 @@ export function MobileBottomTabBar({
   onOpenCustomPage,
   onOpenManagerTicket,
   onOpenPanelOrAuth,
+  onOpenSearch,
 }: MobileBottomTabBarProps) {
   const safeAccent = isValidHexColor(accentHex) ? accentHex.trim() : undefined;
   const accentText = safeAccent ? getContrastTextForHex(safeAccent) : undefined;
@@ -133,12 +135,22 @@ export function MobileBottomTabBar({
 
   const resolveLabel = (item: MobileNavItem) => {
     if (item.actionType === 'panel_or_auth') {
-      if (!currentUser) return item.label || 'پنل من';
+      if (!currentUser) return item.label || 'ورود / پنل';
       if (currentUser.role === 'admin') return 'پنل ادمین';
-      if (currentUser.role === 'manager') return 'پنل مدیر';
-      return 'پنل من';
+      if (currentUser.role === 'manager') return 'برنامه امروز';
+      return 'نوبت و محبوب‌ها';
     }
     return item.label;
+  };
+
+  const resolveIcon = (item: MobileNavItem): MobileNavIconName | undefined => {
+    if (item.actionType === 'panel_or_auth' && currentUser?.role === 'manager') {
+      return 'calendar-check';
+    }
+    if (item.actionType === 'panel_or_auth' && currentUser?.role === 'customer') {
+      return 'calendar-check';
+    }
+    return item.iconName;
   };
 
   const isItemActive = (item: MobileNavItem) => {
@@ -151,6 +163,10 @@ export function MobileBottomTabBar({
     switch (item.actionType) {
       case 'map':
         onJumpToMap();
+        return;
+      case 'search':
+        if (onOpenSearch) onOpenSearch();
+        else onNavigate('businesses');
         return;
       case 'panel_or_auth':
         onOpenPanelOrAuth();
@@ -177,11 +193,11 @@ export function MobileBottomTabBar({
   return (
     <div
       className="lg:hidden fixed inset-x-0 bottom-0 z-40 px-3 pointer-events-none"
-      style={{ paddingBottom: 'max(0.6rem, env(safe-area-inset-bottom))' }}
+      style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
     >
       <nav
         aria-label="ناوبری سریع موبایل"
-        className="pointer-events-auto max-w-lg mx-auto rounded-[1.5rem] border border-slate-300/90 dark:border-slate-700/90 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-xl shadow-[0_14px_36px_-10px_rgba(15,23,42,0.28),0_-2px_10px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.72)] px-2 py-1.5"
+        className="pointer-events-auto max-w-lg mx-auto rounded-[1.5rem] border border-slate-300/90 dark:border-slate-700/90 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-xl shadow-[0_14px_36px_-10px_rgba(15,23,42,0.28),0_-2px_10px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.72)] px-2 py-1"
       >
         <div
           className={`grid ${gridColsClass(visibleItems.length)} items-end gap-1`}
@@ -189,6 +205,7 @@ export function MobileBottomTabBar({
           {visibleItems.map((item, idx) => {
             const active = isItemActive(item);
             const isCenterElevated = idx === middleIndex;
+            const iconName = resolveIcon(item);
 
             if (isCenterElevated) {
               return (
@@ -197,7 +214,7 @@ export function MobileBottomTabBar({
                   type="button"
                   onClick={() => handleAction(item)}
                   aria-current={active ? 'page' : undefined}
-                  className="relative min-h-[52px] flex flex-col items-center justify-end gap-1.5 min-w-0 cursor-pointer pb-1 pt-0.5 -mt-4 group"
+                  className="relative min-h-[48px] flex flex-col items-center justify-end gap-1 min-w-0 cursor-pointer pb-1 pt-0.5 -mt-3.5 group"
                 >
                   <span
                     style={
@@ -209,7 +226,7 @@ export function MobileBottomTabBar({
                           }
                         : undefined
                     }
-                    className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-200 group-active:scale-95 ring-[3px] ring-[#F4F6F9] dark:ring-[#080C16] shrink-0 ${
+                    className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-200 group-active:scale-95 ring-[3px] ring-[#F4F6F9] dark:ring-[#080C16] shrink-0 ${
                       safeAccent
                         ? active
                           ? 'scale-[1.03]'
@@ -220,7 +237,7 @@ export function MobileBottomTabBar({
                     }`}
                   >
                     {renderMenuGlyph(
-                      item.iconName,
+                      iconName,
                       true,
                       item.customIconUrl,
                       'w-[18px] h-[18px]',
@@ -228,7 +245,7 @@ export function MobileBottomTabBar({
                   </span>
                   <span
                     style={safeAccent && active ? { color: safeAccent } : undefined}
-                    className={`text-[10.5px] font-extrabold truncate max-w-full leading-none ${
+                    className={`text-[10.5px] font-extrabold truncate max-w-full leading-none whitespace-nowrap ${
                       safeAccent && active
                         ? ''
                         : active
@@ -256,7 +273,7 @@ export function MobileBottomTabBar({
                       }
                     : undefined
                 }
-                className={`relative min-h-[50px] flex-1 flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+                className={`relative min-h-[48px] flex-1 flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                   safeAccent && active
                     ? ''
                     : active
@@ -273,7 +290,7 @@ export function MobileBottomTabBar({
                     }`}
                   />
                 )}
-                {renderMenuGlyph(item.iconName, active, item.customIconUrl)}
+                {renderMenuGlyph(iconName, active, item.customIconUrl)}
                 <span className="truncate max-w-full">{resolveLabel(item)}</span>
               </button>
             );

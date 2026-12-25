@@ -202,7 +202,7 @@ export function ArticlesView({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
           {filtered.map((article, idx) => {
             const slug = resolveArticleSlug(article);
             const artCats = getArticleCategories(article);
@@ -210,16 +210,16 @@ export function ArticlesView({
             return (
               <article
                 key={article.id}
-                className="kk-card-interactive group rounded-2xl overflow-hidden flex flex-col justify-between hover:border-teal-700/55 dark:hover:border-teal-400/55"
+                className="kk-card-interactive group rounded-2xl overflow-hidden flex flex-row sm:flex-col justify-between hover:border-teal-700/55 dark:hover:border-teal-400/55"
               >
-                <div>
+                <div className="flex flex-row sm:flex-col w-full min-w-0">
                   <button
                     type="button"
                     onClick={() => onOpenArticle(slug)}
-                    className="block w-full text-right cursor-pointer"
+                    className="block w-28 sm:w-full shrink-0 text-right cursor-pointer self-stretch sm:self-auto"
                     aria-label={`مطالعه مقاله ${article.title}`}
                   >
-                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-200 dark:bg-slate-800 border-b border-slate-300/70 dark:border-slate-700/75">
+                    <div className="relative h-full min-h-[112px] sm:h-auto sm:aspect-[16/9] w-full overflow-hidden bg-slate-200 dark:bg-slate-800 border-l sm:border-l-0 sm:border-b border-slate-300/70 dark:border-slate-700/75">
                       <SafeImage
                         src={resolveImage(article.featuredImage)}
                         alt={article.title}
@@ -227,8 +227,8 @@ export function ArticlesView({
                         fallbackLabel={artCats[0] ?? 'مقاله'}
                         priority={idx < 3}
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent pointer-events-none" />
-                      <div className="absolute bottom-2.5 right-3 left-3 flex items-center justify-between gap-2">
+                      <div className="hidden sm:block absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent pointer-events-none" />
+                      <div className="hidden sm:flex absolute bottom-2.5 right-3 left-3 items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-slate-950/80 border border-white/20 text-[11px] font-bold text-white">
                           <BookOpen className="w-3 h-3 text-teal-300" aria-hidden="true" />
                           <span>{artCats[0] ?? article.category}</span>
@@ -241,55 +241,81 @@ export function ArticlesView({
                     </div>
                   </button>
 
-                  <div className="p-5 space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
-                      {article.publishedAt && (
-                        <span className="inline-flex items-center gap-1">
-                          <CalendarDays className="w-3 h-3" aria-hidden="true" />
-                          <span>{formatJalaliDate(article.publishedAt.slice(0, 10))}</span>
+                  <div className="flex-1 min-w-0 p-3.5 sm:p-5 flex flex-col justify-between gap-2 sm:gap-2.5">
+                    <div className="space-y-1.5 sm:space-y-2.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] sm:text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="sm:hidden font-bold text-teal-700 dark:text-teal-400">
+                          {artCats[0] ?? article.category}
                         </span>
+                        <span className="sm:hidden" aria-hidden="true">·</span>
+                        <span className="sm:hidden inline-flex items-center gap-0.5 tabular-nums">
+                          <Clock className="w-3 h-3" aria-hidden="true" />
+                          <span>{formatReadTime(article)}</span>
+                        </span>
+                        {article.publishedAt && (
+                          <span className="hidden sm:inline-flex items-center gap-1">
+                            <CalendarDays className="w-3 h-3" aria-hidden="true" />
+                            <span>{formatJalaliDate(article.publishedAt.slice(0, 10))}</span>
+                          </span>
+                        )}
+                        {article.authorName && (
+                          <span className="hidden sm:inline">{article.authorName}</span>
+                        )}
+                      </div>
+
+                      <h2 className="text-[13.5px] sm:text-base font-extrabold leading-5 sm:leading-7 text-slate-900 dark:text-slate-50 line-clamp-2">
+                        <button
+                          type="button"
+                          onClick={() => onOpenArticle(slug)}
+                          className="text-right hover:text-teal-700 dark:hover:text-teal-400 transition-colors cursor-pointer"
+                        >
+                          {article.title}
+                        </button>
+                      </h2>
+
+                      <p className="text-[11.5px] sm:text-xs leading-5 sm:leading-6 text-slate-600 dark:text-slate-300 line-clamp-2 sm:line-clamp-3">
+                        {article.excerpt}
+                      </p>
+
+                      {(artCats.length > 1 || artTags.length > 0) && (
+                        <div className="hidden sm:flex flex-wrap items-center gap-1.5 pt-1">
+                          {artCats.slice(1).map((c) => (
+                            <span
+                              key={c}
+                              className="text-[10.5px] font-semibold text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded-md"
+                            >
+                              {c}
+                            </span>
+                          ))}
+                          {artTags.slice(0, 3).map((t) => (
+                            <span
+                              key={t}
+                              className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md"
+                            >
+                              #{t}
+                            </span>
+                          ))}
+                        </div>
                       )}
-                      {article.authorName && <span>{article.authorName}</span>}
                     </div>
 
-                    <h2 className="text-base font-extrabold leading-7 text-slate-900 dark:text-slate-50 line-clamp-2">
+                    <div className="flex sm:hidden items-center justify-between gap-2 pt-1 text-[11px] font-bold text-teal-700 dark:text-teal-400">
+                      <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                        {article.publishedAt ? formatJalaliDate(article.publishedAt.slice(0, 10)) : article.authorName}
+                      </span>
                       <button
                         type="button"
                         onClick={() => onOpenArticle(slug)}
-                        className="text-right hover:text-teal-700 dark:hover:text-teal-400 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 shrink-0 cursor-pointer hover:underline"
                       >
-                        {article.title}
+                        <span>مطالعه</span>
+                        <ArrowLeft className="w-3 h-3" />
                       </button>
-                    </h2>
-
-                    <p className="text-xs leading-6 text-slate-600 dark:text-slate-300 line-clamp-3">
-                      {article.excerpt}
-                    </p>
-
-                    {(artCats.length > 1 || artTags.length > 0) && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        {artCats.slice(1).map((c) => (
-                          <span
-                            key={c}
-                            className="text-[10.5px] font-semibold text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded-md"
-                          >
-                            {c}
-                          </span>
-                        ))}
-                        {artTags.slice(0, 3).map((t) => (
-                          <span
-                            key={t}
-                            className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md"
-                          >
-                            #{t}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                    </div>
                   </div>
                 </div>
 
-                <div className="px-5 pb-5">
+                <div className="hidden sm:block px-5 pb-5">
                   <button
                     type="button"
                     onClick={() => onOpenArticle(slug)}

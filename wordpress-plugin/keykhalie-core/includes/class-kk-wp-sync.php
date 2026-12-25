@@ -504,6 +504,18 @@ class KK_WP_Sync {
 			if ( '' !== $dur_note ) {
 				$svc_item['durationNote'] = $dur_note;
 			}
+			$dep_pct = min( 100, absint( get_post_meta( $sp->ID, '_kk_deposit_percent', true ) ) );
+			$free_hr = min( 168, absint( get_post_meta( $sp->ID, '_kk_free_cancel_hours', true ) ) );
+			$pen_pct = min( 100, absint( get_post_meta( $sp->ID, '_kk_no_show_penalty_percent', true ) ) );
+			if ( $dep_pct > 0 ) {
+				$svc_item['depositPercent'] = $dep_pct;
+			}
+			if ( $free_hr > 0 ) {
+				$svc_item['freeCancelHours'] = $free_hr;
+			}
+			if ( $pen_pct > 0 ) {
+				$svc_item['noShowPenaltyPercent'] = $pen_pct;
+			}
 			$services[] = $svc_item;
 		}
 
@@ -519,17 +531,25 @@ class KK_WP_Sync {
 			if ( '0' === (string) get_post_meta( $gp->ID, '_kk_is_visible', true ) ) {
 				continue;
 			}
-			$raw_img  = (string) get_post_meta( $gp->ID, '_kk_image_url', true ) ?: (string) get_the_post_thumbnail_url( $gp->ID, 'large' );
-			$safe_img = KK_Security::sanitize_safe_image_src( $raw_img, '/images/hero-studio.webp' );
-			$gallery[] = array(
-				'id'        => 'wp-gallery-' . $gp->ID,
-				'tenantId'  => sanitize_text_field( (string) get_post_meta( $gp->ID, '_kk_tenant_id', true ) ),
-				'title'     => sanitize_text_field( $gp->post_title ),
-				'caption'   => sanitize_text_field( (string) get_post_meta( $gp->ID, '_kk_caption', true ) ),
-				'imageUrl'  => $safe_img,
-				'isVisible' => true,
-				'createdAt' => get_post_time( 'c', true, $gp ) ?: gmdate( 'c' ),
+			$raw_img      = (string) get_post_meta( $gp->ID, '_kk_image_url', true ) ?: (string) get_the_post_thumbnail_url( $gp->ID, 'large' );
+			$safe_img     = KK_Security::sanitize_safe_image_src( $raw_img, '/images/hero-studio.webp' );
+			$g_type_raw   = sanitize_key( (string) get_post_meta( $gp->ID, '_kk_gallery_type', true ) );
+			$gallery_type = in_array( $g_type_raw, array( 'portfolio', 'gallery' ), true ) ? $g_type_raw : 'gallery';
+			$service_name = sanitize_text_field( (string) get_post_meta( $gp->ID, '_kk_service_name', true ) );
+			$g_item       = array(
+				'id'          => 'wp-gallery-' . $gp->ID,
+				'tenantId'    => sanitize_text_field( (string) get_post_meta( $gp->ID, '_kk_tenant_id', true ) ),
+				'title'       => sanitize_text_field( $gp->post_title ),
+				'caption'     => sanitize_text_field( (string) get_post_meta( $gp->ID, '_kk_caption', true ) ),
+				'imageUrl'    => $safe_img,
+				'galleryType' => $gallery_type,
+				'isVisible'   => true,
+				'createdAt'   => get_post_time( 'c', true, $gp ) ?: gmdate( 'c' ),
 			);
+			if ( '' !== $service_name ) {
+				$g_item['serviceName'] = $service_name;
+			}
+			$gallery[] = $g_item;
 		}
 
 		$review_posts = get_posts(
@@ -585,6 +605,45 @@ class KK_WP_Sync {
 					if ( ! empty( $sm['tableCode'] ) ) {
 						$item['tableCode'] = sanitize_text_field( (string) $sm['tableCode'] );
 					}
+					if ( isset( $sm['price'] ) ) {
+						$item['price'] = max( 0, absint( $sm['price'] ) );
+					}
+					if ( isset( $sm['pricingBasis'] ) && in_array( (string) $sm['pricingBasis'], array( 'per_table', 'per_person' ), true ) ) {
+						$item['pricingBasis'] = (string) $sm['pricingBasis'];
+					}
+					if ( isset( $sm['discountPercent'] ) ) {
+						$item['discountPercent'] = max( 0, min( 90, absint( $sm['discountPercent'] ) ) );
+					}
+					if ( isset( $sm['durationMinutes'] ) && absint( $sm['durationMinutes'] ) >= 15 ) {
+						$item['durationMinutes'] = max( 15, min( 720, absint( $sm['durationMinutes'] ) ) );
+					}
+					if ( ! empty( $sm['description'] ) ) {
+						$item['description'] = sanitize_text_field( (string) $sm['description'] );
+					}
+					if ( isset( $sm['minOrderAmount'] ) && absint( $sm['minOrderAmount'] ) > 0 ) {
+						$item['minOrderAmount'] = absint( $sm['minOrderAmount'] );
+					}
+					if ( isset( $sm['deviceType'] ) && in_array( (string) $sm['deviceType'], array( 'pc', 'ps5', 'ps4', 'xbox_series', 'vr', 'other' ), true ) ) {
+						$item['deviceType'] = (string) $sm['deviceType'];
+					}
+					if ( isset( $sm['bookingMode'] ) && in_array( (string) $sm['bookingMode'], array( 'instant', 'approval' ), true ) ) {
+						$item['bookingMode'] = (string) $sm['bookingMode'];
+					}
+					if ( isset( $sm['depositPercent'] ) && absint( $sm['depositPercent'] ) > 0 ) {
+						$item['depositPercent'] = min( 100, absint( $sm['depositPercent'] ) );
+					}
+					if ( isset( $sm['freeCancelHours'] ) && absint( $sm['freeCancelHours'] ) > 0 ) {
+						$item['freeCancelHours'] = min( 168, absint( $sm['freeCancelHours'] ) );
+					}
+					if ( isset( $sm['noShowPenaltyPercent'] ) && absint( $sm['noShowPenaltyPercent'] ) > 0 ) {
+						$item['noShowPenaltyPercent'] = min( 100, absint( $sm['noShowPenaltyPercent'] ) );
+					}
+					if ( isset( $sm['amenities'] ) && is_array( $sm['amenities'] ) ) {
+						$item['amenities'] = array_values( array_filter( array_map( 'sanitize_text_field', $sm['amenities'] ) ) );
+					}
+					if ( isset( $sm['serviceIds'] ) && is_array( $sm['serviceIds'] ) ) {
+						$item['serviceIds'] = array_values( array_unique( array_filter( array_map( 'sanitize_text_field', $sm['serviceIds'] ) ) ) );
+					}
 				}
 				$resources[] = $item;
 			}
@@ -635,79 +694,108 @@ class KK_WP_Sync {
 			array( 'key' => 'qr_poster', 'name' => 'کد QR اختصاصی ویترین و پذیرش', 'description' => 'تولید و دانلود پوستر و کد QR چاپی برای اسکن مستقیم صفحه رزرو و نصب وب‌اپ', 'group' => 'growth', 'globallyEnabled' => true ),
 			array( 'key' => 'offline_calendar', 'name' => 'ذخیره آفلاین نوبت در تقویم (.ics)', 'description' => 'دریافت فایل استاندارد تقویم برای ثبت نوبت با یادآور خودکار در گوشی بدون نیاز به اینترنت', 'group' => 'booking', 'globallyEnabled' => true ),
 			array( 'key' => 'remove_branding', 'name' => 'حذف امضای کی خالیه', 'description' => 'حذف عبارت «قدرت‌گرفته از کی خالیه» از پایین صفحه اختصاصی کسب‌وکار', 'group' => 'branding', 'globallyEnabled' => true ),
+			array( 'key' => 'cafe_seating_planner', 'name' => 'مدیریت فضای باز/بسته و چیدمان میز', 'description' => 'تعریف فضای باز و بسته، چیدمان میز با ظرفیت، تعرفه هر میز یا هر نفر و تخفیف', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'gamenet_station_planner', 'name' => 'مدیریت کنسول، PC و ایستگاه بازی', 'description' => 'تعریف کنسول‌های بازی (PS5، PS4، Xbox، VR) و سیستم‌های PC با قیمت‌گذاری ساعتی', 'group' => 'booking', 'globallyEnabled' => true ),
 		);
 	}
 
 	public static function default_plans(): array {
 		return array(
 			array(
-				'id'            => 'free',
-				'name'          => 'رایگان',
-				'audience'      => 'برای شروع سریع کسب‌وکارهای تازه و تست نوبت‌گیری آنلاین',
-				'monthlyPrice'  => 0,
-				'isRecommended' => false,
-				'isActive'      => true,
-				'features'      => array(
-					'direct_contact'    => true,
-					'show_prices'       => false,
-					'gallery_portfolio' => true,
-					'custom_branding'   => false,
-					'online_payment'    => false,
-					'specialist_picker' => true,
-					'waitlist_alert'    => false,
-					'sms_reminder'      => false,
-					'analytics_panel'   => false,
-					'qr_poster'         => false,
-					'offline_calendar'  => false,
-					'remove_branding'   => false,
+				'id'                     => 'free',
+				'name'                   => 'رایگان',
+				'audience'               => 'برای شروع سریع کسب‌وکارهای تازه و تست نوبت‌گیری آنلاین',
+				'monthlyPrice'           => 0,
+				'isRecommended'          => false,
+				'isActive'               => true,
+				'badgeText'              => 'شروع رایگان',
+				'displayOrder'           => 1,
+				'customHighlightBullets' => array(
+					'ساخت فوری صفحه اختصاصی با آدرس کوتاه',
+					'نمایش اطلاعات تماس، آدرس و نقشه',
+					'تقویم پایه نوبت‌دهی بدون تداخل',
 				),
-				'limits'        => array( 'maxServices' => 3, 'maxGalleryItems' => 2, 'maxMonthlyBookings' => 25 ),
+				'features'               => array(
+					'direct_contact'          => true,
+					'show_prices'             => false,
+					'gallery_portfolio'       => true,
+					'custom_branding'         => false,
+					'online_payment'          => false,
+					'specialist_picker'       => true,
+					'waitlist_alert'          => false,
+					'sms_reminder'            => false,
+					'analytics_panel'         => false,
+					'qr_poster'               => false,
+					'offline_calendar'        => false,
+					'remove_branding'         => false,
+					'cafe_seating_planner'    => false,
+					'gamenet_station_planner' => false,
+				),
+				'limits'                 => array( 'maxServices' => 3, 'maxGalleryItems' => 2, 'maxMonthlyBookings' => 25 ),
 			),
 			array(
-				'id'            => 'pro',
-				'name'          => 'حرفه‌ای',
-				'audience'      => 'برای سالن‌ها، کلینیک‌ها و مجموعه‌های فعال با جریان نوبت روزانه',
-				'monthlyPrice'  => 390000,
-				'isRecommended' => true,
-				'isActive'      => true,
-				'features'      => array(
-					'direct_contact'    => true,
-					'show_prices'       => true,
-					'gallery_portfolio' => true,
-					'custom_branding'   => true,
-					'online_payment'    => true,
-					'specialist_picker' => true,
-					'waitlist_alert'    => true,
-					'sms_reminder'      => true,
-					'analytics_panel'   => true,
-					'qr_poster'         => true,
-					'offline_calendar'  => true,
-					'remove_branding'   => false,
+				'id'                     => 'pro',
+				'name'                   => 'حرفه‌ای',
+				'audience'               => 'برای سالن‌ها، کلینیک‌ها و مجموعه‌های فعال با جریان نوبت روزانه',
+				'monthlyPrice'           => 390000,
+				'isRecommended'          => true,
+				'isActive'               => true,
+				'badgeText'              => 'پیشنهاد ویژه',
+				'displayOrder'           => 2,
+				'customHighlightBullets' => array(
+					'تمام امکانات پایه به‌علاوه پیش‌پرداخت و لیست انتظار',
+					'چیدمان ۲ بعدی فضای کافه و ایستگاه‌های گیم‌نت',
+					'پیامک یادآور خودکار، پوستر QR و گزارش درآمد',
 				),
-				'limits'        => array( 'maxServices' => 12, 'maxGalleryItems' => 10, 'maxMonthlyBookings' => 250 ),
+				'features'               => array(
+					'direct_contact'          => true,
+					'show_prices'             => true,
+					'gallery_portfolio'       => true,
+					'custom_branding'         => true,
+					'online_payment'          => true,
+					'specialist_picker'       => true,
+					'waitlist_alert'          => true,
+					'sms_reminder'            => true,
+					'analytics_panel'         => true,
+					'qr_poster'               => true,
+					'offline_calendar'        => true,
+					'remove_branding'         => false,
+					'cafe_seating_planner'    => true,
+					'gamenet_station_planner' => true,
+				),
+				'limits'                 => array( 'maxServices' => 12, 'maxGalleryItems' => 10, 'maxMonthlyBookings' => 250 ),
 			),
 			array(
-				'id'            => 'growth',
-				'name'          => 'رشد',
-				'audience'      => 'برای برندهای چندسرویس و مجموعه‌های پرمراجعه با نیاز به کنترل کامل',
-				'monthlyPrice'  => 790000,
-				'isRecommended' => false,
-				'isActive'      => true,
-				'features'      => array(
-					'direct_contact'    => true,
-					'show_prices'       => true,
-					'gallery_portfolio' => true,
-					'custom_branding'   => true,
-					'online_payment'    => true,
-					'specialist_picker' => true,
-					'waitlist_alert'    => true,
-					'sms_reminder'      => true,
-					'analytics_panel'   => true,
-					'qr_poster'         => true,
-					'offline_calendar'  => true,
-					'remove_branding'   => true,
+				'id'                     => 'growth',
+				'name'                   => 'رشد',
+				'audience'               => 'برای برندهای چندسرویس و مجموعه‌های پرمراجعه با نیاز به کنترل کامل',
+				'monthlyPrice'           => 790000,
+				'isRecommended'          => false,
+				'isActive'               => true,
+				'badgeText'              => 'نامحدود و اختصاصی',
+				'displayOrder'           => 3,
+				'customHighlightBullets' => array(
+					'ثبت نامحدود خدمت، نمونه‌کار و نوبت ماهانه',
+					'حذف کامل امضای کی خالیه و شخصی‌سازی برند',
+					'استند NFC، باشگاه وفاداری و پشتیبانی اولویت‌دار',
 				),
-				'limits'        => array( 'maxServices' => -1, 'maxGalleryItems' => -1, 'maxMonthlyBookings' => -1 ),
+				'features'               => array(
+					'direct_contact'          => true,
+					'show_prices'             => true,
+					'gallery_portfolio'       => true,
+					'custom_branding'         => true,
+					'online_payment'          => true,
+					'specialist_picker'       => true,
+					'waitlist_alert'          => true,
+					'sms_reminder'            => true,
+					'analytics_panel'         => true,
+					'qr_poster'               => true,
+					'offline_calendar'        => true,
+					'remove_branding'         => true,
+					'cafe_seating_planner'    => true,
+					'gamenet_station_planner' => true,
+				),
+				'limits'                 => array( 'maxServices' => -1, 'maxGalleryItems' => -1, 'maxMonthlyBookings' => -1 ),
 			),
 		);
 	}
@@ -719,6 +807,8 @@ class KK_WP_Sync {
 			array( 'id' => 'cat-gamenet', 'name' => 'گیم‌نت و کلوپ بازی', 'slug' => 'gamenet', 'description' => 'کنسول PS5، سیستم‌های گیمینگ و اتاق VIP', 'themePreset' => 'gamenet', 'serviceLabel' => 'پکیج بازی', 'bookingNoun' => 'رزرو', 'bookingVerb' => 'رزرو سیستم', 'coverImage' => '/images/biz-gamenet.webp', 'streetImage' => '/images/street-gamenet.webp', 'isActive' => true ),
 			array( 'id' => 'cat-mechanic', 'name' => 'تعمیرگاه و دیتیلینگ خودرو', 'slug' => 'mechanic', 'description' => 'سرویس دوره‌ای، دیاگ، کارواش نانو و سرامیک', 'themePreset' => 'mechanic', 'serviceLabel' => 'سرویس خودرو', 'bookingNoun' => 'پذیرش', 'bookingVerb' => 'ثبت پذیرش', 'coverImage' => '/images/biz-mechanic.webp', 'streetImage' => '/images/street-mechanic.webp', 'isActive' => true ),
 			array( 'id' => 'cat-cafe', 'name' => 'کافه و فضای کار اشتراکی', 'slug' => 'cafe', 'description' => 'رزرو میز مطالعه، اتاق جلسه و دورهمی', 'themePreset' => 'cafe', 'serviceLabel' => 'میز و فضا', 'bookingNoun' => 'رزرو', 'bookingVerb' => 'رزرو میز', 'coverImage' => '/images/biz-cafe.webp', 'streetImage' => '/images/street-cafe.webp', 'isActive' => true ),
+			array( 'id' => 'cat-clinic', 'name' => 'کلینیک و مطب', 'slug' => 'clinic', 'description' => 'نوبت‌دهی آنلاین پزشکان متخصص، دندانپزشکی، فیزیوتراپی و اتاق‌های معاینه', 'themePreset' => 'clinic', 'serviceLabel' => 'خدمت درمانی', 'bookingNoun' => 'نوبت', 'bookingVerb' => 'رزرو نوبت ویزیت', 'coverImage' => '/images/biz-clinic.webp', 'streetImage' => '/images/street-clinic.webp', 'isActive' => true ),
+			array( 'id' => 'cat-sports', 'name' => 'سالن ورزشی', 'slug' => 'sports', 'description' => 'رزرو آنلاین سانس سالن‌های چندمنظوره، زمین پدل و تمرین خصوصی', 'themePreset' => 'sports', 'serviceLabel' => 'سانس و فضا', 'bookingNoun' => 'رزرو', 'bookingVerb' => 'رزرو سانس ورزشی', 'coverImage' => '/images/biz-sports.webp', 'streetImage' => '/images/street-sports.webp', 'isActive' => true ),
 		);
 	}
 
@@ -736,10 +826,14 @@ class KK_WP_Sync {
 	public static function default_site_config(): array {
 		return array(
 			'header' => array(
-				'brandFirst'      => 'کی',
-				'brandSecond'     => 'خالیه',
-				'primaryCtaLabel' => 'مشاهده کسب‌وکارها',
-				'loginCtaLabel'   => 'ورود',
+				'brandFirst'        => 'کی',
+				'brandSecond'       => 'خالیه',
+				'brandTagline'      => 'نوبت‌دهی آنلاین کسب‌وکارهای محلی',
+				'primaryCtaLabel'   => 'مشاهده کسب‌وکارها',
+				'secondaryCtaLabel' => 'ثبت کسب‌وکار',
+				'showSecondaryCta'  => false,
+				'loginCtaLabel'     => 'ورود',
+				'panelCtaLabel'     => 'پنل کاربری',
 			),
 			'home' => array(
 				'heroKickerPrefix' => 'نوبت آنلاین بدون تماس برای',

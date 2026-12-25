@@ -18,9 +18,11 @@ import {
 } from '@/src/types/contracts';
 import {
   countOverlappingBookingsForResource,
+  formatPersianPrice,
   timeToMinutes,
   toPersianDigits,
 } from '@/src/lib/booking';
+import { computeResourcePricing } from '@/src/lib/terminology';
 
 interface CafeFloorPlanPickerProps {
   tenant: Tenant;
@@ -33,6 +35,11 @@ interface CafeFloorPlanPickerProps {
   onSelectResource: (resourceId: string) => void;
   accentHex: string;
   accentTextHex: string;
+  showPrices?: boolean;
+  zoneFilterControlled?: 'all' | SeatingZone;
+  onZoneFilterChange?: (zone: 'all' | SeatingZone) => void;
+  hideHeading?: boolean;
+  embedded?: boolean;
 }
 
 interface FloorTableStatus {
@@ -320,6 +327,11 @@ export function CafeFloorPlanPicker({
   onSelectResource,
   accentHex,
   accentTextHex,
+  showPrices = true,
+  zoneFilterControlled,
+  onZoneFilterChange,
+  hideHeading = false,
+  embedded = false,
 }: CafeFloorPlanPickerProps) {
   const seatingCfg: SeatingLayoutConfig = tenant.seatingConfig ?? {
     hasIndoor: true,
@@ -361,13 +373,29 @@ export function CafeFloorPlanPicker({
   const showOutdoor = seatingCfg.hasOutdoor && outdoorTables.length > 0;
 
   const [mobilePopupOpen, setMobilePopupOpen] = useState(false);
+  const [internalZoneFilter, setInternalZoneFilter] = useState<'all' | SeatingZone>('all');
+  const zoneFilter = zoneFilterControlled ?? internalZoneFilter;
+  const setZoneFilter = (next: 'all' | SeatingZone) => {
+    if (onZoneFilterChange) onZoneFilterChange(next);
+    else setInternalZoneFilter(next);
+  };
 
   if (!showIndoor && !showOutdoor) {
     return null;
   }
 
   const bothZonesVisible = showIndoor && showOutdoor;
+  const visibleIndoor = showIndoor && (zoneFilter === 'all' || zoneFilter === 'indoor');
+  const visibleOutdoor = showOutdoor && (zoneFilter === 'all' || zoneFilter === 'outdoor');
   const selectedTable = tableStatuses.find((t) => t.resource.id === selectedResourceId);
+  const selectedPricing = selectedTable && typeof selectedTable.resource.price === 'number'
+    ? computeResourcePricing({
+        price: selectedTable.resource.price,
+        pricingBasis: selectedTable.resource.pricingBasis,
+        discountPercent: selectedTable.resource.discountPercent,
+        seats: selectedTable.seats,
+      })
+    : null;
 
   const renderSeparatedZones = (insideModal = false) => (
     <div className="space-y-4">
@@ -405,13 +433,41 @@ export function CafeFloorPlanPicker({
         </span>
       </div>
 
-      {/* Separated 2D Architectural Zones — Both Visible Simultaneously */}
+      {/* Zone Filter Tabs when both spaces exist and uncontrolled */}
+      {bothZonesVisible && !zoneFilterControlled && (
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 w-fit text-xs font-bold">
+          {(
+            [
+              { id: 'all', label: `هر دو فضا (${toPersianDigits(indoorTables.length + outdoorTables.length)})` },
+              { id: 'indoor', label: `فضای بسته (${toPersianDigits(indoorTables.length)})` },
+              { id: 'outdoor', label: `فضای باز (${toPersianDigits(outdoorTables.length)})` },
+            ] as const
+          ).map((opt) => {
+            const active = zoneFilter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setZoneFilter(opt.id)}
+                style={active ? { backgroundColor: accentHex, color: accentTextHex } : undefined}
+                className={`min-h-[34px] px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  active ? 'shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Separated 2D Architectural Zones */}
       <div
         className={`grid gap-4 ${
-          !insideModal && bothZonesVisible ? 'grid-cols-1 xl:grid-cols-2' : 'grid-cols-1'
+          !insideModal && !embedded && visibleIndoor && visibleOutdoor ? 'grid-cols-1 xl:grid-cols-2' : 'grid-cols-1'
         }`}
       >
-        {showIndoor && (
+        {visibleIndoor && (
           <ArchitecturalZoneCanvas
             zone="indoor"
             tables={indoorTables}
@@ -422,7 +478,7 @@ export function CafeFloorPlanPicker({
           />
         )}
 
-        {showOutdoor && (
+        {visibleOutdoor && (
           <ArchitecturalZoneCanvas
             zone="outdoor"
             tables={outdoorTables}
@@ -435,12 +491,22 @@ export function CafeFloorPlanPicker({
       </div>
 
       {selectedTable && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
-          <span className="font-bold text-slate-800 dark:text-slate-100">
-            انتخاب فعلی: {selectedTable.resource.name} —{' '}
-            {selectedTable.zone === 'outdoor' ? 'فضای باز' : 'فضای بسته'} (
-            {toPersianDigits(selectedTable.seats)} نفره)
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
+          <div className="space-y-0.5">
+            <span className="font-bold text-slate-800 dark:text-slate-100 block">
+              انتخاب فعلی: {selectedTable.resource.name} ·{' '}
+              {selectedTable.zone === 'outdoor' ? 'فضای باز' : 'فضای بسته'} ·{' '}
+              {toPersianDigits(selectedTable.seats)} نفره
+            </span>
+            {showPrices && selectedPricing && selectedPricing.finalTotal > 0 && (
+              <span className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums block">
+                {selectedPricing.basis === 'per_person'
+                  ? `${formatPersianPrice(selectedPricing.discountedUnitPrice)} به‌ازای هر نفر × ${toPersianDigits(selectedPricing.seats)} = ${formatPersianPrice(selectedPricing.finalTotal)}`
+                  : `کل میز: ${formatPersianPrice(selectedPricing.finalTotal)}`}
+                {selectedPricing.hasDiscount && ` (${toPersianDigits(selectedPricing.discountPercent)}٪ تخفیف)`}
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => onSelectResource('')}
@@ -454,35 +520,49 @@ export function CafeFloorPlanPicker({
   );
 
   return (
-    <div id="kk-cafe-seating" className="space-y-3">
+    <div id="kk-cafe-seating" className="space-y-3 scroll-mt-24">
       {/* Desktop Inline 2D Graphical Floor Plan */}
-      <div className="hidden lg:block kk-surface rounded-2xl p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
-              نقشه دوبعدی میزها (فضای بسته و فضای باز)
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              هر دو فضای مجموعه به‌صورت مجزا نمایش داده می‌شوند؛ روی میز دلخواه خود بزنید.
-            </p>
-          </div>
-          {selectedTable && (
-            <span
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold"
-              style={{ backgroundColor: accentHex, color: accentTextHex }}
-            >
-              <Check className="w-3.5 h-3.5" />
-              <span>
-                {selectedTable.resource.name} ({toPersianDigits(selectedTable.seats)} نفره)
+      <div
+        className={
+          embedded
+            ? 'hidden md:block space-y-4'
+            : 'hidden lg:block kk-surface rounded-2xl p-5 sm:p-6 space-y-4'
+        }
+      >
+        {!hideHeading && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
+                نقشه دوبعدی میزها (فضای بسته و فضای باز)
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                هر دو فضای مجموعه به‌صورت مجزا نمایش داده می‌شوند؛ روی میز دلخواه خود بزنید.
+              </p>
+            </div>
+            {selectedTable && (
+              <span
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold"
+                style={{ backgroundColor: accentHex, color: accentTextHex }}
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>
+                  {selectedTable.resource.name} ({toPersianDigits(selectedTable.seats)} نفره)
+                </span>
               </span>
-            </span>
-          )}
-        </div>
+            )}
+          </div>
+        )}
         {renderSeparatedZones(false)}
       </div>
 
       {/* Mobile Compact Trigger Card -> Opens Full Popup Modal */}
-      <div className="lg:hidden kk-surface rounded-2xl p-4 flex items-center justify-between gap-3">
+      <div
+        className={
+          embedded
+            ? 'md:hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3.5 flex items-center justify-between gap-3'
+            : 'lg:hidden kk-surface rounded-2xl p-4 flex items-center justify-between gap-3'
+        }
+      >
         <div className="min-w-0 space-y-0.5">
           <div className="text-sm font-bold text-slate-900 dark:text-slate-50">
             انتخاب گرافیکی میز

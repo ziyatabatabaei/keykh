@@ -55,8 +55,8 @@ export function AboutView({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-7 kk-surface rounded-3xl p-6 sm:p-8 flex flex-col justify-between gap-6">
           <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-xl border border-teal-700/25 dark:border-teal-400/35 bg-teal-50/75 dark:bg-teal-950/40 px-3 py-1.5 text-xs font-bold text-teal-800 dark:text-teal-200">
-              <Sparkles className="w-3.5 h-3.5 text-teal-700 dark:text-teal-300" />
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-300">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{cfg.kicker}</span>
             </div>
 
@@ -165,11 +165,11 @@ export function AboutView({
               className="kk-card-interactive rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-teal-700/50 dark:hover:border-teal-400/55"
             >
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/70 border border-teal-700/25 dark:border-teal-400/35 text-xs font-extrabold font-mono-num text-teal-800 dark:text-teal-200">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-black font-mono-num text-teal-700 dark:text-teal-300">
                     {feat.orderLabel}
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                     {feat.shortSubtitle}
                   </span>
                 </div>
@@ -240,14 +240,12 @@ export function AboutView({
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
-                    <div className="absolute bottom-2.5 right-3 left-3 flex items-center justify-between gap-2 text-white">
-                      <span className="px-2.5 py-1 rounded-lg bg-slate-950/75 border border-white/20 text-[11px] font-bold">
-                        {cat?.name ?? 'خدمات'}
-                      </span>
+                    <div className="absolute bottom-2.5 right-3 left-3 flex items-center justify-between gap-2 text-white text-[11px] font-bold">
+                      <span>{cat?.name ?? 'خدمات'}</span>
                       {avg && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-950/80 border border-amber-400/50 text-[11px] font-bold text-amber-300">
+                        <span className="inline-flex items-center gap-1 text-amber-300 tabular-nums">
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                          <span>{avg}</span>
+                          <span>{toPersianDigits(avg)}</span>
                         </span>
                       )}
                     </div>
@@ -305,10 +303,10 @@ export function AboutView({
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-700/25 dark:border-teal-400/35 text-teal-700 dark:text-teal-300 flex items-center justify-center">
+                    <span className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center">
                       <Quote className="w-4 h-4" />
                     </span>
-                    <div className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-500/30">
+                    <div className="inline-flex items-center gap-0.5">
                       {Array.from({ length: Math.max(1, Math.min(5, item.rating)) }).map((_, sIdx) => (
                         <Star
                           key={sIdx}

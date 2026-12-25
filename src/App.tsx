@@ -11,18 +11,28 @@ import {
   ArticleComment,
   BookingResource,
   BusinessCategory,
+  CustomerCrmRecord,
   DateScheduleOverride,
+  DiscountCode,
   FeatureCatalogItem,
+  GalleryItemType,
+  GiftCard,
   KeyKhalieDatabase,
+  LoyaltyConfig,
   NavActionType,
   NavMenuItem,
   NavSubMenuItem,
+  NfcStandConfig,
   PlanLimits,
   ResourceKind,
   ServiceItem,
+  ServicePackage,
   SiteConfig,
+  SmsAutomationRule,
   SubscriptionPlan,
   Tenant,
+  TenantFinanceConfig,
+  TenantGrowthConfig,
   TicketCategory,
   TicketPriority,
   TicketStatus,
@@ -30,6 +40,9 @@ import {
   UserRole,
   WorkingDay,
 } from '@/src/types/contracts';
+import { createDefaultSmsRules, DEFAULT_LOYALTY_CONFIG } from '@/src/lib/marketingAndOffers';
+import { DEFAULT_FINANCE_CONFIG } from '@/src/lib/analyticsEngine';
+import { DEFAULT_NFC_STAND_CONFIG } from '@/src/lib/nfcStand';
 import {
   loadDatabase,
   loadSessionUserId,
@@ -130,6 +143,11 @@ const LocationSearchModal = lazy(() =>
     default: m.LocationSearchModal,
   })),
 );
+const GlobalSearchModal = lazy(() =>
+  import('@/src/components/GlobalSearchModal').then((m) => ({
+    default: m.GlobalSearchModal,
+  })),
+);
 
 function inferResourceKindForPreset(preset?: string): ResourceKind {
   if (preset === 'gamenet') return 'system';
@@ -179,6 +197,7 @@ export default function App() {
   const [directoryQuery, setDirectoryQuery] = useState<string>('');
   const [locationFilter, setLocationFilter] = useState<LocationFilter | null>(null);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [managerTabRequest, setManagerTabRequest] = useState<{
     tab: ManagerTab;
@@ -239,6 +258,17 @@ export default function App() {
     const onQuotaExceeded = () => setQuotaExceeded(true);
     window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchModalOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   useEffect(() => {
@@ -798,6 +828,25 @@ export default function App() {
     staffName?: string;
     note?: string;
     paidOnline: boolean;
+    overridePrice?: number;
+    partySize?: number;
+    pricingBasis?: 'per_person' | 'per_table';
+    durationMinutes?: number;
+    depositPercent?: number;
+    depositAmount?: number;
+    remainingAmount?: number;
+    freeCancelHours?: number;
+    noShowPenaltyPercent?: number;
+    discountCode?: string;
+    discountAmount?: number;
+    giftCardCode?: string;
+    giftCardAmount?: number;
+    manualCustomer?: {
+      customerId?: string;
+      customerName: string;
+      customerPhone: string;
+      isManualByManager?: boolean;
+    };
   }): Appointment | null => {
     if (!currentUser) {
       openAuth('login', 'برای ثبت نهایی نوبت باید وارد حساب کاربری خود شوید.');
@@ -812,11 +861,16 @@ export default function App() {
       return null;
     }
 
+    const effectiveDuration = Math.max(
+      15,
+      payload.durationMinutes ?? payload.service.durationMinutes,
+    );
+
     const resolution = resolveResourceForBooking({
       tenant,
       date: payload.date,
       startTime: payload.startTime,
-      durationMinutes: payload.service.durationMinutes,
+      durationMinutes: effectiveDuration,
       appointments: db.appointments,
       resources: db.resources,
       preferredResourceId: payload.resourceId,
@@ -827,22 +881,53 @@ export default function App() {
       return null;
     }
 
+    const isAuthorizedManual =
+      Boolean(payload.manualCustomer) &&
+      (currentUser.role === 'admin' ||
+        (currentUser.role === 'manager' && currentUser.tenantId === payload.tenantId));
+
+    const targetCustomerId = isAuthorizedManual
+      ? payload.manualCustomer?.customerId?.trim() || `manual-${Date.now()}`
+      : currentUser.id;
+    const targetCustomerName = isAuthorizedManual
+      ? payload.manualCustomer!.customerName.trim()
+      : currentUser.name;
+    const targetCustomerPhone = isAuthorizedManual
+      ? payload.manualCustomer!.customerPhone.trim()
+      : currentUser.phone;
+
     const nowIso = new Date().toISOString();
     const resolvedName = payload.resourceName || resolution.resource?.name || payload.staffName;
+    const effectivePrice =
+      typeof payload.overridePrice === 'number' && payload.overridePrice >= 0
+        ? payload.overridePrice
+        : payload.service.price;
     const appointment: Appointment = {
       id: `a-${Date.now()}`,
       trackingCode: generateTrackingCode(),
       tenantId: payload.tenantId,
       serviceId: payload.service.id,
       serviceName: payload.service.name,
-      customerId: currentUser.id,
-      customerName: currentUser.name,
-      customerPhone: currentUser.phone,
+      customerId: targetCustomerId,
+      customerName: targetCustomerName,
+      customerPhone: targetCustomerPhone,
+      isManualByManager: isAuthorizedManual || undefined,
       date: payload.date,
       startTime: payload.startTime,
       endTime: payload.endTime,
-      durationMinutes: payload.service.durationMinutes,
-      price: payload.service.price,
+      durationMinutes: effectiveDuration,
+      price: effectivePrice,
+      partySize: payload.partySize,
+      pricingBasis: payload.pricingBasis,
+      depositPercent: payload.depositPercent,
+      depositAmount: payload.depositAmount,
+      remainingAmount: payload.remainingAmount,
+      freeCancelHours: payload.freeCancelHours,
+      noShowPenaltyPercent: payload.noShowPenaltyPercent,
+      discountCode: payload.discountCode,
+      discountAmount: payload.discountAmount,
+      giftCardCode: payload.giftCardCode,
+      giftCardAmount: payload.giftCardAmount,
       resourceId: resolution.resource?.id ?? payload.resourceId,
       resourceName: resolvedName,
       staffName: resolvedName,
@@ -859,8 +944,8 @@ export default function App() {
             id: `n-${Date.now()}-1`,
             tenantId: tenant.id,
             appointmentId: appointment.id,
-            recipientPhone: currentUser.phone,
-            recipientName: currentUser.name,
+            recipientPhone: targetCustomerPhone,
+            recipientName: targetCustomerName,
             channel: 'sms' as const,
             type: 'booking_confirmed' as const,
             message: `نوبت شما در ${tenant.name} برای خدمت ${payload.service.name} با کد ${appointment.trackingCode} تایید شد.`,
@@ -871,8 +956,8 @@ export default function App() {
             id: `n-${Date.now()}-2`,
             tenantId: tenant.id,
             appointmentId: appointment.id,
-            recipientPhone: currentUser.phone,
-            recipientName: currentUser.name,
+            recipientPhone: targetCustomerPhone,
+            recipientName: targetCustomerName,
             channel: 'sms' as const,
             type: 'reminder_24h' as const,
             message: `یادآور نوبت ${payload.service.name} در ${tenant.name} (کد ${appointment.trackingCode}).`,
@@ -886,6 +971,30 @@ export default function App() {
       ...prev,
       appointments: [appointment, ...prev.appointments],
       notifications: [...newLogs, ...prev.notifications],
+      ...(payload.discountCode
+        ? {
+            discountCodes: (prev.discountCodes ?? []).map((dc) =>
+              dc.tenantId === payload.tenantId && dc.code === payload.discountCode
+                ? { ...dc, usedCount: dc.usedCount + 1 }
+                : dc,
+            ),
+          }
+        : {}),
+      ...(payload.giftCardCode && (payload.giftCardAmount ?? 0) > 0
+        ? {
+            giftCards: (prev.giftCards ?? []).map((gf) => {
+              if (gf.tenantId !== payload.tenantId || gf.code !== payload.giftCardCode) {
+                return gf;
+              }
+              const nextBal = Math.max(0, gf.remainingBalance - (payload.giftCardAmount ?? 0));
+              return {
+                ...gf,
+                remainingBalance: nextBal,
+                status: nextBal <= 0 ? 'used' : 'active',
+              };
+            }),
+          }
+        : {}),
     }));
 
     if (isWordPressApiEnabled()) {
@@ -900,6 +1009,14 @@ export default function App() {
           staffName: appointment.staffName,
           note: payload.note,
           paidOnline: payload.paidOnline,
+          partySize: payload.partySize,
+          ...(isAuthorizedManual
+            ? {
+                customerName: targetCustomerName,
+                customerPhone: targetCustomerPhone,
+                isManualByManager: true,
+              }
+            : {}),
         })
         .catch(() => undefined);
     }
@@ -1356,12 +1473,46 @@ export default function App() {
       id: resource.id ?? `res-${Date.now()}`,
       tenantId,
       name: resource.name,
+      specialty: resource.specialty?.trim() || undefined,
       kind: resource.kind,
       capacity: Math.max(1, resource.capacity),
       serviceIds: resource.serviceIds,
       zone: resource.zone,
       seats: resource.seats,
       tableCode: resource.tableCode,
+      price: typeof resource.price === 'number' ? Math.max(0, resource.price) : undefined,
+      pricingBasis: resource.pricingBasis,
+      discountPercent:
+        typeof resource.discountPercent === 'number'
+          ? Math.max(0, Math.min(90, resource.discountPercent))
+          : undefined,
+      durationMinutes:
+        typeof resource.durationMinutes === 'number' && resource.durationMinutes >= 15
+          ? Math.min(720, resource.durationMinutes)
+          : undefined,
+      description: resource.description?.trim() || undefined,
+      amenities:
+        Array.isArray(resource.amenities) && resource.amenities.length > 0
+          ? resource.amenities
+          : undefined,
+      minOrderAmount:
+        typeof resource.minOrderAmount === 'number' && resource.minOrderAmount > 0
+          ? resource.minOrderAmount
+          : undefined,
+      deviceType: resource.deviceType,
+      bookingMode: resource.bookingMode,
+      depositPercent:
+        typeof resource.depositPercent === 'number' && resource.depositPercent > 0
+          ? Math.min(100, Math.round(resource.depositPercent))
+          : undefined,
+      freeCancelHours:
+        typeof resource.freeCancelHours === 'number' && resource.freeCancelHours > 0
+          ? Math.min(168, Math.round(resource.freeCancelHours))
+          : undefined,
+      noShowPenaltyPercent:
+        typeof resource.noShowPenaltyPercent === 'number' && resource.noShowPenaltyPercent > 0
+          ? Math.min(100, Math.round(resource.noShowPenaltyPercent))
+          : undefined,
       isActive: resource.isActive,
     };
     updateDb((prev) => ({
@@ -1496,7 +1647,13 @@ export default function App() {
 
   const handleAddGalleryItem = (
     tenantId: string,
-    payload: { title: string; caption: string; imageUrl: string },
+    payload: {
+      title: string;
+      caption: string;
+      imageUrl: string;
+      galleryType?: 'gallery' | 'portfolio';
+      serviceName?: string;
+    },
   ) => {
     if (
       !currentUser ||
@@ -1512,12 +1669,19 @@ export default function App() {
       pushToast('سقف تصاویر گالری در پلن فعلی پر شده یا این قابلیت غیرفعال است.', 'error');
       return;
     }
+    const galleryType: GalleryItemType = payload.galleryType === 'portfolio' ? 'portfolio' : 'gallery';
+    const serviceName =
+      galleryType === 'portfolio' && payload.serviceName?.trim()
+        ? payload.serviceName.trim()
+        : undefined;
     const newItem = {
       id: `g-${Date.now()}`,
       tenantId,
       title: payload.title,
       caption: payload.caption,
       imageUrl: payload.imageUrl,
+      galleryType,
+      serviceName,
       isVisible: true,
       createdAt: new Date().toISOString(),
     };
@@ -1532,11 +1696,13 @@ export default function App() {
           title: payload.title,
           caption: payload.caption,
           imageUrl: payload.imageUrl,
+          galleryType,
+          serviceName,
           isVisible: true,
         })
         .catch(() => undefined);
     }
-    pushToast('تصویر به گالری اضافه شد.');
+    pushToast(galleryType === 'portfolio' ? 'نمونه‌کار با موفقیت ثبت شد.' : 'تصویر به گالری محیط اضافه شد.');
   };
 
   const handleToggleGalleryVisibility = (id: string) => {
@@ -1592,6 +1758,260 @@ export default function App() {
       void apiClient.updateTenant(updated).catch(() => undefined);
     }
     pushToast('ظاهر و تنظیمات کسب‌وکار ذخیره شد.');
+  };
+
+  const handleSaveCustomerCrm = (record: CustomerCrmRecord) => {
+    if (
+      !currentUser ||
+      (currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === record.tenantId))
+    ) {
+      pushToast('شما مجاز به ویرایش پرونده مشتریان این کسب‌وکار نیستید.', 'error');
+      return;
+    }
+    updateDb((prev) => {
+      const existing = prev.customerCrm ?? [];
+      const idx = existing.findIndex(
+        (r) => r.tenantId === record.tenantId && r.phone === record.phone,
+      );
+      const next =
+        idx >= 0
+          ? existing.map((r, i) => (i === idx ? record : r))
+          : [...existing, record];
+      return { ...prev, customerCrm: next };
+    });
+    if (isWordPressApiEnabled()) {
+      void apiClient.saveTenantCustomerCrm(record.tenantId, record).catch(() => undefined);
+    }
+    pushToast('پرونده مشتری با موفقیت ذخیره شد.');
+  };
+
+  const handleHydrateTenantCrm = useCallback(
+    (tenantId: string) => {
+      if (!isWordPressApiEnabled() || !currentUser) return;
+      if (
+        currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === tenantId)
+      ) {
+        return;
+      }
+      void apiClient
+        .fetchTenantCrm(tenantId)
+        .then((records) => {
+          if (!records) return;
+          setDb((prev) => {
+            const others = (prev.customerCrm ?? []).filter((r) => r.tenantId !== tenantId);
+            return { ...prev, customerCrm: [...others, ...records] };
+          });
+        })
+        .catch(() => undefined);
+    },
+    [currentUser],
+  );
+
+  const canManageTenantId = (tenantId: string) =>
+    Boolean(
+      currentUser &&
+        (currentUser.role === 'admin' ||
+          (currentUser.role === 'manager' && currentUser.tenantId === tenantId)),
+    );
+
+  const upsertTenantGrowth = (
+    tenantId: string,
+    patch: Partial<TenantGrowthConfig>,
+    successMsg: string,
+  ) => {
+    if (!canManageTenantId(tenantId)) {
+      pushToast('شما مجاز به ویرایش این تنظیمات نیستید.', 'error');
+      return;
+    }
+    let nextRecord: TenantGrowthConfig | null = null;
+    updateDb((prev) => {
+      const list = prev.tenantGrowth ?? [];
+      const cur = list.find((g) => g.tenantId === tenantId) ?? {
+        tenantId,
+        finance: DEFAULT_FINANCE_CONFIG,
+        smsRules: createDefaultSmsRules(),
+        loyalty: DEFAULT_LOYALTY_CONFIG,
+        nfcStand: DEFAULT_NFC_STAND_CONFIG,
+        updatedAt: new Date().toISOString(),
+      };
+      nextRecord = { ...cur, ...patch, updatedAt: new Date().toISOString() };
+      const exists = list.some((g) => g.tenantId === tenantId);
+      return {
+        ...prev,
+        tenantGrowth: exists
+          ? list.map((g) => (g.tenantId === tenantId ? nextRecord! : g))
+          : [...list, nextRecord!],
+      };
+    });
+    if (isWordPressApiEnabled() && nextRecord) {
+      void apiClient.saveTenantGrowth(tenantId, { growth: nextRecord }).catch(() => undefined);
+    }
+    pushToast(successMsg);
+  };
+
+  const handleHydrateTenantGrowth = useCallback(
+    (tenantId: string) => {
+      if (!isWordPressApiEnabled() || !currentUser) return;
+      if (
+        currentUser.role !== 'admin' &&
+        !(currentUser.role === 'manager' && currentUser.tenantId === tenantId)
+      ) {
+        return;
+      }
+      void apiClient
+        .fetchTenantGrowth(tenantId)
+        .then((res) => {
+          if (!res) return;
+          setDb((prev) => ({
+            ...prev,
+            ...(res.growth
+              ? {
+                  tenantGrowth: [
+                    ...(prev.tenantGrowth ?? []).filter((g) => g.tenantId !== tenantId),
+                    res.growth,
+                  ],
+                }
+              : {}),
+            ...(Array.isArray(res.discountCodes)
+              ? {
+                  discountCodes: [
+                    ...(prev.discountCodes ?? []).filter((d) => d.tenantId !== tenantId),
+                    ...res.discountCodes,
+                  ],
+                }
+              : {}),
+            ...(Array.isArray(res.servicePackages)
+              ? {
+                  servicePackages: [
+                    ...(prev.servicePackages ?? []).filter((p) => p.tenantId !== tenantId),
+                    ...res.servicePackages,
+                  ],
+                }
+              : {}),
+            ...(Array.isArray(res.giftCards)
+              ? {
+                  giftCards: [
+                    ...(prev.giftCards ?? []).filter((g) => g.tenantId !== tenantId),
+                    ...res.giftCards,
+                  ],
+                }
+              : {}),
+          }));
+        })
+        .catch(() => undefined);
+    },
+    [currentUser],
+  );
+
+  const handleSaveFinanceConfig = (tenantId: string, finance: TenantFinanceConfig) =>
+    upsertTenantGrowth(tenantId, { finance }, 'تنظیمات محاسبه سود و هزینه ذخیره شد.');
+
+  const handleSaveSmsAndLoyalty = (
+    tenantId: string,
+    payload: { smsRules: SmsAutomationRule[]; loyalty: LoyaltyConfig },
+  ) => upsertTenantGrowth(tenantId, payload, 'تنظیمات اتوماسیون پیامک و وفاداری ذخیره شد.');
+
+  const handleSaveNfcAndBranch = (
+    tenantId: string,
+    payload: { nfcStand: NfcStandConfig; branchLabel?: string },
+  ) => upsertTenantGrowth(tenantId, payload, 'تنظیمات استند NFC و شعبه ذخیره شد.');
+
+  const handleSaveDiscountCode = (item: DiscountCode) => {
+    if (!canManageTenantId(item.tenantId)) return;
+    let nextList: DiscountCode[] = [];
+    updateDb((prev) => {
+      const existing = prev.discountCodes ?? [];
+      const exists = existing.some((d) => d.id === item.id);
+      const updated = exists
+        ? existing.map((d) => (d.id === item.id ? item : d))
+        : [item, ...existing];
+      nextList = updated.filter((d) => d.tenantId === item.tenantId);
+      return { ...prev, discountCodes: updated };
+    });
+    if (isWordPressApiEnabled()) {
+      void apiClient.saveTenantGrowth(item.tenantId, { discountCodes: nextList }).catch(() => undefined);
+    }
+    pushToast('کد تخفیف ذخیره شد.');
+  };
+
+  const handleDeleteDiscountCode = (id: string) => {
+    const target = (db.discountCodes ?? []).find((d) => d.id === id);
+    if (!target || !canManageTenantId(target.tenantId)) return;
+    const nextList = (db.discountCodes ?? []).filter((d) => d.tenantId === target.tenantId && d.id !== id);
+    updateDb((prev) => ({
+      ...prev,
+      discountCodes: (prev.discountCodes ?? []).filter((d) => d.id !== id),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.saveTenantGrowth(target.tenantId, { discountCodes: nextList }).catch(() => undefined);
+    }
+    pushToast('کد تخفیف حذف شد.', 'info');
+  };
+
+  const handleSaveServicePackage = (item: ServicePackage) => {
+    if (!canManageTenantId(item.tenantId)) return;
+    let nextList: ServicePackage[] = [];
+    updateDb((prev) => {
+      const existing = prev.servicePackages ?? [];
+      const exists = existing.some((p) => p.id === item.id);
+      const updated = exists
+        ? existing.map((p) => (p.id === item.id ? item : p))
+        : [item, ...existing];
+      nextList = updated.filter((p) => p.tenantId === item.tenantId);
+      return { ...prev, servicePackages: updated };
+    });
+    if (isWordPressApiEnabled()) {
+      void apiClient.saveTenantGrowth(item.tenantId, { servicePackages: nextList }).catch(() => undefined);
+    }
+    pushToast('پکیج خدماتی ذخیره شد.');
+  };
+
+  const handleDeleteServicePackage = (id: string) => {
+    const target = (db.servicePackages ?? []).find((p) => p.id === id);
+    if (!target || !canManageTenantId(target.tenantId)) return;
+    const nextList = (db.servicePackages ?? []).filter((p) => p.tenantId === target.tenantId && p.id !== id);
+    updateDb((prev) => ({
+      ...prev,
+      servicePackages: (prev.servicePackages ?? []).filter((p) => p.id !== id),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.saveTenantGrowth(target.tenantId, { servicePackages: nextList }).catch(() => undefined);
+    }
+    pushToast('پکیج خدماتی حذف شد.', 'info');
+  };
+
+  const handleSaveGiftCard = (item: GiftCard) => {
+    if (!canManageTenantId(item.tenantId)) return;
+    let nextList: GiftCard[] = [];
+    updateDb((prev) => {
+      const existing = prev.giftCards ?? [];
+      const exists = existing.some((g) => g.id === item.id);
+      const updated = exists
+        ? existing.map((g) => (g.id === item.id ? item : g))
+        : [item, ...existing];
+      nextList = updated.filter((g) => g.tenantId === item.tenantId);
+      return { ...prev, giftCards: updated };
+    });
+    if (isWordPressApiEnabled()) {
+      void apiClient.saveTenantGrowth(item.tenantId, { giftCards: nextList }).catch(() => undefined);
+    }
+    pushToast('گیفت‌کارت صادر و ذخیره شد.');
+  };
+
+  const handleDeleteGiftCard = (id: string) => {
+    const target = (db.giftCards ?? []).find((g) => g.id === id);
+    if (!target || !canManageTenantId(target.tenantId)) return;
+    const nextList = (db.giftCards ?? []).filter((g) => g.tenantId === target.tenantId && g.id !== id);
+    updateDb((prev) => ({
+      ...prev,
+      giftCards: (prev.giftCards ?? []).filter((g) => g.id !== id),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.saveTenantGrowth(target.tenantId, { giftCards: nextList }).catch(() => undefined);
+    }
+    pushToast('گیفت‌کارت حذف شد.', 'info');
   };
 
   const handleUpdateTenantOverrides = (
@@ -1785,19 +2205,116 @@ export default function App() {
 
   const handleUpdatePlan = (updatedPlan: SubscriptionPlan) => {
     if (currentUser?.role !== 'admin') return;
+    const nextPlans = db.plans.map((p) => (p.id === updatedPlan.id ? updatedPlan : p));
     updateDb((prev) => ({
       ...prev,
       plans: prev.plans.map((p) => (p.id === updatedPlan.id ? updatedPlan : p)),
     }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.updatePlans(nextPlans).catch(() => undefined);
+    }
   };
 
-  const handleUpdateCustomerProfile = (name: string, phone: string) => {
+  const handleCreatePlan = (newPlan: SubscriptionPlan) => {
+    if (currentUser?.role !== 'admin') return;
+    if (db.plans.some((p) => p.id === newPlan.id)) {
+      pushToast('شناسه این پلن قبلاً ثبت شده است.', 'error');
+      return;
+    }
+    const nextPlans = [...db.plans, newPlan];
+    updateDb((prev) => ({
+      ...prev,
+      plans: [...prev.plans, newPlan],
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.updatePlans(nextPlans).catch(() => undefined);
+    }
+    pushToast(`پلن «${newPlan.name}» با موفقیت اضافه شد.`);
+  };
+
+  const handleDeletePlan = (planId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    const assignedTenants = db.tenants.filter((t) => t.planId === planId);
+    if (assignedTenants.length > 0) {
+      pushToast(
+        `ابتدا پلن ${toPersianDigits(assignedTenants.length)} کسب‌وکار فعال روی این پلن را تغییر دهید.`,
+        'error',
+      );
+      return;
+    }
+    const nextPlans = db.plans.filter((p) => p.id !== planId);
+    updateDb((prev) => ({
+      ...prev,
+      plans: prev.plans.filter((p) => p.id !== planId),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.updatePlans(nextPlans).catch(() => undefined);
+    }
+    pushToast('پلن اشتراک حذف شد.', 'info');
+  };
+
+  const handleUpdateUserProfile = (patch: {
+    name?: string;
+    phone?: string;
+    email?: string;
+    city?: string;
+    bio?: string;
+    birthDate?: string;
+    specialtyTitle?: string;
+    avatarImage?: string;
+  }) => {
     if (!currentUser) return;
     updateDb((prev) => ({
       ...prev,
-      users: prev.users.map((u) => (u.id === currentUser.id ? { ...u, name, phone } : u)),
+      users: prev.users.map((u) =>
+        u.id === currentUser.id
+          ? {
+              ...u,
+              name: patch.name !== undefined ? patch.name : u.name,
+              phone: patch.phone !== undefined ? patch.phone : u.phone,
+              email: patch.email !== undefined ? (patch.email || undefined) : u.email,
+              city: patch.city !== undefined ? (patch.city || undefined) : u.city,
+              bio: patch.bio !== undefined ? (patch.bio || undefined) : u.bio,
+              birthDate: patch.birthDate !== undefined ? (patch.birthDate || undefined) : u.birthDate,
+              specialtyTitle:
+                patch.specialtyTitle !== undefined
+                  ? patch.specialtyTitle || undefined
+                  : u.specialtyTitle,
+              avatarImage:
+                patch.avatarImage !== undefined ? (patch.avatarImage || undefined) : u.avatarImage,
+            }
+          : u,
+      ),
     }));
-    pushToast('اطلاعات حساب کاربری ذخیره شد.');
+    if (isWordPressApiEnabled()) {
+      void apiClient.updateUserProfile(patch).catch(() => undefined);
+    }
+    pushToast('اطلاعات شخصی حساب با موفقیت ذخیره شد.');
+  };
+
+  const handleToggleFavoriteTenant = (tenantId: string) => {
+    if (!currentUser) {
+      openAuth('login', 'برای ذخیره کسب‌وکارهای محبوب و دسترسی سریع‌تر وارد حساب شوید.');
+      return;
+    }
+    const existingFavs = currentUser.favoriteTenantIds ?? [];
+    const exists = existingFavs.includes(tenantId);
+    const nextFavs = exists
+      ? existingFavs.filter((id) => id !== tenantId)
+      : [tenantId, ...existingFavs];
+    updateDb((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.id === currentUser.id ? { ...u, favoriteTenantIds: nextFavs } : u,
+      ),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.updateUserProfile({ favoriteTenantIds: nextFavs }).catch(() => undefined);
+    }
+    pushToast(
+      exists ? 'کسب‌وکار از فهرست محبوب شما حذف شد.' : 'کسب‌وکار به فهرست دسترسی سریع اضافه شد.',
+      exists ? 'info' : 'success',
+    );
   };
 
   const handleAddNavItem = (
@@ -2151,6 +2668,7 @@ export default function App() {
         onViewBusinesses={handleViewBusinesses}
         onOpenAuth={(mode) => openAuth(mode)}
         onLogout={handleLogout}
+        onOpenSearch={() => setSearchModalOpen(true)}
         canGoBack={navHistoryDepth > 0 || activeView !== 'home'}
         onGoBack={handleGoBack}
       />
@@ -2283,6 +2801,7 @@ export default function App() {
             onCreateAppointment={handleCreateAppointment}
             onJoinWaitlist={handleJoinWaitlist}
             onSubmitReview={handleSubmitTenantReview}
+            onToggleFavoriteTenant={handleToggleFavoriteTenant}
           />
         )}
 
@@ -2295,7 +2814,8 @@ export default function App() {
             onOpenTenant={openTenant}
             onCancelAppointment={(id) => handleUpdateAppointmentStatus(id, 'cancelled')}
             onRescheduleAppointment={handleRescheduleAppointment}
-            onUpdateProfile={handleUpdateCustomerProfile}
+            onUpdateProfile={handleUpdateUserProfile}
+            onToggleFavoriteTenant={handleToggleFavoriteTenant}
             onSubmitReview={handleSubmitReview}
           />
         )}
@@ -2311,6 +2831,7 @@ export default function App() {
             onGoToPlans={() => navigate('plans')}
             onUpdateAppointmentStatus={handleUpdateAppointmentStatus}
             onRescheduleAppointment={handleRescheduleAppointment}
+            onCreateManualAppointment={handleCreateAppointment}
             onAddService={handleAddService}
             onUpdateService={handleUpdateService}
             onDeleteService={handleDeleteService}
@@ -2322,6 +2843,20 @@ export default function App() {
             onToggleGalleryVisibility={handleToggleGalleryVisibility}
             onDeleteGalleryItem={handleDeleteGalleryItem}
             onUpdateTenantProfile={handleUpdateTenantProfile}
+            onUpdateUserProfile={handleUpdateUserProfile}
+            onSaveCustomerCrm={handleSaveCustomerCrm}
+            onHydrateTenantCrm={handleHydrateTenantCrm}
+            onHydrateTenantGrowth={handleHydrateTenantGrowth}
+            onSaveFinanceConfig={handleSaveFinanceConfig}
+            onSaveSmsAndLoyalty={handleSaveSmsAndLoyalty}
+            onSaveNfcAndBranch={handleSaveNfcAndBranch}
+            onSaveDiscountCode={handleSaveDiscountCode}
+            onDeleteDiscountCode={handleDeleteDiscountCode}
+            onSaveServicePackage={handleSaveServicePackage}
+            onDeleteServicePackage={handleDeleteServicePackage}
+            onSaveGiftCard={handleSaveGiftCard}
+            onDeleteGiftCard={handleDeleteGiftCard}
+            onGoToRegisterBranch={() => navigate('register-business')}
             onCreateTicket={handleCreateTicket}
             onReplyTicket={handleReplyTicket}
             onUpdateTicketStatus={handleUpdateTicketStatus}
@@ -2346,6 +2881,8 @@ export default function App() {
             onToggleGlobalFeature={handleToggleGlobalFeature}
             onAddFeatureCatalogItem={handleAddFeatureCatalogItem}
             onUpdatePlan={handleUpdatePlan}
+            onCreatePlan={handleCreatePlan}
+            onDeletePlan={handleDeletePlan}
             onAddNavItem={handleAddNavItem}
             onUpdateNavItem={handleUpdateNavItem}
             onToggleNavItem={handleToggleNavItem}
@@ -2398,6 +2935,20 @@ export default function App() {
         </Suspense>
       )}
 
+      {searchModalOpen && (
+        <Suspense fallback={null}>
+          <GlobalSearchModal
+            isOpen={searchModalOpen}
+            db={db}
+            onClose={() => setSearchModalOpen(false)}
+            onSelectTenant={openTenant}
+            onViewAllResults={(q, catId) =>
+              handleOpenBusinesses({ query: q, categoryId: catId ?? 'all' })
+            }
+          />
+        </Suspense>
+      )}
+
       <FloatingQuickAction
         supportChannels={db.siteConfig?.supportChannels}
         hasStickyBookingBar={activeView === 'tenant'}
@@ -2417,6 +2968,7 @@ export default function App() {
         onJumpToSection={handleJumpToSection}
         onOpenCustomPage={openCustomPage}
         onOpenManagerTicket={handleOpenManagerTickets}
+        onOpenSearch={() => setSearchModalOpen(true)}
         onOpenPanelOrAuth={() => {
           if (!currentUser) {
             openAuth('login');

@@ -6,7 +6,6 @@ import {
   Clock,
   Coffee,
   Gamepad2,
-  MousePointerClick,
   Scissors,
   Sparkles,
   Wrench,
@@ -146,7 +145,6 @@ export function LiveBookingScene() {
   const slotBtnRef = useRef<HTMLDivElement>(null);
   const submitBtnRef = useRef<HTMLButtonElement>(null);
   const confirmationRef = useRef<HTMLDivElement>(null);
-  const toastBadgeRef = useRef<HTMLDivElement>(null);
 
   const [scenarioIdx, setScenarioIdx] = useState(0);
   const [phase, setPhase] = useState<BookingPhase>(0);
@@ -224,42 +222,11 @@ export function LiveBookingScene() {
             { opacity: 1, y: 0, scale: 1, duration: 0.42, ease: 'power3.out', clearProps: 'transform' },
           );
         }
-        if (toastBadgeRef.current) {
-          gsap.fromTo(
-            toastBadgeRef.current,
-            { opacity: 0, y: 14, scale: 0.95 },
-            { opacity: 1, y: 0, scale: 1, duration: 0.45, delay: 0.12, ease: 'back.out(1.6)', clearProps: 'transform' },
-          );
-        }
       }
     }, rootRef);
 
     return () => ctx.revert();
   }, [phase, scenarioIdx]);
-
-  useEffect(() => {
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || !rootRef.current) return;
-
-    const ctx = gsap.context(() => {
-      gsap.to('.kk-scene-float-a', {
-        y: -6,
-        duration: 3.1,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-      });
-      gsap.to('.kk-scene-float-b', {
-        y: 6,
-        duration: 3.6,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-      });
-    }, rootRef);
-
-    return () => ctx.revert();
-  }, []);
 
   const handleSelectScenario = (index: number) => {
     setScenarioIdx(index);
@@ -271,19 +238,10 @@ export function LiveBookingScene() {
       ref={rootRef}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className="relative w-full max-w-[540px] mx-auto lg:mr-auto lg:ml-0 select-none"
+      className="relative w-full max-w-[520px] mx-auto lg:mr-auto lg:ml-0 select-none"
       aria-label="پیش‌نمایش زنده نحوه رزرو نوبت در کی خالیه"
     >
-      <div
-        aria-hidden="true"
-        className="absolute -inset-3 sm:-inset-4 rounded-3xl border border-slate-300/80 dark:border-slate-700/80 bg-slate-200/45 dark:bg-slate-900/50 pointer-events-none"
-        style={{
-          backgroundImage: 'radial-gradient(rgba(100,116,139,0.26) 1px, transparent 1px)',
-          backgroundSize: '20px 20px',
-        }}
-      />
-
-      <div className="kk-surface relative rounded-2xl overflow-hidden shadow-[0_24px_60px_-24px_rgba(15,23,42,0.22)] dark:shadow-[0_28px_70px_-24px_rgba(0,0,0,0.8)]">
+      <div className="kk-surface relative rounded-2xl overflow-hidden shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)] dark:shadow-[0_24px_60px_-24px_rgba(0,0,0,0.72)]">
         <div className="px-4 py-3 border-b border-slate-300/75 dark:border-slate-700/80 flex items-center justify-between gap-2 bg-slate-100/80 dark:bg-slate-950/75">
           <div className="flex items-center gap-1.5 overflow-x-auto kk-scrollbar-none">
             {SCENARIOS.map((item, idx) => {
@@ -462,37 +420,6 @@ export function LiveBookingScene() {
             <span className="text-[11px] text-slate-600 dark:text-slate-300">
               {isPaused ? 'متوقف شد (روی کارت هستید)' : 'شبیه‌سازی زنده'}
             </span>
-          </div>
-        </div>
-      </div>
-
-      <div
-        ref={toastBadgeRef}
-        className="kk-scene-float-a kk-surface-elevated hidden sm:flex items-center gap-2.5 absolute -top-5 -right-5 rounded-xl bg-white dark:bg-slate-900 px-3.5 py-2.5"
-      >
-        <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TOPIC_STYLES.emerald.iconBox}`}>
-          <Check className="w-4 h-4" strokeWidth={2.5} />
-        </span>
-        <div className="text-right">
-          <div className="text-[11px] font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
-            رزرو فوری بدون تماس
-          </div>
-          <div className="text-[10px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
-            پیدا کردن نزدیک‌ترین ساعت آزاد
-          </div>
-        </div>
-      </div>
-
-      <div className="kk-scene-float-b kk-surface-elevated hidden sm:flex items-center gap-2.5 absolute -bottom-5 -left-4 rounded-xl bg-white dark:bg-slate-900 px-3.5 py-2.5">
-        <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${TOPIC_STYLES.teal.iconBox}`}>
-          <MousePointerClick className="w-3.5 h-3.5" strokeWidth={2.2} />
-        </span>
-        <div className="text-right">
-          <div className="text-[11px] font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap tabular-nums">
-            فقط در {toPersianDigits(3)} کلیک ساده
-          </div>
-          <div className="text-[10px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
-            بدون نیاز به معطلی پشت خط
           </div>
         </div>
       </div>
