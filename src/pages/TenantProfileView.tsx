@@ -769,24 +769,50 @@ export function TenantProfileView({
                 </div>
               </div>
 
-              {/* Concise single-line tagline + subtle expand trigger */}
+              {/* Prominent Instagram pill + expandable details toggle */}
               <div className="flex items-center justify-between gap-2">
-                <p
-                  className={`text-xs font-semibold leading-5 text-slate-700 dark:text-slate-200 min-w-0 ${
-                    showFullMobileHeroInfo ? '' : 'line-clamp-1'
-                  }`}
-                  style={heroPalette.isCustomBg ? { color: heroPalette.bodyColor } : undefined}
-                >
-                  {tenant.tagline}
-                </p>
+                {instagramHandle && tenant.visibleSections.showContact && showDirectContact ? (
+                  <a
+                    href={`https://instagram.com/${instagramHandle}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    dir="ltr"
+                    aria-label={`صفحه اینستاگرام ${tenant.name}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold max-w-[68%] active:scale-95 transition-transform"
+                    style={
+                      heroPalette.isCustomBg
+                        ? {
+                            borderColor: heroPalette.dividerColor,
+                            color: heroPalette.headingColor,
+                            backgroundColor: heroPalette.isDarkBg ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.05)',
+                          }
+                        : {
+                            borderColor: hexToRgba(resolvedAccentHex, 0.28),
+                            color: heroPalette.iconColor,
+                            backgroundColor: hexToRgba(resolvedAccentHex, 0.08),
+                          }
+                    }
+                  >
+                    <Instagram className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate font-mono-num">@{instagramHandle}</span>
+                  </a>
+                ) : (
+                  <p
+                    className="text-xs font-semibold leading-5 text-slate-700 dark:text-slate-200 min-w-0 line-clamp-1"
+                    style={heroPalette.isCustomBg ? { color: heroPalette.bodyColor } : undefined}
+                  >
+                    {tenant.tagline}
+                  </p>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setShowFullMobileHeroInfo((v) => !v)}
                   aria-expanded={showFullMobileHeroInfo}
-                  className="inline-flex items-center gap-0.5 text-[11px] font-bold shrink-0 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold shrink-0 cursor-pointer whitespace-nowrap active:scale-95 transition-transform"
                   style={{ color: heroPalette.actionLinkColor }}
                 >
-                  <span>{showFullMobileHeroInfo ? 'بستن' : 'اطلاعات'}</span>
+                  <span>{showFullMobileHeroInfo ? 'بستن اطلاعات' : 'اطلاعات بیشتر'}</span>
                   <ChevronDown
                     className={`w-3.5 h-3.5 transition-transform duration-200 ${
                       showFullMobileHeroInfo ? 'rotate-180' : ''
@@ -795,50 +821,49 @@ export function TenantProfileView({
                 </button>
               </div>
 
-              {/* Expandable Bio / Address / Phone / Instagram */}
+              {/* Expandable remaining info: Tagline / Description / Address / Phone */}
               {showFullMobileHeroInfo && (
                 <div
-                  className="kk-tab-panel-enter space-y-2 pt-2 border-t text-xs"
+                  className="kk-tab-panel-enter space-y-2 pt-2.5 border-t text-xs"
                   style={{
                     borderColor: heroPalette.isCustomBg ? heroPalette.dividerColor : undefined,
                     color: heroPalette.isCustomBg ? heroPalette.mutedColor : undefined,
                   }}
                 >
+                  {tenant.tagline && (
+                    <p
+                      className="text-[12.5px] font-bold leading-5 text-slate-800 dark:text-slate-100"
+                      style={heroPalette.isCustomBg ? { color: heroPalette.bodyColor } : undefined}
+                    >
+                      {tenant.tagline}
+                    </p>
+                  )}
                   {tenant.visibleSections.showDescription && (
-                    <p className="leading-6 text-slate-600 dark:text-slate-300" style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}>
+                    <p
+                      className="leading-6 text-slate-600 dark:text-slate-300"
+                      style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
+                    >
                       {tenant.description}
                     </p>
                   )}
                   {tenant.visibleSections.showContact && showDirectContact ? (
-                    <div className="space-y-1.5 text-[11.5px] font-medium text-slate-700 dark:text-slate-200" style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}>
+                    <div
+                      className="space-y-1.5 text-[11.5px] font-medium text-slate-700 dark:text-slate-200 pt-0.5"
+                      style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
+                    >
                       <div className="flex items-start gap-1.5">
                         <MapPin className="w-3.5 h-3.5 opacity-80 shrink-0 mt-0.5" />
                         <span>{tenant.address}</span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                        {tenant.phone && (
-                          <a
-                            href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`}
-                            className="inline-flex items-center gap-1 font-mono-num hover:underline"
-                          >
-                            <Phone className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                            <span>{toPersianDigits(tenant.phone)}</span>
-                          </a>
-                        )}
-                        {instagramHandle && (
-                          <a
-                            href={`https://instagram.com/${instagramHandle}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            dir="ltr"
-                            className="inline-flex items-center gap-1 font-mono-num hover:underline"
-                            style={{ color: heroPalette.iconColor }}
-                          >
-                            <Instagram className="w-3.5 h-3.5 shrink-0" />
-                            <span>@{instagramHandle}</span>
-                          </a>
-                        )}
-                      </div>
+                      {tenant.phone && (
+                        <a
+                          href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`}
+                          className="inline-flex items-center gap-1.5 font-mono-num hover:underline"
+                        >
+                          <Phone className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                          <span>{toPersianDigits(tenant.phone)}</span>
+                        </a>
+                      )}
                     </div>
                   ) : !showDirectContact ? (
                     <div className="inline-flex items-center gap-1.5 text-[11px] opacity-80">
@@ -849,7 +874,7 @@ export function TenantProfileView({
                 </div>
               )}
 
-              {/* Single sleek horizontal action bar (CTA + compact icon buttons) */}
+              {/* Single sleek horizontal action bar (CTA + Call + Directions) */}
               <div className="flex items-center gap-2 pt-0.5">
                 <button
                   type="button"
@@ -894,29 +919,6 @@ export function TenantProfileView({
                         }`}
                       >
                         <Navigation
-                          className="w-4 h-4"
-                          style={{ color: heroPalette.isCustomBg ? heroPalette.secondaryBtn.color : resolvedAccentHex }}
-                        />
-                      </a>
-                    )}
-                    {instagramHandle && (
-                      <a
-                        href={`https://instagram.com/${instagramHandle}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`اینستاگرام ${tenant.name}`}
-                        style={
-                          heroPalette.isCustomBg
-                            ? heroPalette.secondaryBtn
-                            : { borderColor: hexToRgba(resolvedAccentHex, 0.35) }
-                        }
-                        className={`w-[42px] h-[42px] rounded-xl border inline-flex items-center justify-center shrink-0 active:scale-95 transition-transform ${
-                          heroPalette.isCustomBg
-                            ? ''
-                            : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100'
-                        }`}
-                      >
-                        <Instagram
                           className="w-4 h-4"
                           style={{ color: heroPalette.isCustomBg ? heroPalette.secondaryBtn.color : resolvedAccentHex }}
                         />
