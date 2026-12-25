@@ -2778,9 +2778,11 @@ test('Phase 12: two-way customer messaging, BookingAlertsDrawer & direct jump to
 
   const mobileBarSrc = read('src/components/MobileBottomTabBar.tsx');
   assert.ok(mobileBarSrc.includes('onOpenAlertsDrawer'));
+  assert.ok(mobileBarSrc.includes('openAlertsOnCenterTap'));
 
   const appSrc = read('src/App.tsx');
   assert.ok(appSrc.includes('BookingAlertsDrawer'));
+  assert.ok(appSrc.includes('snoozedAlertSig'));
   assert.ok(appSrc.includes("type: 'customer_message'"));
   assert.ok(appSrc.includes('appointmentId: alert.appointmentId'));
 

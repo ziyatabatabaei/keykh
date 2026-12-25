@@ -203,6 +203,7 @@ export default function App() {
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [alertsDrawerOpen, setAlertsDrawerOpen] = useState(false);
+  const [snoozedAlertSig, setSnoozedAlertSig] = useState('');
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [managerTabRequest, setManagerTabRequest] = useState<{
     tab: ManagerTab;
@@ -2913,6 +2914,34 @@ export default function App() {
       })()
     : undefined;
 
+  const activeUnreadAlerts =
+    currentUser?.role === 'manager' && currentUser.tenantId
+      ? db.notifications.filter(
+          (n) =>
+            n.recipientRole === 'manager' &&
+            n.tenantId === currentUser.tenantId &&
+            n.isRead === false,
+        )
+      : currentUser?.role === 'customer'
+        ? db.notifications.filter(
+            (n) =>
+              n.recipientRole === 'customer' &&
+              n.isRead === false &&
+              (n.recipientUserId === currentUser.id ||
+                (Boolean(currentUser.phone) && n.recipientPhone === currentUser.phone)),
+          )
+        : [];
+  const unreadAlertsSig = activeUnreadAlerts
+    .map((n) => n.id)
+    .sort()
+    .join('|');
+  const openAlertsOnCenterTap = Boolean(
+    unreadAlertsSig &&
+      snoozedAlertSig !== unreadAlertsSig &&
+      activeView !== 'manager' &&
+      activeView !== 'customer',
+  );
+
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip bg-[#F4F6F9] text-slate-900 dark:bg-[#080C16] dark:text-slate-100 transition-colors duration-200">
       {quotaExceeded && (
@@ -2952,24 +2981,7 @@ export default function App() {
         onGoBack={handleGoBack}
         onJumpToSection={handleJumpToSection}
         onOpenAlertsDrawer={() => setAlertsDrawerOpen(true)}
-        unreadAlertsCount={
-          currentUser?.role === 'manager' && currentUser.tenantId
-            ? db.notifications.filter(
-                (n) =>
-                  n.recipientRole === 'manager' &&
-                  n.tenantId === currentUser.tenantId &&
-                  n.isRead === false,
-              ).length
-            : currentUser?.role === 'customer'
-              ? db.notifications.filter(
-                  (n) =>
-                    n.recipientRole === 'customer' &&
-                    n.isRead === false &&
-                    (n.recipientUserId === currentUser.id ||
-                      (currentUser.phone && n.recipientPhone === currentUser.phone)),
-                ).length
-              : 0
-        }
+        unreadAlertsCount={activeUnreadAlerts.length}
       />
 
       <main className="flex-1">
@@ -3272,24 +3284,8 @@ export default function App() {
         activeView={activeView}
         currentUser={currentUser}
         accentHex={activeTenantAccentHex}
-        badgeCount={
-          currentUser?.role === 'manager' && currentUser.tenantId
-            ? db.notifications.filter(
-                (n) =>
-                  n.recipientRole === 'manager' &&
-                  n.tenantId === currentUser.tenantId &&
-                  n.isRead === false,
-              ).length
-            : currentUser?.role === 'customer'
-              ? db.notifications.filter(
-                  (n) =>
-                    n.recipientRole === 'customer' &&
-                    n.isRead === false &&
-                    (n.recipientUserId === currentUser.id ||
-                      (currentUser.phone && n.recipientPhone === currentUser.phone)),
-                ).length
-              : 0
-        }
+        badgeCount={activeUnreadAlerts.length}
+        openAlertsOnCenterTap={openAlertsOnCenterTap}
         onNavigate={navigate}
         onJumpToMap={() => handleJumpToSection('kk-nearby-map')}
         onJumpToSection={handleJumpToSection}
@@ -3341,29 +3337,16 @@ export default function App() {
         <BookingAlertsDrawer
           isOpen={alertsDrawerOpen}
           role={currentUser.role === 'manager' ? 'manager' : 'customer'}
-          alerts={
-            currentUser.role === 'manager' && currentUser.tenantId
-              ? db.notifications.filter(
-                  (n) =>
-                    n.recipientRole === 'manager' &&
-                    n.tenantId === currentUser.tenantId &&
-                    n.isRead === false,
-                )
-              : currentUser.role === 'customer'
-                ? db.notifications.filter(
-                    (n) =>
-                      n.recipientRole === 'customer' &&
-                      n.isRead === false &&
-                      (n.recipientUserId === currentUser.id ||
-                        (currentUser.phone && n.recipientPhone === currentUser.phone)),
-                  )
-                : []
-          }
+          alerts={activeUnreadAlerts}
           appointments={db.appointments}
           tenants={db.tenants}
-          onClose={() => setAlertsDrawerOpen(false)}
+          onClose={() => {
+            setAlertsDrawerOpen(false);
+            if (unreadAlertsSig) setSnoozedAlertSig(unreadAlertsSig);
+          }}
           onSelectAlert={(alert) => {
             setAlertsDrawerOpen(false);
+            if (unreadAlertsSig) setSnoozedAlertSig(unreadAlertsSig);
             if (currentUser.role === 'manager') {
               setManagerTabRequest({
                 tab: 'appointments',
@@ -3393,6 +3376,7 @@ export default function App() {
           }}
           onViewAll={() => {
             setAlertsDrawerOpen(false);
+            if (unreadAlertsSig) setSnoozedAlertSig(unreadAlertsSig);
             if (currentUser.role === 'manager') {
               setManagerTabRequest({
                 tab: 'appointments',

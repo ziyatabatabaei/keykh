@@ -40,6 +40,7 @@ interface MobileBottomTabBarProps {
   onOpenManagerQuickToday?: () => void;
   onOpenManagerPage?: () => void;
   onOpenAlertsDrawer?: () => void;
+  openAlertsOnCenterTap?: boolean;
 }
 
 export function renderMenuGlyph(
@@ -142,6 +143,7 @@ export function MobileBottomTabBar({
   onOpenManagerQuickToday,
   onOpenManagerPage,
   onOpenAlertsDrawer,
+  openAlertsOnCenterTap = false,
 }: MobileBottomTabBarProps) {
   const safeAccent = isValidHexColor(accentHex) ? accentHex.trim() : undefined;
   const accentText = safeAccent ? getContrastTextForHex(safeAccent) : undefined;
@@ -304,6 +306,7 @@ export function MobileBottomTabBar({
         return;
       case 'panel_or_auth':
         if (
+          openAlertsOnCenterTap &&
           badgeCount > 0 &&
           onOpenAlertsDrawer &&
           (currentUser?.role === 'manager' || currentUser?.role === 'customer')
