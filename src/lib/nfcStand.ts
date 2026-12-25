@@ -12,6 +12,7 @@ export const DEFAULT_NFC_STAND_CONFIG: NfcStandConfig = {
   cardStyle: 'classic',
   showLogo: true,
   cornerStyle: 'rounded',
+  patternStyle: 'none',
   includeQrFallback: true,
   targetPath: '',
 };
@@ -83,7 +84,23 @@ export function buildNfcStandSvgMarkup(params: {
   const innerRx = config.cornerStyle === 'sharp' ? '4' : '22';
   const cardStyle = config.cardStyle ?? 'classic';
   const showLogo = config.showLogo !== false;
+  const patternStyle = config.patternStyle ?? 'none';
   const badgeText = (config.badgeText ?? '').trim();
+
+  const patternColor =
+    isAccent || isCustom
+      ? 'rgba(255,255,255,0.1)'
+      : isDark
+        ? 'rgba(148,163,184,0.11)'
+        : 'rgba(15,118,110,0.08)';
+  const patternDefs =
+    patternStyle === 'dots'
+      ? `<defs><pattern id="kk-nfc-pat" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" fill="${patternColor}"/></pattern></defs>`
+      : patternStyle === 'grid'
+        ? `<defs><pattern id="kk-nfc-pat" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="${patternColor}" stroke-width="1"/></pattern></defs>`
+        : patternStyle === 'waves'
+          ? `<defs><pattern id="kk-nfc-pat" width="44" height="22" patternUnits="userSpaceOnUse"><path d="M0 11 Q11 2 22 11 T44 11" fill="none" stroke="${patternColor}" stroke-width="1.4"/></pattern></defs>`
+          : '';
 
   const qr = encodeQrMatrix(url);
   const qrSize = 148;
@@ -102,7 +119,9 @@ export function buildNfcStandSvgMarkup(params: {
   }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 560" width="420" height="560" direction="rtl">
+  ${patternDefs}
   <rect x="0" y="0" width="420" height="560" rx="${outerRx}" fill="${bg}"/>
+  ${patternDefs ? `<rect x="0" y="0" width="420" height="560" rx="${outerRx}" fill="url(#kk-nfc-pat)"/>` : ''}
   ${
     cardStyle === 'framed'
       ? `<rect x="14" y="14" width="392" height="532" rx="${innerRx}" fill="none" stroke="${resolvedAccentHex}" stroke-width="3"/><rect x="22" y="22" width="376" height="516" rx="${innerRx}" fill="none" stroke="${border}" stroke-width="1"/>`
@@ -159,4 +178,37 @@ export function downloadNfcStandSvg(params: {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+}
+
+export function downloadNfcStandPng(params: {
+  tenant: Tenant;
+  config: NfcStandConfig;
+  fallbackPreset?: ThemePresetId;
+}): void {
+  const svg = buildNfcStandSvgMarkup(params);
+  const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+  const svgUrl = URL.createObjectURL(svgBlob);
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 840;
+    canvas.height = 1120;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const pngUrl = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = pngUrl;
+      a.download = `nfc-stand-${params.tenant.slug}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+    URL.revokeObjectURL(svgUrl);
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(svgUrl);
+    downloadNfcStandSvg(params);
+  };
+  img.src = svgUrl;
 }

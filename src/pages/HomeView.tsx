@@ -154,10 +154,10 @@ export function HomeView({
 
               <h1
                 className="kk-hero-stagger font-black text-slate-900 dark:text-slate-50 leading-[1.3] tracking-tight text-balance"
-                style={{ fontSize: 'clamp(1.5rem, 3.35vw, 3.05rem)' }}
+                style={{ fontSize: 'clamp(1.35rem, 2.5vw, 2.75rem)' }}
               >
-                <span className="block">{homeText.heroTitleLine1}</span>
-                <span className="kk-title-accent block text-teal-700 dark:text-teal-400 mt-0.5">
+                <span className="block sm:whitespace-nowrap">{homeText.heroTitleLine1}</span>
+                <span className="kk-title-accent block sm:whitespace-nowrap text-teal-700 dark:text-teal-400 mt-0.5">
                   {homeText.heroTitleAccent}
                 </span>
               </h1>
@@ -211,10 +211,10 @@ export function HomeView({
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
                   <Headphones className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" strokeWidth={2} />
-                  <span>رزرو شبانه‌روزی و پشتیبانی</span>
+                  <span>رزرو ۲۴ساعته و پشتیبانی</span>
                 </div>
                 <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 text-pretty">
-                  ثبت آنی ۲۴ ساعته با همراهی پشتیبانی
+                  ثبت آنی در تمام ساعات با پشتیبانی
                 </p>
               </div>
             </div>

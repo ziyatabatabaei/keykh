@@ -174,7 +174,7 @@ export function GlobalSearchModal({
                   }}
                   className="w-full px-4 py-3 flex items-center gap-3.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer group"
                 >
-                  <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700">
+                  <div className="w-14 h-14 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700">
                     <SafeImage
                       src={tenant.logoImage || tenant.coverImage}
                       alt={tenant.name}

@@ -2958,27 +2958,29 @@ export default function App() {
         onOpenManagerTicket={handleOpenManagerTickets}
       />
 
-      <MobileBottomTabBar
-        items={db.siteConfig?.mobileNav}
-        activeView={activeView}
-        currentUser={currentUser}
-        accentHex={activeTenantAccentHex}
-        onNavigate={navigate}
-        onJumpToMap={() => handleJumpToSection('kk-nearby-map')}
-        onJumpToSection={handleJumpToSection}
-        onOpenCustomPage={openCustomPage}
-        onOpenManagerTicket={handleOpenManagerTickets}
-        onOpenSearch={() => setSearchModalOpen(true)}
-        onOpenPanelOrAuth={() => {
-          if (!currentUser) {
-            openAuth('login');
-            return;
-          }
-          if (currentUser.role === 'admin') navigate('admin');
-          else if (currentUser.role === 'manager') navigate('manager');
-          else navigate('customer');
-        }}
-      />
+      {activeView !== 'tenant' && (
+        <MobileBottomTabBar
+          items={db.siteConfig?.mobileNav}
+          activeView={activeView}
+          currentUser={currentUser}
+          accentHex={activeTenantAccentHex}
+          onNavigate={navigate}
+          onJumpToMap={() => handleJumpToSection('kk-nearby-map')}
+          onJumpToSection={handleJumpToSection}
+          onOpenCustomPage={openCustomPage}
+          onOpenManagerTicket={handleOpenManagerTickets}
+          onOpenSearch={() => setSearchModalOpen(true)}
+          onOpenPanelOrAuth={() => {
+            if (!currentUser) {
+              openAuth('login');
+              return;
+            }
+            if (currentUser.role === 'admin') navigate('admin');
+            else if (currentUser.role === 'manager') navigate('manager');
+            else navigate('customer');
+          }}
+        />
+      )}
 
       <OfflineIndicator />
 

@@ -594,7 +594,7 @@ export function TenantProfileView({
       style={tenantCssVars}
       className={`bg-gradient-to-b ${themeTokens.surfaceTint} to-transparent`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-52 lg:pb-10 space-y-8 sm:space-y-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-32 lg:pb-10 space-y-8 sm:space-y-10">
         {/* Simulated subdomain address bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
           <button
@@ -2585,7 +2585,7 @@ export function TenantProfileView({
       {tenant.isActive && selectedService && !confirmedAppointment && (
         <div
           className="lg:hidden fixed inset-x-0 z-30 px-3 pointer-events-none"
-          style={{ bottom: 'calc(5.15rem + env(safe-area-inset-bottom))' }}
+          style={{ bottom: 'max(0.55rem, env(safe-area-inset-bottom))' }}
         >
           <div className="pointer-events-auto w-full max-w-lg mx-auto overflow-hidden rounded-2xl border border-slate-300/90 dark:border-slate-700/90 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-lg px-2.5 py-2 shadow-[0_12px_28px_-10px_rgba(15,23,42,0.28)] dark:shadow-[0_14px_32px_-10px_rgba(0,0,0,0.7)] space-y-1.5">
             {showCafeZones || showCafeFloorPlanInServices ? (

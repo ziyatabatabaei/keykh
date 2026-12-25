@@ -252,10 +252,10 @@ export function LiveBookingScene() {
                   type="button"
                   onClick={() => handleSelectScenario(idx)}
                   aria-label={`نمایش سناریوی ${item.categoryLabel}`}
-                  className={`inline-flex items-center justify-center w-8 h-8 rounded-lg border transition-all cursor-pointer shrink-0 ${
+                  className={`inline-flex items-center justify-center w-8 h-8 rounded-full transition-all cursor-pointer shrink-0 ${
                     active
-                      ? `${scenarioStyle.solidBg} border-transparent scale-105 shadow-sm`
-                      : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-600/50'
+                      ? `${scenarioStyle.solidBg} scale-105 shadow-sm`
+                      : 'bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'
                   }`}
                 >
                   <CategoryGlyph icon={item.icon} className="w-4 h-4" />
@@ -279,7 +279,7 @@ export function LiveBookingScene() {
         <div className="p-4 sm:p-5 space-y-4 min-h-[300px] sm:min-h-[316px] flex flex-col justify-between">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${scenarioStyle.iconBox}`}>
+              <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${scenarioStyle.iconBox}`}>
                 <CategoryGlyph icon={scenario.icon} className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -299,9 +299,9 @@ export function LiveBookingScene() {
           {phase === 3 ? (
             <div
               ref={confirmationRef}
-              className={`flex-1 rounded-xl p-4 sm:p-5 flex flex-col items-center justify-center text-center gap-3 ${TOPIC_STYLES.emerald.softBox}`}
+              className="flex-1 rounded-xl p-4 sm:p-5 flex flex-col items-center justify-center text-center gap-3 bg-emerald-50/75 dark:bg-emerald-950/35"
             >
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${TOPIC_STYLES.emerald.solidBg}`}>
+              <div className={`w-12 h-12 rounded-full flex items-center justify-center ${TOPIC_STYLES.emerald.solidBg}`}>
                 <Check className="w-6 h-6" strokeWidth={2.5} />
               </div>
               <div className="space-y-1">
@@ -326,10 +326,10 @@ export function LiveBookingScene() {
             <div className="space-y-4">
               <div
                 ref={serviceCardRef}
-                className={`rounded-xl border p-3.5 transition-all duration-300 ${
+                className={`rounded-xl border-r-[3px] border-r-teal-700 dark:border-r-teal-400 p-3.5 transition-all duration-300 ${
                   phase >= 0
-                    ? `${scenarioStyle.cardActive}`
-                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950'
+                    ? 'bg-teal-50/75 dark:bg-teal-950/35'
+                    : 'bg-slate-50 dark:bg-slate-950/70'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">

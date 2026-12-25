@@ -392,6 +392,7 @@ export interface NfcStandConfig {
   badgeText?: string;
   showLogo?: boolean;
   cornerStyle?: 'rounded' | 'sharp';
+  patternStyle?: 'none' | 'dots' | 'grid' | 'waves';
   includeQrFallback: boolean;
   targetPath?: string; // "" for home, "/book" or custom subpath
 }

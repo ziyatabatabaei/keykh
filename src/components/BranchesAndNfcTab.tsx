@@ -18,6 +18,7 @@ import {
   buildNfcStandSvgMarkup,
   buildNfcTargetUrl,
   DEFAULT_NFC_STAND_CONFIG,
+  downloadNfcStandPng,
   downloadNfcStandSvg,
   sanitizeNfcSubpath,
 } from '@/src/lib/nfcStand';
@@ -338,6 +339,53 @@ export function BranchesAndNfcTab({
               </p>
             </div>
 
+            <div className="space-y-1">
+              <label htmlFor="nfc-pattern" className="block text-xs font-bold text-slate-800 dark:text-slate-100">
+                الگوی پس‌زمینه استند
+              </label>
+              <select
+                id="nfc-pattern"
+                value={config.patternStyle ?? 'none'}
+                onChange={(e) => {
+                  setConfig((prev) => ({
+                    ...prev,
+                    patternStyle: e.target.value as NfcStandConfig['patternStyle'],
+                  }));
+                  setSavedNotice(false);
+                }}
+                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+              >
+                <option value="none">ساده و یک‌دست</option>
+                <option value="dots">نقطه‌ای مینیمال</option>
+                <option value="grid">شبکه هندسی ظریف</option>
+                <option value="waves">خطوط موج‌دار</option>
+              </select>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                بافت گرافیکی ملایمی به پس‌زمینه کارت چاپی اضافه می‌کند.
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="nfc-target-path" className="block text-xs font-bold text-slate-800 dark:text-slate-100">
+                مقصد اسکن یا لمس مشتری
+              </label>
+              <select
+                id="nfc-target-path"
+                value={config.targetPath ?? ''}
+                onChange={(e) => {
+                  setConfig((prev) => ({ ...prev, targetPath: e.target.value }));
+                  setSavedNotice(false);
+                }}
+                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+              >
+                <option value="">صفحه معرفی و خدمات مجموعه (پیش‌فرض)</option>
+                <option value="/book">مستقیم بخش تقویم و ساعت رزرو</option>
+              </select>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                تعیین می‌کند مشتری پس از نزدیک‌کردن گوشی مستقیم کجا باز شود.
+              </p>
+            </div>
+
             <div className="space-y-1 sm:col-span-2">
               <label htmlFor="nfc-badge" className="block text-xs font-bold text-slate-800 dark:text-slate-100">
                 برچسب بالای استند
@@ -378,7 +426,27 @@ export function BranchesAndNfcTab({
               </p>
             </div>
 
-            <div className="space-y-1 sm:col-span-2">
+            <div className="space-y-1">
+              <label htmlFor="nfc-cta" className="block text-xs font-bold text-slate-800 dark:text-slate-100">
+                متن دکمه / فراخوان روی کارت
+              </label>
+              <input
+                id="nfc-cta"
+                type="text"
+                value={config.ctaLabel}
+                onChange={(e) => {
+                  setConfig((prev) => ({ ...prev, ctaLabel: e.target.value }));
+                  setSavedNotice(false);
+                }}
+                placeholder="مثلاً: اسکن یا لمس برای رزرو"
+                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                عبارت داخل باکس رنگی بالای کد QR.
+              </p>
+            </div>
+
+            <div className="space-y-1">
               <label htmlFor="nfc-tagline" className="block text-xs font-bold text-slate-800 dark:text-slate-100">
                 راهنمای کوتاه زیر تیتر
               </label>
@@ -467,6 +535,14 @@ export function BranchesAndNfcTab({
             >
               <Download className="w-3.5 h-3.5" />
               <span>دانلود طرح SVG چاپی</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadNfcStandPng({ tenant, config, fallbackPreset })}
+              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-teal-700 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>دانلود تصویر PNG</span>
             </button>
             {savedNotice && (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">

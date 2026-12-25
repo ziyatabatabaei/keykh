@@ -72,7 +72,7 @@ export function FloatingQuickAction({
     : undefined;
 
   const mobileBottomClass = hasStickyBookingBar
-    ? 'bottom-[calc(12.65rem+env(safe-area-inset-bottom))] lg:bottom-6'
+    ? 'bottom-[calc(7.35rem+env(safe-area-inset-bottom))] lg:bottom-6'
     : 'bottom-[calc(6.15rem+env(safe-area-inset-bottom))] lg:bottom-6';
 
   useEffect(() => {

@@ -134,12 +134,24 @@ export function loadDatabase(): KeyKhalieDatabase {
     }));
     parsed.users = parsed.users.map((u) => {
       const seedUser = seedRef.users.find((su) => su.id === u.id);
-      if (seedUser && !Array.isArray(u.favoriteTenantIds) && Array.isArray(seedUser.favoriteTenantIds)) {
+      if (!seedUser) return u;
+      const needsFavorites = !Array.isArray(u.favoriteTenantIds) && Array.isArray(seedUser.favoriteTenantIds);
+      const needsAvatar = !u.avatarImage && Boolean(seedUser.avatarImage);
+      const needsCity = !u.city && Boolean(seedUser.city);
+      const needsBio = !u.bio && Boolean(seedUser.bio);
+      const needsSpecialty = !u.specialtyTitle && Boolean(seedUser.specialtyTitle);
+      if (needsFavorites || needsAvatar || needsCity || needsBio || needsSpecialty) {
         migrated = true;
         return {
           ...u,
-          favoriteTenantIds: [...seedUser.favoriteTenantIds],
+          favoriteTenantIds: Array.isArray(u.favoriteTenantIds)
+            ? u.favoriteTenantIds
+            : seedUser.favoriteTenantIds
+              ? [...seedUser.favoriteTenantIds]
+              : [],
+          avatarImage: u.avatarImage ?? seedUser.avatarImage,
           city: u.city ?? seedUser.city,
+          specialtyTitle: u.specialtyTitle ?? seedUser.specialtyTitle,
           bio: u.bio ?? seedUser.bio,
         };
       }
@@ -252,14 +264,32 @@ export function loadDatabase(): KeyKhalieDatabase {
       }
     }
     for (const seedRev of seedRef.reviews ?? []) {
-      if (
-        (seedRev.tenantId === 't-clinic' || seedRev.tenantId === 't-sports') &&
-        !parsed.reviews.some((r) => r.id === seedRev.id)
-      ) {
+      if (!parsed.reviews.some((r) => r.id === seedRev.id)) {
         parsed.reviews.push(seedRev);
         migrated = true;
       }
     }
+    parsed.plans = parsed.plans.map((p) => {
+      const seedPlan = seedRef.plans.find((sp) => sp.id === p.id);
+      if (!seedPlan) return p;
+      const needsBullets = p.customHighlightBullets === undefined && Array.isArray(seedPlan.customHighlightBullets);
+      const needsBadge = p.badgeText === undefined && seedPlan.badgeText !== undefined;
+      const needsOrder = p.displayOrder === undefined && seedPlan.displayOrder !== undefined;
+      const needsAudience = !p.audience && Boolean(seedPlan.audience);
+      if (needsBullets || needsBadge || needsOrder || needsAudience) {
+        migrated = true;
+        return {
+          ...p,
+          audience: p.audience || seedPlan.audience,
+          badgeText: p.badgeText ?? seedPlan.badgeText,
+          displayOrder: p.displayOrder ?? seedPlan.displayOrder,
+          customHighlightBullets:
+            p.customHighlightBullets ??
+            (seedPlan.customHighlightBullets ? [...seedPlan.customHighlightBullets] : undefined),
+        };
+      }
+      return p;
+    });
     // Ensure unified feature keys exist in persisted featureCatalog & plans
     for (const seedFeat of seedRef.featureCatalog) {
       if (!parsed.featureCatalog.some((f) => f.key === seedFeat.key)) {

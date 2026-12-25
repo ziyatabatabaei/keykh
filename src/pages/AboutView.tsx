@@ -296,46 +296,70 @@ export function AboutView({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {visibleTestimonials.map((item) => (
-              <article
-                key={item.id}
-                className="kk-surface rounded-2xl p-5 flex flex-col justify-between gap-4"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center">
-                      <Quote className="w-4 h-4" />
-                    </span>
-                    <div className="inline-flex items-center gap-0.5">
-                      {Array.from({ length: Math.max(1, Math.min(5, item.rating)) }).map((_, sIdx) => (
-                        <Star
-                          key={sIdx}
-                          className="w-3.5 h-3.5 fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400"
+            {visibleTestimonials.map((item) => {
+              const matchedTenant = tenants.find(
+                (t) =>
+                  item.businessName.includes(t.name) ||
+                  t.name.includes(item.businessName),
+              );
+              const avatarSrc = matchedTenant?.logoImage || matchedTenant?.coverImage || '';
+              return (
+                <article
+                  key={item.id}
+                  className="kk-surface rounded-2xl p-5 flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="w-9 h-9 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center">
+                        <Quote className="w-4 h-4" />
+                      </span>
+                      <div className="inline-flex items-center gap-0.5">
+                        {Array.from({ length: Math.max(1, Math.min(5, item.rating)) }).map((_, sIdx) => (
+                          <Star
+                            key={sIdx}
+                            className="w-3.5 h-3.5 fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400"
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <p className="text-xs sm:text-[13px] leading-6 text-slate-700 dark:text-slate-200">
+                      «{item.quote}»
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {avatarSrc ? (
+                        <SafeImage
+                          src={avatarSrc}
+                          alt={item.managerName}
+                          className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                         />
-                      ))}
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="w-9 h-9 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200 text-xs font-extrabold flex items-center justify-center shrink-0"
+                        >
+                          {item.managerName.trim().slice(0, 1) || 'م'}
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                          {item.managerName}
+                        </div>
+                        <div className="text-[11px] font-semibold text-teal-700 dark:text-teal-300 truncate">
+                          {item.businessName}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                      {item.city}
                     </div>
                   </div>
-
-                  <p className="text-xs sm:text-[13px] leading-6 text-slate-700 dark:text-slate-200">
-                    «{item.quote}»
-                  </p>
-                </div>
-
-                <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
-                      {item.managerName}
-                    </div>
-                    <div className="text-[11px] font-semibold text-teal-700 dark:text-teal-300 truncate">
-                      {item.businessName}
-                    </div>
-                  </div>
-                  <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
-                    {item.city}
-                  </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         </section>
       )}

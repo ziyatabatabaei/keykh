@@ -2506,3 +2506,42 @@ test('Phase 5: visual overhaul, separated portfolio/gallery, extended profiles, 
   assert.ok(appSrc.includes('handleDeletePlan'));
 });
 
+test('Phase 6: cache backfill migration, slim plans matrix, circular avatars, mobile tenant bar & NFC stand pattern/PNG export', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const db = createSeedDatabase();
+  assert.ok(db.users.every((u) => Boolean(u.avatarImage)));
+  assert.ok((db.reviews ?? []).filter((r) => r.tenantId === 't-beauty').length >= 4);
+  assert.ok((db.reviews ?? []).filter((r) => r.tenantId === 't-cafe').length >= 4);
+
+  const repoSrc = read('src/lib/repository.ts');
+  assert.ok(repoSrc.includes('needsAvatar'));
+  assert.ok(repoSrc.includes('customHighlightBullets'));
+
+  const plansSrc = read('src/pages/PlansView.tsx');
+  assert.ok(plansSrc.includes('expandedFeatureKey'));
+
+  const searchSrc = read('src/components/GlobalSearchModal.tsx');
+  assert.ok(searchSrc.includes('w-14 h-14 rounded-full'));
+
+  const liveSceneSrc = read('src/components/LiveBookingScene.tsx');
+  assert.ok(liveSceneSrc.includes('w-11 h-11 rounded-full'));
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes("activeView !== 'tenant'"));
+
+  const nfcTabSrc = read('src/components/BranchesAndNfcTab.tsx');
+  assert.ok(nfcTabSrc.includes('nfc-cta'));
+  assert.ok(nfcTabSrc.includes('nfc-pattern'));
+  assert.ok(nfcTabSrc.includes('downloadNfcStandPng'));
+
+  const { buildNfcStandSvgMarkup, DEFAULT_NFC_STAND_CONFIG } = await import('../src/lib/nfcStand');
+  const cafe = db.tenants.find((t) => t.id === 't-cafe')!;
+  const svgDots = buildNfcStandSvgMarkup({
+    tenant: cafe,
+    config: { ...DEFAULT_NFC_STAND_CONFIG, patternStyle: 'dots' },
+  });
+  assert.ok(svgDots.includes('kk-nfc-pat'));
+});
