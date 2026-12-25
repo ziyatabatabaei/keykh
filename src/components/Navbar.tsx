@@ -39,6 +39,7 @@ import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { Logotype } from './Logotype';
 import { PWAInstallButton } from './PWAInstallButton';
 import { renderMenuGlyph } from './MobileBottomTabBar';
+import { toPersianDigits } from '@/src/lib/booking';
 
 interface NavbarProps {
   activeView: AppView;
@@ -59,6 +60,7 @@ interface NavbarProps {
   onGoBack?: () => void;
   onOpenSearch?: () => void;
   onJumpToSection?: (sectionId: string) => void;
+  unreadAlertsCount?: number;
 }
 
 function renderSubIcon(name?: NavSubMenuItem['iconName']) {
@@ -110,6 +112,7 @@ export function Navbar({
   onGoBack,
   onOpenSearch,
   onJumpToSection,
+  unreadAlertsCount = 0,
 }: NavbarProps) {
   const headerRef = useRef<HTMLElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -506,9 +509,18 @@ export function Navbar({
                 type="button"
                 aria-expanded={currentUser ? accountMenuOpen : undefined}
                 onClick={handleAuthButton}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white border border-slate-900 dark:border-slate-200 text-white dark:text-slate-950 px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="kk-press relative inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white border border-slate-900 dark:border-slate-200 text-white dark:text-slate-950 px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>{authLabel}</span>
+                {currentUser && unreadAlertsCount > 0 && (
+                  <span
+                    key={unreadAlertsCount}
+                    aria-label={`${toPersianDigits(unreadAlertsCount)} اعلان جدید`}
+                    className="kk-badge-pop min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black font-mono-num leading-none inline-flex items-center justify-center"
+                  >
+                    {unreadAlertsCount > 9 ? '۹+' : toPersianDigits(unreadAlertsCount)}
+                  </span>
+                )}
                 {currentUser && (
                   <ChevronDown
                     className={`w-3.5 h-3.5 opacity-80 transition-transform duration-200 ${

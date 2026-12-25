@@ -34,7 +34,7 @@ export function ToastHost({ toasts, onDismiss }: ToastHostProps) {
         return (
           <div
             key={toast.id}
-            className="flex items-start gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm text-slate-800 dark:text-slate-100 shadow-lg transition-all duration-200"
+            className="kk-toast-enter flex items-start gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 py-3 text-sm text-slate-800 dark:text-slate-100 shadow-xl"
           >
             <div className="mt-0.5">{icon}</div>
             <p className="flex-1 leading-relaxed">{toast.text}</p>

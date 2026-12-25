@@ -2,13 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   BarChart3,
+  Bell,
   Briefcase,
   Building2,
   CalendarCheck,
   CalendarPlus,
   Camera,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
+  Copy,
   ExternalLink,
   Gamepad2,
   Image as ImageIcon,
@@ -238,6 +242,14 @@ interface ManagerPanelViewProps {
   }) => boolean;
   onReplyTicket: (ticketId: string, message: string) => boolean;
   onUpdateTicketStatus: (ticketId: string, status: TicketStatus) => void;
+  onSendAppointmentMessage?: (appointmentId: string, message: string) => boolean;
+  onMarkNotificationsRead?: (filter: {
+    role: 'manager' | 'customer';
+    tenantId?: string;
+    userId?: string;
+    phone?: string;
+    appointmentId?: string;
+  }) => void;
 }
 
 export function ManagerPanelView({
@@ -278,6 +290,8 @@ export function ManagerPanelView({
   onCreateTicket,
   onReplyTicket,
   onUpdateTicketStatus,
+  onSendAppointmentMessage,
+  onMarkNotificationsRead,
 }: ManagerPanelViewProps) {
   const [tab, setTab] = useState<ManagerTab>(requestedTab?.tab ?? 'overview');
   const [crmJumpPhone, setCrmJumpPhone] = useState<{ phone: string; nonce: number } | null>(null);
@@ -285,7 +299,16 @@ export function ManagerPanelView({
     db.tenants[0]?.id ?? '',
   );
   const [apptFilter, setApptFilter] = useState<'all' | AppointmentStatus>('all');
+  const [apptTimeframe, setApptTimeframe] = useState<
+    'all' | 'today' | 'tomorrow' | 'week' | 'upcoming' | 'past'
+  >('all');
+  const [apptDateFilter, setApptDateFilter] = useState('');
+  const [apptSort, setApptSort] = useState<'newest' | 'soonest'>('newest');
+  const [apptPage, setApptPage] = useState(1);
   const [apptSearch, setApptSearch] = useState('');
+  const [selectedApptModalId, setSelectedApptModalId] = useState<string | null>(null);
+  const [mgrMessageDraft, setMgrMessageDraft] = useState('');
+  const [copiedApptCodeId, setCopiedApptCodeId] = useState<string | null>(null);
   const upcomingDates = useMemo(() => getUpcomingDates(10), []);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState<string>(upcomingDates[0]?.iso ?? '');
@@ -521,17 +544,84 @@ export function ManagerPanelView({
     .filter((a) => a.status !== 'cancelled')
     .reduce((sum, a) => sum + a.price, 0);
 
-  const filteredAppts = tenantAppointments.filter((a) => {
-    if (apptFilter !== 'all' && a.status !== apptFilter) return false;
-    const q = apptSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      a.customerName.toLowerCase().includes(q) ||
-      a.customerPhone.includes(q) ||
-      a.trackingCode.toLowerCase().includes(q) ||
-      a.serviceName.toLowerCase().includes(q)
-    );
-  });
+  const tomorrowIso = (() => {
+    const d = new Date(`${todayIso}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+  })();
+  const weekEndIso = (() => {
+    const d = new Date(`${todayIso}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 6);
+    return d.toISOString().slice(0, 10);
+  })();
+
+  const managerUnreadAlerts = db.notifications.filter(
+    (n) => n.recipientRole === 'manager' && n.tenantId === activeTenant.id && n.isRead === false,
+  );
+  const unreadApptIds = new Set(managerUnreadAlerts.map((n) => n.appointmentId));
+
+  const filteredAppts = tenantAppointments
+    .filter((a) => {
+      if (apptFilter !== 'all' && a.status !== apptFilter) return false;
+      if (apptDateFilter && a.date !== apptDateFilter) return false;
+      if (!apptDateFilter) {
+        if (apptTimeframe === 'today' && a.date !== todayIso) return false;
+        if (apptTimeframe === 'tomorrow' && a.date !== tomorrowIso) return false;
+        if (apptTimeframe === 'week' && (a.date < todayIso || a.date > weekEndIso)) return false;
+        if (apptTimeframe === 'upcoming' && a.date < todayIso) return false;
+        if (apptTimeframe === 'past' && a.date >= todayIso) return false;
+      }
+      const q = apptSearch.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        a.customerName.toLowerCase().includes(q) ||
+        a.customerPhone.includes(q) ||
+        a.trackingCode.toLowerCase().includes(q) ||
+        a.serviceName.toLowerCase().includes(q) ||
+        (a.resourceName ?? '').toLowerCase().includes(q) ||
+        (a.staffName ?? '').toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => {
+      if (apptSort === 'soonest') {
+        return `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`);
+      }
+      return (b.createdAt || `${b.date} ${b.startTime}`).localeCompare(
+        a.createdAt || `${a.date} ${a.startTime}`,
+      );
+    });
+
+  const APPT_PAGE_SIZE = 10;
+  const totalApptPages = Math.max(1, Math.ceil(filteredAppts.length / APPT_PAGE_SIZE));
+  const safeApptPage = Math.min(apptPage, totalApptPages);
+  const pageStartIndex = (safeApptPage - 1) * APPT_PAGE_SIZE;
+  const pagedAppts = filteredAppts.slice(pageStartIndex, pageStartIndex + APPT_PAGE_SIZE);
+  const selectedApptModal = selectedApptModalId
+    ? tenantAppointments.find((a) => a.id === selectedApptModalId) ?? null
+    : null;
+
+  const openApptDetailModal = (appt: Appointment) => {
+    setSelectedApptModalId(appt.id);
+    setMgrMessageDraft('');
+    if (unreadApptIds.has(appt.id)) {
+      onMarkNotificationsRead?.({
+        role: 'manager',
+        tenantId: activeTenant.id,
+        appointmentId: appt.id,
+      });
+    }
+  };
+
+  const handleCopyApptCode = (id: string, code: string) => {
+    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+    void navigator.clipboard
+      .writeText(code)
+      .then(() => {
+        setCopiedApptCodeId(id);
+        window.setTimeout(() => setCopiedApptCodeId((prev) => (prev === id ? null : prev)), 1800);
+      })
+      .catch(() => undefined);
+  };
 
   const handleSaveService = (e: React.FormEvent) => {
     e.preventDefault();
@@ -762,7 +852,12 @@ export function ManagerPanelView({
       title: 'عملیات روزانه',
       items: [
         { id: 'overview', label: 'خلاصه و سهمیه', icon: <BarChart3 className="w-4 h-4" /> },
-        { id: 'appointments', label: terms.nounPlural, icon: <CalendarCheck className="w-4 h-4" /> },
+        {
+          id: 'appointments',
+          label: terms.nounPlural,
+          icon: <CalendarCheck className="w-4 h-4" />,
+          badge: managerUnreadAlerts.length > 0 ? managerUnreadAlerts.length : undefined,
+        },
         { id: 'customers', label: 'مشتریان (CRM)', icon: <Users className="w-4 h-4" /> },
       ],
     },
@@ -917,9 +1012,11 @@ export function ManagerPanelView({
                       {item.badge !== undefined && (
                         <span
                           className={`px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
-                            activeTab === item.id
-                              ? 'bg-white/20 text-white dark:bg-slate-950/20 dark:text-slate-950'
-                              : TOPIC_STYLES.teal.numberBox
+                            item.id === 'appointments' && managerUnreadAlerts.length > 0
+                              ? 'bg-rose-600 text-white kk-badge-pop'
+                              : activeTab === item.id
+                                ? 'bg-white/20 text-white dark:bg-slate-950/20 dark:text-slate-950'
+                                : TOPIC_STYLES.teal.numberBox
                           }`}
                         >
                           {toPersianDigits(item.badge)}
@@ -936,7 +1033,7 @@ export function ManagerPanelView({
         {/* Main workspace content */}
         <div className="lg:col-span-9 space-y-6">
           {tab === 'overview' && (
-            <div className="space-y-6">
+            <div className="space-y-6 kk-tab-panel-enter">
               {/* Header row without extra wrapper box */}
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="space-y-1">
@@ -964,6 +1061,52 @@ export function ManagerPanelView({
                   </button>
                 </div>
               </div>
+
+              {managerUnreadAlerts.length > 0 && (
+                <div className="rounded-2xl border border-rose-300/80 dark:border-rose-800/70 bg-rose-50/85 dark:bg-rose-950/35 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 kk-heading-enter">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span className="mt-0.5 w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 kk-badge-pop">
+                      <Bell className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-xs sm:text-sm font-extrabold text-rose-900 dark:text-rose-100">
+                        {toPersianDigits(managerUnreadAlerts.length)} {terms.noun} یا تغییر جدید برای بررسی دارید
+                      </div>
+                      <p className="text-[11.5px] text-rose-800/90 dark:text-rose-200/90 truncate">
+                        {managerUnreadAlerts[0]?.message}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setApptFilter('all');
+                        setApptTimeframe('all');
+                        setApptDateFilter('');
+                        setApptSearch('');
+                        setApptPage(1);
+                        setTab('appointments');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="min-h-[36px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap kk-press"
+                    >
+                      بررسی رزروهای جدید
+                    </button>
+                    {onMarkNotificationsRead && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onMarkNotificationsRead({ role: 'manager', tenantId: activeTenant.id })
+                        }
+                        className="min-h-[36px] rounded-xl border border-rose-300 dark:border-rose-700 bg-white/80 dark:bg-slate-900/70 px-3 py-1.5 text-xs font-semibold text-rose-800 dark:text-rose-200 cursor-pointer whitespace-nowrap"
+                      >
+                        خوانده شد
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Today Quick Command Bar — fast daily operations */}
               {(() => {
@@ -1678,12 +1821,19 @@ export function ManagerPanelView({
           )}
 
           {tab === 'appointments' && (
-            <div className="space-y-4">
+            <div className="space-y-3.5 kk-tab-panel-enter">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
-                    مدیریت نوبت‌های دریافتی
-                  </h1>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
+                      مدیریت {terms.nounPlural} دریافتی
+                    </h1>
+                    {managerUnreadAlerts.length > 0 && (
+                      <span className="inline-flex items-center rounded-full bg-rose-600 text-white px-2 py-0.5 text-[11px] font-bold tabular-nums kk-badge-pop">
+                        {toPersianDigits(managerUnreadAlerts.length)} جدید
+                      </span>
+                    )}
+                  </div>
                   <span className="md:hidden text-xs font-bold text-teal-700 dark:text-blue-400 tabular-nums whitespace-nowrap">
                     {toPersianDigits(filteredAppts.length)} مورد
                   </span>
@@ -1695,7 +1845,10 @@ export function ManagerPanelView({
                       <input
                         type="text"
                         value={apptSearch}
-                        onChange={(e) => setApptSearch(e.target.value)}
+                        onChange={(e) => {
+                          setApptSearch(e.target.value);
+                          setApptPage(1);
+                        }}
                         placeholder="جستجوی نام، موبایل یا کد..."
                         className="w-full min-h-[40px] sm:min-h-0 rounded-xl sm:rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600"
                       />
@@ -1715,7 +1868,7 @@ export function ManagerPanelView({
                           setShowManualCalendar(false);
                           setManualBookingOpen(true);
                         }}
-                        className="min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1 rounded-xl sm:rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-3.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+                        className="min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1 rounded-xl sm:rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-3.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 kk-press"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>{terms.isCafeOrRestaurant ? 'رزرو دستی' : 'نوبت دستی'}</span>
@@ -1726,7 +1879,10 @@ export function ManagerPanelView({
                   {/* Desktop status select */}
                   <select
                     value={apptFilter}
-                    onChange={(e) => setApptFilter(e.target.value as 'all' | AppointmentStatus)}
+                    onChange={(e) => {
+                      setApptFilter(e.target.value as 'all' | AppointmentStatus);
+                      setApptPage(1);
+                    }}
                     className="hidden md:block rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
                   >
                     <option value="all">همه وضعیت‌ها</option>
@@ -1735,6 +1891,88 @@ export function ManagerPanelView({
                     <option value="completed">تکمیل شده</option>
                     <option value="no_show">عدم حضور (No-Show)</option>
                     <option value="cancelled">لغو شده</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Timeframe + date picker + sort bar (keeps long lists effortless to navigate) */}
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                <div
+                  role="tablist"
+                  aria-label={`بازه زمانی ${terms.nounPlural}`}
+                  className="flex items-center gap-1.5 overflow-x-auto kk-scrollbar-none pb-0.5"
+                >
+                  {(
+                    [
+                      { key: 'all', label: 'همه زمان‌ها' },
+                      { key: 'today', label: 'امروز' },
+                      { key: 'tomorrow', label: 'فردا' },
+                      { key: 'week', label: 'این هفته' },
+                      { key: 'upcoming', label: 'پیش‌رو' },
+                      { key: 'past', label: 'گذشته' },
+                    ] as const
+                  ).map((tf) => {
+                    const active = !apptDateFilter && apptTimeframe === tf.key;
+                    return (
+                      <button
+                        key={tf.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          setApptDateFilter('');
+                          setApptTimeframe(tf.key);
+                          setApptPage(1);
+                        }}
+                        className={`min-h-[34px] shrink-0 rounded-lg border px-2.5 py-1 text-[11.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-transparent'
+                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-teal-600'
+                        }`}
+                      >
+                        {tf.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="date"
+                      aria-label="فیلتر بر اساس تاریخ دقیق"
+                      value={apptDateFilter}
+                      onChange={(e) => {
+                        setApptDateFilter(e.target.value);
+                        setApptPage(1);
+                      }}
+                      className="min-h-[34px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11.5px] text-slate-800 dark:text-slate-100 font-mono-num"
+                    />
+                    {apptDateFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setApptDateFilter('');
+                          setApptPage(1);
+                        }}
+                        aria-label="پاک کردن فیلتر تاریخ"
+                        className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 hover:text-rose-600 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <select
+                    aria-label="مرتب‌سازی نوبت‌ها"
+                    value={apptSort}
+                    onChange={(e) => {
+                      setApptSort(e.target.value as 'newest' | 'soonest');
+                      setApptPage(1);
+                    }}
+                    className="min-h-[34px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11.5px] font-semibold text-slate-800 dark:text-slate-100"
+                  >
+                    <option value="newest">جدیدترین ثبت</option>
+                    <option value="soonest">نزدیک‌ترین زمان</option>
                   </select>
                 </div>
               </div>
@@ -1766,8 +2004,11 @@ export function ManagerPanelView({
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setApptFilter(chip.key)}
-                      className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      onClick={() => {
+                        setApptFilter(chip.key);
+                        setApptPage(1);
+                      }}
+                      className={`min-h-[34px] shrink-0 rounded-xl border px-2.5 py-1 text-[11.5px] font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                         active
                           ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-transparent'
                           : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200'
@@ -1793,154 +2034,52 @@ export function ManagerPanelView({
                   </div>
                 ) : (
                   <>
-                    {/* Mobile vertical card list — zero horizontal scrolling */}
-                    <div className="md:hidden divide-y divide-slate-200 dark:divide-slate-800">
-                      {filteredAppts.map((appt) => {
+                    {/* Compact 2-line mobile rows — tap any row for details, status change & customer messaging */}
+                    <div className="md:hidden divide-y divide-slate-200 dark:divide-slate-800 kk-stagger">
+                      {pagedAppts.map((appt) => {
                         const sMeta = getAppointmentStatusMeta(appt.status);
-                        const pMeta = getPaymentStatusMeta(appt.paymentStatus);
-                        const unitLabel = terms.isCafeOrRestaurant
-                          ? 'میز'
-                          : terms.isGameNet
-                            ? 'سیستم'
-                            : 'متخصص / فضا';
+                        const isUnread = unreadApptIds.has(appt.id);
                         return (
-                          <article key={`mob-${appt.id}`} className="p-4 space-y-3">
-                            {/* Top row: customer + status */}
-                            <div className="flex items-start justify-between gap-2.5">
-                              <div className="min-w-0 space-y-0.5">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <h3 className="text-sm font-extrabold text-slate-950 dark:text-slate-50 truncate">
-                                    {appt.customerName}
-                                  </h3>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setCrmJumpPhone({ phone: appt.customerPhone, nonce: Date.now() });
-                                      setTab('customers');
-                                    }}
-                                    className="text-[11px] font-bold text-teal-700 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-                                  >
-                                    پرونده
-                                  </button>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono-num">
-                                  <span>{appt.trackingCode}</span>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="font-sans">{formatJalaliDate(appt.date)}</span>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="font-bold text-slate-700 dark:text-slate-200">
-                                    {appt.startTime} – {appt.endTime}
-                                  </span>
-                                </div>
-                              </div>
-                              <span
-                                className={`text-[11px] font-extrabold whitespace-nowrap shrink-0 ${sMeta.className}`}
-                              >
-                                {sMeta.label}
-                              </span>
-                            </div>
-
-                            {/* Service, assigned unit & customer note */}
-                            <div className="space-y-1 text-xs">
-                              <div className="font-bold text-slate-900 dark:text-slate-100 leading-5">
-                                {appt.serviceName}
-                              </div>
-                              {(appt.resourceName || appt.staffName) && (
-                                <div className="text-[11.5px] font-semibold text-teal-700 dark:text-blue-400">
-                                  {unitLabel}: {appt.resourceName || appt.staffName}
-                                </div>
-                              )}
-                              {appt.note && (
-                                <p className="text-[11.5px] text-slate-500 dark:text-slate-400 leading-5">
-                                  {appt.note}
-                                </p>
-                              )}
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 text-[11.5px]">
-                                <span className={`font-semibold ${pMeta.className}`}>{pMeta.label}</span>
-                                {appt.depositAmount !== undefined &&
-                                  appt.depositAmount > 0 &&
-                                  (appt.remainingAmount ?? 0) > 0 && (
-                                    <span className="text-slate-500 dark:text-slate-400 tabular-nums">
-                                      بیعانه {formatPersianPrice(appt.depositAmount)} · مانده{' '}
-                                      {formatPersianPrice(appt.remainingAmount ?? 0)}
+                          <button
+                            key={`mob-${appt.id}`}
+                            type="button"
+                            onClick={() => openApptDetailModal(appt)}
+                            className={`w-full text-right px-3.5 py-2.5 min-h-[62px] flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                              isUnread
+                                ? 'bg-rose-50/70 dark:bg-rose-950/20 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-center justify-between gap-2 min-w-0">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  {isUnread && (
+                                    <span
+                                      aria-label="جدید"
+                                      className="inline-flex items-center rounded-md bg-rose-600 text-white px-1.5 py-0.5 text-[9.5px] font-extrabold shrink-0 kk-badge-pop"
+                                    >
+                                      جدید
                                     </span>
                                   )}
+                                  <span className="text-[13px] font-extrabold text-slate-950 dark:text-slate-50 truncate">
+                                    {appt.customerName}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`text-[11px] font-extrabold whitespace-nowrap shrink-0 ${sMeta.className}`}
+                                >
+                                  {sMeta.label}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
+                                <span className="truncate">{appt.serviceName}</span>
+                                <span className="font-mono-num whitespace-nowrap shrink-0 text-slate-700 dark:text-slate-300 font-semibold">
+                                  {toPersianDigits(appt.startTime)} · {formatJalaliDate(appt.date)}
+                                </span>
                               </div>
                             </div>
-
-                            {/* Thumb-friendly action bar */}
-                            <div className="flex items-center gap-2 pt-1">
-                              <select
-                                aria-label={`تغییر وضعیت ${appt.customerName}`}
-                                value={appt.status}
-                                onChange={(e) => {
-                                  const nextStatus = e.target.value as AppointmentStatus;
-                                  const nextMeta = getAppointmentStatusMeta(nextStatus);
-                                  setConfirmDialog({
-                                    title: `تایید تغییر وضعیت ${terms.noun}`,
-                                    message: `وضعیت ${terms.noun} «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
-                                    confirmLabel: 'ثبت وضعیت جدید',
-                                    tone: nextStatus === 'cancelled' ? 'danger' : 'default',
-                                    onConfirm: () =>
-                                      onUpdateAppointmentStatus(appt.id, nextStatus),
-                                  });
-                                }}
-                                className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
-                              >
-                                <option value="pending">در انتظار تایید</option>
-                                <option value="confirmed">تایید شده</option>
-                                <option value="completed">تکمیل شده</option>
-                                <option value="no_show">عدم حضور</option>
-                                <option value="cancelled">لغو شده</option>
-                              </select>
-
-                              {onRescheduleAppointment &&
-                                appt.status !== 'cancelled' &&
-                                appt.status !== 'completed' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setRescheduleTarget(appt);
-                                      setRescheduleDate(
-                                        upcomingDates.some((d) => d.iso === appt.date)
-                                          ? appt.date
-                                          : upcomingDates[0]?.iso ?? appt.date,
-                                      );
-                                      setRescheduleSlot(null);
-                                    }}
-                                    className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-bold text-teal-700 dark:text-blue-400 hover:border-teal-600 cursor-pointer whitespace-nowrap shrink-0"
-                                  >
-                                    جابجایی
-                                  </button>
-                                )}
-
-                              {appt.customerPhone && (
-                                <a
-                                  href={`tel:${appt.customerPhone}`}
-                                  aria-label={`تماس با ${appt.customerName}`}
-                                  className="w-[42px] h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 hover:border-emerald-600 transition-colors"
-                                >
-                                  <Phone className="w-4 h-4" />
-                                </a>
-                              )}
-
-                              {canUseOfflineCalendar && appt.status !== 'cancelled' && (
-                                <button
-                                  type="button"
-                                  aria-label="افزودن به تقویم گوشی"
-                                  onClick={() =>
-                                    downloadAppointmentIcs({
-                                      appointment: appt,
-                                      tenant: activeTenant,
-                                    })
-                                  }
-                                  className="w-[42px] h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 hover:border-teal-600 cursor-pointer"
-                                >
-                                  <CalendarPlus className="w-4 h-4" />
-                                </button>
-                              )}
-                            </div>
-                          </article>
+                            <ChevronLeft className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                          </button>
                         );
                       })}
                     </div>
@@ -1952,135 +2091,199 @@ export function ManagerPanelView({
                           <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold text-slate-600 dark:text-slate-300">
                             <th className="py-3 px-4 whitespace-nowrap">کد</th>
                             <th className="py-3 px-4 min-w-[160px]">مشتری</th>
-                          <th className="py-3 px-4 min-w-[220px]">خدمت</th>
-                          <th className="py-3 px-4 whitespace-nowrap min-w-[125px]">زمان</th>
-                          <th className="py-3 px-4 whitespace-nowrap">پرداخت</th>
-                          <th className="py-3 px-4 whitespace-nowrap">وضعیت</th>
-                          <th className="py-3 px-4 min-w-[180px]">تغییر وضعیت</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {filteredAppts.map((appt) => {
-                          const sMeta = getAppointmentStatusMeta(appt.status);
-                          const pMeta = getPaymentStatusMeta(appt.paymentStatus);
-                          const unitLabel = terms.isCafeOrRestaurant
-                            ? 'میز'
-                            : terms.isGameNet
-                              ? 'سیستم'
-                              : 'متخصص / فضا';
-                          return (
-                            <tr key={appt.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                              <td className="py-3 px-4 font-mono-num text-xs whitespace-nowrap">{appt.trackingCode}</td>
-                              <td className="py-3 px-4 min-w-[160px]">
-                                <div className="font-semibold text-xs text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                                  {appt.customerName}
-                                </div>
-                                <div className="text-[11px] text-slate-500 font-mono-num whitespace-nowrap">
-                                  {appt.customerPhone}
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setCrmJumpPhone({ phone: appt.customerPhone, nonce: Date.now() });
-                                    setTab('customers');
-                                  }}
-                                  className="mt-1 inline-block whitespace-nowrap text-[11px] font-semibold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
-                                >
-                                  پرونده مشتری ←
-                                </button>
-                              </td>
-                              <td className="py-3 px-4 text-xs text-slate-700 dark:text-slate-300 min-w-[220px] leading-5">
-                                <div className="font-semibold text-slate-900 dark:text-slate-100">{appt.serviceName}</div>
-                                {(appt.resourceName || appt.staffName) && (
-                                  <div className="text-[11px] text-teal-700 dark:text-teal-400 mt-0.5">
-                                    {unitLabel}: {appt.resourceName || appt.staffName}
+                            <th className="py-3 px-4 min-w-[220px]">خدمت</th>
+                            <th className="py-3 px-4 whitespace-nowrap min-w-[125px]">زمان</th>
+                            <th className="py-3 px-4 whitespace-nowrap">پرداخت</th>
+                            <th className="py-3 px-4 whitespace-nowrap">وضعیت</th>
+                            <th className="py-3 px-4 min-w-[200px]">عملیات</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {pagedAppts.map((appt) => {
+                            const sMeta = getAppointmentStatusMeta(appt.status);
+                            const pMeta = getPaymentStatusMeta(appt.paymentStatus);
+                            const isUnread = unreadApptIds.has(appt.id);
+                            const unitLabel = terms.isCafeOrRestaurant
+                              ? 'میز'
+                              : terms.isGameNet
+                                ? 'سیستم'
+                                : 'متخصص / فضا';
+                            return (
+                              <tr
+                                key={appt.id}
+                                className={
+                                  isUnread
+                                    ? 'bg-rose-50/50 dark:bg-rose-950/15 hover:bg-rose-50/80 dark:hover:bg-rose-950/25'
+                                    : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
+                                }
+                              >
+                                <td className="py-3 px-4 font-mono-num text-xs whitespace-nowrap">
+                                  <div className="flex items-center gap-1.5">
+                                    {isUnread && (
+                                      <span
+                                        className="w-2 h-2 rounded-full bg-rose-600 shrink-0 kk-badge-pop"
+                                        title="رزرو یا پیام جدید"
+                                      />
+                                    )}
+                                    <span>{appt.trackingCode}</span>
                                   </div>
-                                )}
-                                {appt.note && (
-                                  <div className="text-[11px] text-slate-500 mt-0.5">{appt.note}</div>
-                                )}
-                              </td>
-                              <td className="py-3 px-4 text-xs whitespace-nowrap min-w-[125px]">
-                                <div>{formatJalaliDate(appt.date)}</div>
-                                <div className="text-[11px] text-slate-500 font-mono-num">
-                                  {appt.startTime} – {appt.endTime}
-                                </div>
-                              </td>
-                              <td className={`py-3 px-4 text-xs whitespace-nowrap ${pMeta.className}`}>
-                                <div>{pMeta.label}</div>
-                                {appt.depositAmount !== undefined && appt.depositAmount > 0 && (appt.remainingAmount ?? 0) > 0 && (
-                                  <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                                    بیعانه: {formatPersianPrice(appt.depositAmount)} · باقی‌مانده: {formatPersianPrice(appt.remainingAmount ?? 0)}
+                                </td>
+                                <td className="py-3 px-4 min-w-[160px]">
+                                  <div className="font-semibold text-xs text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                                    {appt.customerName}
                                   </div>
-                                )}
-                              </td>
-                              <td className={`py-3 px-4 text-xs font-semibold whitespace-nowrap ${sMeta.className}`}>
-                                {sMeta.label}
-                              </td>
-                              <td className="py-3 px-4 min-w-[180px]">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <select
-                                    value={appt.status}
-                                    onChange={(e) => {
-                                      const nextStatus = e.target.value as AppointmentStatus;
-                                      const nextMeta = getAppointmentStatusMeta(nextStatus);
-                                      setConfirmDialog({
-                                        title: 'تایید تغییر وضعیت نوبت',
-                                        message: `وضعیت نوبت «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
-                                        confirmLabel: 'ثبت وضعیت جدید',
-                                        tone: nextStatus === 'cancelled' ? 'danger' : 'default',
-                                        onConfirm: () =>
-                                          onUpdateAppointmentStatus(appt.id, nextStatus),
-                                      });
+                                  <div className="text-[11px] text-slate-500 font-mono-num whitespace-nowrap">
+                                    {appt.customerPhone}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setCrmJumpPhone({ phone: appt.customerPhone, nonce: Date.now() });
+                                      setTab('customers');
                                     }}
-                                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200"
+                                    className="mt-1 inline-block whitespace-nowrap text-[11px] font-semibold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
                                   >
-                                    <option value="pending">در انتظار تایید</option>
-                                    <option value="confirmed">تایید شده</option>
+                                    پرونده مشتری ←
+                                  </button>
+                                </td>
+                                <td className="py-3 px-4 text-xs text-slate-700 dark:text-slate-300 min-w-[220px] leading-5">
+                                  <div className="font-semibold text-slate-900 dark:text-slate-100">{appt.serviceName}</div>
+                                  {(appt.resourceName || appt.staffName) && (
+                                    <div className="text-[11px] text-teal-700 dark:text-teal-400 mt-0.5">
+                                      {unitLabel}: {appt.resourceName || appt.staffName}
+                                    </div>
+                                  )}
+                                  {appt.note && (
+                                    <div className="text-[11px] text-slate-500 mt-0.5">{appt.note}</div>
+                                  )}
+                                </td>
+                                <td className="py-3 px-4 text-xs whitespace-nowrap min-w-[125px]">
+                                  <div>{formatJalaliDate(appt.date)}</div>
+                                  <div className="text-[11px] text-slate-500 font-mono-num">
+                                    {appt.startTime} – {appt.endTime}
+                                  </div>
+                                </td>
+                                <td className={`py-3 px-4 text-xs whitespace-nowrap ${pMeta.className}`}>
+                                  <div>{pMeta.label}</div>
+                                  {appt.depositAmount !== undefined && appt.depositAmount > 0 && (appt.remainingAmount ?? 0) > 0 && (
+                                    <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                                      بیعانه: {formatPersianPrice(appt.depositAmount)} · باقی‌مانده: {formatPersianPrice(appt.remainingAmount ?? 0)}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className={`py-3 px-4 text-xs font-semibold whitespace-nowrap ${sMeta.className}`}>
+                                  {sMeta.label}
+                                </td>
+                                <td className="py-3 px-4 min-w-[200px]">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => openApptDetailModal(appt)}
+                                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer whitespace-nowrap kk-press ${
+                                        isUnread
+                                          ? 'border-rose-400 dark:border-rose-700 bg-rose-600 text-white'
+                                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 hover:border-teal-600'
+                                      }`}
+                                    >
+                                      <MessageSquare className="w-3.5 h-3.5" />
+                                      <span>جزئیات و پیام</span>
+                                    </button>
+                                    <select
+                                      value={appt.status}
+                                      onChange={(e) => {
+                                        const nextStatus = e.target.value as AppointmentStatus;
+                                        const nextMeta = getAppointmentStatusMeta(nextStatus);
+                                        setConfirmDialog({
+                                          title: 'تایید تغییر وضعیت نوبت',
+                                          message: `وضعیت نوبت «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
+                                          confirmLabel: 'ثبت وضعیت جدید',
+                                          tone: nextStatus === 'cancelled' ? 'danger' : 'default',
+                                          onConfirm: () =>
+                                            onUpdateAppointmentStatus(appt.id, nextStatus),
+                                        });
+                                      }}
+                                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1.5 text-xs text-slate-800 dark:text-slate-200"
+                                    >
+                                      <option value="pending">در انتظار تایید</option>
+                                      <option value="confirmed">تایید شده</option>
                                       <option value="completed">تکمیل شده</option>
                                       <option value="no_show">عدم حضور (No-Show)</option>
                                       <option value="cancelled">لغو شده</option>
                                     </select>
-                                  {onRescheduleAppointment && appt.status !== 'cancelled' && appt.status !== 'completed' && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setRescheduleTarget(appt);
-                                        setRescheduleDate(
-                                          upcomingDates.some((d) => d.iso === appt.date)
-                                            ? appt.date
-                                            : upcomingDates[0]?.iso ?? appt.date,
-                                        );
-                                        setRescheduleSlot(null);
-                                      }}
-                                      className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-teal-700 dark:text-teal-400 hover:border-teal-600 cursor-pointer whitespace-nowrap"
-                                    >
-                                      جابجایی ساعت
-                                    </button>
-                                  )}
-                                  {canUseOfflineCalendar && appt.status !== 'cancelled' && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        downloadAppointmentIcs({
-                                          appointment: appt,
-                                          tenant: activeTenant,
-                                        })
-                                      }
-                                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer whitespace-nowrap"
-                                    >
-                                      <CalendarPlus className="w-3.5 h-3.5" />
-                                      <span>تقویم (.ics)</span>
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                                    {onRescheduleAppointment && appt.status !== 'cancelled' && appt.status !== 'completed' && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setRescheduleTarget(appt);
+                                          setRescheduleDate(
+                                            upcomingDates.some((d) => d.iso === appt.date)
+                                              ? appt.date
+                                              : upcomingDates[0]?.iso ?? appt.date,
+                                          );
+                                          setRescheduleSlot(null);
+                                        }}
+                                        className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-teal-700 dark:text-teal-400 hover:border-teal-600 cursor-pointer whitespace-nowrap"
+                                      >
+                                        جابجایی ساعت
+                                      </button>
+                                    )}
+                                    {canUseOfflineCalendar && appt.status !== 'cancelled' && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          downloadAppointmentIcs({
+                                            appointment: appt,
+                                            tenant: activeTenant,
+                                          })
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer whitespace-nowrap"
+                                      >
+                                        <CalendarPlus className="w-3.5 h-3.5" />
+                                        <span>تقویم (.ics)</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Pagination bar */}
+                    <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-slate-600 dark:text-slate-300">
+                      <span className="tabular-nums">
+                        نمایش {toPersianDigits(pageStartIndex + 1)} تا{' '}
+                        {toPersianDigits(Math.min(pageStartIndex + APPT_PAGE_SIZE, filteredAppts.length))}{' '}
+                        از {toPersianDigits(filteredAppts.length)} مورد
+                      </span>
+                      {totalApptPages > 1 && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={safeApptPage <= 1}
+                            onClick={() => setApptPage((p) => Math.max(1, p - 1))}
+                            className="min-h-[32px] inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 font-bold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            <ChevronRight className="w-3.5 h-3.5" />
+                            <span>قبلی</span>
+                          </button>
+                          <span className="px-2 font-bold tabular-nums">
+                            صفحه {toPersianDigits(safeApptPage)} از {toPersianDigits(totalApptPages)}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={safeApptPage >= totalApptPages}
+                            onClick={() => setApptPage((p) => Math.min(totalApptPages, p + 1))}
+                            className="min-h-[32px] inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 font-bold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            <span>بعدی</span>
+                            <ChevronLeft className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </>
                 )}
               </div>
@@ -4816,6 +5019,301 @@ export function ManagerPanelView({
               >
                 تایید و ثبت نوبت برای مشتری
               </button>
+            </div>
+          </div>,
+          document.body,
+        );
+      })()}
+
+      {/* Booking Detail & Direct Messaging Popup Modal */}
+      {selectedApptModal && typeof document !== 'undefined' && (() => {
+        const appt = selectedApptModal;
+        const sMeta = getAppointmentStatusMeta(appt.status);
+        const pMeta = getPaymentStatusMeta(appt.paymentStatus);
+        const unitLabel = terms.isCafeOrRestaurant
+          ? 'میز'
+          : terms.isGameNet
+            ? 'سیستم'
+            : 'متخصص / فضا';
+        const threadLogs = db.notifications
+          .filter((n) => n.appointmentId === appt.id)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        const quickTemplates = [
+          'لطفاً ۱۰ دقیقه زودتر تشریف بیاورید.',
+          'رزرو شما تایید شد، منتظر شما هستیم.',
+          'برای هماهنگی لطفاً تماس بگیرید.',
+        ];
+
+        return createPortal(
+          <div
+            className="fixed inset-0 z-[115] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs kk-modal-backdrop"
+            onClick={() => setSelectedApptModalId(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`جزئیات ${terms.noun} ${appt.customerName}`}
+          >
+            <div
+              className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-4 sm:p-5 space-y-4 kk-modal-pop"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-extrabold text-slate-950 dark:text-slate-50 truncate">
+                      {appt.customerName}
+                    </h2>
+                    <span className={`text-[11px] font-extrabold ${sMeta.className}`}>
+                      {sMeta.label}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyApptCode(appt.id, appt.trackingCode)}
+                      className="inline-flex items-center gap-1 font-mono-num font-bold text-slate-700 dark:text-slate-200 hover:text-teal-700 cursor-pointer"
+                    >
+                      <span>{appt.trackingCode}</span>
+                      {copiedApptCodeId === appt.id ? (
+                        <Check className="w-3 h-3 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                    </button>
+                    {appt.customerPhone && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <a
+                          href={`tel:${appt.customerPhone}`}
+                          className="font-mono-num text-emerald-700 dark:text-emerald-400 font-semibold hover:underline"
+                        >
+                          {appt.customerPhone}
+                        </a>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedApptModalId(null)}
+                  aria-label="بستن جزئیات"
+                  className="w-9 h-9 rounded-xl inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Compact details grid */}
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 space-y-0.5">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">زمان</div>
+                  <div className="font-bold text-slate-900 dark:text-slate-100">
+                    {formatJalaliDate(appt.date)}
+                  </div>
+                  <div className="font-mono-num text-[11px] text-teal-700 dark:text-blue-400 font-bold">
+                    {toPersianDigits(appt.startTime)} – {toPersianDigits(appt.endTime)}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 space-y-0.5">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">پرداخت</div>
+                  <div className={`font-bold ${pMeta.className}`}>{pMeta.label}</div>
+                  <div className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
+                    {formatPersianPrice(appt.price)}
+                  </div>
+                </div>
+                <div className="col-span-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 space-y-1">
+                  <div className="font-bold text-slate-900 dark:text-slate-100">
+                    {appt.serviceName} ({toPersianDigits(appt.durationMinutes)} دقیقه)
+                  </div>
+                  {(appt.resourceName || appt.staffName) && (
+                    <div className="text-[11.5px] font-semibold text-teal-700 dark:text-blue-400">
+                      {unitLabel}: {appt.resourceName || appt.staffName}
+                    </div>
+                  )}
+                  {appt.depositAmount !== undefined &&
+                    appt.depositAmount > 0 &&
+                    (appt.remainingAmount ?? 0) > 0 && (
+                      <div className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
+                        بیعانه: {formatPersianPrice(appt.depositAmount)} · مانده در محل:{' '}
+                        {formatPersianPrice(appt.remainingAmount ?? 0)}
+                      </div>
+                    )}
+                  {appt.note && (
+                    <p className="text-[11.5px] text-slate-500 dark:text-slate-400 pt-0.5">
+                      یادداشت مشتری: {appt.note}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Actions bar */}
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label={`تغییر وضعیت ${appt.customerName}`}
+                  value={appt.status}
+                  onChange={(e) => {
+                    const nextStatus = e.target.value as AppointmentStatus;
+                    const nextMeta = getAppointmentStatusMeta(nextStatus);
+                    setConfirmDialog({
+                      title: `تایید تغییر وضعیت ${terms.noun}`,
+                      message: `وضعیت ${terms.noun} «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
+                      confirmLabel: 'ثبت وضعیت جدید',
+                      tone: nextStatus === 'cancelled' ? 'danger' : 'default',
+                      onConfirm: () => onUpdateAppointmentStatus(appt.id, nextStatus),
+                    });
+                  }}
+                  className="flex-1 min-w-[140px] min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-bold text-slate-900 dark:text-slate-100"
+                >
+                  <option value="pending">در انتظار تایید</option>
+                  <option value="confirmed">تایید شده</option>
+                  <option value="completed">تکمیل شده</option>
+                  <option value="no_show">عدم حضور</option>
+                  <option value="cancelled">لغو شده</option>
+                </select>
+                {onRescheduleAppointment &&
+                  appt.status !== 'cancelled' &&
+                  appt.status !== 'completed' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedApptModalId(null);
+                        setRescheduleTarget(appt);
+                        setRescheduleDate(
+                          upcomingDates.some((d) => d.iso === appt.date)
+                            ? appt.date
+                            : upcomingDates[0]?.iso ?? appt.date,
+                        );
+                        setRescheduleSlot(null);
+                      }}
+                      className="min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-bold text-teal-700 dark:text-blue-400 hover:border-teal-600 cursor-pointer whitespace-nowrap"
+                    >
+                      جابجایی ساعت
+                    </button>
+                  )}
+                {appt.customerPhone && (
+                  <a
+                    href={`tel:${appt.customerPhone}`}
+                    aria-label={`تماس با ${appt.customerName}`}
+                    className="w-[40px] h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 hover:border-emerald-600"
+                  >
+                    <Phone className="w-4 h-4" />
+                  </a>
+                )}
+                {canUseOfflineCalendar && appt.status !== 'cancelled' && (
+                  <button
+                    type="button"
+                    aria-label="افزودن به تقویم گوشی"
+                    onClick={() =>
+                      downloadAppointmentIcs({ appointment: appt, tenant: activeTenant })
+                    }
+                    className="w-[40px] h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 hover:border-teal-600 cursor-pointer"
+                  >
+                    <CalendarPlus className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedApptModalId(null);
+                    setCrmJumpPhone({ phone: appt.customerPhone, nonce: Date.now() });
+                    setTab('customers');
+                  }}
+                  className="min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer whitespace-nowrap"
+                >
+                  پرونده مشتری
+                </button>
+              </div>
+
+              {/* Direct message composer */}
+              {onSendAppointmentMessage && (
+                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                  <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50 flex items-center gap-1.5">
+                    <MessageSquare className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400" />
+                    <span>ارسال پیام مستقیم به مشتری</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {quickTemplates.map((tpl) => (
+                      <button
+                        key={tpl}
+                        type="button"
+                        onClick={() => setMgrMessageDraft(tpl)}
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer"
+                      >
+                        {tpl}
+                      </button>
+                    ))}
+                  </div>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const clean = mgrMessageDraft.trim();
+                      if (!clean) return;
+                      const ok = onSendAppointmentMessage(appt.id, clean);
+                      if (ok) setMgrMessageDraft('');
+                    }}
+                    className="space-y-2"
+                  >
+                    <textarea
+                      rows={2}
+                      value={mgrMessageDraft}
+                      onChange={(e) => setMgrMessageDraft(e.target.value)}
+                      placeholder="پیام خود درباره این رزرو را بنویسید..."
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!mgrMessageDraft.trim()}
+                      className="w-full min-h-[40px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 disabled:opacity-45 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed kk-press"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>ارسال پیام به مشتری</span>
+                    </button>
+                  </form>
+                </div>
+              )}
+
+              {/* Chronological message & activity history */}
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="text-[11.5px] font-bold text-slate-600 dark:text-slate-300">
+                  تاریخچه پیام‌ها و تغییرات ({toPersianDigits(threadLogs.length)})
+                </div>
+                {threadLogs.length === 0 ? (
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                    هنوز پیامی برای این {terms.noun} ثبت نشده است.
+                  </p>
+                ) : (
+                  <div className="max-h-40 overflow-y-auto space-y-1.5 pl-1">
+                    {threadLogs.map((log) => (
+                      <div
+                        key={log.id}
+                        className={`rounded-xl px-3 py-2 text-[11.5px] space-y-0.5 ${
+                          log.type === 'manager_message'
+                            ? 'bg-teal-50/90 dark:bg-blue-950/35 text-teal-950 dark:text-blue-100'
+                            : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[10.5px] opacity-75">
+                          <span className="font-bold">
+                            {log.type === 'manager_message'
+                              ? 'پیام مدیر'
+                              : log.type === 'new_booking'
+                                ? 'هشدار رزرو جدید'
+                                : log.type === 'status_changed'
+                                  ? 'تغییر وضعیت'
+                                  : log.type === 'booking_confirmed'
+                                    ? 'تایید رزرو'
+                                    : 'پیامک'}
+                          </span>
+                          <span className="font-mono-num">
+                            {log.createdAt.slice(11, 16) || log.createdAt.slice(0, 10)}
+                          </span>
+                        </div>
+                        <p className="leading-5">{log.message}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>,
           document.body,

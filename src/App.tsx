@@ -23,6 +23,7 @@ import {
   NavMenuItem,
   NavSubMenuItem,
   NfcStandConfig,
+  NotificationLog,
   PlanLimits,
   ResourceKind,
   ServiceItem,
@@ -54,10 +55,12 @@ import { DEFAULT_WORKING_DAYS, GENERATED_IMAGES } from '@/src/data/seed';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
 import { applyTheme, ColorMode, loadInitialTheme } from '@/src/lib/themes';
 import {
+  formatJalaliDate,
   generateTrackingCode,
   resolveResourceForBooking,
   toPersianDigits,
 } from '@/src/lib/booking';
+import { getAppointmentStatusMeta } from '@/src/lib/statusLabels';
 import { generateSecureId, hashPassword } from '@/src/lib/crypto';
 import { getPlanUsage, hasFeature } from '@/src/lib/access';
 import { validateReviewInput } from '@/src/lib/reviews';
@@ -943,7 +946,7 @@ export default function App() {
     };
 
     const smsEnabled = hasFeature(db, tenant, 'sms_reminder');
-    const newLogs = smsEnabled
+    const smsLogs: NotificationLog[] = smsEnabled
       ? [
           {
             id: `n-${Date.now()}-1`,
@@ -951,10 +954,13 @@ export default function App() {
             appointmentId: appointment.id,
             recipientPhone: targetCustomerPhone,
             recipientName: targetCustomerName,
-            channel: 'sms' as const,
-            type: 'booking_confirmed' as const,
+            recipientRole: 'customer',
+            recipientUserId: appointment.customerId,
+            channel: 'sms',
+            type: 'booking_confirmed',
             message: `نوبت شما در ${tenant.name} برای خدمت ${payload.service.name} با کد ${appointment.trackingCode} تایید شد.`,
-            status: 'sent' as const,
+            status: 'sent',
+            isRead: true,
             createdAt: nowIso,
           },
           {
@@ -963,14 +969,54 @@ export default function App() {
             appointmentId: appointment.id,
             recipientPhone: targetCustomerPhone,
             recipientName: targetCustomerName,
-            channel: 'sms' as const,
-            type: 'reminder_24h' as const,
+            recipientRole: 'customer',
+            recipientUserId: appointment.customerId,
+            channel: 'sms',
+            type: 'reminder_24h',
             message: `یادآور نوبت ${payload.service.name} در ${tenant.name} (کد ${appointment.trackingCode}).`,
-            status: 'scheduled' as const,
+            status: 'scheduled',
+            isRead: true,
             createdAt: nowIso,
           },
         ]
       : [];
+
+    const systemAlerts: NotificationLog[] = !isAuthorizedManual
+      ? [
+          {
+            id: `n-mgr-${Date.now()}-3`,
+            tenantId: tenant.id,
+            appointmentId: appointment.id,
+            recipientPhone: tenant.phone,
+            recipientName: tenant.name,
+            recipientRole: 'manager',
+            channel: 'system',
+            type: 'new_booking',
+            message: `رزرو جدید از ${targetCustomerName} برای «${payload.service.name}» (${formatJalaliDate(payload.date)} ساعت ${toPersianDigits(payload.startTime)} · کد ${appointment.trackingCode}).`,
+            status: 'sent',
+            isRead: false,
+            createdAt: nowIso,
+          },
+        ]
+      : [
+          {
+            id: `n-cust-${Date.now()}-3`,
+            tenantId: tenant.id,
+            appointmentId: appointment.id,
+            recipientPhone: targetCustomerPhone,
+            recipientName: targetCustomerName,
+            recipientRole: 'customer',
+            recipientUserId: appointment.customerId,
+            channel: 'system',
+            type: 'booking_confirmed',
+            message: `رزرو شما توسط ${tenant.name} برای «${payload.service.name}» (${formatJalaliDate(payload.date)} ساعت ${toPersianDigits(payload.startTime)} · کد ${appointment.trackingCode}) ثبت شد.`,
+            status: 'sent',
+            isRead: false,
+            createdAt: nowIso,
+          },
+        ];
+
+    const newLogs: NotificationLog[] = [...systemAlerts, ...smsLogs];
 
     updateDb((prev) => ({
       ...prev,
@@ -1042,9 +1088,31 @@ export default function App() {
       pushToast('شما مجاز به تغییر وضعیت این نوبت نیستید.', 'error');
       return;
     }
+    const tenant = db.tenants.find((t) => t.id === appt.tenantId);
+    const statusLabel = getAppointmentStatusMeta(status).label;
+    const nowIso = new Date().toISOString();
+    const isByCustomer = currentUser.role === 'customer';
+    const alertLog: NotificationLog = {
+      id: `n-st-${Date.now()}`,
+      tenantId: appt.tenantId,
+      appointmentId: appt.id,
+      recipientPhone: isByCustomer ? tenant?.phone ?? '' : appt.customerPhone,
+      recipientName: isByCustomer ? tenant?.name ?? 'مدیر مجموعه' : appt.customerName,
+      recipientRole: isByCustomer ? 'manager' : 'customer',
+      recipientUserId: isByCustomer ? undefined : appt.customerId,
+      channel: 'system',
+      type: 'status_changed',
+      message: isByCustomer
+        ? `مشتری ${appt.customerName} وضعیت رزرو ${appt.trackingCode} (${appt.serviceName}) را به «${statusLabel}» تغییر داد.`
+        : `وضعیت رزرو شما (${appt.trackingCode} · ${appt.serviceName}) توسط ${tenant?.name ?? 'کسب‌وکار'} به «${statusLabel}» تغییر کرد.`,
+      status: 'sent',
+      isRead: false,
+      createdAt: nowIso,
+    };
     updateDb((prev) => ({
       ...prev,
       appointments: prev.appointments.map((a) => (a.id === id ? { ...a, status } : a)),
+      notifications: [alertLog, ...prev.notifications],
     }));
     if (isWordPressApiEnabled()) {
       void apiClient.updateAppointmentStatus(id, status).catch(() => undefined);
@@ -1091,6 +1159,24 @@ export default function App() {
     }
 
     const resolvedName = payload.resourceName || resolution.resource?.name || appt.resourceName;
+    const isByCustomer = currentUser.role === 'customer';
+    const rescheduleLog: NotificationLog = {
+      id: `n-rs-${Date.now()}`,
+      tenantId: appt.tenantId,
+      appointmentId: appt.id,
+      recipientPhone: isByCustomer ? tenant.phone : appt.customerPhone,
+      recipientName: isByCustomer ? tenant.name : appt.customerName,
+      recipientRole: isByCustomer ? 'manager' : 'customer',
+      recipientUserId: isByCustomer ? undefined : appt.customerId,
+      channel: 'system',
+      type: 'status_changed',
+      message: isByCustomer
+        ? `مشتری ${appt.customerName} زمان رزرو ${appt.trackingCode} را به ${formatJalaliDate(payload.date)} ساعت ${toPersianDigits(payload.startTime)} منتقل کرد.`
+        : `زمان رزرو شما (${appt.trackingCode}) توسط ${tenant.name} به ${formatJalaliDate(payload.date)} ساعت ${toPersianDigits(payload.startTime)} منتقل شد.`,
+      status: 'sent',
+      isRead: false,
+      createdAt: new Date().toISOString(),
+    };
     updateDb((prev) => ({
       ...prev,
       appointments: prev.appointments.map((a) =>
@@ -1106,6 +1192,7 @@ export default function App() {
             }
           : a,
       ),
+      notifications: [rescheduleLog, ...prev.notifications],
     }));
     if (isWordPressApiEnabled()) {
       void apiClient
@@ -1121,6 +1208,75 @@ export default function App() {
     }
     pushToast('زمان جدید نوبت با موفقیت ثبت شد.');
     return true;
+  };
+
+  const handleSendAppointmentMessage = (appointmentId: string, rawMessage: string): boolean => {
+    if (!currentUser) return false;
+    const message = rawMessage.trim();
+    if (!message) {
+      pushToast('متن پیام را وارد کنید.', 'error');
+      return false;
+    }
+    const appt = db.appointments.find((a) => a.id === appointmentId);
+    if (!appt) return false;
+    const isAdmin = currentUser.role === 'admin';
+    const isOwnerManager =
+      currentUser.role === 'manager' && currentUser.tenantId === appt.tenantId;
+    if (!isAdmin && !isOwnerManager) {
+      pushToast('شما مجاز به ارسال پیام برای این رزرو نیستید.', 'error');
+      return false;
+    }
+    const tenant = db.tenants.find((t) => t.id === appt.tenantId);
+    const log: NotificationLog = {
+      id: `n-msg-${Date.now()}`,
+      tenantId: appt.tenantId,
+      appointmentId: appt.id,
+      recipientPhone: appt.customerPhone,
+      recipientName: appt.customerName,
+      recipientRole: 'customer',
+      recipientUserId: appt.customerId,
+      channel: 'system',
+      type: 'manager_message',
+      message: `${tenant?.name ? `${tenant.name}: ` : ''}${message}`,
+      status: 'sent',
+      isRead: false,
+      createdAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      notifications: [log, ...prev.notifications],
+    }));
+    pushToast(`پیام برای ${appt.customerName} ارسال شد.`);
+    return true;
+  };
+
+  const handleMarkNotificationsRead = (filter: {
+    role: 'manager' | 'customer';
+    tenantId?: string;
+    userId?: string;
+    phone?: string;
+    appointmentId?: string;
+  }) => {
+    updateDb((prev) => {
+      let changed = false;
+      const next = prev.notifications.map((n) => {
+        if (n.isRead !== false) return n;
+        if (n.recipientRole !== filter.role) return n;
+        if (filter.appointmentId && n.appointmentId !== filter.appointmentId) return n;
+        if (filter.role === 'manager' && filter.tenantId && n.tenantId !== filter.tenantId) {
+          return n;
+        }
+        if (filter.role === 'customer') {
+          const matchesUser =
+            (filter.userId && n.recipientUserId === filter.userId) ||
+            (filter.phone && n.recipientPhone === filter.phone);
+          if (!matchesUser) return n;
+        }
+        changed = true;
+        return { ...n, isRead: true };
+      });
+      return changed ? { ...prev, notifications: next } : prev;
+    });
   };
 
   const handleJoinWaitlist = (payload: {
@@ -2767,9 +2923,28 @@ export default function App() {
         canGoBack={activeView !== 'home'}
         onGoBack={handleGoBack}
         onJumpToSection={handleJumpToSection}
+        unreadAlertsCount={
+          currentUser?.role === 'manager' && currentUser.tenantId
+            ? db.notifications.filter(
+                (n) =>
+                  n.recipientRole === 'manager' &&
+                  n.tenantId === currentUser.tenantId &&
+                  n.isRead === false,
+              ).length
+            : currentUser?.role === 'customer'
+              ? db.notifications.filter(
+                  (n) =>
+                    n.recipientRole === 'customer' &&
+                    n.isRead === false &&
+                    (n.recipientUserId === currentUser.id ||
+                      (currentUser.phone && n.recipientPhone === currentUser.phone)),
+                ).length
+              : 0
+        }
       />
 
       <main className="flex-1">
+        <div key={activeView} className="kk-page-enter">
         <Suspense
           fallback={
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -2916,6 +3091,7 @@ export default function App() {
             onUpdateProfile={handleUpdateUserProfile}
             onToggleFavoriteTenant={handleToggleFavoriteTenant}
             onSubmitReview={handleSubmitReview}
+            onMarkNotificationsRead={handleMarkNotificationsRead}
           />
         )}
 
@@ -2931,6 +3107,8 @@ export default function App() {
             onUpdateAppointmentStatus={handleUpdateAppointmentStatus}
             onRescheduleAppointment={handleRescheduleAppointment}
             onCreateManualAppointment={handleCreateAppointment}
+            onSendAppointmentMessage={handleSendAppointmentMessage}
+            onMarkNotificationsRead={handleMarkNotificationsRead}
             onAddService={handleAddService}
             onUpdateService={handleUpdateService}
             onDeleteService={handleDeleteService}
@@ -2998,6 +3176,7 @@ export default function App() {
           />
         )}
         </Suspense>
+        </div>
       </main>
 
       <Footer
@@ -3063,6 +3242,24 @@ export default function App() {
         activeView={activeView}
         currentUser={currentUser}
         accentHex={activeTenantAccentHex}
+        badgeCount={
+          currentUser?.role === 'manager' && currentUser.tenantId
+            ? db.notifications.filter(
+                (n) =>
+                  n.recipientRole === 'manager' &&
+                  n.tenantId === currentUser.tenantId &&
+                  n.isRead === false,
+              ).length
+            : currentUser?.role === 'customer'
+              ? db.notifications.filter(
+                  (n) =>
+                    n.recipientRole === 'customer' &&
+                    n.isRead === false &&
+                    (n.recipientUserId === currentUser.id ||
+                      (currentUser.phone && n.recipientPhone === currentUser.phone)),
+                ).length
+              : 0
+        }
         onNavigate={navigate}
         onJumpToMap={() => handleJumpToSection('kk-nearby-map')}
         onJumpToSection={handleJumpToSection}

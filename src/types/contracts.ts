@@ -454,10 +454,13 @@ export interface NotificationLog {
   appointmentId: string;
   recipientPhone: string;
   recipientName: string;
+  recipientRole?: 'manager' | 'customer';
+  recipientUserId?: string;
   channel: 'sms' | 'system';
-  type: 'booking_confirmed' | 'reminder_24h' | 'status_changed';
+  type: 'booking_confirmed' | 'reminder_24h' | 'status_changed' | 'new_booking' | 'manager_message';
   message: string;
   status: 'scheduled' | 'sent';
+  isRead?: boolean;
   createdAt: string;
 }
 

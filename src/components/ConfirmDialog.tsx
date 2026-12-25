@@ -36,7 +36,7 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+      className="kk-modal-backdrop fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
       onClick={onClose}
       role="alertdialog"
       aria-modal="true"
@@ -44,7 +44,7 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
       aria-describedby="kk-confirm-desc"
     >
       <div
-        className="w-full max-w-sm rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-5 space-y-4"
+        className="kk-modal-pop w-full max-w-sm rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-5 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

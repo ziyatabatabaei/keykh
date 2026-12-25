@@ -481,6 +481,27 @@ class KK_REST_API {
 				'permission_callback' => array( 'KK_Security', 'can_access_authenticated' ),
 			)
 		);
+
+		// Booking Direct Messaging & In-App Alert Read State (Phase 11 parity)
+		register_rest_route(
+			self::NAMESPACE,
+			'/appointments/(?P<id>[a-zA-Z0-9-]+)/messages',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'handle_send_appointment_message' ),
+				'permission_callback' => array( 'KK_Security', 'can_access_manager_or_admin' ),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/notifications/read',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'handle_mark_notifications_read' ),
+				'permission_callback' => array( 'KK_Security', 'can_access_authenticated' ),
+			)
+		);
 	}
 
 	public static function handle_health(): WP_REST_Response {
@@ -2243,6 +2264,86 @@ class KK_REST_API {
 				'id' => 'wp-msg-' . $post_id,
 			),
 			201
+		);
+	}
+
+	/**
+	 * Append a direct manager message log to an appointment.
+	 *
+	 * @param WP_REST_Request $request
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_send_appointment_message( WP_REST_Request $request ) {
+		$appt_id = sanitize_text_field( (string) $request->get_param( 'id' ) );
+		$message = sanitize_textarea_field( (string) $request->get_param( 'message' ) );
+		if ( empty( $appt_id ) || mb_strlen( trim( $message ) ) < 2 ) {
+			return new WP_Error( 'kk_invalid_message', 'متن پیام معتبر نیست.', array( 'status' => 400 ) );
+		}
+
+		$logs   = get_option( 'kk_notification_logs', array() );
+		$logs   = is_array( $logs ) ? $logs : array();
+		$record = array(
+			'id'            => 'msg-' . wp_generate_uuid4(),
+			'appointmentId' => $appt_id,
+			'channel'       => 'system',
+			'type'          => 'manager_message',
+			'recipientRole' => 'customer',
+			'isRead'        => false,
+			'message'       => trim( $message ),
+			'createdAt'     => gmdate( 'c' ),
+		);
+		array_unshift( $logs, $record );
+		update_option( 'kk_notification_logs', array_slice( $logs, 0, 500 ), false );
+
+		return new WP_REST_Response(
+			array(
+				'ok'   => true,
+				'item' => $record,
+			),
+			201
+		);
+	}
+
+	/**
+	 * Mark in-app booking alerts as read for the authenticated role/scope.
+	 *
+	 * @param WP_REST_Request $request
+	 * @return WP_REST_Response
+	 */
+	public static function handle_mark_notifications_read( WP_REST_Request $request ) {
+		$role    = sanitize_text_field( (string) $request->get_param( 'role' ) );
+		$appt_id = sanitize_text_field( (string) $request->get_param( 'appointmentId' ) );
+		$tenant  = sanitize_text_field( (string) $request->get_param( 'tenantId' ) );
+		$logs    = get_option( 'kk_notification_logs', array() );
+		$logs    = is_array( $logs ) ? $logs : array();
+		$updated = 0;
+
+		foreach ( $logs as $idx => $entry ) {
+			if ( ! is_array( $entry ) || ! empty( $entry['isRead'] ) ) {
+				continue;
+			}
+			if ( $role && ( $entry['recipientRole'] ?? '' ) !== $role ) {
+				continue;
+			}
+			if ( $appt_id && ( $entry['appointmentId'] ?? '' ) !== $appt_id ) {
+				continue;
+			}
+			if ( $tenant && ( $entry['tenantId'] ?? '' ) !== $tenant ) {
+				continue;
+			}
+			$logs[ $idx ]['isRead'] = true;
+			++$updated;
+		}
+
+		if ( $updated > 0 ) {
+			update_option( 'kk_notification_logs', $logs, false );
+		}
+
+		return rest_ensure_response(
+			array(
+				'ok'      => true,
+				'updated' => $updated,
+			)
 		);
 	}
 

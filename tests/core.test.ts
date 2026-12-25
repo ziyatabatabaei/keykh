@@ -2706,4 +2706,55 @@ test('Phase 10: guest nav label migration, manager مدیریت امروز quick
   assert.ok(types.includes('FAQPage'));
 });
 
+test('Phase 11: unread manager/customer alerts, direct booking messaging, compact mobile rows, timeframe/date/sort/pagination & GPU motion system', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
+  const contractsSrc = read('src/types/contracts.ts');
+  assert.ok(contractsSrc.includes("recipientRole?: 'manager' | 'customer'"));
+  assert.ok(contractsSrc.includes('isRead?: boolean'));
+  assert.ok(contractsSrc.includes("'new_booking'"));
+  assert.ok(contractsSrc.includes("'manager_message'"));
+
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('.kk-page-enter'));
+  assert.ok(cssSrc.includes('.kk-tab-panel-enter'));
+  assert.ok(cssSrc.includes('.kk-modal-pop'));
+  assert.ok(cssSrc.includes('.kk-toast-enter'));
+  assert.ok(cssSrc.includes('.kk-badge-pop'));
+
+  const mobileBarSrc = read('src/components/MobileBottomTabBar.tsx');
+  assert.ok(mobileBarSrc.includes('badgeCount?: number'));
+  assert.ok(mobileBarSrc.includes('kk-badge-pop'));
+
+  const navbarSrc = read('src/components/Navbar.tsx');
+  assert.ok(navbarSrc.includes('unreadAlertsCount?: number'));
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('handleSendAppointmentMessage'));
+  assert.ok(appSrc.includes('handleMarkNotificationsRead'));
+  assert.ok(appSrc.includes('kk-page-enter'));
+
+  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(managerSrc.includes('managerUnreadAlerts'));
+  assert.ok(managerSrc.includes('بررسی رزروهای جدید'));
+  assert.ok(managerSrc.includes('APPT_PAGE_SIZE = 10'));
+  assert.ok(managerSrc.includes('apptTimeframe'));
+  assert.ok(managerSrc.includes('apptDateFilter'));
+  assert.ok(managerSrc.includes('apptSort'));
+  assert.ok(managerSrc.includes('selectedApptModal'));
+  assert.ok(managerSrc.includes('ارسال پیام به مشتری'));
+  assert.ok(managerSrc.includes('kk-tab-panel-enter'));
+  assert.ok(managerSrc.includes('kk-modal-pop'));
+
+  const customerSrc = read('src/pages/CustomerPanelView.tsx');
+  assert.ok(customerSrc.includes('customerUnreadAlerts'));
+  assert.ok(customerSrc.includes('پیام‌ها و تغییرات این رزرو'));
+  assert.ok(customerSrc.includes('onMarkNotificationsRead'));
+  assert.ok(customerSrc.includes('kk-modal-pop'));
+
+  const wpRestSrc = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(wpRestSrc.includes('/appointments/(?P<id>[a-zA-Z0-9-]+)/messages'));
+  assert.ok(wpRestSrc.includes('/notifications/read'));
+});

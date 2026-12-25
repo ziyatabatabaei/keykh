@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Heart,
   MapPin,
+  MessageSquare,
   Pencil,
   Phone,
   RefreshCw,
@@ -116,6 +117,13 @@ interface CustomerPanelViewProps {
     rating: number;
     comment: string;
   }) => boolean;
+  onMarkNotificationsRead?: (filter: {
+    role: 'manager' | 'customer';
+    tenantId?: string;
+    userId?: string;
+    phone?: string;
+    appointmentId?: string;
+  }) => void;
 }
 
 export function CustomerPanelView({
@@ -129,6 +137,7 @@ export function CustomerPanelView({
   onUpdateProfile,
   onToggleFavoriteTenant,
   onSubmitReview,
+  onMarkNotificationsRead,
 }: CustomerPanelViewProps) {
   const [filter, setFilter] = useState<'all' | 'active' | 'past'>('all');
   const [nameDraft, setNameDraft] = useState(currentUser?.name ?? '');
@@ -183,6 +192,14 @@ export function CustomerPanelView({
     );
     setRescheduleSlot(null);
     setShowReschedulePicker(false);
+    if (currentUser) {
+      onMarkNotificationsRead?.({
+        role: 'customer',
+        userId: currentUser.id,
+        phone: currentUser.phone,
+        appointmentId: appt.id,
+      });
+    }
   };
 
   const closeEditModal = () => {
@@ -242,6 +259,24 @@ export function CustomerPanelView({
     }
     return list;
   }, [currentUser, db.tenants, myAppointments]);
+
+  const customerUnreadAlerts = useMemo(() => {
+    if (!currentUser) return [];
+    return db.notifications
+      .filter(
+        (n) =>
+          n.recipientRole === 'customer' &&
+          n.isRead === false &&
+          (n.recipientUserId === currentUser.id ||
+            (Boolean(currentUser.phone) && n.recipientPhone === currentUser.phone)),
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [db.notifications, currentUser]);
+
+  const unreadApptIds = useMemo(
+    () => new Set(customerUnreadAlerts.map((n) => n.appointmentId)),
+    [customerUnreadAlerts],
+  );
 
   const filtered = useMemo(() => {
     return myAppointments.filter((a) => {
@@ -376,6 +411,66 @@ export function CustomerPanelView({
           {editingProfile ? 'بستن ویرایش حساب' : 'تکمیل و ویرایش پروفایل'}
         </button>
       </div>
+
+      {customerUnreadAlerts.length > 0 && (
+        <section
+          aria-label="پیام‌ها و تغییرات جدید نوبت‌ها"
+          className="rounded-2xl border border-rose-300/80 dark:border-rose-800/70 bg-rose-50/85 dark:bg-rose-950/35 p-4 space-y-2.5 kk-heading-enter"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 kk-badge-pop">
+                <BellRing className="w-4 h-4" />
+              </span>
+              <h2 className="text-xs sm:text-sm font-extrabold text-rose-950 dark:text-rose-100">
+                {toPersianDigits(customerUnreadAlerts.length)} به‌روزرسانی یا پیام جدید درباره نوبت‌های شما
+              </h2>
+            </div>
+            {onMarkNotificationsRead && (
+              <button
+                type="button"
+                onClick={() =>
+                  onMarkNotificationsRead({
+                    role: 'customer',
+                    userId: currentUser.id,
+                    phone: currentUser.phone,
+                  })
+                }
+                className="min-h-[32px] rounded-lg border border-rose-300 dark:border-rose-700 bg-white/80 dark:bg-slate-900/70 px-2.5 py-1 text-[11px] font-bold text-rose-800 dark:text-rose-200 cursor-pointer"
+              >
+                همه خوانده شد
+              </button>
+            )}
+          </div>
+          <div className="divide-y divide-rose-200/70 dark:divide-rose-900/60">
+            {customerUnreadAlerts.slice(0, 3).map((alert) => {
+              const targetAppt = db.appointments.find((a) => a.id === alert.appointmentId);
+              return (
+                <div
+                  key={alert.id}
+                  className="py-2 first:pt-0.5 last:pb-0 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <p className="text-rose-900 dark:text-rose-100 leading-5 flex-1 min-w-[200px]">
+                    <span className="font-bold ml-1.5">
+                      {alert.type === 'manager_message' ? 'پیام مدیر:' : 'تغییر وضعیت:'}
+                    </span>
+                    {alert.message}
+                  </p>
+                  {targetAppt && (
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(targetAppt)}
+                      className="min-h-[30px] rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer shrink-0 kk-press"
+                    >
+                      مشاهده
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {editingProfile && (
         <form
@@ -751,7 +846,7 @@ export function CustomerPanelView({
       ) : (
         <>
           {/* Mobile 2-column graphical appointment cards */}
-          <div className="grid grid-cols-2 gap-2.5 md:hidden">
+          <div className="grid grid-cols-2 gap-2.5 md:hidden kk-stagger">
             {filtered.map((appt) => {
               const tenant = db.tenants.find((t) => t.id === appt.tenantId);
               const cat = tenant ? db.categories.find((c) => c.id === tenant.categoryId) : undefined;
@@ -761,13 +856,19 @@ export function CustomerPanelView({
                 cat?.themePreset,
               );
               const statusMeta = getAppointmentStatusMeta(appt.status as AppointmentStatus);
+              const hasUnread = unreadApptIds.has(appt.id);
 
               return (
                 <article
                   key={`mob-${appt.id}`}
-                  className="kk-surface rounded-xl overflow-hidden flex flex-col justify-between text-xs"
+                  className="kk-surface rounded-xl overflow-hidden flex flex-col justify-between text-xs relative"
                   style={{ borderTopWidth: '3px', borderTopColor: accentHex }}
                 >
+                  {hasUnread && (
+                    <span className="absolute top-2 left-11 inline-flex items-center rounded-md bg-rose-600 text-white px-1.5 py-0.5 text-[9px] font-extrabold kk-badge-pop">
+                      جدید
+                    </span>
+                  )}
                   <div className="p-2.5 space-y-2">
                     <div className="flex items-start justify-between gap-1.5">
                       <TenantThumb tenant={tenant} accentHex={accentHex} size="sm" />
@@ -827,7 +928,7 @@ export function CustomerPanelView({
           </div>
 
           {/* Desktop graphical appointment cards */}
-          <div className="hidden md:grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="hidden md:grid grid-cols-1 lg:grid-cols-2 gap-4 kk-stagger">
             {filtered.map((appt) => {
               const tenant = db.tenants.find((t) => t.id === appt.tenantId);
               const cat = tenant ? db.categories.find((c) => c.id === tenant.categoryId) : undefined;
@@ -839,6 +940,7 @@ export function CustomerPanelView({
               const statusMeta = getAppointmentStatusMeta(appt.status as AppointmentStatus);
               const payMeta = getPaymentStatusMeta(appt.paymentStatus);
               const queueAhead = getQueueAheadCount(db.appointments, appt);
+              const hasUnread = unreadApptIds.has(appt.id);
               const canExportCalendar = Boolean(
                 tenant && hasFeature(db, tenant, 'offline_calendar') && appt.status !== 'cancelled',
               );
@@ -853,9 +955,16 @@ export function CustomerPanelView({
                     <div className="flex items-start gap-3.5 min-w-0">
                       <TenantThumb tenant={tenant} accentHex={accentHex} size="lg" />
                       <div className="space-y-1 min-w-0">
-                        <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
-                          {tenant?.name ?? 'کسب‌وکار'}
-                        </h3>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                            {tenant?.name ?? 'کسب‌وکار'}
+                          </h3>
+                          {hasUnread && (
+                            <span className="inline-flex items-center rounded-md bg-rose-600 text-white px-2 py-0.5 text-[10px] font-extrabold shrink-0 kk-badge-pop">
+                              پیام جدید
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-slate-600 dark:text-slate-300 truncate">
                           {appt.serviceName}
                           {appt.resourceName || appt.staffName
@@ -979,14 +1088,14 @@ export function CustomerPanelView({
 
         return createPortal(
           <div
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs kk-modal-backdrop"
             onClick={closeEditModal}
             role="dialog"
             aria-modal="true"
             aria-label="ویرایش و مدیریت نوبت"
           >
             <div
-              className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-5 space-y-4"
+              className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-5 space-y-4 kk-modal-pop"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-3">
@@ -1066,6 +1175,54 @@ export function CustomerPanelView({
                   )}
                 </div>
               ) : null}
+
+              {/* Messages & status history thread */}
+              {(() => {
+                const apptUpdates = db.notifications
+                  .filter(
+                    (n) =>
+                      n.appointmentId === appt.id &&
+                      (n.type === 'manager_message' ||
+                        n.type === 'status_changed' ||
+                        n.type === 'booking_confirmed'),
+                  )
+                  .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+                if (apptUpdates.length === 0) return null;
+                return (
+                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-slate-100">
+                      <MessageSquare className="w-3.5 h-3.5" style={{ color: accentHex }} />
+                      <span>پیام‌ها و تغییرات این رزرو</span>
+                    </div>
+                    <div className="max-h-36 overflow-y-auto space-y-1.5 pl-1">
+                      {apptUpdates.map((item) => (
+                        <div
+                          key={item.id}
+                          className={`rounded-xl px-3 py-2 text-[11.5px] space-y-0.5 ${
+                            item.type === 'manager_message'
+                              ? 'bg-teal-50/90 dark:bg-blue-950/35 text-teal-950 dark:text-blue-100'
+                              : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[10.5px] opacity-75">
+                            <span className="font-bold">
+                              {item.type === 'manager_message'
+                                ? 'پیام مدیر کسب‌وکار'
+                                : item.type === 'status_changed'
+                                  ? 'تغییر وضعیت رزرو'
+                                  : 'تایید رزرو'}
+                            </span>
+                            <span className="font-mono-num">
+                              {item.createdAt.slice(11, 16) || item.createdAt.slice(0, 10)}
+                            </span>
+                          </div>
+                          <p className="leading-5">{item.message}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Action Buttons Grid */}
               <div className="grid grid-cols-2 gap-2.5">

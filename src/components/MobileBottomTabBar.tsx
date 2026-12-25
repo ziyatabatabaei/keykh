@@ -21,12 +21,14 @@ import {
 import { DEFAULT_MOBILE_NAV } from '@/src/data/landingContent';
 import { isSafeImageSrc } from '@/src/components/SafeImage';
 import { getContrastTextForHex, hexToRgba, isValidHexColor } from '@/src/lib/categoryDecor';
+import { toPersianDigits } from '@/src/lib/booking';
 
 interface MobileBottomTabBarProps {
   items?: MobileNavItem[];
   activeView: AppView;
   currentUser: User | null;
   accentHex?: string;
+  badgeCount?: number;
   onNavigate: (view: AppView) => void;
   onJumpToMap: () => void;
   onJumpToSection: (sectionId: string) => void;
@@ -127,6 +129,7 @@ export function MobileBottomTabBar({
   activeView,
   currentUser,
   accentHex,
+  badgeCount = 0,
   onNavigate,
   onJumpToMap,
   onJumpToSection,
@@ -345,31 +348,42 @@ export function MobileBottomTabBar({
                   aria-current={active ? 'page' : undefined}
                   className="relative min-h-[48px] flex flex-col items-center justify-end gap-1 min-w-0 cursor-pointer pb-1 pt-0.5 -mt-3.5 group"
                 >
-                  <span
-                    style={
-                      safeAccent
-                        ? {
-                            backgroundColor: safeAccent,
-                            color: accentText,
-                            boxShadow: `0 8px 20px -6px ${hexToRgba(safeAccent, 0.56)}`,
-                          }
-                        : undefined
-                    }
-                    className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-200 group-active:scale-95 ring-[3px] ring-[#F4F6F9] dark:ring-[#080C16] shrink-0 ${
-                      safeAccent
-                        ? active
-                          ? 'scale-[1.03]'
-                          : ''
-                        : active
-                          ? 'bg-teal-800 dark:bg-blue-400 text-white dark:text-slate-950 scale-[1.03] shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)] dark:shadow-[0_8px_20px_-6px_rgba(59,130,246,0.52)]'
-                          : 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)] dark:shadow-[0_8px_20px_-6px_rgba(59,130,246,0.52)]'
-                    }`}
-                  >
-                    {renderMenuGlyph(
-                      iconName,
-                      true,
-                      item.customIconUrl,
-                      'w-[18px] h-[18px]',
+                  <span className="relative inline-flex shrink-0">
+                    <span
+                      style={
+                        safeAccent
+                          ? {
+                              backgroundColor: safeAccent,
+                              color: accentText,
+                              boxShadow: `0 8px 20px -6px ${hexToRgba(safeAccent, 0.56)}`,
+                            }
+                          : undefined
+                      }
+                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-200 group-active:scale-95 ring-[3px] ring-[#F4F6F9] dark:ring-[#080C16] shrink-0 ${
+                        safeAccent
+                          ? active
+                            ? 'scale-[1.03]'
+                            : ''
+                          : active
+                            ? 'bg-teal-800 dark:bg-blue-400 text-white dark:text-slate-950 scale-[1.03] shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)] dark:shadow-[0_8px_20px_-6px_rgba(59,130,246,0.52)]'
+                            : 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)] dark:shadow-[0_8px_20px_-6px_rgba(59,130,246,0.52)]'
+                      }`}
+                    >
+                      {renderMenuGlyph(
+                        iconName,
+                        true,
+                        item.customIconUrl,
+                        'w-[18px] h-[18px]',
+                      )}
+                    </span>
+                    {badgeCount > 0 && (currentUser?.role === 'manager' || currentUser?.role === 'customer') && (
+                      <span
+                        key={badgeCount}
+                        aria-label={`${toPersianDigits(badgeCount)} اعلان خوانده‌نشده`}
+                        className="kk-badge-pop absolute -top-1 -left-1 min-w-[19px] h-[19px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black font-mono-num leading-none flex items-center justify-center ring-2 ring-white dark:ring-[#0D1424]"
+                      >
+                        {badgeCount > 9 ? '۹+' : toPersianDigits(badgeCount)}
+                      </span>
                     )}
                   </span>
                   <span
