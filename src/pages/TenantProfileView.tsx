@@ -138,6 +138,7 @@ interface TenantProfileViewProps {
     comment: string;
   }) => boolean;
   onToggleFavoriteTenant?: (tenantId: string) => void;
+  onMobileStickyBookingVisibleChange?: (visible: boolean) => void;
 }
 
 export function TenantProfileView({
@@ -150,6 +151,7 @@ export function TenantProfileView({
   onJoinWaitlist,
   onSubmitReview,
   onToggleFavoriteTenant,
+  onMobileStickyBookingVisibleChange,
 }: TenantProfileViewProps) {
   const tenant = useMemo(
     () => db.tenants.find((t) => t.slug === tenantSlug),
@@ -217,6 +219,7 @@ export function TenantProfileView({
   const [mobileStepKey, setMobileStepKey] = useState<BookingStepKey>('service');
   const [mobileExtrasExpanded, setMobileExtrasExpanded] = useState(false);
   const [mobileBookingSlot, setMobileBookingSlot] = useState<HTMLDivElement | null>(null);
+  const [isBookingLabInView, setIsBookingLabInView] = useState<boolean>(false);
   const [showCalendarView, setShowCalendarView] = useState(false);
   const [reviewsExpanded, setReviewsExpanded] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
@@ -233,6 +236,42 @@ export function TenantProfileView({
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
+
+  // Observe whether the mobile booking stepper is visible so the floating quick-book bar hides on it
+  useEffect(() => {
+    if (!isMobileViewport || typeof IntersectionObserver === 'undefined') {
+      setIsBookingLabInView(false);
+      return;
+    }
+    const target = document.getElementById('kk-mobile-booking-lab');
+    if (!target) {
+      setIsBookingLabInView(false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setIsBookingLabInView(Boolean(entries[0]?.isIntersecting));
+      },
+      { threshold: 0.12, rootMargin: '-40px 0px -80px 0px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [isMobileViewport, tenantSlug]);
+
+  const showMobileStickyQuickBook = Boolean(
+    isMobileViewport &&
+      tenant?.isActive &&
+      services.length > 0 &&
+      !confirmedAppointment &&
+      !isBookingLabInView,
+  );
+
+  useEffect(() => {
+    onMobileStickyBookingVisibleChange?.(showMobileStickyQuickBook);
+    return () => {
+      onMobileStickyBookingVisibleChange?.(false);
+    };
+  }, [showMobileStickyQuickBook, onMobileStickyBookingVisibleChange]);
 
   const handleCopyTracking = (code: string) => {
     if (typeof navigator === 'undefined' || !navigator.clipboard) return;
@@ -3438,11 +3477,11 @@ export function TenantProfileView({
         )}
       </div>
 
-      {/* Mobile sticky quick-book card (stacked cleanly above MobileBottomTabBar) */}
-      {tenant.isActive && selectedService && !confirmedAppointment && (
+      {/* Mobile sticky quick-book card (visible only when user is outside the booking stepper) */}
+      {showMobileStickyQuickBook && selectedService && (
         <div
           className="lg:hidden fixed inset-x-0 z-30 px-3 pointer-events-none"
-          style={{ bottom: 'calc(4.6rem + env(safe-area-inset-bottom))' }}
+          style={{ bottom: 'calc(4.65rem + env(safe-area-inset-bottom))' }}
         >
           <div className="pointer-events-auto w-full max-w-lg mx-auto overflow-hidden rounded-2xl border border-slate-300/90 dark:border-slate-700/90 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-lg px-2.5 py-1.5 shadow-[0_12px_28px_-10px_rgba(15,23,42,0.28)] dark:shadow-[0_14px_32px_-10px_rgba(0,0,0,0.7)] space-y-1">
             {showCafeZones || showCafeFloorPlanInServices ? (

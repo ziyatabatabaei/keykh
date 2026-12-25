@@ -203,6 +203,7 @@ export default function App() {
   const [locationFilter, setLocationFilter] = useState<LocationFilter | null>(null);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [tenantStickyQuickBookVisible, setTenantStickyQuickBookVisible] = useState(false);
   const [alertsDrawerOpen, setAlertsDrawerOpen] = useState(false);
   const [snoozedAlertSig, setSnoozedAlertSig] = useState('');
   const [quotaExceeded, setQuotaExceeded] = useState(false);
@@ -3236,6 +3237,7 @@ export default function App() {
             onJoinWaitlist={handleJoinWaitlist}
             onSubmitReview={handleSubmitTenantReview}
             onToggleFavoriteTenant={handleToggleFavoriteTenant}
+            onMobileStickyBookingVisibleChange={setTenantStickyQuickBookVisible}
           />
         )}
 
@@ -3398,7 +3400,7 @@ export default function App() {
 
       <FloatingQuickAction
         supportChannels={db.siteConfig?.supportChannels}
-        hasStickyBookingBar={activeView === 'tenant'}
+        hasStickyBookingBar={activeView === 'tenant' && tenantStickyQuickBookVisible}
         accentHex={activeTenantAccentHex}
         tenantContact={activeTenantContact}
         onJumpToMap={() => handleJumpToSection('kk-nearby-map')}

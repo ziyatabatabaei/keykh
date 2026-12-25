@@ -2592,7 +2592,7 @@ test('Phase 8: always-visible mobile bottom bar, mobile header overflow fix, bac
   assert.ok(appSrc.includes('<MobileBottomTabBar'));
 
   const floatSrc = read('src/components/FloatingQuickAction.tsx');
-  assert.ok(floatSrc.includes('bottom-[calc(11.15rem+env(safe-area-inset-bottom))]'));
+  assert.ok(floatSrc.includes('bottom-[calc(9.85rem+env(safe-area-inset-bottom))]'));
 
   const navSrc = read('src/components/Navbar.tsx');
   assert.ok(navSrc.includes('overflow-x-clip'));
@@ -2923,3 +2923,31 @@ test('Phase 15: finalized stationary-height 4-step mobile booking stepper, persi
   const selectorSrc = read('src/components/Vertical2DSelector.tsx');
   assert.ok(!selectorSrc.includes('چیدمان'));
 });
+
+test('Phase 16: dynamic sticky quick-book bar visibility, gap-free floating support button, strict stepper checkmarks & compact mobile directory', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantSrc.includes('IntersectionObserver'));
+  assert.ok(tenantSrc.includes('isBookingLabInView'));
+  assert.ok(tenantSrc.includes('showMobileStickyQuickBook'));
+  assert.ok(tenantSrc.includes('onMobileStickyBookingVisibleChange'));
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('tenantStickyQuickBookVisible'));
+
+  const floatingSrc = read('src/components/FloatingQuickAction.tsx');
+  assert.ok(floatingSrc.includes('9.85rem'));
+  assert.ok(floatingSrc.includes('5.65rem'));
+
+  const labSrc = read('src/components/MobileBookingLab.tsx');
+  assert.ok(labSrc.includes('const isCompleted = idx < currentIdx;'));
+
+  const dirSrc = read('src/pages/BusinessesDirectoryView.tsx');
+  assert.ok(dirSrc.includes('mobileFiltersOpen'));
+  assert.ok(dirSrc.includes('activeExtraFilterCount'));
+  assert.ok(dirSrc.includes('grid-cols-2 md:grid-cols-2 lg:grid-cols-3'));
+});
+

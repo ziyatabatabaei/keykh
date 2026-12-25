@@ -228,7 +228,7 @@ export function MobileBookingLab({
           >
             {steps.map((step, idx) => {
               const isActive = idx === currentIdx;
-              const isCompleted = idx < currentIdx || (step.done && !isActive);
+              const isCompleted = idx < currentIdx;
               return (
                 <button
                   key={step.key}

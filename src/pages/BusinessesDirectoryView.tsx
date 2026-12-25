@@ -55,6 +55,7 @@ export function BusinessesDirectoryView({
   const [sortMode, setSortMode] = useState<SortMode>(
     initialLocationFilter?.center ? 'nearest' : 'recommended',
   );
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const prevLocationFilterRef = useRef<LocationFilter | null>(initialLocationFilter);
 
@@ -194,6 +195,12 @@ export function BusinessesDirectoryView({
     todayIranDayIndex,
   ]);
 
+  const activeExtraFilterCount =
+    (selectedProvince !== 'all' ? 1 : 0) +
+    (selectedCity !== 'all' ? 1 : 0) +
+    (openOnly ? 1 : 0) +
+    (sortMode !== 'recommended' ? 1 : 0);
+
   const hasActiveFilters =
     selectedCategoryId !== 'all' ||
     selectedProvince !== 'all' ||
@@ -213,55 +220,75 @@ export function BusinessesDirectoryView({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-6">
-      {/* Open Editorial Header */}
-      <div className="pb-5 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <span className="text-xs font-bold text-teal-700 dark:text-teal-400">
+    <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-10 space-y-4 sm:space-y-6">
+      {/* Compact Editorial Header */}
+      <div className="pb-4 sm:pb-5 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4">
+        <div className="space-y-1">
+          <span className="text-[11px] sm:text-xs font-bold text-teal-700 dark:text-teal-400">
             دایرکتوری جامع کی خالیه
           </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50">
-            مشاهده و فیلتر کسب‌وکارها
+          <h1 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-slate-50">
+            کسب‌وکارهای فعال
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300 max-w-3xl text-pretty">
-            بر اساس صنف، استان، شهر یا موقعیت روی نقشه جستجو کن، جزئیات و ساعات کاری را ببین و آنلاین نوبت بگیر.
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-3xl text-pretty">
+            بر اساس صنف، شهر یا موقعیت روی نقشه پیدا کن و آنلاین نوبت بگیر.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenLocationModal}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-teal-600/60 cursor-pointer whitespace-nowrap"
+            className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-teal-600/60 cursor-pointer whitespace-nowrap"
           >
-            <MapPin className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+            <MapPin className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
             <span>جستجو روی نقشه</span>
           </button>
           <button
             type="button"
             onClick={onRegisterBusiness}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-4 py-2.5 text-xs font-bold cursor-pointer whitespace-nowrap shadow-sm"
+            className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-3.5 py-2 text-xs font-bold cursor-pointer whitespace-nowrap shadow-sm"
           >
             <span>ثبت کسب‌وکار</span>
           </button>
         </div>
       </div>
 
-      {/* Filters Panel */}
-      <div className="kk-surface rounded-2xl p-4 sm:p-5 space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-5 relative">
-            <Search className="w-4 h-4 text-sky-700 dark:text-sky-300 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+      {/* Compact Mobile-First Filters Panel */}
+      <div className="kk-surface rounded-2xl p-3 sm:p-5 space-y-3 sm:space-y-4">
+        {/* Top Row: Search + Mobile Filters Toggle + Desktop Inline Selects */}
+        <div className="flex items-center gap-2 md:grid md:grid-cols-12 md:gap-3">
+          <div className="flex-1 min-w-0 md:col-span-5 relative">
+            <Search className="w-4 h-4 text-sky-700 dark:text-sky-300 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="نام مجموعه، خدمت، خیابان یا محله..."
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 pr-10 pl-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:border-sky-600 dark:focus:border-sky-400 focus:outline-none"
+              placeholder="نام مجموعه، خدمت یا محله..."
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 pr-9 pl-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:border-sky-600 dark:focus:border-sky-400 focus:outline-none"
             />
           </div>
 
-          <div className="md:col-span-2">
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+            aria-expanded={mobileFiltersOpen}
+            className={`md:hidden shrink-0 min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
+              mobileFiltersOpen || activeExtraFilterCount > 0
+                ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300'
+                : 'border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>فیلترها</span>
+            {activeExtraFilterCount > 0 && (
+              <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-teal-700 dark:bg-teal-400 text-white dark:text-slate-950 text-[10px] font-black tabular-nums">
+                {toPersianDigits(activeExtraFilterCount)}
+              </span>
+            )}
+          </button>
+
+          <div className="hidden md:block md:col-span-2">
             <select
               value={selectedProvince}
               onChange={(e) => {
@@ -280,7 +307,7 @@ export function BusinessesDirectoryView({
             </select>
           </div>
 
-          <div className="md:col-span-2">
+          <div className="hidden md:block md:col-span-2">
             <select
               value={selectedCity}
               onChange={(e) => setSelectedCity(e.target.value)}
@@ -296,7 +323,7 @@ export function BusinessesDirectoryView({
             </select>
           </div>
 
-          <div className="md:col-span-3">
+          <div className="hidden md:block md:col-span-3">
             <select
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as SortMode)}
@@ -310,16 +337,81 @@ export function BusinessesDirectoryView({
           </div>
         </div>
 
-        {/* Category filter tabs + Open today toggle */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-300/70 dark:border-slate-700/80">
-          <div className="flex items-center gap-1.5 overflow-x-auto snap-x snap-mandatory kk-scrollbar-none pb-1 w-full sm:w-auto">
+        {/* Collapsible Mobile Advanced Filters */}
+        {mobileFiltersOpen && (
+          <div className="md:hidden kk-tab-panel-enter grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-200 dark:border-slate-800">
+            <select
+              value={selectedProvince}
+              onChange={(e) => {
+                setSelectedProvince(e.target.value);
+                setSelectedCity('all');
+              }}
+              aria-label="فیلتر استان"
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-sky-600 focus:outline-none"
+            >
+              <option value="all">همه استان‌ها</option>
+              {provinces.map((prov) => (
+                <option key={prov} value={prov}>
+                  {prov}
+                </option>
+              ))}
+            </select>
+            <select
+              value={selectedCity}
+              onChange={(e) => setSelectedCity(e.target.value)}
+              aria-label="فیلتر شهر"
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-sky-600 focus:outline-none"
+            >
+              <option value="all">همه شهرها</option>
+              {cities.map((city) => (
+                <option key={city} value={city}>
+                  {city}
+                </option>
+              ))}
+            </select>
+            <select
+              value={sortMode}
+              onChange={(e) => setSortMode(e.target.value as SortMode)}
+              aria-label="مرتب‌سازی"
+              className="col-span-2 w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-sky-600 focus:outline-none"
+            >
+              <option value="recommended">مرتب‌سازی: پیشنهادی</option>
+              <option value="services">بیشترین تنوع خدمات</option>
+              <option value="nearest">نزدیک‌ترین به موقعیت انتخابی</option>
+            </select>
+            <label className="col-span-2 flex items-center justify-between gap-2 px-1 py-1 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+              <span className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={openOnly}
+                  onChange={(e) => setOpenOnly(e.target.checked)}
+                  className="w-4 h-4 accent-emerald-700 dark:accent-emerald-400 rounded cursor-pointer"
+                />
+                <span>فقط کسب‌وکارهای باز در امروز</span>
+              </span>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetAll}
+                  className="text-rose-600 dark:text-rose-400 font-bold"
+                >
+                  پاک کردن
+                </button>
+              )}
+            </label>
+          </div>
+        )}
+
+        {/* Single-Row Scrollable Category Pills + Desktop Open Toggle */}
+        <div className="flex items-center justify-between gap-3 pt-2.5 sm:pt-3 border-t border-slate-200/80 dark:border-slate-700/80">
+          <div className="flex items-center gap-1.5 overflow-x-auto snap-x snap-mandatory kk-scrollbar-none w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setSelectedCategoryId('all')}
-              className={`min-h-[44px] sm:min-h-[36px] snap-start px-3.5 py-2 sm:py-1.5 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[34px] snap-start px-3 py-1 rounded-full border text-[11.5px] sm:text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedCategoryId === 'all'
                   ? 'bg-slate-900 dark:bg-slate-100 border-slate-900 dark:border-slate-100 text-white dark:text-slate-950'
-                  : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200'
               }`}
             >
               همه اصناف
@@ -332,9 +424,9 @@ export function BusinessesDirectoryView({
                   key={cat.id}
                   type="button"
                   onClick={() => setSelectedCategoryId(cat.id)}
-                  className={`min-h-[44px] sm:min-h-[36px] snap-start px-3.5 py-2 sm:py-1.5 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[34px] snap-start px-3 py-1 rounded-full border text-[11.5px] sm:text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? `${tone.solidBg} border-transparent shadow-sm`
+                      ? `${tone.solidBg} border-transparent shadow-xs`
                       : `bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 ${tone.cardBorder}`
                   }`}
                 >
@@ -344,7 +436,7 @@ export function BusinessesDirectoryView({
             })}
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="hidden md:flex items-center gap-3 shrink-0">
             <label className="px-1 py-1.5 inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -423,7 +515,7 @@ export function BusinessesDirectoryView({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5">
           {results.map(({ tenant, category, serviceCount, distanceKm, isOpenToday }) => {
             const tone = getCategoryTone(tenant.categoryId);
             return (
@@ -450,53 +542,64 @@ export function BusinessesDirectoryView({
                     grayscaleHover
                     fallbackLabel={tenant.name}
                   />
+                  <span
+                    className={`sm:hidden absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold shadow-xs backdrop-blur-xs ${tone.numberBox}`}
+                  >
+                    {category?.name ?? 'خدمات'}
+                  </span>
+                  {distanceKm !== null && (
+                    <span className="sm:hidden absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-slate-950/70 text-white text-[9.5px] font-bold tabular-nums backdrop-blur-xs">
+                      {formatDistancePersian(distanceKm)}
+                    </span>
+                  )}
                 </div>
 
-                <div className="flex-1 flex flex-col justify-between p-5 gap-4">
-                  <div className="space-y-2">
-                    <div className="text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-1.5">
-                      <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${tone.numberBox}`}>
+                <div className="flex-1 flex flex-col justify-between p-2.5 sm:p-5 gap-2 sm:gap-4">
+                  <div className="space-y-1 sm:space-y-2">
+                    <div className="text-[10.5px] sm:text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-1 sm:gap-1.5">
+                      <span className={`hidden sm:inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${tone.numberBox}`}>
                         {category?.name ?? 'خدمات'}
                       </span>
-                      <span>
+                      <span className="truncate">
                         {tenant.city}، {tenant.neighborhood}
                       </span>
                       {distanceKm !== null && (
-                        <>
+                        <span className="hidden sm:inline-flex items-center gap-1.5">
                           <span aria-hidden="true">·</span>
                           <span className="text-sky-700 dark:text-sky-300 font-bold tabular-nums">
                             {formatDistancePersian(distanceKm)}
                           </span>
-                        </>
+                        </span>
                       )}
                     </div>
 
-                    <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
+                    <h2 className="text-[12.5px] sm:text-lg font-extrabold sm:font-bold text-slate-900 dark:text-slate-50 leading-snug line-clamp-1 sm:line-clamp-none">
                       {tenant.name}
                     </h2>
 
-                    <p className="text-sm leading-6 text-slate-600 dark:text-slate-300 line-clamp-2">
+                    <p className="hidden sm:line-clamp-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
                       {tenant.tagline}
                     </p>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                  <div className="pt-2 sm:pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-1.5 text-[10.5px] sm:text-xs">
                     <span
-                      className={`inline-flex items-center gap-1 tabular-nums ${
+                      className={`inline-flex items-center gap-1 tabular-nums truncate ${
                         isOpenToday
-                          ? 'text-slate-700 dark:text-slate-200 font-medium'
+                          ? 'text-emerald-700 dark:text-emerald-400 sm:text-slate-700 sm:dark:text-slate-200 font-bold sm:font-medium'
                           : 'text-slate-400 dark:text-slate-500'
                       }`}
                     >
-                      <Clock className="w-3.5 h-3.5 shrink-0" />
-                      <span>{getTodayHoursLabel(tenant)}</span>
+                      <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                      <span className="sm:hidden">{isOpenToday ? 'باز امروز' : 'تعطیل'}</span>
+                      <span className="hidden sm:inline">{getTodayHoursLabel(tenant)}</span>
                     </span>
 
-                    <span className={`inline-flex items-center gap-1 font-bold whitespace-nowrap shrink-0 tabular-nums ${tone.text}`}>
+                    <span className={`inline-flex items-center gap-0.5 sm:gap-1 font-bold whitespace-nowrap shrink-0 tabular-nums ${tone.text}`}>
                       <span>
                         {toPersianDigits(serviceCount)} {category?.serviceLabel ?? 'خدمت'}
                       </span>
-                      <ArrowLeft className="w-3.5 h-3.5 kk-arrow-glide" />
+                      <ArrowLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5 kk-arrow-glide" />
                     </span>
                   </div>
                 </div>
