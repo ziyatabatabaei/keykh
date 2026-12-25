@@ -128,6 +128,10 @@ export function AuthModal({
         setError('شماره موبایل/ایمیل یا رمز عبور صحیح نیست.');
         return;
       }
+      if (candidate.isDisabled) {
+        setError('این حساب کاربری توسط مدیریت غیرفعال شده است.');
+        return;
+      }
       onLogin(candidate);
       onClose();
     } finally {

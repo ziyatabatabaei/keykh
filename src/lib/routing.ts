@@ -433,9 +433,94 @@ export function buildStructuredJsonLd(
     }
   }
 
-  if (state.view === 'about' || state.view === 'contact' || state.view === 'custom-page') {
-    const pageType =
-      state.view === 'about' ? 'AboutPage' : state.view === 'contact' ? 'ContactPage' : 'WebPage';
+  if (state.view === 'about') {
+    const activeCities = Array.from(
+      new Set(
+        db.tenants
+          .filter((t) => t.isActive && t.city.trim())
+          .map((t) => t.city.trim()),
+      ),
+    );
+    const aboutFaqs = [
+      {
+        q: 'کی خالیه دقیقاً چه مشکلی را برای مشتریان و اصناف حل می‌کند؟',
+        a: 'کی خالیه امکان مشاهده لحظه‌ای ساعت‌های خالی، تعرفه خدمات و رزرو آنلاین میز یا نوبت را بدون تماس تلفنی برای اصنافی مثل آرایشگاه، سالن زیبایی، کافه، رستوران، کلینیک و گیم‌نت فراهم می‌کند.',
+      },
+      {
+        q: 'ثبت کسب‌وکار در کی خالیه چقدر زمان می‌برد؟',
+        a: 'مدیر هر مجموعه در کمتر از چند دقیقه می‌تواند صفحه اختصاصی، ساعات کاری، خدمات و چیدمان فضا یا متخصص‌های خود را تعریف کرده و لینک رزرو آنلاین دریافت کند.',
+      },
+      {
+        q: 'آیا اطلاعات مشتریان هر کسب‌وکار محفوظ می‌ماند؟',
+        a: 'بله. اطلاعات مشتریان و پرونده‌های CRM با تفکیک نقش‌محور تنها برای مدیر همان مجموعه قابل مشاهده است و گذرواژه‌ها به‌صورت هش‌شده نگهداری می‌شوند.',
+      },
+      {
+        q: 'آیا استفاده از کی خالیه برای مشتریان هزینه‌ای دارد؟',
+        a: 'خیر. جستجو روی نقشه، مقایسه قیمت‌ها، مشاهده نظرات واقعی و ثبت نوبت یا رزرو برای مشتریان کاملاً رایگان است.',
+      },
+    ];
+    return {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            {
+              '@type': 'ListItem',
+              position: 1,
+              name: 'خانه',
+              item: `${cleanOrigin}/`,
+            },
+            {
+              '@type': 'ListItem',
+              position: 2,
+              name: 'درباره کی خالیه',
+              item: pageUrl,
+            },
+          ],
+        },
+        {
+          '@type': 'AboutPage',
+          name: meta.title,
+          description: meta.description,
+          url: pageUrl,
+          inLanguage: 'fa-IR',
+          mainEntity: { '@id': `${cleanOrigin}/#organization` },
+        },
+        {
+          '@type': 'Organization',
+          '@id': `${cleanOrigin}/#organization`,
+          name: 'کی خالیه',
+          alternateName: 'KeyKhalie',
+          url: cleanOrigin,
+          logo: `${cleanOrigin}/icon.svg`,
+          description: meta.description,
+          ...(activeCities.length > 0
+            ? {
+                areaServed: activeCities.map((city) => ({
+                  '@type': 'City',
+                  name: city,
+                })),
+              }
+            : {}),
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: aboutFaqs.map((item) => ({
+            '@type': 'Question',
+            name: item.q,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: item.a,
+            },
+          })),
+        },
+      ],
+    };
+  }
+
+  if (state.view === 'contact' || state.view === 'custom-page') {
+    const pageType = state.view === 'contact' ? 'ContactPage' : 'WebPage';
     return {
       '@context': 'https://schema.org',
       '@type': pageType,

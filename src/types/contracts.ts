@@ -84,6 +84,7 @@ export interface User {
   tenantId?: string;
   tenantIds?: string[]; // Forward-compatible for multi-branch / multi-tenant management
   isDisabled?: boolean;
+  adminNote?: string;
   createdAt: string;
 }
 
@@ -102,6 +103,7 @@ export interface BookingResource {
   name: string;
   specialty?: string; // Specialist skill, bay type, doctor field, or room purpose
   kind: ResourceKind;
+  customKindLabel?: string; // Optional free-text type label defined by manager (e.g., "جراح زیبایی", "کورت VIP")
   capacity: number; // Concurrent bookings supported on this resource (>= 1)
   isActive: boolean;
   serviceIds?: string[]; // Optional restriction to specific services

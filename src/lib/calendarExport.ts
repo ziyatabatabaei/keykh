@@ -49,7 +49,7 @@ export function buildAppointmentIcs(opts: {
     `مجموعه: ${businessName}`,
     `خدمت: ${appointment.serviceName}`,
     appointment.resourceName || appointment.staffName
-      ? `متخصص/منبع: ${appointment.resourceName || appointment.staffName}`
+      ? `متخصص/فضا: ${appointment.resourceName || appointment.staffName}`
       : '',
     tenant?.phone ? `تلفن: ${tenant.phone}` : '',
     tenant?.slug ? `لینک صفحه: https://${tenant.slug}.keykhalie.ir` : '',

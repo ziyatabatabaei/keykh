@@ -28,11 +28,11 @@ export function Logotype({
       gap: 'gap-2',
     },
     md: {
-      text: 'text-xl',
-      mark: 'w-8 h-8 rounded-xl',
+      text: 'text-base sm:text-xl',
+      mark: 'w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl',
       svg: 'w-4 h-4',
-      punct: 'text-2xl',
-      gap: 'gap-2.5',
+      punct: 'text-lg sm:text-2xl',
+      gap: 'gap-1.5 sm:gap-2.5',
     },
     hero: {
       text: 'text-3xl sm:text-4xl',

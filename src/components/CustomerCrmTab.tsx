@@ -367,15 +367,15 @@ export function CustomerCrmTab({
           <>
             {/* Desktop table */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-right text-xs">
+              <table className="w-full min-w-[760px] text-right text-xs">
                 <thead>
                   <tr className="border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                    <th className="py-3 px-4">مشتری</th>
-                    <th className="py-3 px-4">بخش و برچسب</th>
-                    <th className="py-3 px-4">مراجعات</th>
-                    <th className="py-3 px-4">ارزش خرید</th>
-                    <th className="py-3 px-4">آخرین مراجعه</th>
-                    <th className="py-3 px-4">عملیات</th>
+                    <th className="py-3 px-4 min-w-[200px]">مشتری</th>
+                    <th className="py-3 px-4 min-w-[140px]">بخش و برچسب</th>
+                    <th className="py-3 px-4 whitespace-nowrap">مراجعات</th>
+                    <th className="py-3 px-4 whitespace-nowrap">ارزش خرید</th>
+                    <th className="py-3 px-4 whitespace-nowrap">آخرین مراجعه</th>
+                    <th className="py-3 px-4 whitespace-nowrap">عملیات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

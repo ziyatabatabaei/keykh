@@ -197,7 +197,7 @@ export function SmsMarketingTab({
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 leading-relaxed"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                  <span className="truncate max-w-[460px]">پیش‌نمایش: {preview}</span>
+                  <span className="truncate max-w-full sm:max-w-[460px]">پیش‌نمایش: {preview}</span>
                   <span className="tabular-nums shrink-0 font-semibold">
                     {toPersianDigits(seg.chars)} کاراکتر · {toPersianDigits(seg.segments)} صفحه پیامک
                   </span>

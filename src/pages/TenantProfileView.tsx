@@ -192,6 +192,7 @@ export function TenantProfileView({
     label: string;
   } | null>(null);
   const [promoError, setPromoError] = useState('');
+  const [promoExpanded, setPromoExpanded] = useState(false);
   const [paymentStep, setPaymentStep] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
@@ -763,8 +764,6 @@ export function TenantProfileView({
                   >
                     {tenant.logoText}
                   </div>
-
-                  <div className="lg:flex-1 lg:overflow-y-auto kk-scrollbar-none min-h-0 py-3.5 space-y-4">
                 )}
               </div>
 
@@ -1175,7 +1174,188 @@ export function TenantProfileView({
                   );
                 }
 
+                const hasIntegrated2D =
+                  specialistPickerEnabled &&
+                  !terms.isCafeOrRestaurant &&
+                  !showGameNetStations &&
+                  serviceFilteredResources.length > 0;
                 const mobileHasMore = services.length > 4;
+
+                if (hasIntegrated2D) {
+                  return (
+                    <div key="services" className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
+                            style={softThemeBtnStyle}
+                          >
+                            <Layers className="w-4 h-4" />
+                          </span>
+                          <div>
+                            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
+                              انتخاب {terms.serviceLabel} و چیدمان ۲‌بعدی
+                            </h2>
+                            <p className="text-[11.5px] text-slate-500 dark:text-slate-400">
+                              ابتدا خدمت دلخواه را انتخاب کنید و سپس مستقیم از نقشه پایین، متخصص یا جایگاه آزاد را لمس کنید.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {!showPrices && (
+                        <div className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 px-3.5 py-2 text-xs text-slate-600 dark:text-slate-300">
+                          <Info className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
+                          <span>نمایش قیمت خدمات در پلن فعلی این کسب‌وکار غیرفعال است.</span>
+                        </div>
+                      )}
+
+                      <div className="kk-surface relative overflow-hidden rounded-2xl p-3.5 sm:p-5 space-y-4">
+                        <CategoryBoxCornerDecor presetId={presetId} accentColor={resolvedAccentHex} glyphIndex={2} />
+
+                        {/* Step 1: Compact Cafe-inspired service selector strip */}
+                        <div className="space-y-2 relative z-10">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                              ۱. انتخاب خدمت ({toPersianDigits(services.length)})
+                            </span>
+                            {selectedService && (
+                              <span
+                                className="text-[11px] font-bold truncate"
+                                style={{ color: resolvedAccentHex }}
+                              >
+                                {selectedService.name}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {services.map((service, idx) => {
+                              const selected = selectedService?.id === service.id;
+                              const hiddenOnMobile =
+                                mobileHasMore && !showAllServicesMobile && idx >= 4 && !selected;
+                              return (
+                                <button
+                                  key={service.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedServiceId(service.id);
+                                    setSelectedSlot(null);
+                                    setConfirmedAppointment(null);
+                                    setPaymentStep(false);
+                                  }}
+                                  style={
+                                    selected
+                                      ? {
+                                          borderColor: resolvedAccentHex,
+                                          backgroundColor: hexToRgba(resolvedAccentHex, 0.09),
+                                        }
+                                      : undefined
+                                  }
+                                  className={`text-right rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                                    hiddenOnMobile ? 'hidden sm:flex' : 'flex'
+                                  } ${
+                                    selected
+                                      ? 'shadow-xs'
+                                      : 'border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/45 hover:border-slate-300 dark:hover:border-slate-700'
+                                  }`}
+                                >
+                                  <div className="min-w-0 space-y-0.5">
+                                    <div className="text-xs sm:text-[13px] font-bold text-slate-900 dark:text-slate-50 truncate">
+                                      {service.name}
+                                    </div>
+                                    <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                      <span>{toPersianDigits(service.durationMinutes)} دقیقه</span>
+                                      {showPrices && (
+                                        <>
+                                          <span aria-hidden="true">·</span>
+                                          <span
+                                            className="font-bold"
+                                            style={selected ? { color: resolvedAccentHex } : undefined}
+                                          >
+                                            {formatPersianPrice(service.price)}
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <span
+                                    className="w-6 h-6 rounded-full border flex items-center justify-center shrink-0"
+                                    style={
+                                      selected
+                                        ? {
+                                            backgroundColor: resolvedAccentHex,
+                                            borderColor: resolvedAccentHex,
+                                            color: resolvedAccentTextHex,
+                                          }
+                                        : { borderColor: hexToRgba(resolvedAccentHex, 0.35) }
+                                    }
+                                  >
+                                    {selected && <Check className="w-3.5 h-3.5" strokeWidth={2.6} />}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {mobileHasMore && (
+                            <button
+                              type="button"
+                              onClick={() => setShowAllServicesMobile((v) => !v)}
+                              className="sm:hidden w-full pt-1.5 text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                              style={{ color: resolvedAccentHex }}
+                            >
+                              <span>
+                                {showAllServicesMobile
+                                  ? 'نمایش خلاصه خدمات'
+                                  : `مشاهده همه ${toPersianDigits(services.length)} خدمت`}
+                              </span>
+                              <ChevronDown
+                                className={`w-3.5 h-3.5 transition-transform ${
+                                  showAllServicesMobile ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Hairline divider + Step 2: Embedded 2D floorplan */}
+                        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5 relative z-10">
+                          <div className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                            ۲. انتخاب مستقیم روی نقشه دوبعدی
+                          </div>
+                          <Vertical2DSelector
+                            vertical={terms.vertical}
+                            presetId={presetId}
+                            tenant={tenant}
+                            resources={serviceFilteredResources}
+                            appointments={db.appointments}
+                            users={db.users}
+                            selectedDate={selectedDate}
+                            selectedSlot={selectedSlot}
+                            durationMinutes={effectiveBookingDuration}
+                            selectedResourceId={selectedResourceId}
+                            onSelectResource={(id) => {
+                              setSelectedResourceId(id);
+                              setSelectedSlot(null);
+                              setWaitlistSlotTime(null);
+                              setConfirmedAppointment(null);
+                              setPaymentStep(false);
+                            }}
+                            accentHex={resolvedAccentHex}
+                            accentTextHex={resolvedAccentTextHex}
+                            showPrices={showPrices}
+                            hideHeading
+                            embedded
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <div key="services" className="space-y-3">
                     <div className="flex items-center gap-2.5">
@@ -1322,34 +1502,6 @@ export function TenantProfileView({
                         )}
                       </div>
                     )}
-
-                    {specialistPickerEnabled &&
-                      !terms.isCafeOrRestaurant &&
-                      !showGameNetStations &&
-                      serviceFilteredResources.length > 0 && (
-                        <Vertical2DSelector
-                          vertical={terms.vertical}
-                          presetId={presetId}
-                          tenant={tenant}
-                          resources={serviceFilteredResources}
-                          appointments={db.appointments}
-                          users={db.users}
-                          selectedDate={selectedDate}
-                          selectedSlot={selectedSlot}
-                          durationMinutes={effectiveBookingDuration}
-                          selectedResourceId={selectedResourceId}
-                          onSelectResource={(id) => {
-                            setSelectedResourceId(id);
-                            setSelectedSlot(null);
-                            setWaitlistSlotTime(null);
-                            setConfirmedAppointment(null);
-                            setPaymentStep(false);
-                          }}
-                          accentHex={resolvedAccentHex}
-                          accentTextHex={resolvedAccentTextHex}
-                          showPrices={showPrices}
-                        />
-                      )}
                   </div>
                 );
               }
@@ -1776,8 +1928,8 @@ export function TenantProfileView({
           </div>
 
           {/* Booking Sticky Panel */}
-          <aside id="kk-booking-panel" className="lg:col-span-5 lg:sticky lg:top-20 scroll-mt-24">
-            <div className="kk-box-glow relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 lg:max-h-[calc(100vh-5.75rem)] lg:flex lg:flex-col p-4 sm:p-5">
+          <aside id="kk-booking-panel" className="lg:col-span-5 lg:sticky lg:top-[76px] scroll-mt-24">
+            <div className="kk-box-glow relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 lg:max-h-[calc(100vh-5.25rem)] lg:flex lg:flex-col p-3.5 sm:p-4">
               <CategoryBoxCornerDecor presetId={presetId} accentColor={resolvedAccentHex} glyphIndex={0} />
               {confirmedAppointment ? (
                 <div className="space-y-4 text-center py-1 lg:overflow-y-auto kk-scrollbar-none min-h-0">
@@ -1834,7 +1986,9 @@ export function TenantProfileView({
                     </div>
                     {(confirmedAppointment.resourceName || confirmedAppointment.staffName) && (
                       <div className="flex justify-between">
-                        <span className="text-slate-500">منبع / متخصص</span>
+                        <span className="text-slate-500">
+                          {terms.isCafeOrRestaurant ? 'میز / فضا' : terms.isGameNet ? 'سیستم / کنسول' : 'متخصص / فضا'}
+                        </span>
                         <span className="font-semibold text-slate-900 dark:text-slate-100">
                           {confirmedAppointment.resourceName || confirmedAppointment.staffName}
                         </span>
@@ -2016,8 +2170,8 @@ export function TenantProfileView({
                 </div>
               ) : (
                 <>
-                  <div className="shrink-0 space-y-1 pb-3 border-b border-slate-100 dark:border-slate-800">
-                    <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
+                  <div className="shrink-0 space-y-1 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-50">
                       {terms.bookingVerb}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -2064,6 +2218,7 @@ export function TenantProfileView({
                     )}
                   </div>
 
+                  <div className="lg:flex-1 lg:overflow-y-auto kk-scrollbar-none min-h-0 py-2.5 space-y-3">
                   {!usage.canAcceptBooking && (
                     <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3.5 text-xs leading-6 text-amber-800 dark:text-amber-200">
                       {terms.monthlyQuotaLabel}
@@ -2123,7 +2278,7 @@ export function TenantProfileView({
                         </button>
                         <div
                           ref={dateScrollerRef}
-                          className="flex-1 min-w-0 flex gap-2 overflow-x-auto pb-1 snap-x snap-mandatory scroll-px-1"
+                          className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto kk-scrollbar-none pb-0.5 snap-x snap-mandatory scroll-px-1"
                         >
                           {upcomingDates.map((d) => {
                             const active = selectedDate === d.iso;
@@ -2264,7 +2419,7 @@ export function TenantProfileView({
                           : 'این روز تعطیل است یا بازه‌ای برای مدت این خدمت باقی نمانده.'}
                       </div>
                     ) : (
-                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-44 overflow-y-auto pl-1">
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-[152px] overflow-y-auto kk-scrollbar-none">
                         {availableSlots.map((slot) => {
                           const isSelected = selectedSlot?.startTime === slot.startTime;
                           const isWaitlistPicked = waitlistSlotTime === slot.startTime;
@@ -2364,51 +2519,78 @@ export function TenantProfileView({
                     />
                   </div>
 
-                  {/* Promo / Gift card redemption */}
+                  {/* Promo / Gift card redemption (collapsible to keep sticky booking panel compact) */}
                   {showPrices && baseBookingPrice > 0 && ((db.discountCodes?.some((d) => d.tenantId === tenant.id && d.isActive)) || (db.giftCards?.some((g) => g.tenantId === tenant.id && g.status === 'active'))) && (
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
-                        کد تخفیف یا گیفت‌کارت (اختیاری)
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={promoInput}
-                          onChange={(e) => {
-                            setPromoInput(e.target.value.toUpperCase());
-                            setPromoError('');
-                          }}
-                          placeholder="مثلاً KEYKHALIE15"
-                          dir="ltr"
-                          className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num uppercase text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
-                        />
+                      {!promoExpanded && !appliedPromo && !promoInput ? (
                         <button
                           type="button"
-                          onClick={handleApplyPromo}
-                          className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-[var(--kk-tenant-accent)] cursor-pointer shrink-0"
+                          onClick={() => setPromoExpanded(true)}
+                          className="text-xs font-semibold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
                         >
-                          اعمال
+                          کد تخفیف یا گیفت‌کارت دارید؟
                         </button>
-                      </div>
-                      {promoError && (
-                        <p className="text-[11px] text-rose-600 dark:text-rose-400">{promoError}</p>
-                      )}
-                      {appliedPromo && (
-                        <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                          <span>
-                            {appliedPromo.code} اعمال شد ({formatPersianPrice(appliedPromoDeduction)} کسر)
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAppliedPromo(null);
-                              setPromoInput('');
-                            }}
-                            className="text-slate-400 hover:text-slate-600 cursor-pointer"
-                          >
-                            حذف
-                          </button>
-                        </div>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                              کد تخفیف یا گیفت‌کارت (اختیاری)
+                            </label>
+                            {!appliedPromo && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPromoExpanded(false);
+                                  setPromoError('');
+                                }}
+                                className="text-[11px] font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+                              >
+                                بستن
+                              </button>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={promoInput}
+                              onChange={(e) => {
+                                setPromoInput(e.target.value.toUpperCase());
+                                setPromoError('');
+                              }}
+                              placeholder="مثلاً KEYKHALIE15"
+                              dir="ltr"
+                              className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num uppercase text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleApplyPromo}
+                              className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-[var(--kk-tenant-accent)] cursor-pointer shrink-0"
+                            >
+                              اعمال
+                            </button>
+                          </div>
+                          {promoError && (
+                            <p className="text-[11px] text-rose-600 dark:text-rose-400">{promoError}</p>
+                          )}
+                          {appliedPromo && (
+                            <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                              <span>
+                                {appliedPromo.code} اعمال شد ({formatPersianPrice(appliedPromoDeduction)} کسر)
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAppliedPromo(null);
+                                  setPromoInput('');
+                                  setPromoExpanded(false);
+                                }}
+                                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                              >
+                                حذف
+                              </button>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   )}
@@ -2416,7 +2598,7 @@ export function TenantProfileView({
                   </div>
 
                   {/* Action CTA pinned to viewport bottom */}
-                  <div className="shrink-0 space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <div className="shrink-0 space-y-1.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
                     <button
                       type="button"
                       disabled={!tenant.isActive || !usage.canAcceptBooking || !selectedService || !selectedSlot}

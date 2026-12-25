@@ -42,6 +42,7 @@ interface SpaceAndStationManagerProps {
     tenantId: string,
     resource: Omit<BookingResource, 'id' | 'tenantId'> & { id?: string },
   ) => void;
+  onQuickAddService?: (name: string) => void;
   onDeleteResource?: (resourceId: string) => void;
   onReplaceZoneTables?: (
     tenantId: string,
@@ -103,6 +104,7 @@ export function SpaceAndStationManager({
   onGoToPlans,
   onUpdateTenantProfile,
   onSaveResource,
+  onQuickAddService,
   onDeleteResource,
   onReplaceZoneTables,
   onRequestConfirm,
@@ -142,6 +144,10 @@ export function SpaceAndStationManager({
   const [description, setDescription] = useState('');
   const [amenities, setAmenities] = useState<string[]>([]);
   const [genericKind, setGenericKind] = useState<ResourceKind>(verticalConfig.defaultKind);
+  const [useCustomKind, setUseCustomKind] = useState(false);
+  const [customKindLabel, setCustomKindLabel] = useState('');
+  const [customAmenityDraft, setCustomAmenityDraft] = useState('');
+  const [quickServiceDraft, setQuickServiceDraft] = useState('');
   const [specialty, setSpecialty] = useState('');
   const [serviceIds, setServiceIds] = useState<string[]>([]);
   const [depositPercent, setDepositPercent] = useState('0');
@@ -167,6 +173,10 @@ export function SpaceAndStationManager({
     setDescription('');
     setAmenities([]);
     setGenericKind(verticalConfig.defaultKind);
+    setUseCustomKind(false);
+    setCustomKindLabel('');
+    setCustomAmenityDraft('');
+    setQuickServiceDraft('');
     setSpecialty('');
     setServiceIds([]);
     setDepositPercent('0');
@@ -190,6 +200,9 @@ export function SpaceAndStationManager({
     setDescription(res.description ?? '');
     setAmenities(res.amenities ?? []);
     setGenericKind(res.kind);
+    setUseCustomKind(Boolean(res.customKindLabel?.trim()));
+    setCustomKindLabel(res.customKindLabel ?? '');
+    setCustomAmenityDraft('');
     setSpecialty(res.specialty ?? '');
     setServiceIds(res.serviceIds ?? []);
     setDepositPercent(String(res.depositPercent ?? 0));
@@ -238,6 +251,13 @@ export function SpaceAndStationManager({
     setAmenities((prev) =>
       prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag],
     );
+  };
+
+  const handleAddCustomAmenity = () => {
+    const clean = customAmenityDraft.trim();
+    if (!clean) return;
+    setAmenities((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+    setCustomAmenityDraft('');
   };
 
   const toggleServiceId = (svcId: string) => {
@@ -331,6 +351,7 @@ export function SpaceAndStationManager({
       name: name.trim(),
       specialty: specialty.trim() || undefined,
       kind: genericKind,
+      customKindLabel: useCustomKind && customKindLabel.trim() ? customKindLabel.trim() : undefined,
       capacity: capNum,
       tableCode: tableCode.trim() || undefined,
       ...(verticalConfig.supportsSeats ? { seats: seatsNum } : {}),
@@ -574,13 +595,13 @@ export function SpaceAndStationManager({
         </div>
       </div>
 
-      {/* Quick Amenity Tags */}
-      <div className="space-y-1.5">
+      {/* Quick Amenity Tags + Custom Inline Option */}
+      <div className="space-y-2">
         <label className="block font-semibold text-slate-700 dark:text-slate-300">
           ویژگی‌ها و امکانات (اختیاری — برای نمایش به مشتری)
         </label>
         <div className="flex flex-wrap gap-1.5">
-          {amenityChoices.map((tag) => {
+          {Array.from(new Set([...amenityChoices, ...amenities])).map((tag) => {
             const active = amenities.includes(tag);
             return (
               <button
@@ -597,6 +618,29 @@ export function SpaceAndStationManager({
               </button>
             );
           })}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={customAmenityDraft}
+            onChange={(e) => setCustomAmenityDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleAddCustomAmenity();
+              }
+            }}
+            placeholder="افزودن ویژگی دلخواه (مثلاً پارکینگ اختصاصی یا موزیک زنده)..."
+            className="flex-1 min-w-[190px] min-h-[36px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-[11.5px] text-slate-900 dark:text-slate-100"
+          />
+          <button
+            type="button"
+            onClick={handleAddCustomAmenity}
+            className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-teal-700/40 dark:border-blue-400/40 px-3 py-1 text-[11px] font-bold text-teal-800 dark:text-blue-300 hover:bg-teal-50 dark:hover:bg-blue-950/40 cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>افزودن مورد جدید</span>
+          </button>
         </div>
       </div>
 
@@ -1295,6 +1339,37 @@ export function SpaceAndStationManager({
     setNoShowPenaltyPercent('0');
   };
 
+  const kindFieldLabel =
+    verticalConfig.vertical === 'clinic'
+      ? 'نوع پزشک یا اتاق'
+      : verticalConfig.vertical === 'barber_beauty'
+        ? 'نوع متخصص یا کابین'
+        : verticalConfig.vertical === 'mechanic'
+          ? 'نوع جایگاه یا استادکار'
+          : verticalConfig.vertical === 'sports_coworking'
+            ? 'نوع فضا یا مربی'
+            : 'نوع متخصص یا فضا';
+
+  const unitShortLabel =
+    verticalConfig.vertical === 'clinic'
+      ? 'پزشک / اتاق'
+      : verticalConfig.vertical === 'barber_beauty'
+        ? 'متخصص / کابین'
+        : verticalConfig.vertical === 'mechanic'
+          ? 'جایگاه / استادکار'
+          : verticalConfig.vertical === 'sports_coworking'
+            ? 'فضا / زمین'
+            : 'متخصص / فضا';
+
+  const servicesLinkLabel =
+    verticalConfig.vertical === 'clinic'
+      ? 'خدمات قابل ارائه توسط این پزشک / اتاق (اختیاری)'
+      : verticalConfig.vertical === 'barber_beauty'
+        ? 'خدماتی که این متخصص یا کابین ارائه می‌دهد (اختیاری)'
+        : verticalConfig.vertical === 'mechanic'
+          ? 'سرویس‌های قابل انجام در این جایگاه (اختیاری)'
+          : 'خدمات / سرویس‌های قابل ارائه (اختیاری)';
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1330,7 +1405,7 @@ export function SpaceAndStationManager({
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            {editingId ? 'ویرایش منبع انتخاب‌شده' : verticalConfig.addButtonLabel}
+            {editingId ? `ویرایش ${unitShortLabel} انتخاب‌شده` : verticalConfig.addButtonLabel}
           </span>
           {editingId && (
             <button
@@ -1360,20 +1435,51 @@ export function SpaceAndStationManager({
             />
           </div>
           <div className="space-y-1">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300">
-              نوع منبع
-            </label>
-            <select
-              value={genericKind}
-              onChange={(e) => setGenericKind(e.target.value as ResourceKind)}
-              className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
-            >
-              {verticalConfig.kindOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center justify-between gap-2">
+              <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                {kindFieldLabel}
+              </label>
+              <button
+                type="button"
+                onClick={() => setUseCustomKind((prev) => !prev)}
+                className="text-[10.5px] font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
+              >
+                {useCustomKind ? 'انتخاب از لیست' : '+ نوع دلخواه'}
+              </button>
+            </div>
+            {useCustomKind ? (
+              <input
+                type="text"
+                value={customKindLabel}
+                onChange={(e) => setCustomKindLabel(e.target.value)}
+                placeholder={
+                  verticalConfig.vertical === 'clinic'
+                    ? 'مثلاً جراح، روانشناس، اتاق لیزر...'
+                    : 'عنوان دلخواه خود را بنویسید...'
+                }
+                className="w-full min-h-[40px] rounded-xl border border-teal-600/60 dark:border-blue-400/60 bg-white dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
+              />
+            ) : (
+              <select
+                value={genericKind}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '__custom__') {
+                    setUseCustomKind(true);
+                    return;
+                  }
+                  setGenericKind(val as ResourceKind);
+                }}
+                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
+              >
+                {verticalConfig.kindOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+                <option value="__custom__">+ افزودن نوع دلخواه (دستی)...</option>
+              </select>
+            )}
           </div>
           <div className="space-y-1">
             <label className="block font-semibold text-slate-700 dark:text-slate-300">
@@ -1510,42 +1616,79 @@ export function SpaceAndStationManager({
           />
         </div>
 
-        {services.length > 0 && (
-          <div className="space-y-1.5">
+        {(services.length > 0 || onQuickAddService) && (
+          <div className="space-y-2">
             <label className="block font-semibold text-slate-700 dark:text-slate-300">
-              خدمات / سرویس‌های قابل ارائه روی این منبع (اختیاری)
+              {servicesLinkLabel}
             </label>
-            <div className="flex flex-wrap gap-1.5">
-              {services.map((svc) => {
-                const checked = serviceIds.includes(svc.id);
-                return (
-                  <button
-                    key={svc.id}
-                    type="button"
-                    onClick={() => toggleServiceId(svc.id)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border ${
-                      checked
-                        ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-teal-700 dark:border-blue-500'
-                        : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-600/60'
-                    }`}
-                  >
-                    {svc.name}
-                  </button>
-                );
-              })}
-            </div>
+            {services.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {services.map((svc) => {
+                  const checked = serviceIds.includes(svc.id);
+                  return (
+                    <button
+                      key={svc.id}
+                      type="button"
+                      onClick={() => toggleServiceId(svc.id)}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border ${
+                        checked
+                          ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-teal-700 dark:border-blue-500'
+                          : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-600/60'
+                      }`}
+                    >
+                      {svc.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {onQuickAddService && (
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={quickServiceDraft}
+                  onChange={(e) => setQuickServiceDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const clean = quickServiceDraft.trim();
+                      if (clean.length >= 2) {
+                        onQuickAddService(clean);
+                        setQuickServiceDraft('');
+                      }
+                    }
+                  }}
+                  placeholder="افزودن سریع یک خدمت جدید به لیست..."
+                  className="flex-1 min-w-[190px] min-h-[36px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-[11.5px] text-slate-900 dark:text-slate-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = quickServiceDraft.trim();
+                    if (clean.length >= 2) {
+                      onQuickAddService(clean);
+                      setQuickServiceDraft('');
+                    }
+                  }}
+                  className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-teal-700/40 dark:border-blue-400/40 px-3 py-1 text-[11px] font-bold text-teal-800 dark:text-blue-300 hover:bg-teal-50 dark:hover:bg-blue-950/40 cursor-pointer whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>افزودن خدمت جدید</span>
+                </button>
+              </div>
+            )}
             <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-              اگر موردی انتخاب نکنید، این منبع برای همه خدمات فعال خواهد بود.
+              اگر موردی انتخاب نکنید، این {unitShortLabel} برای همه خدمات فعال خواهد بود.
             </p>
           </div>
         )}
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <label className="block font-semibold text-slate-700 dark:text-slate-300">
             {verticalConfig.amenityLabel}
           </label>
           <div className="flex flex-wrap gap-1.5">
-            {verticalConfig.amenityPresets.map((tag) => {
+            {Array.from(new Set([...verticalConfig.amenityPresets, ...amenities])).map((tag) => {
               const active = amenities.includes(tag);
               return (
                 <button
@@ -1562,6 +1705,29 @@ export function SpaceAndStationManager({
                 </button>
               );
             })}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={customAmenityDraft}
+              onChange={(e) => setCustomAmenityDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCustomAmenity();
+                }
+              }}
+              placeholder="افزودن امکان یا شرط دلخواه (مثلاً پارکینگ یا ترجمه همزمان)..."
+              className="flex-1 min-w-[190px] min-h-[36px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-[11.5px] text-slate-900 dark:text-slate-100"
+            />
+            <button
+              type="button"
+              onClick={handleAddCustomAmenity}
+              className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-teal-700/40 dark:border-blue-400/40 px-3 py-1 text-[11px] font-bold text-teal-800 dark:text-blue-300 hover:bg-teal-50 dark:hover:bg-blue-950/40 cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>افزودن مورد جدید</span>
+            </button>
           </div>
         </div>
 
@@ -1669,7 +1835,7 @@ export function SpaceAndStationManager({
                       {res.name}
                     </span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      ({kindLabelMap.get(res.kind) ?? res.kind})
+                      ({res.customKindLabel || kindLabelMap.get(res.kind) || res.kind})
                     </span>
                     {!res.isActive && (
                       <span className="text-rose-600 dark:text-rose-400 font-bold">(غیرفعال)</span>
@@ -1727,9 +1893,9 @@ export function SpaceAndStationManager({
                       aria-label={`حذف ${res.name}`}
                       onClick={() =>
                         onRequestConfirm({
-                          title: 'حذف منبع رزرو',
+                          title: `حذف ${unitShortLabel}`,
                           message: `آیا از حذف «${res.name}» مطمئن هستید؟`,
-                          confirmLabel: 'حذف منبع',
+                          confirmLabel: 'حذف',
                           tone: 'danger',
                           onConfirm: () => onDeleteResource(res.id),
                         })

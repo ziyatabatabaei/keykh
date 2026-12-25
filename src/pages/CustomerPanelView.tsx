@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   BellRing,
@@ -88,6 +88,7 @@ function TenantThumb({
 interface CustomerPanelViewProps {
   db: KeyKhalieDatabase;
   currentUser: User | null;
+  requestedSection?: { section: 'appointments' | 'favorites'; nonce: number } | null;
   onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenTenant: (slug: string) => void;
   onCancelAppointment: (appointmentId: string) => void;
@@ -120,6 +121,7 @@ interface CustomerPanelViewProps {
 export function CustomerPanelView({
   db,
   currentUser,
+  requestedSection,
   onOpenAuth,
   onOpenTenant,
   onCancelAppointment,
@@ -156,6 +158,20 @@ export function CustomerPanelView({
     () => (currentUser ? loadCachedCustomerAppointments(currentUser.id) : null),
     [currentUser, isOnline],
   );
+
+  useEffect(() => {
+    if (!requestedSection) return;
+    if (requestedSection.section === 'appointments') {
+      setFilter('all');
+    }
+    const targetId =
+      requestedSection.section === 'favorites'
+        ? 'kk-customer-favorites'
+        : 'kk-customer-appointments';
+    window.setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }, [requestedSection]);
 
   const openEditModal = (appt: Appointment) => {
     setEditModalAppt(appt);
@@ -565,8 +581,18 @@ export function CustomerPanelView({
                   onChange={(e) => setQuickFavSearch(e.target.value)}
                   placeholder="جستجو بین محبوب‌ها و شهرها..."
                   aria-label="جستجو در کسب‌وکارهای سریع و محبوب من"
-                  className="w-full min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                  className="w-full min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-8 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
                 />
+                {quickFavSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickFavSearch('')}
+                    aria-label="پاک کردن جستجو"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full inline-flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -676,7 +702,10 @@ export function CustomerPanelView({
       </div>
 
       {/* Filter tabs */}
-      <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+      <div
+        id="kk-customer-appointments"
+        className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 scroll-mt-24"
+      >
         {(
           [
             { id: 'all', label: 'همه نوبت‌ها' },

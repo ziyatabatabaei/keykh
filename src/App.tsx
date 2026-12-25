@@ -58,7 +58,7 @@ import {
   resolveResourceForBooking,
   toPersianDigits,
 } from '@/src/lib/booking';
-import { generateSecureId } from '@/src/lib/crypto';
+import { generateSecureId, hashPassword } from '@/src/lib/crypto';
 import { getPlanUsage, hasFeature } from '@/src/lib/access';
 import { validateReviewInput } from '@/src/lib/reviews';
 import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
@@ -201,6 +201,11 @@ export default function App() {
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [managerTabRequest, setManagerTabRequest] = useState<{
     tab: ManagerTab;
+    sectionId?: string;
+    nonce: number;
+  } | null>(null);
+  const [customerSectionRequest, setCustomerSectionRequest] = useState<{
+    section: 'appointments' | 'favorites';
     nonce: number;
   } | null>(null);
 
@@ -1513,6 +1518,7 @@ export default function App() {
         typeof resource.noShowPenaltyPercent === 'number' && resource.noShowPenaltyPercent > 0
           ? Math.min(100, Math.round(resource.noShowPenaltyPercent))
           : undefined,
+      customKindLabel: resource.customKindLabel?.trim() || undefined,
       isActive: resource.isActive,
     };
     updateDb((prev) => ({
@@ -1526,7 +1532,7 @@ export default function App() {
         .saveResource(isEdit ? saved : { ...resource, tenantId })
         .catch(() => undefined);
     }
-    pushToast(isEdit ? 'تغییرات منبع ذخیره شد.' : `منبع «${saved.name}» اضافه شد.`);
+    pushToast(isEdit ? 'تغییرات ذخیره شد.' : `«${saved.name}» اضافه شد.`);
   };
 
   const handleDeleteResource = (resourceId: string) => {
@@ -1546,7 +1552,7 @@ export default function App() {
     if (isWordPressApiEnabled()) {
       void apiClient.deleteResource(resourceId).catch(() => undefined);
     }
-    pushToast('منبع رزرو حذف شد.', 'info');
+    pushToast('مورد انتخاب‌شده حذف شد.', 'info');
   };
 
   const handleReplaceZoneTables = (
@@ -2292,6 +2298,95 @@ export default function App() {
     pushToast('اطلاعات شخصی حساب با موفقیت ذخیره شد.');
   };
 
+  const handleAdminUpdateUser = async (
+    userId: string,
+    patch: {
+      name: string;
+      phone: string;
+      email?: string;
+      city?: string;
+      bio?: string;
+      specialtyTitle?: string;
+      role: UserRole;
+      tenantId?: string;
+      isDisabled?: boolean;
+      adminNote?: string;
+      newPassword?: string;
+    },
+  ): Promise<{ error?: string }> => {
+    if (!currentUser || currentUser.role !== 'admin') {
+      return { error: 'فقط ادمین کل مجاز به ویرایش حساب کاربران است.' };
+    }
+    const targetUser = db.users.find((u) => u.id === userId);
+    if (!targetUser) {
+      return { error: 'کاربر مورد نظر یافت نشد.' };
+    }
+    const cleanName = patch.name.trim();
+    const cleanPhone = patch.phone.trim();
+    const cleanEmail = patch.email?.trim() || undefined;
+    if (cleanName.length < 2) {
+      return { error: 'نام کاربر باید حداقل ۲ کاراکتر باشد.' };
+    }
+    if (!/^09\d{9}$/.test(cleanPhone)) {
+      return { error: 'شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.' };
+    }
+    const phoneConflict = db.users.some((u) => u.id !== userId && u.phone === cleanPhone);
+    if (phoneConflict) {
+      return { error: 'این شماره موبایل برای کاربر دیگری ثبت شده است.' };
+    }
+    if (cleanEmail) {
+      const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
+      if (!emailOk) {
+        return { error: 'فرمت ایمیل وارد‌شده معتبر نیست.' };
+      }
+      const emailConflict = db.users.some(
+        (u) => u.id !== userId && u.email && u.email.toLowerCase() === cleanEmail.toLowerCase(),
+      );
+      if (emailConflict) {
+        return { error: 'این ایمیل برای کاربر دیگری ثبت شده است.' };
+      }
+    }
+    if (userId === currentUser.id && patch.isDisabled) {
+      return { error: 'امکان غیرفعال‌کردن حساب ادمین فعلی خودتان وجود ندارد.' };
+    }
+    if (userId === currentUser.id && patch.role !== 'admin') {
+      return { error: 'امکان تغییر نقش حساب ادمین فعلی خودتان وجود ندارد.' };
+    }
+    let nextPasswordHash = targetUser.passwordHash;
+    const rawNewPassword = patch.newPassword?.trim() ?? '';
+    if (rawNewPassword.length > 0) {
+      if (rawNewPassword.length < 6) {
+        return { error: 'رمز عبور جدید باید حداقل ۶ کاراکتر باشد.' };
+      }
+      nextPasswordHash = await hashPassword(rawNewPassword);
+    }
+    const linkedTenantId =
+      patch.role === 'manager' ? patch.tenantId?.trim() || undefined : undefined;
+    updateDb((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.id === userId
+          ? {
+              ...u,
+              name: cleanName,
+              phone: cleanPhone,
+              email: cleanEmail,
+              city: patch.city?.trim() || undefined,
+              bio: patch.bio?.trim() || undefined,
+              specialtyTitle: patch.specialtyTitle?.trim() || undefined,
+              role: patch.role,
+              tenantId: linkedTenantId,
+              isDisabled: Boolean(patch.isDisabled),
+              adminNote: patch.adminNote?.trim() || undefined,
+              passwordHash: nextPasswordHash,
+            }
+          : u,
+      ),
+    }));
+    pushToast(`اطلاعات کاربر «${cleanName}» با موفقیت به‌روزرسانی شد.`);
+    return {};
+  };
+
   const handleToggleFavoriteTenant = (tenantId: string) => {
     if (!currentUser) {
       openAuth('login', 'برای ذخیره کسب‌وکارهای محبوب و دسترسی سریع‌تر وارد حساب شوید.');
@@ -2635,7 +2730,7 @@ export default function App() {
     : undefined;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F6F9] text-slate-900 dark:bg-[#080C16] dark:text-slate-100 transition-colors duration-200">
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#F4F6F9] text-slate-900 dark:bg-[#080C16] dark:text-slate-100 transition-colors duration-200">
       {quotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
@@ -2669,8 +2764,9 @@ export default function App() {
         onOpenAuth={(mode) => openAuth(mode)}
         onLogout={handleLogout}
         onOpenSearch={() => setSearchModalOpen(true)}
-        canGoBack={navHistoryDepth > 0 || activeView !== 'home'}
+        canGoBack={activeView !== 'home'}
         onGoBack={handleGoBack}
+        onJumpToSection={handleJumpToSection}
       />
 
       <main className="flex-1">
@@ -2739,8 +2835,10 @@ export default function App() {
             tenants={db.tenants}
             categories={db.categories}
             reviews={db.reviews ?? []}
+            appointmentsCount={db.appointments.length}
             testimonials={db.siteConfig?.testimonials ?? createDefaultSiteConfig().testimonials}
             onOpenTenant={openTenant}
+            onGoHome={() => navigate('home')}
             onViewBusinesses={handleViewBusinesses}
             onRegisterBusiness={() => navigate('register-business')}
             onContactUs={() => navigate('contact')}
@@ -2810,6 +2908,7 @@ export default function App() {
             key={currentUser?.id ?? 'guest'}
             db={db}
             currentUser={currentUser}
+            requestedSection={customerSectionRequest}
             onOpenAuth={(mode) => openAuth(mode)}
             onOpenTenant={openTenant}
             onCancelAppointment={(id) => handleUpdateAppointmentStatus(id, 'cancelled')}
@@ -2895,6 +2994,7 @@ export default function App() {
             onMarkContactMessageReviewed={handleMarkContactMessageReviewed}
             onReplyTicket={handleReplyTicket}
             onUpdateTicketStatus={handleUpdateTicketStatus}
+            onAdminUpdateUser={handleAdminUpdateUser}
           />
         )}
         </Suspense>
@@ -2958,29 +3058,56 @@ export default function App() {
         onOpenManagerTicket={handleOpenManagerTickets}
       />
 
-      {activeView !== 'tenant' && (
-        <MobileBottomTabBar
-          items={db.siteConfig?.mobileNav}
-          activeView={activeView}
-          currentUser={currentUser}
-          accentHex={activeTenantAccentHex}
-          onNavigate={navigate}
-          onJumpToMap={() => handleJumpToSection('kk-nearby-map')}
-          onJumpToSection={handleJumpToSection}
-          onOpenCustomPage={openCustomPage}
-          onOpenManagerTicket={handleOpenManagerTickets}
-          onOpenSearch={() => setSearchModalOpen(true)}
-          onOpenPanelOrAuth={() => {
-            if (!currentUser) {
-              openAuth('login');
-              return;
-            }
-            if (currentUser.role === 'admin') navigate('admin');
-            else if (currentUser.role === 'manager') navigate('manager');
-            else navigate('customer');
-          }}
-        />
-      )}
+      <MobileBottomTabBar
+        items={db.siteConfig?.mobileNav}
+        activeView={activeView}
+        currentUser={currentUser}
+        accentHex={activeTenantAccentHex}
+        onNavigate={navigate}
+        onJumpToMap={() => handleJumpToSection('kk-nearby-map')}
+        onJumpToSection={handleJumpToSection}
+        onOpenCustomPage={openCustomPage}
+        onOpenManagerTicket={handleOpenManagerTickets}
+        onOpenSearch={() => setSearchModalOpen(true)}
+        onOpenCustomerFavorites={() => {
+          setCustomerSectionRequest({ section: 'favorites', nonce: Date.now() });
+          navigate('customer');
+        }}
+        onOpenManagerQuickToday={() => {
+          setManagerTabRequest({
+            tab: 'overview',
+            sectionId: 'kk-manager-quick-today',
+            nonce: Date.now(),
+          });
+          navigate('manager');
+        }}
+        onOpenManagerPage={() => {
+          const ownTenant = currentUser?.tenantId
+            ? db.tenants.find((t) => t.id === currentUser.tenantId)
+            : db.tenants[0];
+          if (ownTenant) openTenant(ownTenant.slug);
+          else navigate('manager');
+        }}
+        onOpenPanelOrAuth={() => {
+          if (!currentUser) {
+            openAuth('login');
+            return;
+          }
+          if (currentUser.role === 'admin') {
+            navigate('admin');
+          } else if (currentUser.role === 'manager') {
+            setManagerTabRequest({
+              tab: 'overview',
+              sectionId: 'kk-manager-today',
+              nonce: Date.now(),
+            });
+            navigate('manager');
+          } else {
+            setCustomerSectionRequest({ section: 'appointments', nonce: Date.now() });
+            navigate('customer');
+          }
+        }}
+      />
 
       <OfflineIndicator />
 

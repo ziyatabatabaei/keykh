@@ -338,16 +338,31 @@ export function loadDatabase(): KeyKhalieDatabase {
           const existingNav = Array.isArray(parsed.siteConfig.mobileNav) && parsed.siteConfig.mobileNav.length > 0
             ? parsed.siteConfig.mobileNav
             : defaults.mobileNav ?? [];
-          if (!existingNav.some((item) => item.actionType === 'search') && existingNav.length < 5) {
+          let next = existingNav.map((item) => {
+            if (item.actionType === 'map' && item.label.trim() === 'نقشه اطراف') {
+              migrated = true;
+              return { ...item, label: 'نقشه' };
+            }
+            if (
+              item.actionType === 'panel_or_auth' &&
+              (item.label.trim() === 'ورود / پنل' ||
+                item.label.trim() === 'ورود / ثبت‌نام' ||
+                item.label.trim() === 'پنل من')
+            ) {
+              migrated = true;
+              return { ...item, label: 'ورود' };
+            }
+            return item;
+          });
+          if (!next.some((item) => item.actionType === 'search') && next.length < 5) {
             const searchDefault = (defaults.mobileNav ?? []).find((item) => item.actionType === 'search');
             if (searchDefault) {
-              const next = [...existingNav];
+              next = [...next];
               next.splice(Math.min(2, next.length), 0, searchDefault);
               migrated = true;
-              return next;
             }
           }
-          return existingNav;
+          return next;
         })(),
       };
     }

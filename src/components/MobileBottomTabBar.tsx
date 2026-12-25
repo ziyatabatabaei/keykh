@@ -1,5 +1,6 @@
 import {
   CalendarCheck,
+  Clock,
   Compass,
   Heart,
   Home,
@@ -34,10 +35,12 @@ interface MobileBottomTabBarProps {
   onOpenPanelOrAuth: () => void;
   onOpenSearch?: () => void;
   onOpenCustomerFavorites?: () => void;
+  onOpenManagerQuickToday?: () => void;
+  onOpenManagerPage?: () => void;
 }
 
 export function renderMenuGlyph(
-  name: MobileNavIconName | 'heart' | undefined,
+  name: MobileNavIconName | 'heart' | 'clock' | undefined,
   active: boolean,
   customIconUrl?: string,
   sizeClass = 'w-5 h-5',
@@ -67,6 +70,8 @@ export function renderMenuGlyph(
       return <Search className={cls} strokeWidth={stroke} />;
     case 'heart':
       return <Heart className={cls} strokeWidth={stroke} />;
+    case 'clock':
+      return <Clock className={cls} strokeWidth={stroke} />;
     case 'phone':
       return <Phone className={cls} strokeWidth={stroke} />;
     case 'life-buoy':
@@ -103,12 +108,19 @@ function gridColsClass(count: number): string {
   return 'grid-cols-5';
 }
 
+type ResolvedBottomItem = MobileNavItem & {
+  _customerFavorites?: boolean;
+  _managerQuickToday?: boolean;
+  _managerOwnPage?: boolean;
+  _overrideGlyph?: MobileNavIconName | 'heart' | 'clock';
+};
+
 /**
  * Floating rounded sticky mobile bottom navigation bar (editable from Admin Dashboard).
- * - Rounded corners + crisp shadow clearly separating it from page content.
- * - When item count is ODD (e.g., 3 or 5), the middle item is elevated and highlighted.
- * - For logged-in customers, replaces nearby-map with Search cleanly (promoting favorite access if a second Search slot exists).
- * - Respects iOS/Android gesture safe-area insets (`env(safe-area-inset-bottom)`).
+ * Role-adaptive layouts:
+ * - Guest: خانه · کسب‌وکارها · جستجو (وسط) · نقشه · ورود
+ * - Customer: خانه · جستجو · نوبت‌های من (وسط) · محبوب‌ها · کسب‌وکارها
+ * - Manager: خانه · کسب‌وکارها · برنامه امروز (وسط) · پشتیبانی · مدیریت امروز
  */
 export function MobileBottomTabBar({
   items,
@@ -123,6 +135,8 @@ export function MobileBottomTabBar({
   onOpenPanelOrAuth,
   onOpenSearch,
   onOpenCustomerFavorites,
+  onOpenManagerQuickToday,
+  onOpenManagerPage,
 }: MobileBottomTabBarProps) {
   const safeAccent = isValidHexColor(accentHex) ? accentHex.trim() : undefined;
   const accentText = safeAccent ? getContrastTextForHex(safeAccent) : undefined;
@@ -131,31 +145,78 @@ export function MobileBottomTabBar({
     .slice(0, 5);
 
   const isCustomer = currentUser?.role === 'customer';
-  const hasMapSlotForCustomer = isCustomer && baseVisible.some((item) => item.actionType === 'map');
-  const visibleItems: (MobileNavItem & { _customerFavorites?: boolean })[] = baseVisible.map(
-    (item) => {
-      if (isCustomer && item.actionType === 'map') {
-        return {
-          ...item,
-          label: 'جستجو',
-          iconName: 'search',
-          actionType: 'search',
-          target: 'search',
-        };
-      }
-      if (isCustomer && hasMapSlotForCustomer && item.actionType === 'search') {
-        return {
-          ...item,
+  const isManager = currentUser?.role === 'manager';
+
+  const visibleItems: ResolvedBottomItem[] = isCustomer
+    ? [
+        { id: 'c-home', label: 'خانه', iconName: 'home', actionType: 'view', target: 'home', isVisible: true },
+        { id: 'c-search', label: 'جستجو', iconName: 'search', actionType: 'search', target: 'search', isVisible: true },
+        {
+          id: 'c-appointments',
+          label: 'نوبت‌های من',
+          iconName: 'calendar-check',
+          actionType: 'panel_or_auth',
+          target: 'customer',
+          isVisible: true,
+        },
+        {
+          id: 'c-favorites',
           label: 'محبوب‌ها',
           iconName: 'sparkles',
           actionType: 'view',
           target: 'customer',
+          isVisible: true,
           _customerFavorites: true,
-        };
-      }
-      return item;
-    },
-  );
+          _overrideGlyph: 'heart',
+        },
+        {
+          id: 'c-businesses',
+          label: 'کسب‌وکارها',
+          iconName: 'store',
+          actionType: 'view',
+          target: 'businesses',
+          isVisible: true,
+        },
+      ]
+    : isManager
+      ? [
+          { id: 'm-home', label: 'خانه', iconName: 'home', actionType: 'view', target: 'home', isVisible: true },
+          {
+            id: 'm-businesses',
+            label: 'کسب‌وکارها',
+            iconName: 'store',
+            actionType: 'view',
+            target: 'businesses',
+            isVisible: true,
+          },
+          {
+            id: 'm-today',
+            label: 'برنامه امروز',
+            iconName: 'calendar-check',
+            actionType: 'panel_or_auth',
+            target: 'manager',
+            isVisible: true,
+          },
+          {
+            id: 'm-support',
+            label: 'پشتیبانی',
+            iconName: 'life-buoy',
+            actionType: 'ticket',
+            target: 'tickets',
+            isVisible: true,
+          },
+          {
+            id: 'm-quick-today',
+            label: 'مدیریت امروز',
+            iconName: 'sparkles',
+            actionType: 'view',
+            target: 'manager',
+            isVisible: true,
+            _managerQuickToday: true,
+            _overrideGlyph: 'clock',
+          },
+        ]
+      : baseVisible;
 
   if (visibleItems.length === 0) return null;
 
@@ -165,20 +226,34 @@ export function MobileBottomTabBar({
   const isPanelActive =
     activeView === 'customer' || activeView === 'manager' || activeView === 'admin';
 
-  const resolveLabel = (item: MobileNavItem) => {
+  const resolveLabel = (item: ResolvedBottomItem) => {
+    if (item.actionType === 'map' && item.label.trim() === 'نقشه اطراف') {
+      return 'نقشه';
+    }
     if (item.actionType === 'panel_or_auth') {
-      if (!currentUser) return item.label || 'ورود / پنل';
+      if (!currentUser) {
+        const trimmed = (item.label || '').trim();
+        if (
+          !trimmed ||
+          trimmed === 'ورود / پنل' ||
+          trimmed === 'ورود / ثبت‌نام' ||
+          trimmed === 'پنل من'
+        ) {
+          return 'ورود';
+        }
+        return trimmed;
+      }
       if (currentUser.role === 'admin') return 'پنل ادمین';
       if (currentUser.role === 'manager') return 'برنامه امروز';
-      return 'نوبت و محبوب‌ها';
+      return 'نوبت‌های من';
     }
     return item.label;
   };
 
-  const resolveIcon = (
-    item: MobileNavItem & { _customerFavorites?: boolean },
-  ): MobileNavIconName | 'heart' | undefined => {
+  const resolveIcon = (item: ResolvedBottomItem): MobileNavIconName | 'heart' | 'clock' | undefined => {
+    if (item._overrideGlyph) return item._overrideGlyph;
     if (item._customerFavorites) return 'heart';
+    if (item._managerQuickToday) return 'clock';
     if (item.actionType === 'panel_or_auth' && currentUser?.role === 'manager') {
       return 'calendar-check';
     }
@@ -188,17 +263,30 @@ export function MobileBottomTabBar({
     return item.iconName;
   };
 
-  const isItemActive = (item: MobileNavItem & { _customerFavorites?: boolean }) => {
+  const isItemActive = (item: ResolvedBottomItem) => {
     if (item._customerFavorites) return false;
+    if (item._managerQuickToday) return false;
+    if (item._managerOwnPage) return activeView === 'tenant';
     if (item.actionType === 'panel_or_auth') return isPanelActive;
     if (item.actionType === 'view') return activeView === item.target;
     return false;
   };
 
-  const handleAction = (item: MobileNavItem & { _customerFavorites?: boolean }) => {
+  const handleAction = (item: ResolvedBottomItem) => {
     if (item._customerFavorites) {
       if (onOpenCustomerFavorites) onOpenCustomerFavorites();
       else onNavigate('customer');
+      return;
+    }
+    if (item._managerQuickToday) {
+      if (onOpenManagerQuickToday) onOpenManagerQuickToday();
+      else if (onOpenManagerPage) onOpenManagerPage();
+      else onNavigate('manager');
+      return;
+    }
+    if (item._managerOwnPage) {
+      if (onOpenManagerPage) onOpenManagerPage();
+      else onNavigate('manager');
       return;
     }
     switch (item.actionType) {

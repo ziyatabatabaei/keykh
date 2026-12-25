@@ -65,6 +65,7 @@ import { OffersAndGiftCardsTab } from '@/src/components/OffersAndGiftCardsTab';
 import { BranchesAndNfcTab } from '@/src/components/BranchesAndNfcTab';
 import { PersianCalendarPicker } from '@/src/components/PersianCalendarPicker';
 import { Time24Select } from '@/src/components/Time24Select';
+import { MobilePanelNav } from '@/src/components/MobilePanelNav';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { CATEGORY_THEMES } from '@/src/lib/themes';
 import {
@@ -126,7 +127,7 @@ export type ManagerTab =
 interface ManagerPanelViewProps {
   db: KeyKhalieDatabase;
   currentUser: User | null;
-  requestedTab?: { tab: ManagerTab; nonce: number } | null;
+  requestedTab?: { tab: ManagerTab; sectionId?: string; nonce: number } | null;
   onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenTenant: (slug: string) => void;
   onGoToPlans: () => void;
@@ -365,6 +366,14 @@ export function ManagerPanelView({
   useEffect(() => {
     if (requestedTab?.tab) {
       setTab(requestedTab.tab);
+      const targetId = requestedTab.sectionId;
+      window.setTimeout(() => {
+        if (targetId) {
+          document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 60);
     }
   }, [requestedTab]);
 
@@ -501,9 +510,10 @@ export function ManagerPanelView({
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const openTicketsCount = tenantTickets.filter((tk) => tk.status !== 'closed').length;
   const todayIso = getTodayIso();
-  const todayBookingsCount = tenantAppointments.filter(
-    (a) => a.date === todayIso && a.status !== 'cancelled',
-  ).length;
+  const todayAppointments = tenantAppointments
+    .filter((a) => a.date === todayIso && a.status !== 'cancelled')
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const todayBookingsCount = todayAppointments.length;
   const confirmedCount = tenantAppointments.filter(
     (a) => a.status === 'confirmed' || a.status === 'completed',
   ).length;
@@ -860,113 +870,25 @@ export function ManagerPanelView({
               <span>مشاهده صفحه عمومی</span>
             </button>
 
-            {/* Mobile & Tablet Clear Section Switcher (replaces clipped horizontal tabs) */}
-            {(() => {
-              const allItems = navGroups.flatMap((g) =>
-                g.items.map((item) => ({ ...item, groupTitle: g.title })),
-              );
-              const currentItem = allItems.find((i) => i.id === activeTab) ?? allItems[0];
-              const priorityIds: ManagerTab[] = ['overview', 'appointments', 'hours', 'customers'];
-              const priorityItems = priorityIds
-                .map((id) => allItems.find((i) => i.id === id))
-                .filter((x): x is NonNullable<typeof x> => Boolean(x));
-
-              return (
-                <div className="lg:hidden pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                        انتخاب بخش پنل مدیریت ({currentItem?.groupTitle})
-                      </div>
-                      <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-slate-50 truncate">
-                        <span className="text-teal-700 dark:text-blue-400 shrink-0">{currentItem?.icon}</span>
-                        <span className="truncate">{currentItem?.label}</span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setMobileNavExpanded((v) => !v)}
-                      aria-expanded={mobileNavExpanded}
-                      className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer shrink-0 whitespace-nowrap"
-                    >
-                      <span>{mobileNavExpanded ? 'بستن منو' : 'همه بخش‌ها'}</span>
-                      <ChevronDown
-                        className={`w-3.5 h-3.5 transition-transform ${
-                          mobileNavExpanded ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  {/* Always-visible 4 quick sections without horizontal clipping */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                    {priorityItems.map((item) => {
-                      const active = activeTab === item.id;
-                      return (
-                        <button
-                          key={`mgr-quick-${item.id}`}
-                          type="button"
-                          onClick={() => {
-                            setTab(item.id);
-                            setMobileNavExpanded(false);
-                          }}
-                          className={`min-h-[40px] flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-bold transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-transparent'
-                              : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200'
-                          }`}
-                        >
-                          <span className="shrink-0">{item.icon}</span>
-                          <span className="truncate">{item.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {mobileNavExpanded && (
-                    <div className="pt-2 border-t border-slate-200/75 dark:border-slate-800 space-y-3">
-                      {navGroups.map((group) => (
-                        <div key={`mgr-mob-grp-${group.title}`} className="space-y-1.5">
-                          <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-1">
-                            {group.title}
-                          </div>
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                            {group.items.map((item) => {
-                              const active = activeTab === item.id;
-                              return (
-                                <button
-                                  key={`mgr-mob-${item.id}`}
-                                  type="button"
-                                  onClick={() => {
-                                    setTab(item.id);
-                                    setMobileNavExpanded(false);
-                                  }}
-                                  className={`min-h-[40px] flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer text-right ${
-                                    active
-                                      ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-transparent'
-                                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200'
-                                  }`}
-                                >
-                                  <span className="flex items-center gap-1.5 min-w-0">
-                                    <span className="shrink-0">{item.icon}</span>
-                                    <span className="truncate">{item.label}</span>
-                                  </span>
-                                  {item.badge !== undefined && (
-                                    <span className="text-[10px] font-bold tabular-nums shrink-0">
-                                      {toPersianDigits(item.badge)}
-                                    </span>
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
+            {/* Mobile & Tablet Native Section Selector + Bottom Sheet Drawer */}
+            <MobilePanelNav
+              title="بخش‌های پنل مدیریت"
+              subtitle="بخش فعال"
+              items={navGroups.flatMap((g) =>
+                g.items.map((item) => ({
+                  id: item.id,
+                  label: item.label,
+                  icon: item.icon,
+                  badge: item.badge,
+                  groupTitle: g.title,
+                })),
+              )}
+              activeId={activeTab}
+              onSelect={(id) => {
+                setTab(id);
+                setMobileNavExpanded(false);
+              }}
+            />
 
             <nav
               aria-label="بخش‌های پنل مدیریت"
@@ -1022,7 +944,7 @@ export function ManagerPanelView({
                     خلاصه عملکرد «{activeTenant.name}»
                   </h1>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    پلن فعلی: {usage.plan?.name} · {toPersianDigits(tenantResources.filter((r) => r.isActive).length)} {terms.isCafeOrRestaurant ? 'میز فعال' : terms.isGameNet ? 'سیستم/کنسول فعال' : 'منبع فعال'} · {toPersianDigits(openTicketsCount)} تیکت باز
+                    پلن فعلی: {usage.plan?.name} · {toPersianDigits(tenantResources.filter((r) => r.isActive).length)} {terms.isCafeOrRestaurant ? 'میز فعال' : terms.isGameNet ? 'سیستم/کنسول فعال' : 'متخصص / فضای فعال'} · {toPersianDigits(openTicketsCount)} تیکت باز
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1084,8 +1006,9 @@ export function ManagerPanelView({
 
                 return (
                   <section
+                    id="kk-manager-quick-today"
                     aria-label="مدیریت سریع امروز"
-                    className="kk-surface rounded-2xl p-4 sm:p-5 space-y-3.5"
+                    className="kk-surface rounded-2xl p-4 sm:p-5 space-y-3.5 scroll-mt-24"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-1">
@@ -1268,6 +1191,80 @@ export function ManagerPanelView({
                 </button>
               </section>
 
+              {/* Today's Schedule Snapshot (anchored for floating bottom menu "برنامه امروز") */}
+              <section
+                id="kk-manager-today"
+                className="kk-surface rounded-2xl overflow-hidden scroll-mt-24"
+              >
+                <div className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
+                      برنامه امروز ({formatJalaliDate(todayIso)})
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {todayAppointments.length > 0
+                        ? `${toPersianDigits(todayAppointments.length)} ${terms.noun} فعال برای امروز ثبت شده است.`
+                        : `امروز هنوز ${terms.noun} فعالی ثبت نشده است.`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('appointments')}
+                    className="text-xs font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
+                  >
+                    مشاهده لیست کامل {terms.nounPlural} ←
+                  </button>
+                </div>
+
+                {todayAppointments.length > 0 ? (
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {todayAppointments.slice(0, 6).map((appt) => {
+                      const sMeta = getAppointmentStatusMeta(appt.status);
+                      return (
+                        <div
+                          key={`today-${appt.id}`}
+                          className="px-5 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="font-mono-num font-bold text-teal-800 dark:text-blue-300 bg-teal-50 dark:bg-blue-950/50 rounded-lg px-2.5 py-1 whitespace-nowrap shrink-0">
+                              {appt.startTime} – {appt.endTime}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {appt.customerName} · {appt.serviceName}
+                              </div>
+                              {(appt.resourceName || appt.staffName) && (
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                  {terms.isCafeOrRestaurant ? 'میز' : terms.isGameNet ? 'سیستم' : 'متخصص / فضا'}: {appt.resourceName || appt.staffName}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            {appt.customerPhone && (
+                              <a
+                                href={`tel:${appt.customerPhone}`}
+                                aria-label={`تماس با ${appt.customerName}`}
+                                className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 text-teal-700 dark:text-blue-300 flex items-center justify-center hover:border-teal-600 transition-colors"
+                              >
+                                <Phone className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                            <span className={`font-bold whitespace-nowrap ${sMeta.className}`}>
+                              {sMeta.label}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="px-5 sm:px-6 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                    با ثبت دستی یا رزرو آنلاین جدید، برنامه امروز بلافاصله اینجا نمایش داده می‌شود.
+                  </div>
+                )}
+              </section>
+
               {/* Unified Plan Quota + Quick Actions Surface */}
               <section className="kk-surface rounded-2xl divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
                 <div className="p-5 sm:p-6 space-y-5">
@@ -1448,6 +1445,15 @@ export function ManagerPanelView({
                   onGoToPlans={onGoToPlans}
                   onUpdateTenantProfile={onUpdateTenantProfile}
                   onSaveResource={onSaveResource}
+                  onQuickAddService={(svcTitle) =>
+                    onAddService(activeTenant.id, {
+                      name: svcTitle,
+                      description: '',
+                      durationMinutes: 30,
+                      price: 0,
+                      isActive: true,
+                    })
+                  }
                   onDeleteResource={onDeleteResource}
                   onReplaceZoneTables={onReplaceZoneTables}
                   onRequestConfirm={(state) => setConfirmDialog(state)}
@@ -1674,42 +1680,54 @@ export function ManagerPanelView({
           {tab === 'appointments' && (
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                  مدیریت نوبت‌های دریافتی
-                </h1>
-                <div className="flex flex-wrap items-center gap-2">
-                  {onCreateManualAppointment && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setManualServiceId(tenantServices[0]?.id ?? '');
-                        setManualResourceId(tenantResources[0]?.id ?? '');
-                        setManualDate(upcomingDates[0]?.iso ?? todayIso);
-                        setManualSlot(null);
-                        setManualCustName('');
-                        setManualCustPhone('');
-                        setManualNote('');
-                        setManualError(null);
-                        setShowManualCalendar(false);
-                        setManualBookingOpen(true);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-3 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>نوبت دستی</span>
-                    </button>
-                  )}
-                  <input
-                    type="text"
-                    value={apptSearch}
-                    onChange={(e) => setApptSearch(e.target.value)}
-                    placeholder="جستجوی نام، موبایل یا کد..."
-                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600"
-                  />
+                <div className="flex items-center justify-between gap-2">
+                  <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
+                    مدیریت نوبت‌های دریافتی
+                  </h1>
+                  <span className="md:hidden text-xs font-bold text-teal-700 dark:text-blue-400 tabular-nums whitespace-nowrap">
+                    {toPersianDigits(filteredAppts.length)} مورد
+                  </span>
+                </div>
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <div className="relative flex-1 sm:w-56">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={apptSearch}
+                        onChange={(e) => setApptSearch(e.target.value)}
+                        placeholder="جستجوی نام، موبایل یا کد..."
+                        className="w-full min-h-[40px] sm:min-h-0 rounded-xl sm:rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600"
+                      />
+                    </div>
+                    {onCreateManualAppointment && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setManualServiceId(tenantServices[0]?.id ?? '');
+                          setManualResourceId(tenantResources[0]?.id ?? '');
+                          setManualDate(upcomingDates[0]?.iso ?? todayIso);
+                          setManualSlot(null);
+                          setManualCustName('');
+                          setManualCustPhone('');
+                          setManualNote('');
+                          setManualError(null);
+                          setShowManualCalendar(false);
+                          setManualBookingOpen(true);
+                        }}
+                        className="min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1 rounded-xl sm:rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-3.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{terms.isCafeOrRestaurant ? 'رزرو دستی' : 'نوبت دستی'}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Desktop status select */}
                   <select
                     value={apptFilter}
                     onChange={(e) => setApptFilter(e.target.value as 'all' | AppointmentStatus)}
-                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
+                    className="hidden md:block rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
                   >
                     <option value="all">همه وضعیت‌ها</option>
                     <option value="pending">در انتظار تایید</option>
@@ -1721,37 +1739,243 @@ export function ManagerPanelView({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+              {/* Mobile 1-tap status filter bar with live counts */}
+              <div
+                role="tablist"
+                aria-label={`فیلتر وضعیت ${terms.nounPlural}`}
+                className="md:hidden flex items-center gap-1.5 overflow-x-auto kk-scrollbar-none pb-0.5"
+              >
+                {(
+                  [
+                    { key: 'all', label: 'همه' },
+                    { key: 'pending', label: 'در انتظار' },
+                    { key: 'confirmed', label: 'تاییدشده' },
+                    { key: 'completed', label: 'تکمیل‌شده' },
+                    { key: 'no_show', label: 'عدم حضور' },
+                    { key: 'cancelled', label: 'لغو‌شده' },
+                  ] as Array<{ key: 'all' | AppointmentStatus; label: string }>
+                ).map((chip) => {
+                  const count =
+                    chip.key === 'all'
+                      ? tenantAppointments.length
+                      : tenantAppointments.filter((a) => a.status === chip.key).length;
+                  const active = apptFilter === chip.key;
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setApptFilter(chip.key)}
+                      className={`min-h-[38px] shrink-0 rounded-xl border px-3 py-1.5 text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-transparent'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200'
+                      }`}
+                    >
+                      <span>{chip.label}</span>
+                      <span
+                        className={`text-[10.5px] font-mono-num ${
+                          active ? 'opacity-90' : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {toPersianDigits(count)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="kk-surface rounded-2xl overflow-hidden">
                 {filteredAppts.length === 0 ? (
                   <div className="py-12 px-6 text-center text-sm text-slate-500 dark:text-slate-400">
-                    نوبتی با این فیلتر وجود ندارد.
+                    {terms.noun}ی با این فیلتر وجود ندارد.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-right">
-                      <thead>
-                        <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                          <th className="py-3 px-4">کد</th>
-                          <th className="py-3 px-4">مشتری</th>
-                          <th className="py-3 px-4">خدمت</th>
-                          <th className="py-3 px-4">زمان</th>
-                          <th className="py-3 px-4">پرداخت</th>
-                          <th className="py-3 px-4">وضعیت</th>
-                          <th className="py-3 px-4">تغییر وضعیت</th>
+                  <>
+                    {/* Mobile vertical card list — zero horizontal scrolling */}
+                    <div className="md:hidden divide-y divide-slate-200 dark:divide-slate-800">
+                      {filteredAppts.map((appt) => {
+                        const sMeta = getAppointmentStatusMeta(appt.status);
+                        const pMeta = getPaymentStatusMeta(appt.paymentStatus);
+                        const unitLabel = terms.isCafeOrRestaurant
+                          ? 'میز'
+                          : terms.isGameNet
+                            ? 'سیستم'
+                            : 'متخصص / فضا';
+                        return (
+                          <article key={`mob-${appt.id}`} className="p-4 space-y-3">
+                            {/* Top row: customer + status */}
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <h3 className="text-sm font-extrabold text-slate-950 dark:text-slate-50 truncate">
+                                    {appt.customerName}
+                                  </h3>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setCrmJumpPhone({ phone: appt.customerPhone, nonce: Date.now() });
+                                      setTab('customers');
+                                    }}
+                                    className="text-[11px] font-bold text-teal-700 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                                  >
+                                    پرونده
+                                  </button>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono-num">
+                                  <span>{appt.trackingCode}</span>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-sans">{formatJalaliDate(appt.date)}</span>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-bold text-slate-700 dark:text-slate-200">
+                                    {appt.startTime} – {appt.endTime}
+                                  </span>
+                                </div>
+                              </div>
+                              <span
+                                className={`text-[11px] font-extrabold whitespace-nowrap shrink-0 ${sMeta.className}`}
+                              >
+                                {sMeta.label}
+                              </span>
+                            </div>
+
+                            {/* Service, assigned unit & customer note */}
+                            <div className="space-y-1 text-xs">
+                              <div className="font-bold text-slate-900 dark:text-slate-100 leading-5">
+                                {appt.serviceName}
+                              </div>
+                              {(appt.resourceName || appt.staffName) && (
+                                <div className="text-[11.5px] font-semibold text-teal-700 dark:text-blue-400">
+                                  {unitLabel}: {appt.resourceName || appt.staffName}
+                                </div>
+                              )}
+                              {appt.note && (
+                                <p className="text-[11.5px] text-slate-500 dark:text-slate-400 leading-5">
+                                  {appt.note}
+                                </p>
+                              )}
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 text-[11.5px]">
+                                <span className={`font-semibold ${pMeta.className}`}>{pMeta.label}</span>
+                                {appt.depositAmount !== undefined &&
+                                  appt.depositAmount > 0 &&
+                                  (appt.remainingAmount ?? 0) > 0 && (
+                                    <span className="text-slate-500 dark:text-slate-400 tabular-nums">
+                                      بیعانه {formatPersianPrice(appt.depositAmount)} · مانده{' '}
+                                      {formatPersianPrice(appt.remainingAmount ?? 0)}
+                                    </span>
+                                  )}
+                              </div>
+                            </div>
+
+                            {/* Thumb-friendly action bar */}
+                            <div className="flex items-center gap-2 pt-1">
+                              <select
+                                aria-label={`تغییر وضعیت ${appt.customerName}`}
+                                value={appt.status}
+                                onChange={(e) => {
+                                  const nextStatus = e.target.value as AppointmentStatus;
+                                  const nextMeta = getAppointmentStatusMeta(nextStatus);
+                                  setConfirmDialog({
+                                    title: `تایید تغییر وضعیت ${terms.noun}`,
+                                    message: `وضعیت ${terms.noun} «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
+                                    confirmLabel: 'ثبت وضعیت جدید',
+                                    tone: nextStatus === 'cancelled' ? 'danger' : 'default',
+                                    onConfirm: () =>
+                                      onUpdateAppointmentStatus(appt.id, nextStatus),
+                                  });
+                                }}
+                                className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                              >
+                                <option value="pending">در انتظار تایید</option>
+                                <option value="confirmed">تایید شده</option>
+                                <option value="completed">تکمیل شده</option>
+                                <option value="no_show">عدم حضور</option>
+                                <option value="cancelled">لغو شده</option>
+                              </select>
+
+                              {onRescheduleAppointment &&
+                                appt.status !== 'cancelled' &&
+                                appt.status !== 'completed' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRescheduleTarget(appt);
+                                      setRescheduleDate(
+                                        upcomingDates.some((d) => d.iso === appt.date)
+                                          ? appt.date
+                                          : upcomingDates[0]?.iso ?? appt.date,
+                                      );
+                                      setRescheduleSlot(null);
+                                    }}
+                                    className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-bold text-teal-700 dark:text-blue-400 hover:border-teal-600 cursor-pointer whitespace-nowrap shrink-0"
+                                  >
+                                    جابجایی
+                                  </button>
+                                )}
+
+                              {appt.customerPhone && (
+                                <a
+                                  href={`tel:${appt.customerPhone}`}
+                                  aria-label={`تماس با ${appt.customerName}`}
+                                  className="w-[42px] h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 hover:border-emerald-600 transition-colors"
+                                >
+                                  <Phone className="w-4 h-4" />
+                                </a>
+                              )}
+
+                              {canUseOfflineCalendar && appt.status !== 'cancelled' && (
+                                <button
+                                  type="button"
+                                  aria-label="افزودن به تقویم گوشی"
+                                  onClick={() =>
+                                    downloadAppointmentIcs({
+                                      appointment: appt,
+                                      tenant: activeTenant,
+                                    })
+                                  }
+                                  className="w-[42px] h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 hover:border-teal-600 cursor-pointer"
+                                >
+                                  <CalendarPlus className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop table view */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full min-w-[880px] text-sm text-right">
+                        <thead>
+                          <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            <th className="py-3 px-4 whitespace-nowrap">کد</th>
+                            <th className="py-3 px-4 min-w-[160px]">مشتری</th>
+                          <th className="py-3 px-4 min-w-[220px]">خدمت</th>
+                          <th className="py-3 px-4 whitespace-nowrap min-w-[125px]">زمان</th>
+                          <th className="py-3 px-4 whitespace-nowrap">پرداخت</th>
+                          <th className="py-3 px-4 whitespace-nowrap">وضعیت</th>
+                          <th className="py-3 px-4 min-w-[180px]">تغییر وضعیت</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {filteredAppts.map((appt) => {
                           const sMeta = getAppointmentStatusMeta(appt.status);
                           const pMeta = getPaymentStatusMeta(appt.paymentStatus);
+                          const unitLabel = terms.isCafeOrRestaurant
+                            ? 'میز'
+                            : terms.isGameNet
+                              ? 'سیستم'
+                              : 'متخصص / فضا';
                           return (
                             <tr key={appt.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                              <td className="py-3 px-4 font-mono-num text-xs">{appt.trackingCode}</td>
-                              <td className="py-3 px-4">
-                                <div className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                              <td className="py-3 px-4 font-mono-num text-xs whitespace-nowrap">{appt.trackingCode}</td>
+                              <td className="py-3 px-4 min-w-[160px]">
+                                <div className="font-semibold text-xs text-slate-900 dark:text-slate-100 whitespace-nowrap">
                                   {appt.customerName}
                                 </div>
-                                <div className="text-[11px] text-slate-500 font-mono-num">
+                                <div className="text-[11px] text-slate-500 font-mono-num whitespace-nowrap">
                                   {appt.customerPhone}
                                 </div>
                                 <button
@@ -1765,18 +1989,18 @@ export function ManagerPanelView({
                                   پرونده مشتری ←
                                 </button>
                               </td>
-                              <td className="py-3 px-4 text-xs text-slate-700 dark:text-slate-300">
-                                <div>{appt.serviceName}</div>
+                              <td className="py-3 px-4 text-xs text-slate-700 dark:text-slate-300 min-w-[220px] leading-5">
+                                <div className="font-semibold text-slate-900 dark:text-slate-100">{appt.serviceName}</div>
                                 {(appt.resourceName || appt.staffName) && (
                                   <div className="text-[11px] text-teal-700 dark:text-teal-400 mt-0.5">
-                                    منبع: {appt.resourceName || appt.staffName}
+                                    {unitLabel}: {appt.resourceName || appt.staffName}
                                   </div>
                                 )}
                                 {appt.note && (
                                   <div className="text-[11px] text-slate-500 mt-0.5">{appt.note}</div>
                                 )}
                               </td>
-                              <td className="py-3 px-4 text-xs whitespace-nowrap">
+                              <td className="py-3 px-4 text-xs whitespace-nowrap min-w-[125px]">
                                 <div>{formatJalaliDate(appt.date)}</div>
                                 <div className="text-[11px] text-slate-500 font-mono-num">
                                   {appt.startTime} – {appt.endTime}
@@ -1793,7 +2017,7 @@ export function ManagerPanelView({
                               <td className={`py-3 px-4 text-xs font-semibold whitespace-nowrap ${sMeta.className}`}>
                                 {sMeta.label}
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="py-3 px-4 min-w-[180px]">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <select
                                     value={appt.status}
@@ -1857,6 +2081,7 @@ export function ManagerPanelView({
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
               </div>
 
@@ -4427,7 +4652,7 @@ export function ManagerPanelView({
                 {tenantResources.length > 0 && (
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                      منبع / میز / ایستگاه (اختیاری)
+                      متخصص / میز / فضا (اختیاری)
                     </label>
                     <select
                       value={selectedRes?.id ?? ''}

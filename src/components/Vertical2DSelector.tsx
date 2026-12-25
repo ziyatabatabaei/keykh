@@ -45,6 +45,8 @@ interface Vertical2DSelectorProps {
   accentHex: string;
   accentTextHex: string;
   showPrices?: boolean;
+  hideHeading?: boolean;
+  embedded?: boolean;
 }
 
 const DEVICE_LABELS: Record<GameDeviceType, string> = {
@@ -284,6 +286,87 @@ function ResourceBlueprintVisual({
     );
   }
 
+  if (vertical === 'barber_beauty' && !avatarSrc) {
+    return (
+      <div className="flex items-center justify-center py-1.5">
+        <svg viewBox="0 0 116 58" className="w-28 h-14" aria-hidden="true">
+          {/* Mirror wall line */}
+          <rect
+            x="22"
+            y="4"
+            width="72"
+            height="6"
+            rx="3"
+            fill={selected ? accentHex : occupied ? '#FDA4AF' : '#94A3B8'}
+            opacity={selected ? 0.95 : 0.7}
+          />
+          {/* Vanity shelf */}
+          <line x1="28" y1="15" x2="88" y2="15" stroke={strokeColor} strokeWidth="1.2" strokeDasharray="3 2" />
+          {/* Styling chair top-down */}
+          <circle
+            cx="58"
+            cy="35"
+            r="15"
+            fill={selected ? hexToRgba(accentHex, 0.16) : 'rgba(148,163,184,0.14)'}
+            stroke={strokeColor}
+            strokeWidth="1.7"
+          />
+          {/* Armrests & backrest */}
+          <rect x="40" y="29" width="5" height="14" rx="2.5" fill={strokeColor} opacity="0.65" />
+          <rect x="71" y="29" width="5" height="14" rx="2.5" fill={strokeColor} opacity="0.65" />
+          <rect x="45" y="45" width="26" height="6" rx="3" fill={selected ? accentHex : strokeColor} opacity="0.85" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (vertical === 'clinic' && !avatarSrc) {
+    return (
+      <div className="flex items-center justify-center py-1.5">
+        <svg viewBox="0 0 116 58" className="w-28 h-14" aria-hidden="true">
+          {/* Room walls */}
+          <rect
+            x="10"
+            y="4"
+            width="96"
+            height="50"
+            rx="6"
+            fill={selected ? hexToRgba(accentHex, 0.1) : 'rgba(148,163,184,0.08)'}
+            stroke={strokeColor}
+            strokeWidth="1.6"
+          />
+          {/* Doorway notch */}
+          <line x1="46" y1="54" x2="70" y2="54" stroke="transparent" strokeWidth="4" />
+          <path d="M46 54 A24 24 0 0 1 70 30" fill="none" stroke={strokeColor} strokeWidth="1" strokeDasharray="2 2" opacity="0.55" />
+          {/* Exam bed */}
+          <rect
+            x="22"
+            y="14"
+            width="42"
+            height="20"
+            rx="4"
+            fill={selected ? hexToRgba(accentHex, 0.2) : 'rgba(148,163,184,0.18)'}
+            stroke={strokeColor}
+            strokeWidth="1.4"
+          />
+          <rect x="25" y="17" width="10" height="14" rx="2" fill={strokeColor} opacity="0.35" />
+          {/* Consultation desk */}
+          <rect
+            x="76"
+            y="14"
+            width="20"
+            height="28"
+            rx="3"
+            fill={selected ? hexToRgba(accentHex, 0.25) : 'rgba(148,163,184,0.22)'}
+            stroke={strokeColor}
+            strokeWidth="1.2"
+          />
+          <circle cx="86" cy="28" r="3" fill={selected ? accentHex : strokeColor} opacity="0.7" />
+        </svg>
+      </div>
+    );
+  }
+
   // Barber / Beauty / Clinic / Coach / Room with circular avatar or room schematic
   return (
     <div className="flex items-center justify-center gap-3 py-1">
@@ -332,6 +415,8 @@ export function Vertical2DSelector({
   onSelectResource,
   accentHex,
   showPrices = true,
+  hideHeading = false,
+  embedded = false,
 }: Vertical2DSelectorProps) {
   const [deviceFilter, setDeviceFilter] = useState<'all' | GameDeviceType>('all');
   const activeResources = useMemo(() => resources.filter((r) => r.isActive), [resources]);
@@ -354,58 +439,62 @@ export function Vertical2DSelector({
 
   return (
     <div id="kk-vertical-2d-selector" className="space-y-4 scroll-mt-24">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-2.5">
-          <span
-            aria-hidden="true"
-            className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5"
-            style={{
-              backgroundColor: hexToRgba(accentHex, 0.1),
-              borderColor: hexToRgba(accentHex, 0.42),
-              color: accentHex,
-            }}
-          >
-            {copy.icon}
-          </span>
-          <div className="space-y-0.5">
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
-              {copy.title}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{copy.subtitle}</p>
-          </div>
-        </div>
+      {(!hideHeading || (vertical === 'gamenet' && presentDevices.length > 1)) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {!hideHeading && (
+            <div className="flex items-start gap-2.5">
+              <span
+                aria-hidden="true"
+                className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5"
+                style={{
+                  backgroundColor: hexToRgba(accentHex, 0.1),
+                  borderColor: hexToRgba(accentHex, 0.42),
+                  color: accentHex,
+                }}
+              >
+                {copy.icon}
+              </span>
+              <div className="space-y-0.5">
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
+                  {copy.title}
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{copy.subtitle}</p>
+              </div>
+            </div>
+          )}
 
-        {vertical === 'gamenet' && presentDevices.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setDeviceFilter('all')}
-              style={deviceFilter === 'all' ? { backgroundColor: accentHex, color: '#FFFFFF' } : undefined}
-              className={`min-h-[34px] px-3 py-1 rounded-lg cursor-pointer whitespace-nowrap ${
-                deviceFilter === 'all' ? 'shadow-xs' : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              همه ({toPersianDigits(activeResources.length)})
-            </button>
-            {presentDevices.map((dev) => (
+          {vertical === 'gamenet' && presentDevices.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs font-bold">
               <button
-                key={dev}
                 type="button"
-                onClick={() => setDeviceFilter(dev)}
-                style={deviceFilter === dev ? { backgroundColor: accentHex, color: '#FFFFFF' } : undefined}
+                onClick={() => setDeviceFilter('all')}
+                style={deviceFilter === 'all' ? { backgroundColor: accentHex, color: '#FFFFFF' } : undefined}
                 className={`min-h-[34px] px-3 py-1 rounded-lg cursor-pointer whitespace-nowrap ${
-                  deviceFilter === dev ? 'shadow-xs' : 'text-slate-600 dark:text-slate-300'
+                  deviceFilter === 'all' ? 'shadow-xs' : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
-                {DEVICE_LABELS[dev]}
+                همه ({toPersianDigits(activeResources.length)})
               </button>
-            ))}
-          </div>
-        )}
-      </div>
+              {presentDevices.map((dev) => (
+                <button
+                  key={dev}
+                  type="button"
+                  onClick={() => setDeviceFilter(dev)}
+                  style={deviceFilter === dev ? { backgroundColor: accentHex, color: '#FFFFFF' } : undefined}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg cursor-pointer whitespace-nowrap ${
+                    deviceFilter === dev ? 'shadow-xs' : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {DEVICE_LABELS[dev]}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
-      {/* Single cohesive outer 2D floorplan box */}
-      <div className="kk-surface rounded-2xl p-4 sm:p-5 space-y-4">
+      {/* Single cohesive outer 2D floorplan box (or clean borderless inner when embedded) */}
+      <div className={embedded ? 'space-y-3.5' : 'kk-surface rounded-2xl p-4 sm:p-5 space-y-4'}>
         {/* Status Legend */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
           <div className="flex flex-wrap items-center gap-4">
@@ -429,21 +518,39 @@ export function Vertical2DSelector({
           </span>
         </div>
 
-        {/* 2D Grid of interactive bays/rooms/chairs/courts */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* 2D Architectural Blueprint Grid tailored per business vertical */}
+        <div
+          className={`rounded-2xl p-3 sm:p-4 border border-dashed ${
+            vertical === 'gamenet'
+              ? 'border-indigo-400/50 dark:border-indigo-500/40 bg-slate-100/70 dark:bg-slate-950/85 bg-[radial-gradient(rgba(99,102,241,0.18)_1px,transparent_1px)] [background-size:16px_16px]'
+              : vertical === 'mechanic'
+                ? 'border-amber-500/45 dark:border-amber-500/35 bg-slate-100/60 dark:bg-slate-950/75 bg-[radial-gradient(rgba(100,116,139,0.22)_1px,transparent_1px)] [background-size:18px_18px]'
+                : vertical === 'sports_coworking'
+                  ? 'border-emerald-500/50 dark:border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-950/20 bg-[radial-gradient(rgba(16,185,129,0.22)_1px,transparent_1px)] [background-size:16px_16px]'
+                  : vertical === 'clinic'
+                    ? 'border-sky-400/50 dark:border-sky-500/40 bg-sky-50/35 dark:bg-slate-950/70 bg-[radial-gradient(rgba(14,165,233,0.16)_1px,transparent_1px)] [background-size:16px_16px]'
+                    : 'border-slate-300/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-950/60 bg-[radial-gradient(rgba(100,116,139,0.18)_1px,transparent_1px)] [background-size:16px_16px]'
+          }`}
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-2 gap-3">
           {filteredResources.map((res) => {
             const selected = selectedResourceId === res.id;
             const slotStartMin = selectedSlot ? timeToMinutes(selectedSlot.startTime) : null;
             const effectiveDur = res.durationMinutes && res.durationMinutes >= 15 ? res.durationMinutes : durationMinutes;
+            const activeDayBookings = appointments.filter(
+              (a) =>
+                a.tenantId === tenant.id &&
+                a.date === selectedDate &&
+                a.status !== 'cancelled',
+            );
             const overlap =
               slotStartMin !== null
                 ? countOverlappingBookingsForResource({
-                    tenantId: tenant.id,
-                    date: selectedDate,
-                    slotStartMin,
-                    slotEndMin: slotStartMin + effectiveDur,
-                    appointments,
-                    resourceId: res.id,
+                    bookings: activeDayBookings,
+                    resource: res,
+                    startMin: slotStartMin,
+                    endMin: slotStartMin + effectiveDur,
+                    bufferMinutes: Math.max(0, tenant.bufferMinutes ?? 0),
                   })
                 : 0;
             const maxCap = Math.max(1, res.capacity || 1);
@@ -564,6 +671,7 @@ export function Vertical2DSelector({
               </button>
             );
           })}
+          </div>
         </div>
 
         {/* Architectural entrance / corridor footer anchor */}

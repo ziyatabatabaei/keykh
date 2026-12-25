@@ -369,7 +369,7 @@ export const DEFAULT_MOBILE_NAV: MobileNavItem[] = [
   },
   {
     id: 'mnav-map',
-    label: 'نقشه اطراف',
+    label: 'نقشه',
     iconName: 'map-pin',
     actionType: 'map',
     target: 'kk-nearby-map',
@@ -377,8 +377,8 @@ export const DEFAULT_MOBILE_NAV: MobileNavItem[] = [
   },
   {
     id: 'mnav-panel',
-    label: 'نوبت‌های من',
-    iconName: 'calendar-check',
+    label: 'ورود',
+    iconName: 'user',
     actionType: 'panel_or_auth',
     target: 'customer',
     isVisible: true,

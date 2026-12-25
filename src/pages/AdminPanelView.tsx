@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Search,
   Send,
   ShieldCheck,
   Sliders,
@@ -30,6 +31,7 @@ import {
   CustomPage,
   FeatureCatalogItem,
   GuideArticleRecord,
+  HeaderCtaAction,
   KeyKhalieDatabase,
   MobileNavIconName,
   NavActionType,
@@ -40,6 +42,7 @@ import {
   ThemePresetId,
   TicketStatus,
   User,
+  UserRole,
 } from '@/src/types/contracts';
 import { MENU_ICON_OPTIONS } from '@/src/lib/categoryDecor';
 import { renderMenuGlyph } from '@/src/components/MobileBottomTabBar';
@@ -66,6 +69,7 @@ import { formatJalaliDate, formatPersianPrice, toPersianDigits } from '@/src/lib
 import { formatLimitValue } from '@/src/lib/access';
 import { AdminMenusAndRoadmapEditor } from '@/src/components/AdminMenusAndRoadmapEditor';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
+import { MobilePanelNav } from '@/src/components/MobilePanelNav';
 
 type AdminTab =
   | 'overview'
@@ -131,6 +135,22 @@ interface AdminPanelViewProps {
   onMarkContactMessageReviewed: (messageId: string) => void;
   onReplyTicket: (ticketId: string, message: string) => boolean;
   onUpdateTicketStatus: (ticketId: string, status: TicketStatus) => void;
+  onAdminUpdateUser?: (
+    userId: string,
+    patch: {
+      name: string;
+      phone: string;
+      email?: string;
+      city?: string;
+      bio?: string;
+      specialtyTitle?: string;
+      role: UserRole;
+      tenantId?: string;
+      isDisabled?: boolean;
+      adminNote?: string;
+      newPassword?: string;
+    },
+  ) => Promise<{ error?: string }>;
 }
 
 export function AdminPanelView({
@@ -163,6 +183,7 @@ export function AdminPanelView({
   onMarkContactMessageReviewed,
   onReplyTicket,
   onUpdateTicketStatus,
+  onAdminUpdateUser,
 }: AdminPanelViewProps) {
   const [tab, setTab] = useState<AdminTab>('plans');
   const [cmsSubTab, setCmsSubTab] = useState<CmsSubTab>('header_footer');
@@ -170,6 +191,70 @@ export function AdminPanelView({
   const [ticketStatusFilter, setTicketStatusFilter] = useState<'all' | TicketStatus>('all');
   const [adminReplyDrafts, setAdminReplyDrafts] = useState<Record<string, string>>({});
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+
+  // User management filters & full edit modal state
+  const [userSearch, setUserSearch] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState<'all' | UserRole>('all');
+  const [userStatusFilter, setUserStatusFilter] = useState<'all' | 'active' | 'disabled'>('all');
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editUserName, setEditUserName] = useState('');
+  const [editUserPhone, setEditUserPhone] = useState('');
+  const [editUserEmail, setEditUserEmail] = useState('');
+  const [editUserCity, setEditUserCity] = useState('');
+  const [editUserBio, setEditUserBio] = useState('');
+  const [editUserSpecialty, setEditUserSpecialty] = useState('');
+  const [editUserRole, setEditUserRole] = useState<UserRole>('customer');
+  const [editUserTenantId, setEditUserTenantId] = useState('');
+  const [editUserDisabled, setEditUserDisabled] = useState(false);
+  const [editUserAdminNote, setEditUserAdminNote] = useState('');
+  const [editUserNewPassword, setEditUserNewPassword] = useState('');
+  const [editUserError, setEditUserError] = useState('');
+  const [editUserSaving, setEditUserSaving] = useState(false);
+
+  const openEditUserModal = (target: User) => {
+    setEditingUser(target);
+    setEditUserName(target.name);
+    setEditUserPhone(target.phone);
+    setEditUserEmail(target.email ?? '');
+    setEditUserCity(target.city ?? '');
+    setEditUserBio(target.bio ?? '');
+    setEditUserSpecialty(target.specialtyTitle ?? '');
+    setEditUserRole(target.role);
+    setEditUserTenantId(target.tenantId ?? '');
+    setEditUserDisabled(Boolean(target.isDisabled));
+    setEditUserAdminNote(target.adminNote ?? '');
+    setEditUserNewPassword('');
+    setEditUserError('');
+  };
+
+  const handleSaveEditedUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser || !onAdminUpdateUser || editUserSaving) return;
+    setEditUserError('');
+    setEditUserSaving(true);
+    try {
+      const res = await onAdminUpdateUser(editingUser.id, {
+        name: editUserName,
+        phone: editUserPhone,
+        email: editUserEmail || undefined,
+        city: editUserCity || undefined,
+        bio: editUserBio || undefined,
+        specialtyTitle: editUserSpecialty || undefined,
+        role: editUserRole,
+        tenantId: editUserRole === 'manager' ? editUserTenantId || undefined : undefined,
+        isDisabled: editUserDisabled,
+        adminNote: editUserAdminNote || undefined,
+        newPassword: editUserNewPassword || undefined,
+      });
+      if (res.error) {
+        setEditUserError(res.error);
+        return;
+      }
+      setEditingUser(null);
+    } finally {
+      setEditUserSaving(false);
+    }
+  };
 
   // CMS forms state
   const [cmsUploadError, setCmsUploadError] = useState<string | null>(null);
@@ -435,19 +520,26 @@ export function AdminPanelView({
                 ادمین کل کی خالیه
               </h2>
             </div>
-            <nav className="flex lg:flex-col gap-1.5 lg:gap-1 overflow-x-auto lg:overflow-visible snap-x snap-mandatory kk-scrollbar-none pb-1 lg:pb-0 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <MobilePanelNav
+              title="بخش فعال پنل ادمین"
+              items={navItems}
+              activeId={tab}
+              onSelect={setTab}
+              quickCount={4}
+            />
+            <nav className="hidden lg:flex lg:flex-col gap-1 pt-2 border-t border-slate-100 dark:border-slate-800">
               {navItems.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`min-h-[44px] shrink-0 lg:w-full snap-start whitespace-nowrap flex items-center justify-between gap-2 rounded-xl lg:rounded-lg px-3.5 lg:px-3 py-2.5 text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[44px] w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
                     tab === item.id
                       ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950'
-                      : 'text-slate-600 dark:text-slate-300 bg-slate-50 lg:bg-transparent dark:bg-slate-800/60 lg:dark:bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
-                  <span className="flex items-center gap-2 lg:gap-2.5">
+                  <span className="flex items-center gap-2.5">
                     {item.icon}
                     <span>{item.label}</span>
                   </span>
@@ -1787,16 +1879,16 @@ export function AdminPanelView({
               </div>
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-right">
+                  <table className="w-full min-w-[820px] text-sm text-right">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        <th className="py-3 px-5">کسب‌وکار</th>
-                        <th className="py-3 px-4">صنف</th>
-                        <th className="py-3 px-4">پلن اشتراک</th>
-                        <th className="py-3 px-4">نوبت‌ها</th>
-                        <th className="py-3 px-4">وضعیت</th>
-                        <th className="py-3 px-4">شخصی‌سازی</th>
-                        <th className="py-3 px-5">صفحه</th>
+                        <th className="py-3 px-5 min-w-[200px]">کسب‌وکار</th>
+                        <th className="py-3 px-4 whitespace-nowrap">صنف</th>
+                        <th className="py-3 px-4 min-w-[140px] whitespace-nowrap">پلن اشتراک</th>
+                        <th className="py-3 px-4 whitespace-nowrap">نوبت‌ها</th>
+                        <th className="py-3 px-4 whitespace-nowrap">وضعیت</th>
+                        <th className="py-3 px-4 whitespace-nowrap">شخصی‌سازی</th>
+                        <th className="py-3 px-5 whitespace-nowrap">صفحه</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -2337,43 +2429,226 @@ export function AdminPanelView({
             </div>
           )}
 
-          {tab === 'users' && (
-            <div className="space-y-8">
-              <div className="space-y-3">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
-                  کاربران ثبت‌شده ({toPersianDigits(db.users.length)})
-                </h2>
-                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-                  <table className="w-full text-sm text-right">
-                    <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        <th className="py-3 px-5">نام</th>
-                        <th className="py-3 px-4">موبایل</th>
-                        <th className="py-3 px-4">نقش</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {db.users.map((u) => (
-                        <tr key={u.id}>
-                          <td className="py-3 px-5 font-medium text-slate-900 dark:text-slate-100">
-                            {u.name}
-                          </td>
-                          <td className="py-3 px-4 font-mono-num text-xs text-slate-600 dark:text-slate-300">
-                            {u.phone}
-                          </td>
-                          <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-300">
-                            {u.role === 'admin'
-                              ? 'ادمین کل'
-                              : u.role === 'manager'
-                                ? 'مدیر کسب‌وکار'
-                                : 'مشتری'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+          {tab === 'users' && (() => {
+            const q = userSearch.trim().toLowerCase();
+            const qDigits = userSearch.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim();
+            const filteredUsers = db.users.filter((u) => {
+              if (userRoleFilter !== 'all' && u.role !== userRoleFilter) return false;
+              if (userStatusFilter === 'active' && u.isDisabled) return false;
+              if (userStatusFilter === 'disabled' && !u.isDisabled) return false;
+              if (!q) return true;
+              return (
+                u.name.toLowerCase().includes(q) ||
+                u.phone.includes(qDigits) ||
+                (u.email?.toLowerCase().includes(q) ?? false) ||
+                (u.city?.toLowerCase().includes(q) ?? false)
+              );
+            });
+            const roleLabel = (r: UserRole) =>
+              r === 'admin' ? 'ادمین کل' : r === 'manager' ? 'مدیر کسب‌وکار' : 'مشتری';
+            const getUserBookingCount = (u: User) =>
+              db.appointments.filter((a) => a.customerId === u.id || a.customerPhone === u.phone).length;
+            const getTenantName = (tenantId?: string) =>
+              tenantId ? db.tenants.find((t) => t.id === tenantId)?.name : undefined;
+
+            return (
+              <div className="space-y-8">
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div className="space-y-1">
+                      <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
+                        مدیریت کاربران ثبت‌شده ({toPersianDigits(filteredUsers.length)} از {toPersianDigits(db.users.length)})
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        اطلاعات هویتی، نقش، کسب‌وکار متصل، وضعیت فعال/غیرفعال و رمز عبور کاربران را به‌صورت کامل ویرایش کنید.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Search & filters */}
+                  <div className="kk-surface rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-6 relative">
+                      <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={userSearch}
+                        onChange={(e) => setUserSearch(e.target.value)}
+                        placeholder="جستجو بر اساس نام، شماره موبایل، ایمیل یا شهر..."
+                        aria-label="جستجوی کاربر"
+                        className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pr-9 pl-8 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                      />
+                      {userSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setUserSearch('')}
+                          aria-label="پاک‌کردن جستجو"
+                          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="sm:col-span-3">
+                      <select
+                        value={userRoleFilter}
+                        onChange={(e) => setUserRoleFilter(e.target.value as 'all' | UserRole)}
+                        aria-label="فیلتر نقش کاربری"
+                        className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100"
+                      >
+                        <option value="all">همه نقش‌ها</option>
+                        <option value="customer">مشتری</option>
+                        <option value="manager">مدیر کسب‌وکار</option>
+                        <option value="admin">ادمین کل</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <select
+                        value={userStatusFilter}
+                        onChange={(e) => setUserStatusFilter(e.target.value as 'all' | 'active' | 'disabled')}
+                        aria-label="فیلتر وضعیت حساب"
+                        className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100"
+                      >
+                        <option value="all">همه وضعیت‌ها</option>
+                        <option value="active">فقط فعال</option>
+                        <option value="disabled">فقط غیرفعال / مسدود</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Mobile cards */}
+                  <div className="md:hidden kk-surface rounded-2xl divide-y divide-slate-200/80 dark:divide-slate-800 overflow-hidden">
+                    {filteredUsers.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-slate-500">
+                        کاربری مطابق فیلترهای انتخابی یافت نشد.
+                      </div>
+                    ) : (
+                      filteredUsers.map((u) => {
+                        const linkedName = getTenantName(u.tenantId);
+                        const bookingCount = getUserBookingCount(u);
+                        return (
+                          <div key={`mob-u-${u.id}`} className="p-4 space-y-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
+                                  {u.name}
+                                </div>
+                                <div className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400">
+                                  {u.phone}{u.email ? ` · ${u.email}` : ''}
+                                </div>
+                              </div>
+                              <span
+                                className={`text-[11px] font-bold shrink-0 ${
+                                  u.isDisabled
+                                    ? 'text-rose-700 dark:text-rose-400'
+                                    : 'text-emerald-700 dark:text-emerald-400'
+                                }`}
+                              >
+                                {u.isDisabled ? 'مسدود' : 'فعال'}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-slate-600 dark:text-slate-300">
+                              <span className="font-semibold text-teal-700 dark:text-blue-400">{roleLabel(u.role)}</span>
+                              {u.city && <span>{u.city}</span>}
+                              {linkedName && <span>مجموعه: {linkedName}</span>}
+                              <span>{toPersianDigits(bookingCount)} رزرو/نوبت</span>
+                            </div>
+                            {onAdminUpdateUser && (
+                              <button
+                                type="button"
+                                onClick={() => openEditUserModal(u)}
+                                className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-teal-600 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>ویرایش کامل کاربر</span>
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* Desktop table */}
+                  <div className="hidden md:block kk-surface rounded-2xl overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[780px] text-sm text-right">
+                        <thead>
+                          <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            <th className="py-3 px-4 min-w-[170px]">کاربر</th>
+                            <th className="py-3 px-4 whitespace-nowrap">موبایل / ایمیل</th>
+                            <th className="py-3 px-4 min-w-[150px]">نقش و کسب‌وکار</th>
+                            <th className="py-3 px-4 whitespace-nowrap">فعالیت</th>
+                            <th className="py-3 px-4 whitespace-nowrap">وضعیت</th>
+                            <th className="py-3 px-4 text-left whitespace-nowrap">عملیات</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {filteredUsers.length === 0 ? (
+                            <tr>
+                              <td colSpan={6} className="py-8 text-center text-xs text-slate-500">
+                                کاربری مطابق فیلترهای انتخابی یافت نشد.
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredUsers.map((u) => {
+                              const linkedName = getTenantName(u.tenantId);
+                              const bookingCount = getUserBookingCount(u);
+                              return (
+                                <tr key={u.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                                  <td className="py-3 px-4">
+                                    <div className="font-bold text-slate-900 dark:text-slate-100">{u.name}</div>
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                      {u.city || 'شهر ثبت‌نشده'}
+                                      {u.specialtyTitle ? ` · ${u.specialtyTitle}` : ''}
+                                    </div>
+                                  </td>
+                                  <td className="py-3 px-4">
+                                    <div className="font-mono-num text-xs text-slate-700 dark:text-slate-200">{u.phone}</div>
+                                    {u.email && (
+                                      <div className="text-[11px] text-slate-500 dark:text-slate-400" dir="ltr">{u.email}</div>
+                                    )}
+                                  </td>
+                                  <td className="py-3 px-4 text-xs">
+                                    <div className="font-semibold text-teal-700 dark:text-blue-400">{roleLabel(u.role)}</div>
+                                    {linkedName && (
+                                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{linkedName}</div>
+                                    )}
+                                  </td>
+                                  <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                                    {toPersianDigits(bookingCount)} رزرو
+                                  </td>
+                                  <td className="py-3 px-4 text-xs font-bold">
+                                    <span
+                                      className={
+                                        u.isDisabled
+                                          ? 'text-rose-700 dark:text-rose-400'
+                                          : 'text-emerald-700 dark:text-emerald-400'
+                                      }
+                                    >
+                                      {u.isDisabled ? 'مسدود' : 'فعال'}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-4 text-left">
+                                    {onAdminUpdateUser && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditUserModal(u)}
+                                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-teal-600 cursor-pointer whitespace-nowrap"
+                                      >
+                                        <Pencil className="w-3.5 h-3.5" />
+                                        <span>ویرایش کامل</span>
+                                      </button>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
                 </div>
-              </div>
 
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
@@ -2414,7 +2689,8 @@ export function AdminPanelView({
                 </div>
               </div>
             </div>
-          )}
+            );
+          })()}
           {tab === 'cms' && (
             <div className="space-y-6">
               <div className="kk-surface rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
@@ -2623,6 +2899,122 @@ export function AdminPanelView({
                       />
                       <span>نمایش دکمه ثانویه در هدر دسکتاپ</span>
                     </label>
+
+                    {/* Editable Header CTA Destinations */}
+                    <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+                      <div className="space-y-0.5">
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          لینک مقصد دکمه‌های هدر
+                        </h3>
+                        <p className="text-[11.5px] text-slate-500 dark:text-slate-400">
+                          مشخص کنید کلیک روی دکمه اصلی و ثانویه هدر در دسکتاپ و موبایل کاربر را به چه صفحه‌ای، بخشی از صفحه اصلی یا لینک خارجی هدایت کند.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:divide-x md:divide-x-reverse md:divide-slate-200 dark:md:divide-slate-800">
+                        <div className="space-y-2.5 md:pl-4">
+                          <div className="text-xs font-bold text-teal-700 dark:text-blue-400">
+                            مقصد دکمه اصلی هدر («{siteConfig.header.primaryCtaLabel || 'دکمه اصلی'}»)
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-300">
+                              نوع عملکرد دکمه اصلی
+                            </label>
+                            <select
+                              value={siteConfig.header.primaryCtaAction ?? 'view'}
+                              onChange={(e) =>
+                                patchSiteConfig((prev) => ({
+                                  ...prev,
+                                  header: {
+                                    ...prev.header,
+                                    primaryCtaAction: e.target.value as HeaderCtaAction,
+                                  },
+                                }))
+                              }
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                            >
+                              <option value="view">بازکردن صفحه داخلی سایت</option>
+                              <option value="scroll_directory">اسکرول به لیست کسب‌وکارها</option>
+                              <option value="scroll_section">اسکرول به بخش دلخواه صفحه اصلی</option>
+                              <option value="custom_page">بازکردن برگه سفارشی</option>
+                              <option value="external_url">لینک خارجی (https://...)</option>
+                            </select>
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-300">
+                              مقصد یا آدرس دکمه اصلی
+                            </label>
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={siteConfig.header.primaryCtaTarget ?? ''}
+                              onChange={(e) =>
+                                patchSiteConfig((prev) => ({
+                                  ...prev,
+                                  header: { ...prev.header, primaryCtaTarget: e.target.value },
+                                }))
+                              }
+                              placeholder="businesses | plans | articles | register-business | https://..."
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
+                            />
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              مثال صفحه داخلی: <span className="font-mono-num">businesses</span>، <span className="font-mono-num">plans</span>، <span className="font-mono-num">articles</span>، <span className="font-mono-num">about</span>، <span className="font-mono-num">contact</span> یا <span className="font-mono-num">register-business</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2.5 md:pr-4 pt-4 md:pt-0 border-t md:border-t-0 border-slate-200 dark:border-slate-800">
+                          <div className="text-xs font-bold text-teal-700 dark:text-blue-400">
+                            مقصد دکمه ثانویه هدر («{siteConfig.header.secondaryCtaLabel || 'ثبت کسب‌وکار'}»)
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-300">
+                              نوع عملکرد دکمه ثانویه
+                            </label>
+                            <select
+                              value={siteConfig.header.secondaryCtaAction ?? 'view'}
+                              onChange={(e) =>
+                                patchSiteConfig((prev) => ({
+                                  ...prev,
+                                  header: {
+                                    ...prev.header,
+                                    secondaryCtaAction: e.target.value as HeaderCtaAction,
+                                  },
+                                }))
+                              }
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                            >
+                              <option value="view">بازکردن صفحه داخلی سایت</option>
+                              <option value="scroll_directory">اسکرول به لیست کسب‌وکارها</option>
+                              <option value="scroll_section">اسکرول به بخش دلخواه صفحه اصلی</option>
+                              <option value="custom_page">بازکردن برگه سفارشی</option>
+                              <option value="external_url">لینک خارجی (https://...)</option>
+                            </select>
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-300">
+                              مقصد یا آدرس دکمه ثانویه
+                            </label>
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={siteConfig.header.secondaryCtaTarget ?? ''}
+                              onChange={(e) =>
+                                patchSiteConfig((prev) => ({
+                                  ...prev,
+                                  header: { ...prev.header, secondaryCtaTarget: e.target.value },
+                                }))
+                              }
+                              placeholder="register-business | plans | contact | https://..."
+                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
+                            />
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              مثال: <span className="font-mono-num">register-business</span> برای ثبت کسب‌وکار جدید یا آدرس کامل خارجی مانند <span className="font-mono-num">https://example.com</span>
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
 
                     <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                       {siteConfig.header.brandLogoImage &&
@@ -4227,6 +4619,228 @@ export function AdminPanelView({
           )}
         </div>
       </div>
+
+      {editingUser && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="kk-admin-edit-user-title"
+          onClick={() => setEditingUser(null)}
+        >
+          <form
+            onSubmit={handleSaveEditedUser}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-5 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div className="space-y-0.5">
+                <h3
+                  id="kk-admin-edit-user-title"
+                  className="text-base font-bold text-slate-900 dark:text-slate-50"
+                >
+                  ویرایش کامل حساب کاربر
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  شناسه: <span className="font-mono-num">{editingUser.id}</span> · تاریخ عضویت:{' '}
+                  {formatJalaliDate(editingUser.createdAt.slice(0, 10))}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                aria-label="بستن پنجره ویرایش کاربر"
+                className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {editUserError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-500/45 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-semibold text-rose-800 dark:text-rose-200"
+              >
+                {editUserError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  نام و نام خانوادگی
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editUserName}
+                  onChange={(e) => setEditUserName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  شماره موبایل (۱۱ رقم با ۰۹)
+                </label>
+                <input
+                  type="text"
+                  required
+                  dir="ltr"
+                  value={editUserPhone}
+                  onChange={(e) => setEditUserPhone(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  ایمیل (اختیاری)
+                </label>
+                <input
+                  type="email"
+                  dir="ltr"
+                  value={editUserEmail}
+                  onChange={(e) => setEditUserEmail(e.target.value)}
+                  placeholder="user@example.com"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  شهر سکونت یا فعالیت
+                </label>
+                <input
+                  type="text"
+                  value={editUserCity}
+                  onChange={(e) => setEditUserCity(e.target.value)}
+                  placeholder="مثلاً تهران"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  نقش کاربری در پلتفرم
+                </label>
+                <select
+                  value={editUserRole}
+                  onChange={(e) => setEditUserRole(e.target.value as UserRole)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  <option value="customer">مشتری</option>
+                  <option value="manager">مدیر کسب‌وکار</option>
+                  <option value="admin">ادمین کل</option>
+                </select>
+              </div>
+
+              {editUserRole === 'manager' && (
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    کسب‌وکار متصل به مدیر
+                  </label>
+                  <select
+                    value={editUserTenantId}
+                    onChange={(e) => setEditUserTenantId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                  >
+                    <option value="">بدون اتصال به کسب‌وکار</option>
+                    {db.tenants.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({t.city})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="space-y-1 sm:col-span-2">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  عنوان تخصصی یا سِمَت (اختیاری)
+                </label>
+                <input
+                  type="text"
+                  value={editUserSpecialty}
+                  onChange={(e) => setEditUserSpecialty(e.target.value)}
+                  placeholder="مثلاً مدیر مجموعه یا مشتری ویژه"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  معرفی کوتاه کاربر (اختیاری)
+                </label>
+                <textarea
+                  rows={2}
+                  value={editUserBio}
+                  onChange={(e) => setEditUserBio(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  بازنشانی رمز عبور (اختیاری)
+                </label>
+                <input
+                  type="password"
+                  dir="ltr"
+                  value={editUserNewPassword}
+                  onChange={(e) => setEditUserNewPassword(e.target.value)}
+                  placeholder="در صورت خالی گذاشتن، رمز فعلی تغییر نمی‌کند (حداقل ۶ کاراکتر)"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  رمز جدید پیش از ذخیره با الگوریتم امن PBKDF2-SHA256 هش می‌شود.
+                </p>
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  یادداشت داخلی ادمین (فقط برای مدیریت)
+                </label>
+                <textarea
+                  rows={2}
+                  value={editUserAdminNote}
+                  onChange={(e) => setEditUserAdminNote(e.target.value)}
+                  placeholder="مثلاً پیگیری پشتیبانی، وضعیت احراز هویت یا تذکر مدیریتی..."
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                />
+              </div>
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-400 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editUserDisabled}
+                onChange={(e) => setEditUserDisabled(e.target.checked)}
+                className="accent-rose-600 w-4 h-4"
+              />
+              <span>مسدود / غیرفعال‌کردن این حساب کاربری (امکان ورود مسدود می‌شود)</span>
+            </label>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                className="min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                انصراف
+              </button>
+              <button
+                type="submit"
+                disabled={editUserSaving}
+                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 px-5 py-2 text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>{editUserSaving ? 'در حال ذخیره...' : 'ذخیره تغییرات کاربر'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
     </div>

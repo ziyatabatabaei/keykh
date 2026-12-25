@@ -1271,7 +1271,7 @@ test('Offline QR poster, ICS calendar export, plan feature parity & living day/n
   assert.ok(pwaBtnTsx.includes('createPortal'));
   assert.ok(pwaBtnTsx.includes('document.body'));
   const navTsx = read('src/components/Navbar.tsx');
-  assert.ok(navTsx.includes('<PWAInstallButton variant="compact" alwaysVisible />'));
+  assert.ok(navTsx.includes('<PWAInstallButton variant="compact" alwaysVisible iconOnlyOnMobile />'));
   assert.ok(navTsx.includes('<PWAInstallButton variant="full" alwaysVisible'));
   const appTsx = read('src/App.tsx');
   assert.ok(appTsx.includes('onPopState'));
@@ -2026,7 +2026,7 @@ test('Phase 4: mobile horizontal articles, global search popup, grouped manager 
   assert.ok(profileSrc.includes('showCafeZones'));
   assert.ok(profileSrc.includes('showGameNetStations'));
   assert.ok(profileSrc.includes('انتخاب فضا و میز'));
-  assert.ok(profileSrc.includes('انتخاب کنسول و سیستم بازی'));
+  assert.ok(profileSrc.includes('انتخاب کنسول / سیستم بازی'));
   const floorPickerIdx = profileSrc.indexOf('<CafeFloorPlanPicker');
   const bookingAsideIdx = profileSrc.indexOf('id="kk-booking-panel"');
   assert.ok(floorPickerIdx > 0 && bookingAsideIdx > 0 && floorPickerIdx < bookingAsideIdx);
@@ -2489,7 +2489,7 @@ test('Phase 5: visual overhaul, separated portfolio/gallery, extended profiles, 
   const mobileBarSrc = read('src/components/MobileBottomTabBar.tsx');
   assert.ok(mobileBarSrc.includes('currentUser?.role'));
   assert.ok(mobileBarSrc.includes('برنامه امروز'));
-  assert.ok(mobileBarSrc.includes('نوبت و محبوب‌ها'));
+  assert.ok(mobileBarSrc.includes('نوبت‌های من'));
 
   const adminSrc = read('src/pages/AdminPanelView.tsx');
   assert.ok(adminSrc.includes('onCreatePlan'));
@@ -2530,7 +2530,7 @@ test('Phase 6: cache backfill migration, slim plans matrix, circular avatars, mo
   assert.ok(liveSceneSrc.includes('w-11 h-11 rounded-full'));
 
   const appSrc = read('src/App.tsx');
-  assert.ok(appSrc.includes("activeView !== 'tenant'"));
+  assert.ok(appSrc.includes('<MobileBottomTabBar'));
 
   const nfcTabSrc = read('src/components/BranchesAndNfcTab.tsx');
   assert.ok(nfcTabSrc.includes('nfc-cta'));
@@ -2545,3 +2545,165 @@ test('Phase 6: cache backfill migration, slim plans matrix, circular avatars, mo
   });
   assert.ok(svgDots.includes('kk-nfc-pat'));
 });
+
+test('Phase 7: MobilePanelNav, editable header CTA targets, admin user editor, compact booking panel, mobile plans switcher & 2D vertical schematics', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const adminSrc = read('src/pages/AdminPanelView.tsx');
+  assert.ok(adminSrc.includes('MobilePanelNav'));
+  assert.ok(adminSrc.includes('primaryCtaAction'));
+  assert.ok(adminSrc.includes('primaryCtaTarget'));
+  assert.ok(adminSrc.includes('secondaryCtaAction'));
+  assert.ok(adminSrc.includes('secondaryCtaTarget'));
+  assert.ok(adminSrc.includes('onAdminUpdateUser'));
+  assert.ok(adminSrc.includes('ویرایش کامل حساب کاربر'));
+
+  const navbarSrc = read('src/components/Navbar.tsx');
+  assert.ok(navbarSrc.includes('runHeaderCta'));
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('handleAdminUpdateUser'));
+
+  const authSrc = read('src/components/AuthModal.tsx');
+  assert.ok(authSrc.includes('candidate.isDisabled'));
+
+  const profileSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(profileSrc.includes('kk-scrollbar-none'));
+  assert.ok(profileSrc.includes('promoExpanded'));
+
+  const plansSrc = read('src/pages/PlansView.tsx');
+  assert.ok(plansSrc.includes('mobileCompareMode'));
+
+  const vertical2dSrc = read('src/components/Vertical2DSelector.tsx');
+  assert.ok(vertical2dSrc.includes('barber_beauty'));
+  assert.ok(vertical2dSrc.includes('clinic'));
+});
+
+test('Phase 8: always-visible mobile bottom bar, mobile header overflow fix, back button rule, Bottom Sheet panel nav, integrated 2D services, special-offer plan & About trust/awards', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('overflow-x-clip'));
+  assert.ok(appSrc.includes("canGoBack={activeView !== 'home'}"));
+  assert.ok(appSrc.includes('<MobileBottomTabBar'));
+
+  const floatSrc = read('src/components/FloatingQuickAction.tsx');
+  assert.ok(floatSrc.includes('bottom-[calc(11.15rem+env(safe-area-inset-bottom))]'));
+
+  const navSrc = read('src/components/Navbar.tsx');
+  assert.ok(navSrc.includes('overflow-x-clip'));
+  assert.ok(navSrc.includes('iconOnlyOnMobile'));
+
+  const pwaSrc = read('src/components/PWAInstallButton.tsx');
+  assert.ok(pwaSrc.includes('iconOnlyOnMobile'));
+
+  const mobilePanelNavSrc = read('src/components/MobilePanelNav.tsx');
+  assert.ok(mobilePanelNavSrc.includes('createPortal'));
+  assert.ok(mobilePanelNavSrc.includes('role="dialog"'));
+  assert.ok(mobilePanelNavSrc.includes('تغییر بخش'));
+
+  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(managerSrc.includes('<MobilePanelNav'));
+
+  const vertical2dSrc = read('src/components/Vertical2DSelector.tsx');
+  assert.ok(vertical2dSrc.includes('hideHeading'));
+  assert.ok(vertical2dSrc.includes('embedded'));
+
+  const profileSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(profileSrc.includes('hasIntegrated2D'));
+
+  const plansSrc = read('src/pages/PlansView.tsx');
+  assert.ok(plansSrc.includes('انتخاب اول کسب‌وکارها') || plansSrc.includes('isSpecial'));
+
+  const aboutSrc = read('src/pages/AboutView.tsx');
+  assert.ok(aboutSrc.includes('activeMobileFeatureId'));
+  assert.ok(aboutSrc.includes('جوایز، استانداردها و نمادهای اعتماد'));
+});
+
+test('Phase 9: desktop header fit, role-adaptive mobile bar with in-panel jumps, custom resource fields without منبع, readable tables & About expansion', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const navSrc = read('src/components/Navbar.tsx');
+  assert.ok(navSrc.includes('max-w-[1440px]'));
+  assert.ok(navSrc.includes('min-[1400px]:inline-flex'));
+
+  const pwaSrc = read('src/components/PWAInstallButton.tsx');
+  assert.ok(pwaSrc.includes('sr-only'));
+
+  const mobileBarSrc = read('src/components/MobileBottomTabBar.tsx');
+  assert.ok(mobileBarSrc.includes('onOpenManagerQuickToday'));
+  assert.ok(mobileBarSrc.includes('مدیریت امروز'));
+  assert.ok(mobileBarSrc.includes('محبوب‌ها'));
+
+  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(managerSrc.includes('id="kk-manager-today"'));
+  assert.ok(managerSrc.includes('min-w-[880px]'));
+  assert.ok(managerSrc.includes('min-w-[220px]'));
+  assert.ok(!managerSrc.includes('منبع:'));
+
+  const customerSrc = read('src/pages/CustomerPanelView.tsx');
+  assert.ok(customerSrc.includes('requestedSection'));
+  assert.ok(customerSrc.includes('id="kk-customer-appointments"'));
+
+  const spaceSrc = read('src/components/SpaceAndStationManager.tsx');
+  assert.ok(spaceSrc.includes('customKindLabel'));
+  assert.ok(spaceSrc.includes('handleAddCustomAmenity'));
+  assert.ok(spaceSrc.includes('onQuickAddService'));
+  assert.ok(!spaceSrc.includes('نوع منبع'));
+
+  const aboutSrc = read('src/pages/AboutView.tsx');
+  assert.ok(aboutSrc.includes('تیم و داستان شکل‌گیری'));
+  assert.ok(aboutSrc.includes('شهرهای فعال'));
+  assert.ok(aboutSrc.includes('شفافیت امنیتی و حریم خصوصی'));
+  assert.ok(aboutSrc.includes('دعوت به همکاری'));
+});
+
+test('Phase 10: guest nav label migration, manager مدیریت امروز quick jump, mobile bookings cards without horizontal scroll & SEO-rich About page', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const landingSrc = read('src/data/landingContent.ts');
+  assert.ok(landingSrc.includes("id: 'mnav-map',\n    label: 'نقشه'"));
+
+  const repoSrc = read('src/lib/repository.ts');
+  assert.ok(repoSrc.includes("item.label.trim() === 'نقشه اطراف'"));
+  assert.ok(repoSrc.includes("return { ...item, label: 'ورود' }"));
+
+  const mobileBarSrc = read('src/components/MobileBottomTabBar.tsx');
+  assert.ok(mobileBarSrc.includes('مدیریت امروز'));
+  assert.ok(mobileBarSrc.includes("return 'نقشه'"));
+
+  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(managerSrc.includes('id="kk-manager-quick-today"'));
+  assert.ok(managerSrc.includes('md:hidden divide-y'));
+  assert.ok(managerSrc.includes('hidden md:block overflow-x-auto'));
+  assert.ok(managerSrc.includes('href={`tel:${appt.customerPhone}`}'));
+
+  const aboutSrc = read('src/pages/AboutView.tsx');
+  assert.ok(aboutSrc.includes('aria-label="مسیر صفحه"'));
+  assert.ok(aboutSrc.includes('/images/hero-studio.webp'));
+  assert.ok(aboutSrc.includes('پرسش‌های متداول درباره کی خالیه'));
+  assert.ok(aboutSrc.includes('<details'));
+
+  const { buildStructuredJsonLd } = await import('../src/lib/routing');
+  const db = createSeedDatabase();
+  const schema = buildStructuredJsonLd(
+    db,
+    { view: 'about' },
+    'https://keykhalie.ir',
+  ) as { '@graph'?: Array<{ '@type'?: string }> };
+  const types = (schema['@graph'] ?? []).map((item) => item['@type']);
+  assert.ok(types.includes('BreadcrumbList'));
+  assert.ok(types.includes('AboutPage'));
+  assert.ok(types.includes('Organization'));
+  assert.ok(types.includes('FAQPage'));
+});
+
+

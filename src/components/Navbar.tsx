@@ -58,6 +58,7 @@ interface NavbarProps {
   canGoBack?: boolean;
   onGoBack?: () => void;
   onOpenSearch?: () => void;
+  onJumpToSection?: (sectionId: string) => void;
 }
 
 function renderSubIcon(name?: NavSubMenuItem['iconName']) {
@@ -108,6 +109,7 @@ export function Navbar({
   canGoBack = false,
   onGoBack,
   onOpenSearch,
+  onJumpToSection,
 }: NavbarProps) {
   const headerRef = useRef<HTMLElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -204,6 +206,54 @@ export function Navbar({
   const showSecondaryCta = Boolean(headerConfig?.showSecondaryCta && headerConfig?.secondaryCtaLabel?.trim());
   const secondaryCtaLabel = headerConfig?.secondaryCtaLabel?.trim() || 'ثبت کسب‌وکار';
 
+  const runHeaderCta = (
+    action: HeaderConfig['primaryCtaAction'] | undefined,
+    target: string | undefined,
+    fallback: () => void,
+  ) => {
+    setOpenMenuId(null);
+    setMobileOpen(false);
+    const cleanTarget = (target ?? '').trim();
+    if (!action) {
+      fallback();
+      return;
+    }
+    if (action === 'external_url') {
+      if (cleanTarget.startsWith('https://') || cleanTarget.startsWith('http://')) {
+        const anchor = document.createElement('a');
+        anchor.href = cleanTarget;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        anchor.click();
+      } else if (cleanTarget.startsWith('/')) {
+        onExecuteNavAction('view', cleanTarget.replace(/^\//, '') || 'home');
+      } else {
+        fallback();
+      }
+      return;
+    }
+    if (action === 'view') {
+      onExecuteNavAction('view', cleanTarget || 'businesses');
+      return;
+    }
+    if (action === 'custom_page') {
+      if (cleanTarget) onExecuteNavAction('custom_page', cleanTarget);
+      else fallback();
+      return;
+    }
+    if (action === 'scroll_directory') {
+      onExecuteNavAction('scroll_directory', cleanTarget || 'kk-nearby-map');
+      return;
+    }
+    if (action === 'scroll_section') {
+      const sectionId = cleanTarget || 'kk-nearby-map';
+      if (onJumpToSection) onJumpToSection(sectionId);
+      else onExecuteNavAction('scroll_directory', sectionId);
+      return;
+    }
+    fallback();
+  };
+
   const isActiveTop = (item: NavMenuItem) => {
     if (item.actionType === 'view' && item.target === activeView) return true;
     if (item.actionType === 'custom_page' && activeView === 'custom-page' && activeCustomSlug === item.target) {
@@ -216,15 +266,15 @@ export function Navbar({
     <>
       <header
         ref={headerRef}
-        className={`sticky top-0 z-40 transition-shadow duration-300 border-b ${
+        className={`sticky top-0 z-40 overflow-x-clip transition-shadow duration-300 border-b ${
           isScrolled
             ? 'bg-white/95 dark:bg-[#080D1A]/95 backdrop-blur-lg border-slate-300 dark:border-slate-700 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.2)] dark:shadow-[0_8px_28px_-14px_rgba(0,0,0,0.7)]'
             : 'bg-white/90 dark:bg-[#080D1A]/90 backdrop-blur-md border-slate-300/80 dark:border-slate-700/80'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-2 xl:gap-4">
+        <div className="max-w-[1440px] mx-auto px-2.5 sm:px-5 lg:px-6 xl:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-2 xl:gap-3 min-w-0">
           {/* Zone 1: Back Button (when navigable) + Brand Logotype */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
             {canGoBack && onGoBack && (
               <button
                 type="button"
@@ -261,7 +311,7 @@ export function Navbar({
 
           {/* Zone 2: Modular Customizable Navigation */}
           <nav
-            className="hidden lg:flex items-center gap-0.5 xl:gap-1"
+            className="hidden lg:flex items-center gap-0.5 xl:gap-1 min-w-0 shrink"
             onMouseLeave={handleMouseLeaveNav}
             aria-label="منوی اصلی"
           >
@@ -288,7 +338,7 @@ export function Navbar({
                         onExecuteNavAction(item.actionType, item.target);
                       }
                     }}
-                    className={`group inline-flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3.5 py-2 rounded-xl border text-[12.5px] xl:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`group inline-flex items-center gap-1 px-2 xl:px-2.5 2xl:px-3 py-2 rounded-xl border text-[12px] xl:text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isOpen || isActive
                         ? 'text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/55 border-teal-700/35 dark:border-teal-400/45'
                         : 'border-transparent text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:border-slate-300/80 dark:hover:border-slate-700'
@@ -373,7 +423,7 @@ export function Navbar({
           </nav>
 
           {/* Zone 3: Search + Theme toggle + Primary & Login CTAs */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             {onOpenSearch && (
               <button
                 type="button"
@@ -384,10 +434,9 @@ export function Navbar({
                 }}
                 aria-label="جستجوی کسب‌وکارها"
                 title="جستجو (Ctrl+K)"
-                className="hidden lg:inline-flex items-center gap-1.5 h-9 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 xl:px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600/70 dark:hover:border-blue-400/70 hover:text-teal-700 dark:hover:text-blue-400 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-teal-600/70 dark:hover:border-blue-400/70 hover:text-teal-700 dark:hover:text-blue-400 transition-colors cursor-pointer shrink-0"
               >
                 <Search className="w-4 h-4" strokeWidth={2} />
-                <span className="hidden xl:inline">جستجو</span>
               </button>
             )}
             <button
@@ -404,16 +453,21 @@ export function Navbar({
               )}
             </button>
 
-            {activeView !== 'tenant' && <PWAInstallButton variant="compact" alwaysVisible />}
+            {activeView !== 'tenant' && (
+              <PWAInstallButton variant="compact" alwaysVisible iconOnlyOnMobile />
+            )}
 
             {showSecondaryCta && (
               <button
                 type="button"
-                onClick={() => {
-                  setOpenMenuId(null);
-                  onNavigate('register-business');
-                }}
-                className="hidden xl:inline-flex items-center justify-center rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-teal-700/60 dark:hover:border-teal-400/60 text-slate-800 dark:text-slate-100 px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={() =>
+                  runHeaderCta(
+                    headerConfig?.secondaryCtaAction,
+                    headerConfig?.secondaryCtaTarget,
+                    () => onNavigate('register-business'),
+                  )
+                }
+                className="hidden min-[1400px]:inline-flex items-center justify-center rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-teal-700/60 dark:hover:border-teal-400/60 text-slate-800 dark:text-slate-100 px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {secondaryCtaLabel}
               </button>
@@ -421,11 +475,14 @@ export function Navbar({
 
             <button
               type="button"
-              onClick={() => {
-                setOpenMenuId(null);
-                onViewBusinesses();
-              }}
-              className="hidden sm:inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-3.5 xl:px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+              onClick={() =>
+                runHeaderCta(
+                  headerConfig?.primaryCtaAction,
+                  headerConfig?.primaryCtaTarget,
+                  () => onViewBusinesses(),
+                )
+              }
+              className="hidden xl:inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
             >
               <span>{primaryCtaLabel}</span>
             </button>
@@ -724,10 +781,13 @@ export function Navbar({
             )}
             <button
               type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                onViewBusinesses();
-              }}
+              onClick={() =>
+                runHeaderCta(
+                  headerConfig?.primaryCtaAction,
+                  headerConfig?.primaryCtaTarget,
+                  () => onViewBusinesses(),
+                )
+              }
               className="w-full rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 py-2.5 text-sm font-bold cursor-pointer whitespace-nowrap"
             >
               {primaryCtaLabel}
@@ -735,10 +795,13 @@ export function Navbar({
             {showSecondaryCta && (
               <button
                 type="button"
-                onClick={() => {
-                  setMobileOpen(false);
-                  onNavigate('register-business');
-                }}
+                onClick={() =>
+                  runHeaderCta(
+                    headerConfig?.secondaryCtaAction,
+                    headerConfig?.secondaryCtaTarget,
+                    () => onNavigate('register-business'),
+                  )
+                }
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 py-2.5 text-sm font-bold cursor-pointer whitespace-nowrap"
               >
                 {secondaryCtaLabel}

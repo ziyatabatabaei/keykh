@@ -21,6 +21,8 @@ interface PWAInstallButtonProps {
   alwaysVisible?: boolean;
   /** Optional short label override for compact variant on narrow mobile bars */
   compactLabelText?: string;
+  /** Render as a compact square icon button on narrow mobile screens (<640px) to prevent header overflow */
+  iconOnlyOnMobile?: boolean;
   /** Optional callback fired before opening modal/install (e.g. to close mobile drawer cleanly) */
   onTrigger?: () => void;
   /** Optional async hook run right before navigating to standalone business install page */
@@ -42,6 +44,7 @@ export function PWAInstallButton({
   tenantSubdomain,
   alwaysVisible = false,
   compactLabelText,
+  iconOnlyOnMobile = false,
   onTrigger,
   onPrepareStandaloneInstall,
 }: PWAInstallButtonProps) {
@@ -113,7 +116,9 @@ export function PWAInstallButton({
     ? 'w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-teal-700/35 dark:border-teal-400/45 bg-teal-50 dark:bg-teal-950/45 px-4 py-2.5 text-sm font-bold text-teal-800 dark:text-teal-200 hover:border-teal-700/70 transition-colors cursor-pointer'
     : isMinimal
       ? 'inline-flex items-center justify-center gap-1.5 min-h-[34px] rounded-lg px-2.5 py-1.5 text-xs font-bold text-teal-800 dark:text-teal-200 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer'
-      : 'inline-flex items-center justify-center gap-1.5 min-h-[36px] rounded-xl border border-teal-700/35 dark:border-teal-400/45 bg-teal-50 dark:bg-teal-950/45 px-3 py-1.5 text-xs font-bold text-teal-800 dark:text-teal-200 hover:border-teal-700/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer';
+      : iconOnlyOnMobile
+        ? 'inline-flex items-center justify-center w-9 h-9 rounded-xl border border-teal-700/35 dark:border-teal-400/45 bg-teal-50 dark:bg-teal-950/45 p-0 text-xs font-bold text-teal-800 dark:text-teal-200 hover:border-teal-700/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+        : 'inline-flex items-center justify-center gap-1.5 min-h-[36px] rounded-xl border border-teal-700/35 dark:border-teal-400/45 bg-teal-50 dark:bg-teal-950/45 px-3 py-1.5 text-xs font-bold text-teal-800 dark:text-teal-200 hover:border-teal-700/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer';
 
   const handleAction = async () => {
     onTrigger?.();
@@ -316,11 +321,17 @@ export function PWAInstallButton({
       <button
         type="button"
         onClick={() => void handleAction()}
+        aria-label={buttonLabel}
+        title={buttonLabel}
         style={customStyle}
         className={`${baseBtnClass} whitespace-nowrap shrink-0 ${className}`}
       >
         <Download className="w-4 h-4 shrink-0" strokeWidth={2} />
-        <span className="whitespace-nowrap text-[11px] sm:text-xs">{buttonLabel}</span>
+        <span
+          className={`${iconOnlyOnMobile ? 'sr-only' : ''} whitespace-nowrap text-[11px] sm:text-xs`}
+        >
+          {buttonLabel}
+        </span>
       </button>
       {guideModal}
     </>

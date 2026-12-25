@@ -644,6 +644,9 @@ class KK_WP_Sync {
 					if ( isset( $sm['serviceIds'] ) && is_array( $sm['serviceIds'] ) ) {
 						$item['serviceIds'] = array_values( array_unique( array_filter( array_map( 'sanitize_text_field', $sm['serviceIds'] ) ) ) );
 					}
+					if ( isset( $sm['customKindLabel'] ) && trim( (string) $sm['customKindLabel'] ) !== '' ) {
+						$item['customKindLabel'] = sanitize_text_field( (string) $sm['customKindLabel'] );
+					}
 				}
 				$resources[] = $item;
 			}

@@ -339,12 +339,12 @@ export function getVerticalResourceConfig(vertical: ResourceVertical): VerticalR
     default:
       return {
         vertical: 'general',
-        managerTitle: 'مدیریت منابع، فضاها و پرسنل',
+        managerTitle: 'مدیریت متخصص‌ها، فضاها و پرسنل',
         managerSubtitle:
           'متخصصان، اتاق‌ها یا جایگاه‌های رزرو را با تخصص، ظرفیت همزمان، خدمات مجاز و قوانین لغو تعریف کنید.',
-        tabLabel: 'منابع و پرسنل',
-        addButtonLabel: 'افزودن منبع رزرو',
-        emptyText: 'هنوز منبع مستقلی ثبت نشده و ظرفیت عمومی (۱ نفر همزمان) فعال است.',
+        tabLabel: 'متخصص‌ها و فضاها',
+        addButtonLabel: 'افزودن متخصص / فضا',
+        emptyText: 'هنوز متخصص یا فضای مستقلی ثبت نشده و ظرفیت عمومی (۱ نفر همزمان) فعال است.',
         nameLabel: 'نام متخصص، اتاق یا جایگاه',
         namePlaceholder: 'مثلاً اتاق مشاوره ۱ یا کارشناس ارشد',
         codeLabel: 'کد کوتاه (اختیاری)',
@@ -352,7 +352,7 @@ export function getVerticalResourceConfig(vertical: ResourceVertical): VerticalR
         specialtyLabel: 'تخصص / کاربری (اختیاری)',
         specialtyPlaceholder: 'مثلاً مشاوره تخصصی یا کاربری اصلی فضا',
         capacityLabel: 'ظرفیت همزمان',
-        capacityHelper: 'تعداد رزروی که همزمان روی این منبع پذیرش می‌شود.',
+        capacityHelper: 'تعداد رزروی که همزمان روی این متخصص یا فضا پذیرش می‌شود.',
         defaultKind: 'staff',
         kindOptions: [
           { value: 'staff', label: 'متخصص / پرسنل' },
@@ -477,7 +477,7 @@ export function getCategoryTerms(
             ? 'انتخاب پزشک یا اتاق معاینه (اختیاری)'
             : preset === 'sports'
               ? 'انتخاب زمین، سالن یا مربی'
-              : 'انتخاب متخصص / منبع رزرو (اختیاری)',
+              : 'انتخاب متخصص یا فضا (اختیاری)',
     vertical: detectResourceVertical(category),
   };
 }

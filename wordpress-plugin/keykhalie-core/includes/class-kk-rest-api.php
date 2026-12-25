@@ -1274,6 +1274,7 @@ class KK_REST_API {
 		$deposit_pct     = isset( $body['depositPercent'] ) ? min( 100, absint( $body['depositPercent'] ) ) : null;
 		$free_cancel_hrs = isset( $body['freeCancelHours'] ) ? min( 168, absint( $body['freeCancelHours'] ) ) : null;
 		$noshow_pen_pct  = isset( $body['noShowPenaltyPercent'] ) ? min( 100, absint( $body['noShowPenaltyPercent'] ) ) : null;
+		$custom_kind_lbl = isset( $body['customKindLabel'] ) ? sanitize_text_field( (string) $body['customKindLabel'] ) : '';
 		$amenities       = array();
 		if ( isset( $body['amenities'] ) && is_array( $body['amenities'] ) ) {
 			foreach ( array_slice( $body['amenities'], 0, 12 ) as $am ) {
@@ -1294,7 +1295,7 @@ class KK_REST_API {
 			}
 		}
 
-		$has_meta = ( $zone || $seats > 0 || $code !== '' || $price !== null || $pricing_basis || $discount_pct !== null || $duration_min > 0 || $description !== '' || ! empty( $amenities ) || ! empty( $service_ids ) || $min_order > 0 || $device_type || $booking_mode || $deposit_pct !== null || $free_cancel_hrs !== null || $noshow_pen_pct !== null );
+		$has_meta = ( $zone || $seats > 0 || $code !== '' || $price !== null || $pricing_basis || $discount_pct !== null || $duration_min > 0 || $description !== '' || ! empty( $amenities ) || ! empty( $service_ids ) || $min_order > 0 || $device_type || $booking_mode || $deposit_pct !== null || $free_cancel_hrs !== null || $noshow_pen_pct !== null || $custom_kind_lbl !== '' );
 		if ( $has_meta ) {
 			$meta_entry = array();
 			if ( $zone ) { $meta_entry['zone'] = $zone; }
@@ -1313,6 +1314,7 @@ class KK_REST_API {
 			if ( $deposit_pct !== null && $deposit_pct > 0 ) { $meta_entry['depositPercent'] = $deposit_pct; }
 			if ( $free_cancel_hrs !== null && $free_cancel_hrs > 0 ) { $meta_entry['freeCancelHours'] = $free_cancel_hrs; }
 			if ( $noshow_pen_pct !== null && $noshow_pen_pct > 0 ) { $meta_entry['noShowPenaltyPercent'] = $noshow_pen_pct; }
+			if ( $custom_kind_lbl !== '' ) { $meta_entry['customKindLabel'] = $custom_kind_lbl; }
 
 			$meta_map            = get_option( 'kk_resource_seating_meta', array() );
 			$meta_map            = is_array( $meta_map ) ? $meta_map : array();
@@ -1345,6 +1347,7 @@ class KK_REST_API {
 		if ( $deposit_pct !== null && $deposit_pct > 0 ) { $response_resource['depositPercent'] = $deposit_pct; }
 		if ( $free_cancel_hrs !== null && $free_cancel_hrs > 0 ) { $response_resource['freeCancelHours'] = $free_cancel_hrs; }
 		if ( $noshow_pen_pct !== null && $noshow_pen_pct > 0 ) { $response_resource['noShowPenaltyPercent'] = $noshow_pen_pct; }
+		if ( $custom_kind_lbl !== '' ) { $response_resource['customKindLabel'] = $custom_kind_lbl; }
 
 		return new WP_REST_Response(
 			array(
@@ -1390,7 +1393,7 @@ class KK_REST_API {
 			$wpdb->update( $tbl, $update, array( 'id' => $raw_id ) );
 		}
 
-		$meta_keys = array( 'zone', 'seats', 'tableCode', 'price', 'pricingBasis', 'discountPercent', 'durationMinutes', 'description', 'amenities', 'serviceIds', 'minOrderAmount', 'deviceType', 'bookingMode', 'depositPercent', 'freeCancelHours', 'noShowPenaltyPercent' );
+		$meta_keys = array( 'zone', 'seats', 'tableCode', 'price', 'pricingBasis', 'discountPercent', 'durationMinutes', 'description', 'amenities', 'serviceIds', 'minOrderAmount', 'deviceType', 'bookingMode', 'depositPercent', 'freeCancelHours', 'noShowPenaltyPercent', 'customKindLabel' );
 		$touched   = false;
 		foreach ( $meta_keys as $mk ) {
 			if ( array_key_exists( $mk, $body ) ) {
@@ -1402,6 +1405,10 @@ class KK_REST_API {
 			$meta_map = get_option( 'kk_resource_seating_meta', array() );
 			$meta_map = is_array( $meta_map ) ? $meta_map : array();
 			$current  = isset( $meta_map[ $raw_id ] ) && is_array( $meta_map[ $raw_id ] ) ? $meta_map[ $raw_id ] : array();
+			if ( array_key_exists( 'customKindLabel', $body ) ) {
+				$lbl = sanitize_text_field( (string) ( $body['customKindLabel'] ?? '' ) );
+				if ( $lbl !== '' ) { $current['customKindLabel'] = $lbl; } else { unset( $current['customKindLabel'] ); }
+			}
 			if ( isset( $body['zone'] ) ) {
 				$current['zone'] = in_array( (string) $body['zone'], array( 'indoor', 'outdoor' ), true ) ? (string) $body['zone'] : '';
 			}
