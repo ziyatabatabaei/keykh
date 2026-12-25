@@ -3,7 +3,7 @@
  * - Uses network-first for HTML navigations with cached shell fallback when offline
  * - Never caches private API mutations or /api/auth/* responses
  */
-const CACHE_VERSION = 'keykhalie-v5';
+const CACHE_VERSION = 'keykhalie-v6';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const TENANT_MANIFEST_CACHE = 'keykhalie-tenant-manifests-v1';
@@ -81,7 +81,12 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   const data = event.data;
-  if (!data || data.type !== 'KK_CACHE_TENANT_MANIFEST') return;
+  if (!data) return;
+  if (data.type === 'KK_SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
+  if (data.type !== 'KK_CACHE_TENANT_MANIFEST') return;
   const manifestPath = typeof data.manifestPath === 'string' ? data.manifestPath : '';
   const manifestJson = typeof data.manifestJson === 'string' ? data.manifestJson : '';
   if (!/^\/kk-manifest\/[a-z0-9-]+\.webmanifest$/i.test(manifestPath) || !manifestJson) {
@@ -153,7 +158,7 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         let baseResponse;
         try {
-          baseResponse = await fetch(request);
+          baseResponse = await fetch(request, { cache: 'no-cache' });
           if (baseResponse && baseResponse.ok && !tenantNavMatch) {
             const copy = baseResponse.clone();
             caches.open(APP_SHELL_CACHE).then((cache) => cache.put('/', copy)).catch(() => undefined);
@@ -210,7 +215,7 @@ self.addEventListener('fetch', (event) => {
   // JS/CSS bundles: network-first with cached fallback so UI updates show up immediately
   if (/\.(?:js|css)$/i.test(url.pathname) || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/_next/static/')) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();

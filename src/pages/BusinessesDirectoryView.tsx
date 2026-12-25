@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
+  ChevronDown,
   Clock,
+  LayoutGrid,
   MapPin,
   Search,
   SlidersHorizontal,
@@ -56,6 +59,7 @@ export function BusinessesDirectoryView({
     initialLocationFilter?.center ? 'nearest' : 'recommended',
   );
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [mobileCategoryOpen, setMobileCategoryOpen] = useState(false);
 
   const prevLocationFilterRef = useRef<LocationFilter | null>(initialLocationFilter);
 
@@ -88,6 +92,22 @@ export function BusinessesDirectoryView({
   const activeCategories = useMemo(
     () => db.categories.filter((c) => c.isActive),
     [db.categories],
+  );
+
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    let total = 0;
+    db.tenants.forEach((t) => {
+      if (!t.isActive) return;
+      total += 1;
+      counts.set(t.categoryId, (counts.get(t.categoryId) ?? 0) + 1);
+    });
+    return { counts, total };
+  }, [db.tenants]);
+
+  const selectedCategory = useMemo(
+    () => activeCategories.find((c) => c.id === selectedCategoryId) ?? null,
+    [activeCategories, selectedCategoryId],
   );
 
   const provinces = useMemo(() => {
@@ -402,13 +422,131 @@ export function BusinessesDirectoryView({
           </div>
         )}
 
-        {/* Single-Row Scrollable Category Pills + Desktop Open Toggle */}
-        <div className="flex items-center justify-between gap-3 pt-2.5 sm:pt-3 border-t border-slate-200/80 dark:border-slate-700/80">
-          <div className="flex items-center gap-1.5 overflow-x-auto snap-x snap-mandatory kk-scrollbar-none w-full sm:w-auto">
+        {/* Mobile Compact Category Picker (zero horizontal scroll) */}
+        <div className="md:hidden pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileCategoryOpen((v) => !v)}
+              aria-expanded={mobileCategoryOpen}
+              className={`flex-1 min-w-0 min-h-[38px] inline-flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                selectedCategory || mobileCategoryOpen
+                  ? 'border-teal-600/70 bg-teal-50/80 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200'
+                  : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                {selectedCategory ? (
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: getCategoryTone(selectedCategory.id).accentHex }}
+                  />
+                ) : (
+                  <LayoutGrid className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 shrink-0" />
+                )}
+                <span className="truncate">
+                  {selectedCategory ? selectedCategory.name : 'همه اصناف'}
+                </span>
+                <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                  ({toPersianDigits(
+                    selectedCategory
+                      ? (categoryCounts.counts.get(selectedCategory.id) ?? 0)
+                      : categoryCounts.total,
+                  )})
+                </span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 shrink-0 text-slate-500 dark:text-slate-400 transition-transform duration-200 ${
+                  mobileCategoryOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOpenOnly((v) => !v)}
+              aria-pressed={openOnly}
+              className={`shrink-0 min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
+                openOnly
+                  ? 'border-emerald-600 bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950'
+                  : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  openOnly ? 'bg-white dark:bg-slate-950' : 'bg-emerald-500'
+                }`}
+              />
+              <span>باز امروز</span>
+            </button>
+          </div>
+
+          {mobileCategoryOpen && (
+            <div className="kk-tab-panel-enter grid grid-cols-2 gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategoryId('all');
+                  setMobileCategoryOpen(false);
+                }}
+                className={`min-h-[38px] flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-1.5 text-[11.5px] font-bold cursor-pointer transition-colors text-right ${
+                  selectedCategoryId === 'all'
+                    ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950'
+                    : 'bg-slate-100/90 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200'
+                }`}
+              >
+                <span className="truncate">همه اصناف</span>
+                <span className="inline-flex items-center gap-1 shrink-0 text-[10.5px] opacity-80 tabular-nums">
+                  {selectedCategoryId === 'all' && <Check className="w-3.5 h-3.5" />}
+                  {toPersianDigits(categoryCounts.total)}
+                </span>
+              </button>
+
+              {activeCategories.map((cat) => {
+                const tone = getCategoryTone(cat.id);
+                const active = selectedCategoryId === cat.id;
+                const count = categoryCounts.counts.get(cat.id) ?? 0;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategoryId(cat.id);
+                      setMobileCategoryOpen(false);
+                    }}
+                    className={`min-h-[38px] flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-1.5 text-[11.5px] font-bold cursor-pointer transition-colors text-right ${
+                      active
+                        ? `${tone.solidBg} shadow-xs`
+                        : 'bg-slate-100/90 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: active ? 'currentColor' : tone.accentHex,
+                        }}
+                      />
+                      <span className="truncate">{cat.name}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 shrink-0 text-[10.5px] opacity-80 tabular-nums">
+                      {active && <Check className="w-3.5 h-3.5" />}
+                      {toPersianDigits(count)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Single-Row Category Pills + Open Toggle */}
+        <div className="hidden md:flex items-center justify-between gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/80">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setSelectedCategoryId('all')}
-              className={`min-h-[34px] snap-start px-3 py-1 rounded-full border text-[11.5px] sm:text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[34px] px-3 py-1 rounded-full border text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedCategoryId === 'all'
                   ? 'bg-slate-900 dark:bg-slate-100 border-slate-900 dark:border-slate-100 text-white dark:text-slate-950'
                   : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200'
@@ -424,7 +562,7 @@ export function BusinessesDirectoryView({
                   key={cat.id}
                   type="button"
                   onClick={() => setSelectedCategoryId(cat.id)}
-                  className={`min-h-[34px] snap-start px-3 py-1 rounded-full border text-[11.5px] sm:text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[34px] px-3 py-1 rounded-full border text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? `${tone.solidBg} border-transparent shadow-xs`
                       : `bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 ${tone.cardBorder}`
@@ -436,7 +574,7 @@ export function BusinessesDirectoryView({
             })}
           </div>
 
-          <div className="hidden md:flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             <label className="px-1 py-1.5 inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer select-none">
               <input
                 type="checkbox"

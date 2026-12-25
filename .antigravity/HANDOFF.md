@@ -1,7 +1,6 @@
 ## Handoff Summary
-- **Goal completed (Phase 16 — Dynamic Quick-Book Bar, Strict Stepper Checkmarks & Compact Mobile Directory)**:
-  - **Quick-book bar & floating support spacing (`TenantProfileView.tsx`, `App.tsx`, `FloatingQuickAction.tsx`)**: Added `IntersectionObserver` watching `#kk-mobile-booking-lab`; sticky mobile quick-book bar appears only when the booking stepper is out of view, and `FloatingQuickAction` shifts dynamically (`9.85rem` vs `5.65rem`) with zero awkward gap.
-  - **Stepper checkmark fix (`MobileBookingLab.tsx`)**: Fixed premature green checkmark on future steps (`isCompleted = idx < currentIdx`).
-  - **Compact mobile directory (`BusinessesDirectoryView.tsx`)**: Added collapsible `"فیلترها"` drawer with `activeExtraFilterCount` badge, horizontal category chips, and dense 2-column mobile business cards (`grid-cols-2 md:grid-cols-2 lg:grid-cols-3`).
-- **Previous milestone (Phase 15)**: Stationary 4-step mobile booking stepper (`h-[416px]`, scroll indicators, manual Next/Prev, separate Date/Time steps, portal payment/confirmation) and persistent hero Instagram pill.
-- **Verification**: Passed `npm test` (54/54), `compile_applet`, and `lint_applet` (`tsc --noEmit`).
+- **Goal completed (Phase 18 — Sleek Animated Floating Quick-Book Pill, Hero & Booking Exclusion)**:
+  - **Dual visibility guard (`TenantProfileView.tsx`)**: Added `id="kk-tenant-hero"` and `isHeroInView` alongside `isBookingLabInView` via `IntersectionObserver`; the floating mobile CTA hides while viewing **either** the Hero or the booking stepper, appearing everywhere else (gallery, hours, reviews).
+  - **Animated pill redesign (`TenantProfileView.tsx`, `src/index.css`, `FloatingQuickAction.tsx`)**: Replaced the bulky 2-row dropdown bar with a sleek rounded-full brand-accent CTA pill (`kk-quick-book-pop`, `kk-ribbon-sheen`, `kk-float-arrow`, `prefers-reduced-motion` safe) that smoothly jumps to `#kk-mobile-booking-lab`. Tightened `FloatingQuickAction` offset to `8.45rem` when visible.
+- **Previous milestone (Phase 17)**: Fixed `.kk-page-enter` / `.kk-tab-panel-enter` lingering transform trapping `position: fixed`, portaled mobile CTA to `document.body`, hardened `sw.js` (`keykhalie-v6` + `no-cache`), and replaced mobile horizontal category scroller with compact 2-column wrapped picker.
+- **Verification**: Passed `npm test` (56/56), `compile_applet`, and `lint_applet` (`tsc --noEmit`).

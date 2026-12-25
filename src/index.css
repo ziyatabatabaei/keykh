@@ -819,7 +819,7 @@ html.dark .kk-box-glow:hover {
 }
 
 .kk-page-enter {
-  animation: kk-page-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: kk-page-in 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes kk-tab-panel-in {
@@ -834,7 +834,7 @@ html.dark .kk-box-glow:hover {
 }
 
 .kk-tab-panel-enter {
-  animation: kk-tab-panel-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: kk-tab-panel-in 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes kk-heading-in {
@@ -1008,6 +1008,34 @@ main h1 {
   pointer-events: none;
 }
 
+@keyframes kk-quick-book-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.kk-quick-book-pop {
+  animation: kk-quick-book-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes kk-float-arrow-up {
+  0%, 100% {
+    transform: translate3d(0, 1px, 0);
+  }
+  50% {
+    transform: translate3d(0, -2.5px, 0);
+  }
+}
+
+.kk-float-arrow {
+  animation: kk-float-arrow-up 1.9s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kk-page-enter,
   .kk-tab-panel-enter,
@@ -1019,6 +1047,8 @@ main h1 {
   .kk-plan-card-enter,
   .kk-ring-arc,
   .kk-ribbon-sheen::after,
+  .kk-quick-book-pop,
+  .kk-float-arrow,
   .kk-stagger > *,
   main h1 {
     animation: none !important;

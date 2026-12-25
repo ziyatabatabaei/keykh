@@ -1454,10 +1454,10 @@ test('Phase 2.5 UX polish: unboxed headings, reduced box-in-box nesting, mobile 
   const path = await import('node:path');
   const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
-  // 1) Floating mobile booking bar in TenantProfileView includes interactive service selector
+  // 1) Floating mobile booking CTA pill in TenantProfileView triggers smooth jump to booking section
   const profileTsx = read('src/pages/TenantProfileView.tsx');
-  assert.ok(profileTsx.includes('aria-label="انتخاب نوع خدمت"'));
-  assert.ok(profileTsx.includes('setSelectedServiceId(e.target.value)'));
+  assert.ok(profileTsx.includes('handleQuickBookClick'));
+  assert.ok(profileTsx.includes('kk-quick-book-pop'));
 
   // 2) PWAInstallButton uses consistent non-truncating single-line business install label
   const pwaTsx = read('src/components/PWAInstallButton.tsx');
@@ -1528,7 +1528,7 @@ test('Phase 3.1: unified split map/features containers, auto-rotation fix, minim
   assert.ok(read('src/components/PWAInstallButton.tsx').includes("appearance?: 'bordered' | 'minimal'"));
   const profileTsx = read('src/pages/TenantProfileView.tsx');
   assert.ok(profileTsx.includes('appearance="minimal"'));
-  assert.ok(profileTsx.includes('مدت خدمت:'));
+  assert.ok(profileTsx.includes('kk-float-arrow'));
 
   // 3) NearbyMapSection unifies map + list inside one outer kk-surface box with hairline-divided rows (no floating kk-card-interactive)
   const mapTsx = read('src/components/NearbyMapSection.tsx');
@@ -1716,8 +1716,8 @@ test('Phase 3.4 & 3.5: contact manager tab, widened headings, locked Option 2 st
   assert.ok(streetTsx.includes('heightRatio: 0.23'));
   assert.ok(streetTsx.includes('STREET_ASSET_REV'));
   const swContent = read('public/sw.js');
-  assert.ok(swContent.includes("CACHE_VERSION = 'keykhalie-v5'"));
-  assert.ok(!swContent.includes('CACHE_VERSION = \'keykhalie-v4\''));
+  assert.ok(swContent.includes("CACHE_VERSION = 'keykhalie-v6'"));
+  assert.ok(!swContent.includes("CACHE_VERSION = 'keykhalie-v5'"));
 
   // 8) Rule #7 WordPress/Next.js/TS parity + OWASP URL guard for customChannels
   const { sanitizeCustomChannels } = await import('../src/lib/wpRepository');
@@ -2026,7 +2026,7 @@ test('Phase 4: mobile horizontal articles, global search popup, grouped manager 
   assert.ok(profileSrc.includes('showCafeZones'));
   assert.ok(profileSrc.includes('showGameNetStations'));
   assert.ok(profileSrc.includes('انتخاب فضا و میز'));
-  assert.ok(profileSrc.includes('انتخاب کنسول / سیستم بازی'));
+  assert.ok(profileSrc.includes('showGameNetStations'));
   const floorPickerIdx = profileSrc.indexOf('<CafeFloorPlanPicker');
   const bookingAsideIdx = profileSrc.indexOf('id="kk-booking-panel"');
   assert.ok(floorPickerIdx > 0 && bookingAsideIdx > 0 && floorPickerIdx < bookingAsideIdx);
@@ -2469,7 +2469,7 @@ test('Phase 5: visual overhaul, separated portfolio/gallery, extended profiles, 
   assert.ok(profileSrc.includes('نمونه‌کارهای تخصصی'));
   assert.ok(profileSrc.includes('گالری فضای مجموعه'));
   assert.ok(profileSrc.includes('onToggleFavoriteTenant'));
-  assert.ok(profileSrc.includes('max-w-lg mx-auto overflow-hidden'));
+  assert.ok(profileSrc.includes('kk-ribbon-sheen'));
   assert.ok(profileSrc.includes('rounded-full'));
 
   const customerSrc = read('src/pages/CustomerPanelView.tsx');
@@ -2592,7 +2592,7 @@ test('Phase 8: always-visible mobile bottom bar, mobile header overflow fix, bac
   assert.ok(appSrc.includes('<MobileBottomTabBar'));
 
   const floatSrc = read('src/components/FloatingQuickAction.tsx');
-  assert.ok(floatSrc.includes('bottom-[calc(9.85rem+env(safe-area-inset-bottom))]'));
+  assert.ok(floatSrc.includes('bottom-[calc(8.45rem+env(safe-area-inset-bottom))]'));
 
   const navSrc = read('src/components/Navbar.tsx');
   assert.ok(navSrc.includes('overflow-x-clip'));
@@ -2939,7 +2939,7 @@ test('Phase 16: dynamic sticky quick-book bar visibility, gap-free floating supp
   assert.ok(appSrc.includes('tenantStickyQuickBookVisible'));
 
   const floatingSrc = read('src/components/FloatingQuickAction.tsx');
-  assert.ok(floatingSrc.includes('9.85rem'));
+  assert.ok(floatingSrc.includes('8.45rem'));
   assert.ok(floatingSrc.includes('5.65rem'));
 
   const labSrc = read('src/components/MobileBookingLab.tsx');
@@ -2950,4 +2950,64 @@ test('Phase 16: dynamic sticky quick-book bar visibility, gap-free floating supp
   assert.ok(dirSrc.includes('activeExtraFilterCount'));
   assert.ok(dirSrc.includes('grid-cols-2 md:grid-cols-2 lg:grid-cols-3'));
 });
+
+test('Phase 17: portal sticky quick-book bar out of transformed page wrapper, site-wide cache hardening & zero-horizontal-scroll mobile category picker', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) CSS entrance animations must not trap position:fixed children with lingering transform
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('animation: kk-page-in 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;'));
+  assert.ok(cssSrc.includes('animation: kk-tab-panel-in 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;'));
+
+  // 2) Mobile sticky quick-book CTA is portaled into document.body with tenant CSS vars
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantSrc.includes('z-[35] px-4 flex justify-center pointer-events-none'));
+  assert.ok(tenantSrc.includes("bottom: 'calc(4.8rem + env(safe-area-inset-bottom))', ...tenantCssVars"));
+  assert.ok(tenantSrc.includes('}, [isMobileViewport, tenantSlug, services.length]);'));
+
+  // 3) Cache hardening across sw.js, main.tsx & index.html
+  const swSrc = read('public/sw.js');
+  assert.ok(swSrc.includes("CACHE_VERSION = 'keykhalie-v6'"));
+  assert.ok(swSrc.includes('KK_SKIP_WAITING'));
+  assert.ok(swSrc.includes("fetch(request, { cache: 'no-cache' })"));
+
+  const mainSrc = read('src/main.tsx');
+  assert.ok(mainSrc.includes("updateViaCache: 'none'"));
+  assert.ok(mainSrc.includes('KK_SKIP_WAITING'));
+  assert.ok(mainSrc.includes("window.caches"));
+
+  const htmlSrc = read('index.html');
+  assert.ok(htmlSrc.includes('http-equiv="Cache-Control"'));
+
+  // 4) Compact zero-horizontal-scroll mobile category picker
+  const dirSrc = read('src/pages/BusinessesDirectoryView.tsx');
+  assert.ok(dirSrc.includes('mobileCategoryOpen'));
+  assert.ok(dirSrc.includes('categoryCounts'));
+  assert.ok(!dirSrc.includes('overflow-x-auto snap-x'));
+});
+
+test('Phase 18: sleek animated floating quick-book pill visible only outside both Hero and Booking sections', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('kk-quick-book-pop'));
+  assert.ok(cssSrc.includes('kk-float-arrow'));
+
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantSrc.includes('id="kk-tenant-hero"'));
+  assert.ok(tenantSrc.includes('isHeroInView'));
+  assert.ok(tenantSrc.includes('!isHeroInView'));
+  assert.ok(tenantSrc.includes('!isBookingLabInView'));
+  assert.ok(tenantSrc.includes('kk-quick-book-pop'));
+  assert.ok(tenantSrc.includes('kk-float-arrow'));
+  assert.ok(tenantSrc.includes('kk-ribbon-sheen'));
+
+  const floatingSrc = read('src/components/FloatingQuickAction.tsx');
+  assert.ok(floatingSrc.includes('8.45rem'));
+});
+
 

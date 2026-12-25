@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clock,
   Copy,
   CreditCard,
@@ -219,6 +220,7 @@ export function TenantProfileView({
   const [mobileStepKey, setMobileStepKey] = useState<BookingStepKey>('service');
   const [mobileExtrasExpanded, setMobileExtrasExpanded] = useState(false);
   const [mobileBookingSlot, setMobileBookingSlot] = useState<HTMLDivElement | null>(null);
+  const [isHeroInView, setIsHeroInView] = useState<boolean>(true);
   const [isBookingLabInView, setIsBookingLabInView] = useState<boolean>(false);
   const [showCalendarView, setShowCalendarView] = useState(false);
   const [reviewsExpanded, setReviewsExpanded] = useState(false);
@@ -237,32 +239,55 @@ export function TenantProfileView({
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Observe whether the mobile booking stepper is visible so the floating quick-book bar hides on it
+  // Observe Hero & mobile booking stepper so floating quick-book pill only appears outside both
   useEffect(() => {
     if (!isMobileViewport || typeof IntersectionObserver === 'undefined') {
+      setIsHeroInView(true);
       setIsBookingLabInView(false);
       return;
     }
-    const target = document.getElementById('kk-mobile-booking-lab');
-    if (!target) {
-      setIsBookingLabInView(false);
-      return;
+    const heroTarget = document.getElementById('kk-tenant-hero');
+    const labTarget = document.getElementById('kk-mobile-booking-lab');
+
+    const observers: IntersectionObserver[] = [];
+
+    if (heroTarget) {
+      const heroObserver = new IntersectionObserver(
+        (entries) => {
+          setIsHeroInView(Boolean(entries[0]?.isIntersecting));
+        },
+        { threshold: 0.08, rootMargin: '-48px 0px -60px 0px' },
+      );
+      heroObserver.observe(heroTarget);
+      observers.push(heroObserver);
+    } else {
+      setIsHeroInView(false);
     }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        setIsBookingLabInView(Boolean(entries[0]?.isIntersecting));
-      },
-      { threshold: 0.12, rootMargin: '-40px 0px -80px 0px' },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [isMobileViewport, tenantSlug]);
+
+    if (labTarget) {
+      const labObserver = new IntersectionObserver(
+        (entries) => {
+          setIsBookingLabInView(Boolean(entries[0]?.isIntersecting));
+        },
+        { threshold: 0.08, rootMargin: '-48px 0px -72px 0px' },
+      );
+      labObserver.observe(labTarget);
+      observers.push(labObserver);
+    } else {
+      setIsBookingLabInView(false);
+    }
+
+    return () => {
+      observers.forEach((obs) => obs.disconnect());
+    };
+  }, [isMobileViewport, tenantSlug, services.length]);
 
   const showMobileStickyQuickBook = Boolean(
     isMobileViewport &&
       tenant?.isActive &&
       services.length > 0 &&
       !confirmedAppointment &&
+      !isHeroInView &&
       !isBookingLabInView,
   );
 
@@ -711,6 +736,7 @@ export function TenantProfileView({
 
         {/* Social-Media-Style Cover Banner + Overlapping Logo + Unified Profile Box */}
         <section
+          id="kk-tenant-hero"
           className="kk-surface relative rounded-2xl sm:rounded-3xl overflow-hidden"
           style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.bgHex } : undefined}
         >
@@ -3477,202 +3503,33 @@ export function TenantProfileView({
         )}
       </div>
 
-      {/* Mobile sticky quick-book card (visible only when user is outside the booking stepper) */}
-      {showMobileStickyQuickBook && selectedService && (
-        <div
-          className="lg:hidden fixed inset-x-0 z-30 px-3 pointer-events-none"
-          style={{ bottom: 'calc(4.65rem + env(safe-area-inset-bottom))' }}
-        >
-          <div className="pointer-events-auto w-full max-w-lg mx-auto overflow-hidden rounded-2xl border border-slate-300/90 dark:border-slate-700/90 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-lg px-2.5 py-1.5 shadow-[0_12px_28px_-10px_rgba(15,23,42,0.28)] dark:shadow-[0_14px_32px_-10px_rgba(0,0,0,0.7)] space-y-1">
-            {showCafeZones || showCafeFloorPlanInServices ? (
-              <>
-                <div className="flex items-center gap-1.5 min-w-0">
-                  {indoorCafeTables.length > 0 && outdoorCafeTables.length > 0 && (
-                    <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 shrink-0 text-[11px] font-bold">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedSeatingZone('indoor');
-                          setSelectedSlot(null);
-                        }}
-                        style={effectiveCafeZone === 'indoor' ? accentBtnStyle : undefined}
-                        className={`min-h-[36px] px-2 rounded-lg cursor-pointer whitespace-nowrap ${
-                          effectiveCafeZone === 'indoor' ? '' : 'text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        داخلی
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedSeatingZone('outdoor');
-                          setSelectedSlot(null);
-                        }}
-                        style={effectiveCafeZone === 'outdoor' ? accentBtnStyle : undefined}
-                        className={`min-h-[36px] px-2 rounded-lg cursor-pointer whitespace-nowrap ${
-                          effectiveCafeZone === 'outdoor' ? '' : 'text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        باز
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="relative flex-1 min-w-0">
-                    <select
-                      aria-label="انتخاب میز"
-                      value={selectedResourceId}
-                      onChange={(e) => {
-                        setSelectedResourceId(e.target.value);
-                        setSelectedSlot(null);
-                        setWaitlistSlotTime(null);
-                        setConfirmedAppointment(null);
-                        setPaymentStep(false);
-                      }}
-                      className="w-full min-h-[38px] appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 py-1.5 pr-2 pl-6 text-xs font-bold text-slate-900 dark:text-slate-50 focus:outline-none focus:border-[var(--kk-tenant-accent)] truncate cursor-pointer"
-                    >
-                      <option value="">انتخاب میز ({effectiveCafeZone === 'outdoor' ? 'باز' : 'داخلی'})</option>
-                      {(effectiveCafeZone === 'outdoor' ? outdoorCafeTables : indoorCafeTables).map((tbl) => (
-                        <option key={tbl.id} value={tbl.id}>
-                          {tbl.name} ({toPersianDigits(tbl.seats ?? tbl.capacity)} نفره)
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleQuickBookClick}
-                    className="min-h-[38px] shrink-0 inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold shadow-sm transition-opacity hover:opacity-92 cursor-pointer whitespace-nowrap"
-                    style={accentBtnStyle}
-                  >
-                    <span>{selectedSlot ? terms.submitLabel : 'رزرو میز'}</span>
-                  </button>
-                </div>
-
-                <div className="pt-1 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 px-0.5 text-[11px] tabular-nums">
-                  <span className="font-extrabold whitespace-nowrap" style={{ color: resolvedAccentHex }}>
-                    {showPrices
-                      ? effectiveBookingPrice > 0
-                        ? formatPersianPrice(effectiveBookingPrice)
-                        : 'استعلام در محل'
-                      : 'استعلام در محل'}
-                  </span>
-                  <span className="text-slate-500 dark:text-slate-400 truncate">
-                    {activePricing
-                      ? activePricing.basis === 'per_person'
-                        ? `${toPersianDigits(activePricing.seats)} نفر · ${toPersianDigits(effectiveBookingDuration)} دقیقه`
-                        : `کل میز · ${toPersianDigits(effectiveBookingDuration)} دقیقه`
-                      : `مدت رزرو: ${toPersianDigits(effectiveBookingDuration)} دقیقه`}
-                  </span>
-                </div>
-              </>
-            ) : showGameNetStations ? (
-              <>
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1 min-w-0">
-                    <select
-                      aria-label="انتخاب کنسول یا سیستم"
-                      value={selectedResourceId}
-                      onChange={(e) => {
-                        setSelectedResourceId(e.target.value);
-                        setSelectedSlot(null);
-                        setWaitlistSlotTime(null);
-                        setConfirmedAppointment(null);
-                        setPaymentStep(false);
-                      }}
-                      className="w-full min-h-[42px] appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 py-2 pr-3 pl-8 text-xs font-bold text-slate-900 dark:text-slate-50 focus:outline-none focus:border-[var(--kk-tenant-accent)] truncate cursor-pointer"
-                    >
-                      <option value="">انتخاب کنسول / سیستم بازی</option>
-                      {activeGameStations.map((st) => (
-                        <option key={st.id} value={st.id}>
-                          {st.name}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleQuickBookClick}
-                    className="min-h-[42px] shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap"
-                    style={accentBtnStyle}
-                  >
-                    <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>{selectedSlot ? terms.submitLabel : 'انتخاب ساعت'}</span>
-                  </button>
-                </div>
-                <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 px-0.5 text-[11px] tabular-nums">
-                  <span className="font-extrabold" style={{ color: resolvedAccentHex }}>
-                    {showPrices ? formatPersianPrice(effectiveBookingPrice) : 'استعلام در محل'}
-                  </span>
-                  <span className="text-slate-500 dark:text-slate-400">
-                    مدت سانس: {toPersianDigits(effectiveBookingDuration)} دقیقه
-                  </span>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1 min-w-0">
-                    <select
-                      aria-label="انتخاب نوع خدمت"
-                      value={selectedService.id}
-                      onChange={(e) => {
-                        setSelectedServiceId(e.target.value);
-                        setSelectedSlot(null);
-                        setWaitlistSlotTime(null);
-                        setConfirmedAppointment(null);
-                        setPaymentStep(false);
-                      }}
-                      className="w-full min-h-[42px] appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 py-2 pr-3 pl-8 text-xs font-bold text-slate-900 dark:text-slate-50 focus:outline-none focus:border-[var(--kk-tenant-accent)] truncate cursor-pointer"
-                    >
-                      {services.map((svc) => (
-                        <option key={svc.id} value={svc.id}>
-                          {svc.name}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleQuickBookClick}
-                    className="min-h-[42px] shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold shadow-sm transition-opacity hover:opacity-92 cursor-pointer whitespace-nowrap"
-                    style={accentBtnStyle}
-                  >
-                    <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />
-                    <span>{selectedSlot ? terms.submitLabel : 'انتخاب ساعت'}</span>
-                  </button>
-                </div>
-
-                <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 px-0.5 text-[11px] tabular-nums">
-                  <span
-                    className="font-extrabold"
-                    style={{ color: resolvedAccentHex }}
-                  >
-                    {showPrices ? formatPersianPrice(selectedService.price) : 'استعلام در محل'}
-                  </span>
-                  <span className="text-slate-500 dark:text-slate-400">
-                    مدت خدمت: {toPersianDigits(selectedService.durationMinutes)} دقیقه
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      {/* Sleek animated floating quick-book button (shown only outside Hero and Booking sections) */}
+      {showMobileStickyQuickBook &&
+        selectedService &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="lg:hidden fixed inset-x-0 z-[35] px-4 flex justify-center pointer-events-none"
+            style={{ bottom: 'calc(4.8rem + env(safe-area-inset-bottom))', ...tenantCssVars }}
+          >
+            <button
+              type="button"
+              onClick={handleQuickBookClick}
+              style={{
+                ...accentBtnStyle,
+                boxShadow: `0 12px 28px -6px ${hexToRgba(resolvedAccentHex, 0.52)}, 0 4px 12px -4px rgba(15, 23, 42, 0.25)`,
+              }}
+              className="pointer-events-auto kk-quick-book-pop kk-ribbon-sheen kk-press relative overflow-hidden inline-flex items-center justify-center gap-2 rounded-full border border-white/25 px-5 py-2.5 min-h-[44px] text-[13px] font-extrabold tracking-tight ring-2 ring-white/85 dark:ring-slate-900/90 cursor-pointer whitespace-nowrap"
+            >
+              <CategoryActionIcon presetId={presetId} className="w-4 h-4 shrink-0" />
+              <span>{terms.bookingVerb || 'رزرو سریع نوبت'}</span>
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-white/20">
+                <ChevronUp className="w-3.5 h-3.5 kk-float-arrow shrink-0" strokeWidth={2.75} />
+              </span>
+            </button>
+          </div>,
+          document.body,
+        )}
       {showQrModal && qrPosterEnabled && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
