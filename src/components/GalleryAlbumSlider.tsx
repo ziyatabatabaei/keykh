@@ -430,13 +430,13 @@ export function GalleryAlbumSlider({
             <div className="flex items-end justify-between gap-4">
               <div
                 key={`cap-${activeAlbum.id}-${activePhoto.id}-${slideSeq}`}
-                className="min-w-0 text-white space-y-1 kk-gallery-caption-in"
+                className="flex-1 min-w-0 text-white space-y-1 kk-gallery-caption-in"
               >
                 <div className="text-sm sm:text-base font-extrabold leading-snug drop-shadow-sm">
                   {activePhoto.title}
                 </div>
                 {activePhoto.caption && (
-                  <p className="text-[11px] sm:text-xs text-slate-200/95 line-clamp-2 max-w-xl leading-relaxed">
+                  <p className="text-[11px] sm:text-xs text-slate-200/95 line-clamp-2 leading-relaxed">
                     {activePhoto.caption}
                   </p>
                 )}

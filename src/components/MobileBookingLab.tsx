@@ -200,26 +200,26 @@ export function MobileBookingLab({
               </div>
             </div>
 
-            {selectionHint && !confirmed && !paymentActive ? (
-              <span
-                className="text-[10px] font-bold truncate max-w-[116px] rounded-full px-2 py-0.5 border"
-                style={{
-                  borderColor: `${accentHex}40`,
-                  color: accentHex,
-                  backgroundColor: `${accentHex}10`,
-                }}
-              >
-                {selectionHint}
-              </span>
-            ) : (
-              <span
-                className="text-[11px] font-black tabular-nums shrink-0"
-                style={{ color: accentHex }}
-              >
-                {toPersianDigits(progressPct)}٪
-              </span>
-            )}
+            <span
+              className="text-[11px] font-black tabular-nums shrink-0"
+              style={{ color: accentHex }}
+            >
+              {toPersianDigits(progressPct)}٪
+            </span>
           </div>
+
+          {selectionHint && !confirmed && !paymentActive && (
+            <div
+              className="text-[11px] font-bold leading-snug rounded-lg px-2.5 py-1 flex items-center gap-1.5"
+              style={{
+                color: accentHex,
+                backgroundColor: `${accentHex}10`,
+              }}
+            >
+              <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span className="break-words">{selectionHint}</span>
+            </div>
+          )}
 
           {/* Segmented Clickable Step Track */}
           <div
@@ -289,7 +289,7 @@ export function MobileBookingLab({
             <div
               ref={contentRef}
               key={`${confirmed ? 'confirmed' : paymentActive ? 'payment' : currentStep.key}`}
-              className="kk-tab-panel-enter"
+              className="kk-tab-panel-enter min-h-full flex flex-col"
             >
               {confirmed || paymentActive
                 ? renderPaymentOrConfirmed()

@@ -248,16 +248,16 @@ function ArchitecturalZoneCanvas({
             : 'border-slate-300/80 dark:border-slate-700 bg-slate-200/65 dark:bg-slate-900/90 text-slate-900 dark:text-slate-100'
         }`}
       >
-        <div className="flex items-center gap-1.5 font-extrabold">
+        <div className="flex items-center gap-1.5 font-extrabold min-w-0">
           {isOutdoor ? (
             <Trees className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
           ) : (
             <Home className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0" aria-hidden="true" />
           )}
-          <span>{isOutdoor ? 'فضای باز (تراس / حیاط)' : 'فضای بسته (سالن داخلی)'}</span>
+          <span className="truncate">{isOutdoor ? 'فضای باز (تراس / حیاط)' : 'فضای بسته (سالن داخلی)'}</span>
         </div>
 
-        <span className="text-[11px] font-semibold opacity-85 tabular-nums">
+        <span className="text-[11px] font-semibold opacity-85 tabular-nums shrink-0 whitespace-nowrap">
           {toPersianDigits(tables.length)} میز · {toPersianDigits(totalSeats)} صندلی ·{' '}
           {toPersianDigits(freeCount)} آزاد
         </span>
@@ -491,8 +491,8 @@ export function CafeFloorPlanPicker({
       </div>
 
       {selectedTable && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
-          <div className="space-y-0.5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
+          <div className="space-y-0.5 flex-1 min-w-0">
             <span className="font-bold text-slate-800 dark:text-slate-100 block">
               انتخاب فعلی: {selectedTable.resource.name} ·{' '}
               {selectedTable.zone === 'outdoor' ? 'فضای باز' : 'فضای بسته'} ·{' '}
@@ -510,7 +510,7 @@ export function CafeFloorPlanPicker({
           <button
             type="button"
             onClick={() => onSelectResource('')}
-            className="text-rose-600 dark:text-rose-400 font-semibold hover:underline cursor-pointer"
+            className="self-start sm:self-center shrink-0 whitespace-nowrap text-rose-600 dark:text-rose-400 font-semibold hover:underline cursor-pointer"
           >
             لغو انتخاب میز
           </button>
@@ -588,14 +588,14 @@ export function CafeFloorPlanPicker({
       {/* Mobile Popup Modal */}
       {mobilePopupOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs p-0 sm:p-4"
+          className="kk-modal-backdrop lg:hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="نقشه دوبعدی میزهای کافه و رستوران"
           onClick={() => setMobilePopupOpen(false)}
         >
           <div
-            className="w-full sm:max-w-lg max-h-[90vh] rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col overflow-hidden"
+            className="kk-modal-pop w-full sm:max-w-lg max-h-[90vh] rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">

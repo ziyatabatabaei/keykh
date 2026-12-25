@@ -208,14 +208,14 @@ export function GuidesSection({
 
       {selected && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm"
+          className="kk-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="kk-guide-modal-title"
           onClick={() => setSelected(null)}
         >
           <div
-            className="kk-surface-elevated w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 overflow-hidden max-h-[88vh] flex flex-col"
+            className="kk-modal-pop kk-surface-elevated w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 overflow-hidden max-h-[88vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative h-48 sm:h-56 w-full shrink-0 bg-slate-200 dark:bg-slate-800 border-b border-slate-300/70 dark:border-slate-700">
@@ -249,7 +249,7 @@ export function GuidesSection({
                 </h3>
               </div>
 
-              <div className="space-y-3 text-sm leading-8 text-slate-700 dark:text-slate-300">
+              <div className="space-y-3 text-sm leading-8 text-slate-700 dark:text-slate-300 kk-prose-justify">
                 {selected.paragraphs.map((p, idx) => (
                   <p key={idx}>{p}</p>
                 ))}

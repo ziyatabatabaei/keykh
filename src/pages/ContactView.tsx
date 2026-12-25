@@ -106,7 +106,7 @@ export function ContactView({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
       {/* Open Editorial Header */}
       <section className="pb-6 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-        <div className="space-y-2 max-w-3xl">
+        <div className="space-y-2 flex-1 min-w-0">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-400">
             <MessageSquare className="w-3.5 h-3.5" />
             <span>{cfg.kicker}</span>
@@ -114,7 +114,7 @@ export function ContactView({
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 dark:text-slate-50 text-balance">
             {cfg.title}
           </h1>
-          <p className="text-sm leading-7 text-slate-700 dark:text-slate-300 text-pretty">
+          <p className="text-sm leading-7 text-slate-700 dark:text-slate-300 kk-prose-justify">
             {cfg.subtitle}
           </p>
         </div>

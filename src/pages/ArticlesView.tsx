@@ -73,7 +73,7 @@ export function ArticlesView({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-24 space-y-8">
       {/* Header */}
       <header className="kk-surface rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-        <div className="space-y-2.5 max-w-2xl">
+        <div className="space-y-2.5 flex-1 min-w-0">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-teal-700 dark:text-teal-400">
             <Newspaper className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>مجله و راهنمای کی خالیه</span>
@@ -81,7 +81,7 @@ export function ArticlesView({
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 leading-tight">
             مقالات و راهنماهای کاربردی
           </h1>
-          <p className="text-sm leading-7 text-slate-600 dark:text-slate-300">
+          <p className="text-sm leading-7 text-slate-600 dark:text-slate-300 kk-prose-justify">
             آموزش‌های کوتاه و عملی برای مدیریت بهتر زمان، رشد رزرو آنلاین، چیدمان کافه و رستوران و تجربه حرفه‌ای مشتریان.
           </p>
         </div>

@@ -539,8 +539,8 @@ export function CustomerPanelView({
           onSubmit={handleSaveProfile}
           className="kk-surface rounded-2xl p-4 sm:p-6 space-y-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex items-center gap-3.5 flex-1 min-w-0">
               {avatarDraft && isSafeImageSrc(avatarDraft) ? (
                 <div className="w-16 h-16 rounded-full overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0">
                   <SafeImage src={avatarDraft} alt={nameDraft || currentUser.name} className="w-full h-full object-cover" />
@@ -550,17 +550,17 @@ export function CustomerPanelView({
                   {(nameDraft || currentUser.name).trim().slice(0, 1) || 'ک'}
                 </div>
               )}
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
                   تصویر پروفایل کاربری
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-5">
                   این تصویر کنار نظرات ثبت‌شده شما در پروفایل کسب‌وکارها نمایش داده می‌شود.
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer whitespace-nowrap">
                 <Upload className="w-3.5 h-3.5" />
                 <span>آپلود تصویر</span>
                 <input

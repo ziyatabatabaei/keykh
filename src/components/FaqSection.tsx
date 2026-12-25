@@ -63,7 +63,7 @@ export function FaqSection({
       <div className="kk-surface rounded-2xl overflow-hidden">
         {/* Compact always-visible header bar */}
         <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="flex items-start sm:items-center gap-3 flex-1 min-w-0">
             <span
               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${TOPIC_STYLES.teal.iconBox}`}
               aria-hidden="true"
@@ -174,7 +174,7 @@ export function FaqSection({
 
                     <div className="kk-accordion-body" data-open={isOpen ? 'true' : 'false'}>
                       <div className="kk-accordion-inner">
-                        <p className="px-4 sm:px-6 pb-4 pt-0.5 text-xs sm:text-sm leading-7 text-slate-700 dark:text-slate-200 max-w-3xl">
+                        <p className="px-4 sm:px-6 pb-4 pt-0.5 text-xs sm:text-sm leading-7 text-slate-700 dark:text-slate-200 kk-prose-justify">
                           {item.answer}
                         </p>
                       </div>
@@ -189,7 +189,7 @@ export function FaqSection({
               id="kk-support-contact"
               className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
             >
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 flex-1 min-w-0">
                 <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-50">
                   پاسخ سوالت رو پیدا نکردی؟
                 </h3>
@@ -197,11 +197,11 @@ export function FaqSection({
                   مستقیم با پشتیبانی کی خالیه در تماس باش.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {activeChannels.map((ch) => {
                   const Icon = getChannelIcon(ch.type);
                   const cls =
-                    'inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-700/60 dark:hover:border-blue-400/60 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 transition-colors cursor-pointer';
+                    'inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-700/60 dark:hover:border-blue-400/60 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 transition-colors cursor-pointer whitespace-nowrap shrink-0';
                   if (ch.type === 'ticket' && onOpenManagerTicket) {
                     return (
                       <button key={ch.id} type="button" onClick={onOpenManagerTicket} className={cls}>

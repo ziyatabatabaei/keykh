@@ -437,14 +437,14 @@ export function AnalyticsReportTab({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums flex-1 min-w-0 leading-5">
             کسر هزینه‌ها در این بازه: مصرفی {formatPersianPrice(analytics.variableCost)} · پورسانت{' '}
             {formatPersianPrice(analytics.staffCommission)} · ثابت {formatPersianPrice(analytics.fixedCost)}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             {savedNotice && (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                 <Check className="w-3.5 h-3.5" />
                 ذخیره شد
               </span>
@@ -453,7 +453,7 @@ export function AnalyticsReportTab({
               type="button"
               onClick={handleSaveFinance}
               disabled={!onSaveFinanceConfig}
-              className="min-h-[40px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-5 py-2 text-xs font-bold disabled:opacity-50 cursor-pointer"
+              className="min-h-[40px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-5 py-2 text-xs font-bold disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
               ذخیره فرمول سود
             </button>

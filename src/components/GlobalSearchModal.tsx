@@ -79,14 +79,14 @@ export function GlobalSearchModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center bg-slate-950/65 backdrop-blur-xs pt-12 sm:pt-20 px-3 sm:px-4 pb-6"
+      className="kk-modal-backdrop fixed inset-0 z-[70] flex items-start justify-center bg-slate-950/65 backdrop-blur-xs pt-12 sm:pt-20 px-3 sm:px-4 pb-6"
       role="dialog"
       aria-modal="true"
       aria-label="جستجوی کسب‌وکارها"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
+        className="kk-modal-pop w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Search Input Row */}

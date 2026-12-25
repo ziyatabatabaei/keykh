@@ -646,15 +646,15 @@ export function SpaceAndStationManager({
 
       {/* Deposit & Cancellation / No-Show Policy */}
       <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-bold text-slate-800 dark:text-slate-200">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <span className="font-bold text-slate-800 dark:text-slate-200 flex-1 min-w-0">
             قوانین بیعانه، لغو و عدم حضور (اختیاری)
           </span>
           {(() => {
             const preview = computeDepositBreakdown(liveCalc.finalTotal, Number(depositPercent) || 0);
             if (!preview.hasDeposit) return null;
             return (
-              <span className="text-[11px] font-semibold text-teal-700 dark:text-blue-400 tabular-nums">
+              <span className="text-[11px] font-semibold text-teal-700 dark:text-blue-400 tabular-nums shrink-0 whitespace-nowrap">
                 بیعانه آنلاین: {formatPersianPrice(preview.depositAmount)}
                 {preview.remainingAmount > 0 ? ` · باقی‌مانده در محل: ${formatPersianPrice(preview.remainingAmount)}` : ' (تسویه کامل)'}
               </span>
@@ -1011,14 +1011,14 @@ export function SpaceAndStationManager({
         </div>
 
         {!canUseCafePlanner && (
-          <div className="kk-surface rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
-            <div className="flex items-start gap-3">
+          <div className="kk-surface rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 text-xs">
+            <div className="flex items-start gap-3 flex-1 min-w-0">
               <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 min-w-0">
                 <div className="text-sm font-bold text-slate-900 dark:text-slate-50">
                   قابلیت چیدمان حرفه‌ای فضای باز/بسته در پلن فعلی غیرفعال است
                 </div>
-                <p className="text-slate-600 dark:text-slate-400">
+                <p className="text-slate-600 dark:text-slate-400 leading-6 kk-prose-justify">
                   با ارتقا به پلن حرفه‌ای یا رشد، تفکیک فضای داخلی/بیرونی، قیمت‌گذاری نفرمحور یا کل میز و انتخاب تعاملی میز روی پروفایل فعال می‌شود.
                 </p>
               </div>
@@ -1026,7 +1026,7 @@ export function SpaceAndStationManager({
             <button
               type="button"
               onClick={onGoToPlans}
-              className="rounded-xl bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 px-4 py-2 font-bold cursor-pointer"
+              className="self-start sm:self-center shrink-0 whitespace-nowrap rounded-xl bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 px-4 py-2 font-bold cursor-pointer"
             >
               ارتقای پلن
             </button>
@@ -1092,14 +1092,14 @@ export function SpaceAndStationManager({
         </div>
 
         {!canUseGameNetPlanner && (
-          <div className="kk-surface rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
-            <div className="flex items-start gap-3">
+          <div className="kk-surface rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 text-xs">
+            <div className="flex items-start gap-3 flex-1 min-w-0">
               <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 min-w-0">
                 <div className="text-sm font-bold text-slate-900 dark:text-slate-50">
                   قابلیت مدیریت تفکیکی کنسول و PC در پلن فعلی غیرفعال است
                 </div>
-                <p className="text-slate-600 dark:text-slate-400">
+                <p className="text-slate-600 dark:text-slate-400 leading-6 kk-prose-justify">
                   برای فعال‌سازی مدیریت دسته‌ای دستگاه‌ها و قیمت‌گذاری مجزای هر کنسول، پلن خود را ارتقا دهید.
                 </p>
               </div>
@@ -1107,7 +1107,7 @@ export function SpaceAndStationManager({
             <button
               type="button"
               onClick={onGoToPlans}
-              className="rounded-xl bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 px-4 py-2 font-bold cursor-pointer"
+              className="self-start sm:self-center shrink-0 whitespace-nowrap rounded-xl bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 px-4 py-2 font-bold cursor-pointer"
             >
               ارتقای پلن
             </button>

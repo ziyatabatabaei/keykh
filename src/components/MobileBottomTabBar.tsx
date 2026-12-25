@@ -40,6 +40,7 @@ interface MobileBottomTabBarProps {
   items?: MobileNavItem[];
   mobileNavByRole?: MobileNavByRole;
   activeView: AppView;
+  activePanelTab?: string;
   currentUser: User | null;
   accentHex?: string;
   badgeCount?: number;
@@ -76,8 +77,8 @@ export function renderMenuGlyph(
       />
     );
   }
-  const cls = `${sizeClass} shrink-0`;
-  const stroke = active ? 2.4 : 1.9;
+  const cls = `${sizeClass} shrink-0 transition-transform duration-200`;
+  const stroke = active ? 2.35 : 1.9;
   switch (name) {
     case 'home':
       return <Home className={cls} strokeWidth={stroke} />;
@@ -145,12 +146,14 @@ function resolveRoleKey(currentUser: User | null): MobileNavRoleKey {
 }
 
 /**
- * Floating rounded sticky mobile bottom navigation bar (fully editable per role from Admin Dashboard).
+ * Floating rounded sticky mobile bottom navigation bar with Liquid Glass sliding indicator
+ * (fully editable per role from Admin Dashboard). Strictly highlights at most ONE active tab.
  */
 export function MobileBottomTabBar({
   items,
   mobileNavByRole,
   activeView,
+  activePanelTab,
   currentUser,
   accentHex,
   badgeCount = 0,
@@ -218,16 +221,68 @@ export function MobileBottomTabBar({
     return item.label;
   };
 
-  const isItemActive = (item: MobileNavItem) => {
-    if (item.actionType === 'panel_or_auth') return isPanelActive;
-    if (item.actionType === 'manager_page' || item.actionType === 'quick_today') {
-      return activeView === 'manager';
+  // Mutually exclusive active tab resolution — NEVER highlights two tabs at once
+  const activeTabIndex = (() => {
+    if (activeView === 'manager') {
+      const desiredTab = activePanelTab || 'overview';
+      // 1. Exact manager_page target match (e.g. 'appointments' or 'overview')
+      const exactIdx = visibleItems.findIndex(
+        (it) =>
+          it.actionType === 'manager_page' &&
+          (it.target || 'overview') === desiredTab,
+      );
+      if (exactIdx >= 0) return exactIdx;
+      // 2. When on overview/quick-today, prefer quick_today or center panel button
+      if (desiredTab === 'overview') {
+        const quickIdx = visibleItems.findIndex(
+          (it) => it.actionType === 'quick_today' || it.actionType === 'panel_or_auth',
+        );
+        if (quickIdx >= 0) return quickIdx;
+      }
+      // 3. Fallback to first manager_page (e.g. 'مدیریت') for any other sub-tab like hours/services/spaces
+      const mgrIdx = visibleItems.findIndex((it) => it.actionType === 'manager_page');
+      if (mgrIdx >= 0) return mgrIdx;
+      return visibleItems.findIndex(
+        (it) => it.actionType === 'quick_today' || it.actionType === 'panel_or_auth',
+      );
     }
-    if (item.actionType === 'admin_tab') return activeView === 'admin';
-    if (item.actionType === 'customer_tab') return activeView === 'customer';
-    if (item.actionType === 'view') return activeView === item.target;
-    return false;
-  };
+
+    if (activeView === 'customer') {
+      const desiredTab = activePanelTab || 'appointments';
+      const exactIdx = visibleItems.findIndex(
+        (it) =>
+          it.actionType === 'customer_tab' &&
+          (it.target || 'appointments') === desiredTab,
+      );
+      if (exactIdx >= 0) return exactIdx;
+      const panelIdx = visibleItems.findIndex(
+        (it) => it.actionType === 'panel_or_auth',
+      );
+      if (panelIdx >= 0) return panelIdx;
+      return visibleItems.findIndex((it) => it.actionType === 'customer_tab');
+    }
+
+    if (activeView === 'admin') {
+      const desiredTab = activePanelTab || 'overview';
+      const exactIdx = visibleItems.findIndex(
+        (it) =>
+          it.actionType === 'admin_tab' &&
+          (it.target || 'overview') === desiredTab,
+      );
+      if (exactIdx >= 0) return exactIdx;
+      const adminIdx = visibleItems.findIndex((it) => it.actionType === 'admin_tab');
+      if (adminIdx >= 0) return adminIdx;
+      return visibleItems.findIndex((it) => it.actionType === 'panel_or_auth');
+    }
+
+    if (isPanelActive) {
+      return visibleItems.findIndex((it) => it.actionType === 'panel_or_auth');
+    }
+
+    return visibleItems.findIndex(
+      (it) => it.actionType === 'view' && it.target === activeView,
+    );
+  })();
 
   const handleAction = (item: MobileNavItem) => {
     switch (item.actionType) {
@@ -303,6 +358,12 @@ export function MobileBottomTabBar({
     }
   };
 
+  const count = visibleItems.length;
+  const showSlidingPill = activeTabIndex >= 0 && activeTabIndex !== middleIndex;
+  const pillWidthPct = 100 / count;
+  // RTL coordinate: index 0 sits at the right edge, sliding negatively leftward
+  const pillTranslatePct = -(Math.max(0, activeTabIndex) * 100);
+
   return (
     <div
       className="lg:hidden fixed inset-x-0 bottom-0 z-40 px-3 pointer-events-none"
@@ -310,13 +371,31 @@ export function MobileBottomTabBar({
     >
       <nav
         aria-label="ناوبری سریع موبایل"
-        className="pointer-events-auto max-w-lg mx-auto rounded-[1.5rem] border border-slate-300/90 dark:border-slate-700/90 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-xl shadow-[0_14px_36px_-10px_rgba(15,23,42,0.28),0_-2px_10px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.72)] px-2 py-1"
+        className="pointer-events-auto kk-liquid-glass-dock max-w-lg mx-auto rounded-[1.75rem] px-2 py-1.5"
       >
         <div
-          className={`grid ${gridColsClass(visibleItems.length)} items-end gap-1`}
+          className={`relative grid ${gridColsClass(count)} items-end`}
         >
+          {/* Fluid Liquid Glass sliding pill behind inactive/active non-center items */}
+          <span
+            aria-hidden="true"
+            style={{
+              width: `${pillWidthPct}%`,
+              transform: `translate3d(${pillTranslatePct}%, 0, 0)`,
+              opacity: showSlidingPill ? 1 : 0,
+              ...(safeAccent
+                ? {
+                    background: `linear-gradient(180deg, ${hexToRgba(safeAccent, 0.2)} 0%, ${hexToRgba(safeAccent, 0.1)} 100%)`,
+                    borderColor: hexToRgba(safeAccent, 0.34),
+                    boxShadow: `0 6px 18px -6px ${hexToRgba(safeAccent, 0.32)}, inset 0 1px 0 rgba(255,255,255,0.5)`,
+                  }
+                : undefined),
+            }}
+            className="kk-liquid-pill pointer-events-none absolute top-0.5 bottom-0.5 right-0 rounded-2xl"
+          />
+
           {visibleItems.map((item, idx) => {
-            const active = isItemActive(item);
+            const active = idx === activeTabIndex;
             const isCenterElevated = idx === middleIndex;
 
             if (isCenterElevated) {
@@ -326,7 +405,7 @@ export function MobileBottomTabBar({
                   type="button"
                   onClick={() => handleAction(item)}
                   aria-current={active ? 'page' : undefined}
-                  className="relative min-h-[48px] flex flex-col items-center justify-end gap-1 min-w-0 cursor-pointer pb-1 pt-0.5 -mt-3.5 group"
+                  className="relative z-10 min-h-[48px] flex flex-col items-center justify-end gap-1 min-w-0 cursor-pointer pb-1 pt-0.5 -mt-4 group"
                 >
                   <span className="relative inline-flex shrink-0">
                     <span
@@ -335,17 +414,19 @@ export function MobileBottomTabBar({
                           ? {
                               backgroundColor: safeAccent,
                               color: accentText,
-                              boxShadow: `0 8px 20px -6px ${hexToRgba(safeAccent, 0.56)}`,
+                              boxShadow: active
+                                ? `0 10px 26px -6px ${hexToRgba(safeAccent, 0.65)}, 0 0 0 4px ${hexToRgba(safeAccent, 0.18)}`
+                                : `0 8px 20px -6px ${hexToRgba(safeAccent, 0.56)}`,
                             }
                           : undefined
                       }
-                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-200 group-active:scale-95 ring-[3px] ring-[#F4F6F9] dark:ring-[#080C16] shrink-0 ${
+                      className={`w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ease-out group-active:scale-92 ring-[3px] ring-white/95 dark:ring-[#0D1424] shrink-0 ${
                         safeAccent
                           ? active
-                            ? 'scale-[1.03]'
+                            ? 'scale-[1.06]'
                             : ''
                           : active
-                            ? 'bg-teal-800 dark:bg-teal-400 text-white dark:text-slate-950 scale-[1.03] shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)]'
+                            ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 scale-[1.06] shadow-[0_10px_26px_-6px_rgba(15,118,110,0.6),0_0_0_4px_rgba(15,118,110,0.18)] dark:shadow-[0_10px_28px_-6px_rgba(59,130,246,0.62),0_0_0_4px_rgba(59,130,246,0.22)]'
                             : 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)]'
                       }`}
                     >
@@ -353,7 +434,7 @@ export function MobileBottomTabBar({
                         item.iconName,
                         true,
                         item.customIconUrl,
-                        'w-[18px] h-[18px]',
+                        'w-[19px] h-[19px]',
                       )}
                     </span>
                     {badgeCount > 0 &&
@@ -370,11 +451,11 @@ export function MobileBottomTabBar({
                   </span>
                   <span
                     style={safeAccent && active ? { color: safeAccent } : undefined}
-                    className={`text-[10.5px] font-extrabold truncate max-w-full leading-none whitespace-nowrap ${
+                    className={`text-[10.5px] font-extrabold truncate max-w-full leading-none whitespace-nowrap transition-colors duration-200 ${
                       safeAccent && active
                         ? ''
                         : active
-                          ? 'text-teal-800 dark:text-teal-300'
+                          ? 'text-teal-800 dark:text-blue-300'
                           : 'text-slate-800 dark:text-slate-100'
                     }`}
                   >
@@ -390,33 +471,25 @@ export function MobileBottomTabBar({
                 type="button"
                 onClick={() => handleAction(item)}
                 aria-current={active ? 'page' : undefined}
-                style={
-                  safeAccent && active
-                    ? {
-                        color: safeAccent,
-                        backgroundColor: hexToRgba(safeAccent, 0.12),
-                      }
-                    : undefined
-                }
-                className={`relative min-h-[48px] flex-1 flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+                style={safeAccent && active ? { color: safeAccent } : undefined}
+                className={`relative z-10 kk-press min-h-[48px] flex-1 flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-[10.5px] font-bold transition-colors duration-250 cursor-pointer whitespace-nowrap min-w-0 ${
                   safeAccent && active
                     ? ''
                     : active
-                      ? 'text-teal-800 dark:text-teal-300 bg-teal-50/90 dark:bg-teal-950/55'
+                      ? 'text-teal-800 dark:text-blue-300'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    style={safeAccent ? { backgroundColor: safeAccent } : undefined}
-                    className={`absolute top-0 inset-x-3 h-[2.5px] rounded-full ${
-                      safeAccent ? '' : 'bg-teal-700 dark:bg-teal-400'
-                    }`}
-                  />
-                )}
-                {renderMenuGlyph(item.iconName, active, item.customIconUrl)}
-                <span className="truncate max-w-full">{resolveLabel(item)}</span>
+                <span
+                  className={`inline-flex transition-transform duration-300 ease-out ${
+                    active ? '-translate-y-0.5 scale-[1.08]' : ''
+                  }`}
+                >
+                  {renderMenuGlyph(item.iconName, active, item.customIconUrl)}
+                </span>
+                <span className="truncate max-w-full leading-none">
+                  {resolveLabel(item)}
+                </span>
               </button>
             );
           })}

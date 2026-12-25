@@ -1365,7 +1365,7 @@ export function BusinessStreetShowcase({
     >
       {/* Clean Editorial header + touch-friendly fallback controls ONLY on mobile (< lg) */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div className="space-y-1 max-w-3xl">
+        <div className="space-y-1 flex-1 min-w-0">
           <h2
             id="kk-street-heading"
             className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 leading-tight text-balance"
@@ -1865,7 +1865,7 @@ export function BusinessStreetShowcase({
               <ChevronLeft className="w-7 h-7 text-teal-300 dark:text-blue-300 opacity-85" aria-hidden="true" />
             </div>
 
-            <div className="space-y-1.5 max-w-md">
+            <div className="space-y-1.5 max-w-xl">
               <div className="text-base font-black tracking-tight">
                 برای دیدن همه کسب‌وکارها به چپ و راست بکشید
               </div>

@@ -501,7 +501,7 @@ export function CustomerCrmTab({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[80] flex justify-start bg-slate-950/50 backdrop-blur-[2px]"
+            className="kk-modal-backdrop fixed inset-0 z-[80] flex justify-start bg-slate-950/50 backdrop-blur-[2px]"
             role="presentation"
             onClick={() => setSelectedPhone(null)}
           >
@@ -510,7 +510,7 @@ export function CustomerCrmTab({
               aria-modal="true"
               aria-label={`پرونده مشتری ${selectedCustomer.name}`}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden"
+              className="kk-drawer-in-left w-full max-w-lg h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden"
             >
               {/* Drawer Header */}
               <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0">

@@ -953,7 +953,7 @@ export function TenantProfileView({
                   )}
                   {tenant.visibleSections.showDescription && (
                     <p
-                      className="leading-6 text-slate-600 dark:text-slate-300"
+                      className="leading-6 text-slate-600 dark:text-slate-300 kk-prose-justify"
                       style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
                     >
                       {tenant.description}
@@ -1180,7 +1180,7 @@ export function TenantProfileView({
 
               {/* Unified Name, Meta, Bio & Actions */}
               <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-                <div className="space-y-2.5 min-w-0 max-w-2xl">
+                <div className="space-y-2.5 flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <h1
                       className="text-3xl font-black text-slate-950 dark:text-slate-50 leading-tight"
@@ -1247,7 +1247,7 @@ export function TenantProfileView({
 
                   {tenant.visibleSections.showDescription && (
                     <p
-                      className="text-sm leading-6 text-slate-700 dark:text-slate-300"
+                      className="text-sm leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify"
                       style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
                     >
                       {tenant.description}
@@ -1408,100 +1408,129 @@ export function TenantProfileView({
                         setPaymentStep(false);
                         setPaymentError('');
                       }}
-                      renderServices={() => (
-                        <div className={`grid gap-1.5 ${services.length >= 4 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                          {services.map((service) => {
-                            const isPicked = selectedService?.id === service.id;
-                            const isGrid = services.length >= 4;
-                            return (
-                              <button
-                                key={service.id}
-                                type="button"
-                                onClick={() => {
-                                  setSelectedServiceId(service.id);
-                                  setSelectedSlot(null);
-                                  setWaitlistSlotTime(null);
-                                  setConfirmedAppointment(null);
-                                  setPaymentStep(false);
-                                }}
-                                style={
-                                  isPicked
-                                    ? {
-                                        borderColor: resolvedAccentHex,
-                                        backgroundColor: hexToRgba(resolvedAccentHex, 0.08),
-                                      }
-                                    : undefined
-                                }
-                                className={`w-full rounded-xl border text-right transition-colors cursor-pointer ${
-                                  isGrid ? 'p-2' : 'px-2.5 py-2'
-                                } ${
-                                  isPicked
-                                    ? 'shadow-xs'
-                                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-slate-300 dark:hover:border-slate-700'
-                                }`}
-                              >
-                                {isGrid ? (
-                                  <div className="space-y-1">
-                                    <div className="flex items-start justify-between gap-1.5">
-                                      <span
-                                        className="w-5 h-5 rounded-full border inline-flex items-center justify-center shrink-0"
-                                        style={isPicked ? accentBtnStyle : softThemeBtnStyle}
-                                      >
-                                        {isPicked ? (
-                                          <Check className="w-3 h-3" />
-                                        ) : (
-                                          <CategoryActionIcon presetId={presetId} className="w-3 h-3" />
-                                        )}
-                                      </span>
-                                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
-                                        {toPersianDigits(service.durationMinutes)} د
-                                      </span>
-                                    </div>
-                                    <div className="text-[11.5px] font-extrabold text-slate-900 dark:text-slate-50 leading-4 line-clamp-2 min-h-[2rem]">
-                                      {service.name}
-                                    </div>
-                                    <div
-                                      className="text-[11px] font-black tabular-nums truncate"
-                                      style={{ color: resolvedAccentHex }}
-                                    >
-                                      {showPrices ? formatPersianPrice(service.price) : 'استعلام'}
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div className="flex items-center justify-between gap-2.5">
-                                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                                      <span
-                                        className="w-6 h-6 rounded-full border inline-flex items-center justify-center shrink-0"
-                                        style={isPicked ? accentBtnStyle : softThemeBtnStyle}
-                                      >
-                                        {isPicked ? (
-                                          <Check className="w-3.5 h-3.5" />
-                                        ) : (
-                                          <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5" />
-                                        )}
-                                      </span>
-                                      <div className="min-w-0">
-                                        <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                      renderServices={() => {
+                        const isGrid = services.length >= 4;
+                        return (
+                          <div
+                            className={
+                              isGrid
+                                ? 'grid grid-cols-2 gap-1.5'
+                                : 'flex-1 flex flex-col gap-2 min-h-full'
+                            }
+                          >
+                            <div className={isGrid ? 'contents' : 'flex flex-col gap-2'}>
+                              {services.map((service) => {
+                                const isPicked = selectedService?.id === service.id;
+                                return (
+                                  <button
+                                    key={service.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedServiceId(service.id);
+                                      setSelectedSlot(null);
+                                      setWaitlistSlotTime(null);
+                                      setConfirmedAppointment(null);
+                                      setPaymentStep(false);
+                                    }}
+                                    style={
+                                      isPicked
+                                        ? {
+                                            borderColor: resolvedAccentHex,
+                                            backgroundColor: hexToRgba(resolvedAccentHex, 0.08),
+                                          }
+                                        : undefined
+                                    }
+                                    className={`kk-press w-full rounded-xl border text-right transition-colors cursor-pointer ${
+                                      isGrid ? 'p-2' : 'px-3 py-2.5'
+                                    } ${
+                                      isPicked
+                                        ? 'shadow-xs'
+                                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-slate-300 dark:hover:border-slate-700'
+                                    }`}
+                                  >
+                                    {isGrid ? (
+                                      <div className="space-y-1">
+                                        <div className="flex items-start justify-between gap-1.5">
+                                          <span
+                                            className="w-5 h-5 rounded-full border inline-flex items-center justify-center shrink-0"
+                                            style={isPicked ? accentBtnStyle : softThemeBtnStyle}
+                                          >
+                                            {isPicked ? (
+                                              <Check className="w-3 h-3" />
+                                            ) : (
+                                              <CategoryActionIcon presetId={presetId} className="w-3 h-3" />
+                                            )}
+                                          </span>
+                                          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                                            {toPersianDigits(service.durationMinutes)} د
+                                          </span>
+                                        </div>
+                                        <div className="text-[11.5px] font-extrabold text-slate-900 dark:text-slate-50 leading-4 line-clamp-2 min-h-[2rem]">
                                           {service.name}
                                         </div>
-                                        <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                                          {toPersianDigits(service.durationMinutes)} دقیقه
+                                        <div
+                                          className="text-[11px] font-black tabular-nums truncate"
+                                          style={{ color: resolvedAccentHex }}
+                                        >
+                                          {showPrices ? formatPersianPrice(service.price) : 'استعلام'}
                                         </div>
                                       </div>
-                                    </div>
-                                    <div
-                                      className="text-xs font-black tabular-nums whitespace-nowrap shrink-0"
-                                      style={{ color: resolvedAccentHex }}
-                                    >
-                                      {showPrices ? formatPersianPrice(service.price) : 'استعلام'}
-                                    </div>
-                                  </div>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
+                                    ) : (
+                                      <div className="flex items-start justify-between gap-2.5">
+                                        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                                          <span
+                                            className="w-6 h-6 mt-0.5 rounded-full border inline-flex items-center justify-center shrink-0"
+                                            style={isPicked ? accentBtnStyle : softThemeBtnStyle}
+                                          >
+                                            {isPicked ? (
+                                              <Check className="w-3.5 h-3.5" />
+                                            ) : (
+                                              <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5" />
+                                            )}
+                                          </span>
+                                          <div className="min-w-0 space-y-0.5">
+                                            <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
+                                              {service.name}
+                                            </div>
+                                            {service.description && (
+                                              <p className="text-[10.5px] text-slate-500 dark:text-slate-400 line-clamp-1 leading-snug">
+                                                {service.description}
+                                              </p>
+                                            )}
+                                            <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                                              {toPersianDigits(service.durationMinutes)} دقیقه
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div
+                                          className="text-xs font-black tabular-nums whitespace-nowrap shrink-0 pt-0.5"
+                                          style={{ color: resolvedAccentHex }}
+                                        >
+                                          {showPrices ? formatPersianPrice(service.price) : 'استعلام'}
+                                        </div>
+                                      </div>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {!isGrid && selectedService && (
+                              <div className="mt-auto pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                                <span className="truncate">
+                                  آماده رفتن به مرحله بعد با انتخاب شما
+                                </span>
+                                <span
+                                  className="font-bold tabular-nums shrink-0"
+                                  style={{ color: resolvedAccentHex }}
+                                >
+                                  {toPersianDigits(selectedService.durationMinutes)} دقیقه
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }}
                       renderSpaceMap={() => {
                         if (showCafeZones || showCafeFloorPlanInServices) {
                           return (
@@ -2617,10 +2646,10 @@ export function TenantProfileView({
                         </div>
                       </form>
                     ) : (
-                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
-                        <span className="inline-flex items-center gap-1.5">
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs text-slate-600 dark:text-slate-300">
+                        <span className="inline-flex items-center gap-1.5 flex-1 min-w-0">
                           <Info className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                          <span>
+                          <span className="min-w-0">
                             {currentUser
                               ? terms.requireBookingForReview
                               : `برای ثبت نظر درباره ${tenant.name} وارد حساب شوید (${terms.noun} قبلی لازم است).`}
@@ -2633,7 +2662,7 @@ export function TenantProfileView({
                               onRequireAuth(`برای ثبت نظر و امتیازدهی درباره ${tenant.name} وارد حساب شوید.`)
                             }
                             style={softThemeBtnStyle}
-                            className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                            className="self-start sm:self-center shrink-0 inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-[11px] font-bold cursor-pointer whitespace-nowrap"
                           >
                             <span>ورود به حساب</span>
                           </button>
@@ -2735,7 +2764,7 @@ export function TenantProfileView({
                                   ))}
                                 </span>
                               </div>
-                              <p className="text-xs leading-6 text-slate-700 dark:text-slate-300 pr-[46px]">
+                              <p className="text-xs leading-6 text-slate-700 dark:text-slate-300 pr-[46px] kk-prose-justify">
                                 {rev.comment}
                               </p>
                             </article>
@@ -3532,14 +3561,14 @@ export function TenantProfileView({
         )}
       {showQrModal && qrPosterEnabled && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+          className="kk-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
           onClick={() => setShowQrModal(false)}
           role="dialog"
           aria-modal="true"
           aria-label={`کد QR صفحه ${tenant.name}`}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xl space-y-3"
+            className="kk-modal-pop w-full max-w-lg rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xl space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">

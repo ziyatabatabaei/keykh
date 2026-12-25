@@ -243,14 +243,14 @@ export function BusinessesDirectoryView({
     <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-10 space-y-4 sm:space-y-6">
       {/* Compact Editorial Header */}
       <div className="pb-4 sm:pb-5 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4">
-        <div className="space-y-1">
+        <div className="space-y-1 flex-1 min-w-0">
           <span className="text-[11px] sm:text-xs font-bold text-teal-700 dark:text-teal-400">
             دایرکتوری جامع کی خالیه
           </span>
           <h1 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-slate-50">
             کسب‌وکارهای فعال
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-3xl text-pretty">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 text-pretty">
             بر اساس صنف، شهر یا موقعیت روی نقشه پیدا کن و آنلاین نوبت بگیر.
           </p>
         </div>
@@ -600,10 +600,10 @@ export function BusinessesDirectoryView({
 
         {/* Active location notice */}
         {initialLocationFilter && (
-          <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-xs ${TOPIC_STYLES.sky.softBox}`}>
-            <span className="inline-flex items-center gap-1.5 font-semibold">
+          <div className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-xs ${TOPIC_STYLES.sky.softBox}`}>
+            <span className="inline-flex items-center gap-1.5 font-semibold flex-1 min-w-0">
               <MapPin className="w-3.5 h-3.5 shrink-0" />
-              <span>
+              <span className="min-w-0">
                 محدوده فعال:{' '}
                 {initialLocationFilter.label ||
                   [
@@ -619,7 +619,7 @@ export function BusinessesDirectoryView({
             <button
               type="button"
               onClick={onClearLocationFilter}
-              className="font-bold underline cursor-pointer"
+              className="font-bold underline cursor-pointer shrink-0 whitespace-nowrap"
             >
               حذف موقعیت
             </button>

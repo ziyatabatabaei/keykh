@@ -560,14 +560,14 @@ export function NearbyMapSection({
       {/* Packaged Filter Settings Popup Modal */}
       {filterPopupOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+          className="kk-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="تنظیمات جستجو و فیلتر نقشه"
           onClick={() => setFilterPopupOpen(false)}
         >
           <div
-            className="kk-surface-elevated w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-5 space-y-4"
+            className="kk-modal-pop kk-surface-elevated w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-300/70 dark:border-slate-700 pb-3">

@@ -179,7 +179,7 @@ export function AboutView({
             {cfg.title}
           </h1>
 
-          <p className="text-sm sm:text-base leading-8 text-slate-700 dark:text-slate-300 max-w-2xl">
+          <p className="text-sm sm:text-base leading-8 text-slate-700 dark:text-slate-300 kk-prose-justify">
             {cfg.lead}
           </p>
 
@@ -261,7 +261,7 @@ export function AboutView({
           <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-950 dark:text-slate-50 leading-snug">
             {cfg.storyHeading}
           </h2>
-          <div className="space-y-4 text-sm sm:text-[15px] leading-8 text-slate-700 dark:text-slate-300">
+          <div className="space-y-4 text-sm sm:text-[15px] leading-8 text-slate-700 dark:text-slate-300 kk-prose-justify">
             {cfg.storyParagraphs.map((para, idx) => (
               <p key={idx}>{para}</p>
             ))}
@@ -315,7 +315,7 @@ export function AboutView({
                   <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
                     {member.role}
                   </h3>
-                  <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">
+                  <p className="text-xs leading-6 text-slate-600 dark:text-slate-300 kk-prose-justify">
                     {member.note}
                   </p>
                 </div>
@@ -391,7 +391,7 @@ export function AboutView({
 
                 {expanded && (
                   <div className="kk-tab-panel-enter px-4 pb-4 pt-1 bg-teal-50/35 dark:bg-teal-950/20 space-y-3">
-                    <p className="text-xs leading-6 text-slate-700 dark:text-slate-300">
+                    <p className="text-xs leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify">
                       {feat.description}
                     </p>
                     <ul className="space-y-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-800">
@@ -493,7 +493,7 @@ export function AboutView({
                     </div>
                   </div>
 
-                  <p className="text-sm lg:text-[15px] leading-8 text-slate-700 dark:text-slate-300 max-w-xl">
+                  <p className="text-sm lg:text-[15px] leading-8 text-slate-700 dark:text-slate-300 kk-prose-justify">
                     {activeFeat.description}
                   </p>
                 </div>
@@ -829,7 +829,7 @@ export function AboutView({
                 <span>{item.q}</span>
                 <ChevronDown className="w-4 h-4 text-slate-500 transition-transform duration-200 group-open:rotate-180 shrink-0" />
               </summary>
-              <p className="pt-2.5 text-xs sm:text-sm leading-7 text-slate-600 dark:text-slate-300 max-w-3xl">
+              <p className="pt-2.5 text-xs sm:text-sm leading-7 text-slate-600 dark:text-slate-300 kk-prose-justify">
                 {item.a}
               </p>
             </details>
@@ -839,15 +839,15 @@ export function AboutView({
 
       {/* 10. Business Partnership CTA */}
       <section className="kk-surface rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div className="flex items-start gap-3.5 max-w-2xl">
+        <div className="flex items-start gap-3.5 flex-1 min-w-0">
           <span className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-blue-950/60 text-teal-700 dark:text-blue-300 flex items-center justify-center shrink-0">
             <Handshake className="w-5 h-5" />
           </span>
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-50">
               دعوت به همکاری اصناف، کلینیک‌ها و مجموعه‌های خدماتی
             </h2>
-            <p className="text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300">
+            <p className="text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300 kk-prose-justify">
               اگر صاحب کافه، سالن زیبایی، آرایشگاه، کلینیک، باشگاه، گیم‌نت یا تعمیرگاه هستید، صفحه
               اختصاصی و سیستم رزرو آنلاین مجموعه‌تان را در چند دقیقه راه‌اندازی کنید.
             </p>

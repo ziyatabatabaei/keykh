@@ -73,7 +73,7 @@ export function MobilePanelNav<T extends string>({
     sheetOpen && typeof document !== 'undefined'
       ? createPortal(
           <div
-            className="lg:hidden fixed inset-0 z-[85] flex items-end justify-center bg-slate-950/55 backdrop-blur-[2px]"
+            className="kk-modal-backdrop lg:hidden fixed inset-0 z-[85] flex items-end justify-center bg-slate-950/55 backdrop-blur-[2px]"
             role="dialog"
             aria-modal="true"
             aria-label={title}
@@ -81,7 +81,7 @@ export function MobilePanelNav<T extends string>({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg max-h-[82vh] flex flex-col rounded-t-3xl border-t border-x border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+              className="kk-sheet-slide-up w-full max-w-lg max-h-[82vh] flex flex-col rounded-t-3xl border-t border-x border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
               style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
             >
               {/* Drag handle + header */}

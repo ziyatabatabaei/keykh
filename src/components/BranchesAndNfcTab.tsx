@@ -160,8 +160,8 @@ export function BranchesAndNfcTab({
           {ownerBranches.map((b) => {
             const count = appointments.filter((a) => a.tenantId === b.id).length;
             return (
-              <div key={b.id} className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-3 min-w-0">
+              <div key={b.id} className="px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-3 flex-1 min-w-0">
                   <Building2 className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0" />
                   <div className="min-w-0">
                     <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
@@ -175,7 +175,7 @@ export function BranchesAndNfcTab({
                 <button
                   type="button"
                   onClick={() => onOpenTenant(b.slug)}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <span>مشاهده صفحه</span>
                   <ExternalLink className="w-3.5 h-3.5" />

@@ -154,9 +154,9 @@ export function PlansView({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-12 space-y-6 sm:space-y-8">
       <div className="pb-4 sm:pb-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
-        <div className="flex items-start gap-3 max-w-3xl">
+        <div className="flex items-start gap-3 flex-1 min-w-0">
           <Layers className="w-6 h-6 text-teal-700 dark:text-teal-400 shrink-0 mt-1" aria-hidden="true" />
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <h1 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 text-balance">
               پلن‌های اشتراک و مقایسه امکانات
             </h1>

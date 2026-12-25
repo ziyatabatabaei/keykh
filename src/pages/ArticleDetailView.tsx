@@ -263,7 +263,7 @@ export function ArticleDetailView({
               {article.title}
             </h1>
 
-            <p className="text-sm sm:text-base leading-8 text-slate-600 dark:text-slate-300">
+            <p className="text-sm sm:text-base leading-8 text-slate-600 dark:text-slate-300 kk-prose-justify">
               {article.excerpt}
             </p>
 
@@ -297,7 +297,7 @@ export function ArticleDetailView({
 
           {/* Body Content */}
           <div className="kk-surface rounded-2xl p-6 sm:p-10 space-y-6">
-            <div className="space-y-5 text-[15px] sm:text-base leading-9 text-slate-800 dark:text-slate-200 text-pretty">
+            <div className="space-y-5 text-[15px] sm:text-base leading-9 text-slate-800 dark:text-slate-200 kk-prose-justify">
               {article.paragraphs.map((paragraph, idx) => (
                 <p key={idx}>{paragraph}</p>
               ))}

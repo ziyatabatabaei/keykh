@@ -154,7 +154,7 @@ export function TenantShareModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[92] bg-slate-950/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="kk-modal-backdrop fixed inset-0 z-[92] bg-slate-950/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`اشتراک‌گذاری ${businessName}`}

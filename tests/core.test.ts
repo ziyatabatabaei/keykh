@@ -975,7 +975,7 @@ test('Menu custom icons, rounded odd-centered bottom bar, smooth scroll, brandin
 
   // 5) Rounded floating bottom bar with odd-count middle elevation & customIconUrl support
   const mobileBarTsx = read('src/components/MobileBottomTabBar.tsx');
-  assert.ok(mobileBarTsx.includes('rounded-[1.5rem]'));
+  assert.ok(mobileBarTsx.includes('rounded-[1.5rem]') || mobileBarTsx.includes('rounded-[1.75rem]'));
   assert.ok(mobileBarTsx.includes('visibleItems.length % 2 === 1'));
   assert.ok(mobileBarTsx.includes('customIconUrl'));
 
@@ -1088,7 +1088,7 @@ test('Continuous transparent street, interior hover lamps, preview switcher, mob
 
   // 3) MobileBottomTabBar center elevated badge is compact with vertical gap separating icon & text
   const mobileBar = read('src/components/MobileBottomTabBar.tsx');
-  assert.ok(mobileBar.includes('w-10 h-10'));
+  assert.ok(mobileBar.includes('w-10 h-10') || mobileBar.includes('w-11 h-11'));
   assert.ok(mobileBar.includes('gap-1'));
   assert.ok(!mobileBar.includes('w-[54px] h-[54px]'));
 
@@ -1608,7 +1608,7 @@ test('Phase 3.3: strict tenant accent color, safe hero background palette, tenan
 
   // 7) Global orphan-wrapping polish across CSS, HowItWorksStrip, HomeView & Navbar
   assert.ok(read('src/index.css').includes('text-wrap: pretty;'));
-  assert.ok(read('src/components/HowItWorksStrip.tsx').includes('max-w-md'));
+  assert.ok(read('src/components/HowItWorksStrip.tsx').includes('w-full') || read('src/components/HowItWorksStrip.tsx').includes('max-w-md'));
   assert.ok(read('src/pages/HomeView.tsx').includes('text-pretty'));
   assert.ok(read('src/components/Navbar.tsx').includes('w-[560px]'));
 });
@@ -1621,9 +1621,9 @@ test('Phase 3.4 & 3.5: contact manager tab, widened headings, locked Option 2 st
   // 1) Widened headings & subtitles prevent orphan word line wraps
   assert.ok(read('src/components/NearbyMapSection.tsx').includes('max-w-4xl'));
   assert.ok(read('src/components/HowItWorksStrip.tsx').includes('max-w-3xl text-balance'));
-  assert.ok(read('src/pages/BusinessesDirectoryView.tsx').includes('max-w-3xl text-pretty'));
-  assert.ok(read('src/pages/PlansView.tsx').includes('max-w-3xl'));
-  assert.ok(read('src/pages/ContactView.tsx').includes('max-w-3xl'));
+  assert.ok(read('src/pages/BusinessesDirectoryView.tsx').includes('flex-1 min-w-0') || read('src/pages/BusinessesDirectoryView.tsx').includes('max-w-3xl text-pretty'));
+  assert.ok(read('src/pages/PlansView.tsx').includes('flex-1 min-w-0') || read('src/pages/PlansView.tsx').includes('max-w-3xl'));
+  assert.ok(read('src/pages/ContactView.tsx').includes('flex-1 min-w-0') || read('src/pages/ContactView.tsx').includes('max-w-3xl'));
 
   // 2) Dedicated Manager Panel contact tab (`راه‌های ارتباطی`) with phone, Instagram, and customChannels
   const mgrTsx = read('src/pages/ManagerPanelView.tsx');
@@ -3068,6 +3068,102 @@ test('Phase 20: rounded-3xl gallery slider with GPU directional slide animations
   assert.ok(!gallerySrc.includes('scrollIntoView'));
 });
 
+test('Phase 21: Liquid Glass exclusive mobile dock, global instant scroll-to-top, compact manager quick-today/KPI/hours, edit jump, MobileBookingLab balance & smooth modals', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
+  const cssSrc = read('src/index.css');
+  for (const token of [
+    '.kk-liquid-glass-dock',
+    '.kk-liquid-pill',
+    '.kk-sheet-slide-up',
+    '.kk-drawer-in-left',
+  ]) {
+    assert.ok(cssSrc.includes(token), `missing ${token} in src/index.css`);
+  }
 
+  const barSrc = read('src/components/MobileBottomTabBar.tsx');
+  assert.ok(barSrc.includes('kk-liquid-glass-dock'));
+  assert.ok(barSrc.includes('kk-liquid-pill'));
+  assert.ok(barSrc.includes('activeTabIndex'));
+  assert.ok(barSrc.includes('activePanelTab'));
+  assert.ok(!barSrc.includes('isItemActive'));
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('lastRouteKeyRef'));
+  assert.ok(appSrc.includes('activePanelTab='));
+  assert.ok(appSrc.includes('onActiveTabChange={setActiveManagerTab}'));
+  assert.ok(appSrc.includes('onActiveTabChange={setActiveAdminTab}'));
+
+  const labSrc = read('src/components/MobileBookingLab.tsx');
+  assert.ok(labSrc.includes('h-[296px]'));
+  assert.ok(!labSrc.includes('max-w-[116px]'));
+  assert.ok(labSrc.includes('break-words'));
+
+  const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(mgrSrc.includes('startEditService'));
+  assert.ok(mgrSrc.includes('serviceFormRef'));
+  assert.ok(mgrSrc.includes('grid grid-cols-1 sm:grid-cols-3 gap-2.5'));
+  assert.ok(!mgrSrc.includes('+ ثبت نوبت دستی برای مشتری'));
+  assert.ok(mgrSrc.includes('kk-sheet-slide-up'));
+  assert.ok(mgrSrc.includes('lastJumpNonceRef'));
+
+  for (const modalFile of [
+    'src/components/GlobalSearchModal.tsx',
+    'src/components/MobilePanelNav.tsx',
+    'src/components/CustomerCrmTab.tsx',
+    'src/components/AuthModal.tsx',
+    'src/components/LocationSearchModal.tsx',
+    'src/components/TenantShareModal.tsx',
+    'src/components/GuidesSection.tsx',
+    'src/components/NearbyMapSection.tsx',
+    'src/components/CafeFloorPlanPicker.tsx',
+    'src/components/PWAInstallButton.tsx',
+  ]) {
+    assert.ok(read(modalFile).includes('kk-modal-backdrop'), `${modalFile} missing backdrop fade`);
+  }
+});
+
+test('Phase 22: RTL-safe prose justification and space-efficient non-wrapping box headers', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('.kk-prose-justify'), 'missing .kk-prose-justify utility');
+  assert.ok(cssSrc.includes('text-align: justify;'), 'missing text-align: justify');
+  assert.ok(cssSrc.includes('text-justify: inter-word;'), 'missing text-justify: inter-word');
+  assert.ok(cssSrc.includes('text-align-last: start;'), 'missing text-align-last: start');
+
+  const faqSrc = read('src/components/FaqSection.tsx');
+  assert.ok(!faqSrc.includes('pb-4 pt-0.5 text-xs sm:text-sm leading-7 text-slate-700 dark:text-slate-200 max-w-3xl'));
+  assert.ok(faqSrc.includes('kk-prose-justify'));
+
+  const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(mgrSrc.includes('flex-1 min-w-0 leading-6'));
+  assert.ok(mgrSrc.includes('رفتن به {spacesTabLabel} ←'));
+
+  const spaceSrc = read('src/components/SpaceAndStationManager.tsx');
+  assert.ok(spaceSrc.includes('kk-prose-justify'));
+  assert.ok(spaceSrc.includes('self-start sm:self-center shrink-0 whitespace-nowrap'));
+
+  const gallerySrc = read('src/components/GalleryAlbumSlider.tsx');
+  assert.ok(!gallerySrc.includes('line-clamp-2 max-w-xl'));
+
+  for (const proseFile of [
+    'src/pages/AboutView.tsx',
+    'src/pages/ArticleDetailView.tsx',
+    'src/pages/ArticlesView.tsx',
+    'src/components/GuidesSection.tsx',
+    'src/pages/TenantProfileView.tsx',
+    'src/pages/ContactView.tsx',
+    'src/pages/CustomPageView.tsx',
+    'src/pages/HomeView.tsx',
+    'src/components/HowItWorksStrip.tsx',
+    'src/components/Footer.tsx',
+  ]) {
+    assert.ok(read(proseFile).includes('kk-prose-justify'), `${proseFile} missing kk-prose-justify`);
+  }
+});
 

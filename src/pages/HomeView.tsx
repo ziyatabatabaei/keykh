@@ -185,7 +185,7 @@ export function HomeView({
                 </span>
               </h1>
 
-              <p className="kk-hero-stagger text-xs sm:text-base leading-6 sm:leading-8 text-slate-700 dark:text-slate-300 max-w-xl">
+              <p className="kk-hero-stagger text-xs sm:text-base leading-6 sm:leading-8 text-slate-700 dark:text-slate-300 max-w-2xl kk-prose-justify">
                 {homeText.heroSubtitle}
               </p>
             </div>
@@ -367,7 +367,7 @@ export function HomeView({
               <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
                 می‌خوام نوبت رزرو کنم
               </h3>
-              <p className="text-xs sm:text-sm leading-6 text-slate-700 dark:text-slate-300">
+              <p className="text-xs sm:text-sm leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify">
                 کسب‌وکارها را ببین، با فیلتر شهر و صنف مقایسه کن و در چند ثانیه ساعت آزاد را رزرو کن.
               </p>
             </div>
@@ -389,7 +389,7 @@ export function HomeView({
               <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
                 می‌خوام کسب‌وکارم رو ثبت کنم
               </h3>
-              <p className="text-xs sm:text-sm leading-6 text-slate-700 dark:text-slate-300">
+              <p className="text-xs sm:text-sm leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify">
                 صفحه اختصاصی خودت را بساز، تقویم کاری و خدماتت را بچین و هر زمان نیاز بود از پنل مدیریت تیکت پشتیبانی بفرست.
               </p>
             </div>

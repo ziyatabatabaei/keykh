@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AppView,
   Appointment,
@@ -213,6 +213,9 @@ export default function App() {
     appointmentId?: string;
     nonce: number;
   } | null>(null);
+  const [activeManagerTab, setActiveManagerTab] = useState<string>('overview');
+  const [activeAdminTab, setActiveAdminTab] = useState<string>('plans');
+  const lastRouteKeyRef = useRef<string>('');
   const [customerSectionRequest, setCustomerSectionRequest] = useState<{
     section: 'appointments' | 'favorites';
     appointmentId?: string;
@@ -377,11 +380,30 @@ export default function App() {
           : undefined;
         setDirectoryCategoryId(matchedCat ?? 'all');
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      document.documentElement.scrollTop = 0;
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, [db.categories]);
+
+  // Global guaranteed scroll-to-top on ANY route / tenant / article / page change (never flashes footer)
+  useLayoutEffect(() => {
+    const routeKey = `${activeView}|${activeTenantSlug}|${activeCustomPageSlug}|${activeArticleSlug}|${activeArticleCategory ?? ''}`;
+    if (lastRouteKeyRef.current && lastRouteKeyRef.current !== routeKey) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      const raf = window.requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+        document.documentElement.scrollTop = 0;
+      });
+      lastRouteKeyRef.current = routeKey;
+      return () => window.cancelAnimationFrame(raf);
+    }
+    lastRouteKeyRef.current = routeKey;
+    return undefined;
+  }, [activeView, activeTenantSlug, activeCustomPageSlug, activeArticleSlug, activeArticleCategory]);
 
   const handleGoBack = useCallback(() => {
     if (typeof window !== 'undefined' && navHistoryDepth > 0) {
@@ -390,7 +412,8 @@ export default function App() {
     }
     setActiveView('home');
     syncBrowserUrl({ view: 'home' });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
   }, [navHistoryDepth, syncBrowserUrl]);
 
   useEffect(() => {
@@ -568,7 +591,8 @@ export default function App() {
       }
       setActiveView('businesses');
       syncBrowserUrl({ view: 'businesses' });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      document.documentElement.scrollTop = 0;
     },
     [activeView, syncBrowserUrl],
   );
@@ -3304,6 +3328,7 @@ export default function App() {
             onCreateTicket={handleCreateTicket}
             onReplyTicket={handleReplyTicket}
             onUpdateTicketStatus={handleUpdateTicketStatus}
+            onActiveTabChange={setActiveManagerTab}
           />
         )}
 
@@ -3341,6 +3366,7 @@ export default function App() {
             onReplyTicket={handleReplyTicket}
             onUpdateTicketStatus={handleUpdateTicketStatus}
             onAdminUpdateUser={handleAdminUpdateUser}
+            onActiveTabChange={setActiveAdminTab}
           />
         )}
         </Suspense>
@@ -3411,6 +3437,15 @@ export default function App() {
         items={db.siteConfig?.mobileNav}
         mobileNavByRole={db.siteConfig?.mobileNavByRole}
         activeView={activeView}
+        activePanelTab={
+          activeView === 'manager'
+            ? activeManagerTab
+            : activeView === 'admin'
+              ? activeAdminTab
+              : activeView === 'customer'
+                ? customerSectionRequest?.section ?? 'appointments'
+                : undefined
+        }
         currentUser={currentUser}
         accentHex={activeTenantAccentHex}
         badgeCount={activeUnreadAlerts.length}
