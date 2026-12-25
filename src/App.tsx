@@ -88,6 +88,7 @@ import {
 import { AuthModal } from '@/src/components/AuthModal';
 import { ToastHost, ToastMessage, ToastType } from '@/src/components/ToastHost';
 import { MobileBottomTabBar } from '@/src/components/MobileBottomTabBar';
+import { BookingAlertsDrawer } from '@/src/components/BookingAlertsDrawer';
 import {
   normalizeInstagramHandle,
   resolveTenantAccentHex,
@@ -201,14 +202,17 @@ export default function App() {
   const [locationFilter, setLocationFilter] = useState<LocationFilter | null>(null);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [alertsDrawerOpen, setAlertsDrawerOpen] = useState(false);
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [managerTabRequest, setManagerTabRequest] = useState<{
     tab: ManagerTab;
     sectionId?: string;
+    appointmentId?: string;
     nonce: number;
   } | null>(null);
   const [customerSectionRequest, setCustomerSectionRequest] = useState<{
     section: 'appointments' | 'favorites';
+    appointmentId?: string;
     nonce: number;
   } | null>(null);
 
@@ -1222,31 +1226,55 @@ export default function App() {
     const isAdmin = currentUser.role === 'admin';
     const isOwnerManager =
       currentUser.role === 'manager' && currentUser.tenantId === appt.tenantId;
-    if (!isAdmin && !isOwnerManager) {
+    const isOwnerCustomer =
+      currentUser.role === 'customer' &&
+      (appt.customerId === currentUser.id ||
+        (Boolean(currentUser.phone) && appt.customerPhone === currentUser.phone));
+    if (!isAdmin && !isOwnerManager && !isOwnerCustomer) {
       pushToast('شما مجاز به ارسال پیام برای این رزرو نیستید.', 'error');
       return false;
     }
     const tenant = db.tenants.find((t) => t.id === appt.tenantId);
-    const log: NotificationLog = {
-      id: `n-msg-${Date.now()}`,
-      tenantId: appt.tenantId,
-      appointmentId: appt.id,
-      recipientPhone: appt.customerPhone,
-      recipientName: appt.customerName,
-      recipientRole: 'customer',
-      recipientUserId: appt.customerId,
-      channel: 'system',
-      type: 'manager_message',
-      message: `${tenant?.name ? `${tenant.name}: ` : ''}${message}`,
-      status: 'sent',
-      isRead: false,
-      createdAt: new Date().toISOString(),
-    };
+    const isFromCustomer = isOwnerCustomer && !isAdmin && !isOwnerManager;
+    const log: NotificationLog = isFromCustomer
+      ? {
+          id: `n-cmsg-${Date.now()}`,
+          tenantId: appt.tenantId,
+          appointmentId: appt.id,
+          recipientPhone: tenant?.phone ?? '',
+          recipientName: tenant?.name ?? 'مدیر کسب‌وکار',
+          recipientRole: 'manager',
+          channel: 'system',
+          type: 'customer_message',
+          message: `${currentUser.name || appt.customerName}: ${message}`,
+          status: 'sent',
+          isRead: false,
+          createdAt: new Date().toISOString(),
+        }
+      : {
+          id: `n-msg-${Date.now()}`,
+          tenantId: appt.tenantId,
+          appointmentId: appt.id,
+          recipientPhone: appt.customerPhone,
+          recipientName: appt.customerName,
+          recipientRole: 'customer',
+          recipientUserId: appt.customerId,
+          channel: 'system',
+          type: 'manager_message',
+          message: `${tenant?.name ? `${tenant.name}: ` : ''}${message}`,
+          status: 'sent',
+          isRead: false,
+          createdAt: new Date().toISOString(),
+        };
     updateDb((prev) => ({
       ...prev,
       notifications: [log, ...prev.notifications],
     }));
-    pushToast(`پیام برای ${appt.customerName} ارسال شد.`);
+    pushToast(
+      isFromCustomer
+        ? 'پیام شما برای مدیر کسب‌وکار ارسال شد.'
+        : `پیام برای ${appt.customerName} ارسال شد.`,
+    );
     return true;
   };
 
@@ -2923,6 +2951,7 @@ export default function App() {
         canGoBack={activeView !== 'home'}
         onGoBack={handleGoBack}
         onJumpToSection={handleJumpToSection}
+        onOpenAlertsDrawer={() => setAlertsDrawerOpen(true)}
         unreadAlertsCount={
           currentUser?.role === 'manager' && currentUser.tenantId
             ? db.notifications.filter(
@@ -3091,6 +3120,7 @@ export default function App() {
             onUpdateProfile={handleUpdateUserProfile}
             onToggleFavoriteTenant={handleToggleFavoriteTenant}
             onSubmitReview={handleSubmitReview}
+            onSendAppointmentMessage={handleSendAppointmentMessage}
             onMarkNotificationsRead={handleMarkNotificationsRead}
           />
         )}
@@ -3285,6 +3315,7 @@ export default function App() {
           if (ownTenant) openTenant(ownTenant.slug);
           else navigate('manager');
         }}
+        onOpenAlertsDrawer={() => setAlertsDrawerOpen(true)}
         onOpenPanelOrAuth={() => {
           if (!currentUser) {
             openAuth('login');
@@ -3305,6 +3336,76 @@ export default function App() {
           }
         }}
       />
+
+      {currentUser && (currentUser.role === 'manager' || currentUser.role === 'customer') && (
+        <BookingAlertsDrawer
+          isOpen={alertsDrawerOpen}
+          role={currentUser.role === 'manager' ? 'manager' : 'customer'}
+          alerts={
+            currentUser.role === 'manager' && currentUser.tenantId
+              ? db.notifications.filter(
+                  (n) =>
+                    n.recipientRole === 'manager' &&
+                    n.tenantId === currentUser.tenantId &&
+                    n.isRead === false,
+                )
+              : currentUser.role === 'customer'
+                ? db.notifications.filter(
+                    (n) =>
+                      n.recipientRole === 'customer' &&
+                      n.isRead === false &&
+                      (n.recipientUserId === currentUser.id ||
+                        (currentUser.phone && n.recipientPhone === currentUser.phone)),
+                  )
+                : []
+          }
+          appointments={db.appointments}
+          tenants={db.tenants}
+          onClose={() => setAlertsDrawerOpen(false)}
+          onSelectAlert={(alert) => {
+            setAlertsDrawerOpen(false);
+            if (currentUser.role === 'manager') {
+              setManagerTabRequest({
+                tab: 'appointments',
+                appointmentId: alert.appointmentId,
+                nonce: Date.now(),
+              });
+              navigate('manager');
+            } else {
+              setCustomerSectionRequest({
+                section: 'appointments',
+                appointmentId: alert.appointmentId,
+                nonce: Date.now(),
+              });
+              navigate('customer');
+            }
+          }}
+          onMarkAllRead={() => {
+            if (currentUser.role === 'manager' && currentUser.tenantId) {
+              handleMarkNotificationsRead({ role: 'manager', tenantId: currentUser.tenantId });
+            } else if (currentUser.role === 'customer') {
+              handleMarkNotificationsRead({
+                role: 'customer',
+                userId: currentUser.id,
+                phone: currentUser.phone,
+              });
+            }
+          }}
+          onViewAll={() => {
+            setAlertsDrawerOpen(false);
+            if (currentUser.role === 'manager') {
+              setManagerTabRequest({
+                tab: 'appointments',
+                nonce: Date.now(),
+              });
+              navigate('manager');
+            } else {
+              setCustomerSectionRequest({ section: 'appointments', nonce: Date.now() });
+              navigate('customer');
+            }
+          }}
+        />
+      )}
 
       <OfflineIndicator />
 

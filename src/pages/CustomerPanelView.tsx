@@ -14,6 +14,7 @@ import {
   Phone,
   RefreshCw,
   Search,
+  Send,
   Star,
   Trash2,
   Upload,
@@ -89,7 +90,11 @@ function TenantThumb({
 interface CustomerPanelViewProps {
   db: KeyKhalieDatabase;
   currentUser: User | null;
-  requestedSection?: { section: 'appointments' | 'favorites'; nonce: number } | null;
+  requestedSection?: {
+    section: 'appointments' | 'favorites';
+    appointmentId?: string;
+    nonce: number;
+  } | null;
   onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenTenant: (slug: string) => void;
   onCancelAppointment: (appointmentId: string) => void;
@@ -117,6 +122,7 @@ interface CustomerPanelViewProps {
     rating: number;
     comment: string;
   }) => boolean;
+  onSendAppointmentMessage?: (appointmentId: string, message: string) => boolean;
   onMarkNotificationsRead?: (filter: {
     role: 'manager' | 'customer';
     tenantId?: string;
@@ -137,9 +143,11 @@ export function CustomerPanelView({
   onUpdateProfile,
   onToggleFavoriteTenant,
   onSubmitReview,
+  onSendAppointmentMessage,
   onMarkNotificationsRead,
 }: CustomerPanelViewProps) {
-  const [filter, setFilter] = useState<'all' | 'active' | 'past'>('all');
+  const [filter, setFilter] = useState<'all' | 'active' | 'unread' | 'past'>('all');
+  const [custMessageDraft, setCustMessageDraft] = useState('');
   const [nameDraft, setNameDraft] = useState(currentUser?.name ?? '');
   const [phoneDraft, setPhoneDraft] = useState(currentUser?.phone ?? '');
   const [emailDraft, setEmailDraft] = useState(currentUser?.email ?? '');
@@ -170,6 +178,31 @@ export function CustomerPanelView({
 
   useEffect(() => {
     if (!requestedSection) return;
+    if (requestedSection.appointmentId) {
+      const targetAppt = db.appointments.find((a) => a.id === requestedSection.appointmentId);
+      if (targetAppt) {
+        setFilter('all');
+        setEditModalAppt(targetAppt);
+        setRescheduleTarget(targetAppt);
+        setRescheduleDate(
+          upcomingDates.some((d) => d.iso === targetAppt.date)
+            ? targetAppt.date
+            : upcomingDates[0]?.iso ?? targetAppt.date,
+        );
+        setRescheduleSlot(null);
+        setShowReschedulePicker(false);
+        setCustMessageDraft('');
+        if (currentUser) {
+          onMarkNotificationsRead?.({
+            role: 'customer',
+            userId: currentUser.id,
+            phone: currentUser.phone,
+            appointmentId: targetAppt.id,
+          });
+        }
+        return;
+      }
+    }
     if (requestedSection.section === 'appointments') {
       setFilter('all');
     }
@@ -281,10 +314,11 @@ export function CustomerPanelView({
   const filtered = useMemo(() => {
     return myAppointments.filter((a) => {
       if (filter === 'active') return a.status === 'confirmed' || a.status === 'pending' || a.status === 'pending_payment';
+      if (filter === 'unread') return unreadApptIds.has(a.id);
       if (filter === 'past') return a.status === 'completed' || a.status === 'cancelled';
       return true;
     });
-  }, [myAppointments, filter]);
+  }, [myAppointments, filter, unreadApptIds]);
 
   const rescheduleTenant = useMemo(
     () =>
@@ -799,12 +833,13 @@ export function CustomerPanelView({
       {/* Filter tabs */}
       <div
         id="kk-customer-appointments"
-        className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 scroll-mt-24"
+        className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 scroll-mt-24 max-w-full"
       >
         {(
           [
             { id: 'all', label: 'همه نوبت‌ها' },
             { id: 'active', label: 'فعال و پیش‌رو' },
+            { id: 'unread', label: 'پیام‌دار / جدید' },
             { id: 'past', label: 'تکمیل یا لغوشده' },
           ] as const
         ).map((tab) => (
@@ -812,13 +847,18 @@ export function CustomerPanelView({
             key={tab.id}
             type="button"
             onClick={() => setFilter(tab.id)}
-            className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               filter === tab.id
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            {tab.label}
+            <span>{tab.label}</span>
+            {tab.id === 'unread' && unreadApptIds.size > 0 && (
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black font-mono-num inline-flex items-center justify-center kk-badge-pop">
+                {toPersianDigits(unreadApptIds.size)}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -1176,50 +1216,106 @@ export function CustomerPanelView({
                 </div>
               ) : null}
 
-              {/* Messages & status history thread */}
+              {/* Two-way messages & status history thread */}
               {(() => {
                 const apptUpdates = db.notifications
                   .filter(
                     (n) =>
                       n.appointmentId === appt.id &&
                       (n.type === 'manager_message' ||
+                        n.type === 'customer_message' ||
                         n.type === 'status_changed' ||
                         n.type === 'booking_confirmed'),
                   )
                   .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-                if (apptUpdates.length === 0) return null;
+                const custTemplates = [
+                  'کمی دیرتر می‌رسم، ممنون می‌شم منتظر بمونید.',
+                  'آیا امکان جابجایی ساعت هست؟',
+                  'سوالی درباره جزئیات رزرو دارم.',
+                ];
+                if (apptUpdates.length === 0 && !onSendAppointmentMessage) return null;
                 return (
-                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
                     <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-slate-100">
                       <MessageSquare className="w-3.5 h-3.5" style={{ color: accentHex }} />
                       <span>پیام‌ها و تغییرات این رزرو</span>
                     </div>
-                    <div className="max-h-36 overflow-y-auto space-y-1.5 pl-1">
-                      {apptUpdates.map((item) => (
-                        <div
-                          key={item.id}
-                          className={`rounded-xl px-3 py-2 text-[11.5px] space-y-0.5 ${
-                            item.type === 'manager_message'
-                              ? 'bg-teal-50/90 dark:bg-blue-950/35 text-teal-950 dark:text-blue-100'
-                              : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2 text-[10.5px] opacity-75">
-                            <span className="font-bold">
-                              {item.type === 'manager_message'
-                                ? 'پیام مدیر کسب‌وکار'
-                                : item.type === 'status_changed'
-                                  ? 'تغییر وضعیت رزرو'
-                                  : 'تایید رزرو'}
-                            </span>
-                            <span className="font-mono-num">
-                              {item.createdAt.slice(11, 16) || item.createdAt.slice(0, 10)}
-                            </span>
+                    {apptUpdates.length > 0 && (
+                      <div className="max-h-36 overflow-y-auto space-y-1.5 pl-1">
+                        {apptUpdates.map((item) => (
+                          <div
+                            key={item.id}
+                            className={`rounded-xl px-3 py-2 text-[11.5px] space-y-0.5 ${
+                              item.type === 'manager_message'
+                                ? 'bg-teal-50/90 dark:bg-blue-950/35 text-teal-950 dark:text-blue-100'
+                                : item.type === 'customer_message'
+                                  ? 'bg-emerald-50/90 dark:bg-emerald-950/30 text-emerald-950 dark:text-emerald-100'
+                                  : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[10.5px] opacity-75">
+                              <span className="font-bold">
+                                {item.type === 'manager_message'
+                                  ? 'پیام مدیر کسب‌وکار'
+                                  : item.type === 'customer_message'
+                                    ? 'پیام شما'
+                                    : item.type === 'status_changed'
+                                      ? 'تغییر وضعیت رزرو'
+                                      : 'تایید رزرو'}
+                              </span>
+                              <span className="font-mono-num">
+                                {item.createdAt.slice(11, 16) || item.createdAt.slice(0, 10)}
+                              </span>
+                            </div>
+                            <p className="leading-5">{item.message}</p>
                           </div>
-                          <p className="leading-5">{item.message}</p>
+                        ))}
+                      </div>
+                    )}
+                    {onSendAppointmentMessage && (
+                      <div className="space-y-2 pt-1">
+                        <div className="flex flex-wrap gap-1.5">
+                          {custTemplates.map((tpl) => (
+                            <button
+                              key={tpl}
+                              type="button"
+                              onClick={() => setCustMessageDraft(tpl)}
+                              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-2 py-1 text-[10.5px] font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer"
+                            >
+                              {tpl}
+                            </button>
+                          ))}
                         </div>
-                      ))}
-                    </div>
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const clean = custMessageDraft.trim();
+                            if (!clean) return;
+                            const ok = onSendAppointmentMessage(appt.id, clean);
+                            if (ok) setCustMessageDraft('');
+                          }}
+                          className="flex items-end gap-2"
+                        >
+                          <textarea
+                            rows={2}
+                            value={custMessageDraft}
+                            onChange={(e) => setCustMessageDraft(e.target.value)}
+                            placeholder="پیام خود برای مدیر کسب‌وکار درباره این رزرو را بنویسید..."
+                            className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600"
+                          />
+                          <button
+                            type="submit"
+                            disabled={!custMessageDraft.trim()}
+                            aria-label="ارسال پیام به مدیر"
+                            className="min-h-[40px] px-3 rounded-xl disabled:opacity-45 text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed shrink-0 kk-press"
+                            style={{ backgroundColor: accentHex }}
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            <span>ارسال</span>
+                          </button>
+                        </form>
+                      </div>
+                    )}
                   </div>
                 );
               })()}

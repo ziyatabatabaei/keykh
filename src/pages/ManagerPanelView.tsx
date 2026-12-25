@@ -131,7 +131,12 @@ export type ManagerTab =
 interface ManagerPanelViewProps {
   db: KeyKhalieDatabase;
   currentUser: User | null;
-  requestedTab?: { tab: ManagerTab; sectionId?: string; nonce: number } | null;
+  requestedTab?: {
+    tab: ManagerTab;
+    sectionId?: string;
+    appointmentId?: string;
+    nonce: number;
+  } | null;
   onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenTenant: (slug: string) => void;
   onGoToPlans: () => void;
@@ -300,7 +305,7 @@ export function ManagerPanelView({
   );
   const [apptFilter, setApptFilter] = useState<'all' | AppointmentStatus>('all');
   const [apptTimeframe, setApptTimeframe] = useState<
-    'all' | 'today' | 'tomorrow' | 'week' | 'upcoming' | 'past'
+    'all' | 'unread' | 'today' | 'tomorrow' | 'week' | 'upcoming' | 'past'
   >('all');
   const [apptDateFilter, setApptDateFilter] = useState('');
   const [apptSort, setApptSort] = useState<'newest' | 'soonest'>('newest');
@@ -389,6 +394,23 @@ export function ManagerPanelView({
   useEffect(() => {
     if (requestedTab?.tab) {
       setTab(requestedTab.tab);
+      if (requestedTab.appointmentId) {
+        const apptId = requestedTab.appointmentId;
+        setApptFilter('all');
+        setApptTimeframe('all');
+        setApptDateFilter('');
+        setSelectedApptModalId(apptId);
+        setMgrMessageDraft('');
+        const targetAppt = db.appointments.find((a) => a.id === apptId);
+        if (targetAppt && onMarkNotificationsRead) {
+          onMarkNotificationsRead({
+            role: 'manager',
+            tenantId: targetAppt.tenantId,
+            appointmentId: apptId,
+          });
+        }
+        return;
+      }
       const targetId = requestedTab.sectionId;
       window.setTimeout(() => {
         if (targetId) {
@@ -565,6 +587,7 @@ export function ManagerPanelView({
       if (apptFilter !== 'all' && a.status !== apptFilter) return false;
       if (apptDateFilter && a.date !== apptDateFilter) return false;
       if (!apptDateFilter) {
+        if (apptTimeframe === 'unread' && !unreadApptIds.has(a.id)) return false;
         if (apptTimeframe === 'today' && a.date !== todayIso) return false;
         if (apptTimeframe === 'tomorrow' && a.date !== tomorrowIso) return false;
         if (apptTimeframe === 'week' && (a.date < todayIso || a.date > weekEndIso)) return false;
@@ -1082,16 +1105,24 @@ export function ManagerPanelView({
                       type="button"
                       onClick={() => {
                         setApptFilter('all');
-                        setApptTimeframe('all');
                         setApptDateFilter('');
                         setApptSearch('');
                         setApptPage(1);
-                        setTab('appointments');
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        if (unreadApptIds.size === 1) {
+                          const onlyId = Array.from(unreadApptIds)[0];
+                          const target = tenantAppointments.find((a) => a.id === onlyId);
+                          setApptTimeframe('all');
+                          setTab('appointments');
+                          if (target) openApptDetailModal(target);
+                        } else {
+                          setApptTimeframe('unread');
+                          setTab('appointments');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }
                       }}
                       className="min-h-[36px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap kk-press"
                     >
-                      بررسی رزروهای جدید
+                      {unreadApptIds.size === 1 ? 'مشاهده جزئیات و پیام' : 'نمایش موارد جدید'}
                     </button>
                     {onMarkNotificationsRead && (
                       <button
@@ -1905,6 +1936,7 @@ export function ManagerPanelView({
                   {(
                     [
                       { key: 'all', label: 'همه زمان‌ها' },
+                      { key: 'unread', label: 'جدید / پیام‌دار' },
                       { key: 'today', label: 'امروز' },
                       { key: 'tomorrow', label: 'فردا' },
                       { key: 'week', label: 'این هفته' },
@@ -1913,6 +1945,7 @@ export function ManagerPanelView({
                     ] as const
                   ).map((tf) => {
                     const active = !apptDateFilter && apptTimeframe === tf.key;
+                    const isUnreadChip = tf.key === 'unread';
                     return (
                       <button
                         key={tf.key}
@@ -1924,13 +1957,24 @@ export function ManagerPanelView({
                           setApptTimeframe(tf.key);
                           setApptPage(1);
                         }}
-                        className={`min-h-[34px] shrink-0 rounded-lg border px-2.5 py-1 text-[11.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        className={`min-h-[34px] shrink-0 rounded-lg border px-2.5 py-1 text-[11.5px] font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                           active
-                            ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-transparent'
+                            ? isUnreadChip
+                              ? 'bg-rose-600 text-white border-transparent'
+                              : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-transparent'
                             : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-teal-600'
                         }`}
                       >
-                        {tf.label}
+                        <span>{tf.label}</span>
+                        {isUnreadChip && unreadApptIds.size > 0 && (
+                          <span
+                            className={`min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-black font-mono-num inline-flex items-center justify-center ${
+                              active ? 'bg-white/25 text-white' : 'bg-rose-600 text-white kk-badge-pop'
+                            }`}
+                          >
+                            {toPersianDigits(unreadApptIds.size)}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -5289,20 +5333,24 @@ export function ManagerPanelView({
                         className={`rounded-xl px-3 py-2 text-[11.5px] space-y-0.5 ${
                           log.type === 'manager_message'
                             ? 'bg-teal-50/90 dark:bg-blue-950/35 text-teal-950 dark:text-blue-100'
-                            : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200'
+                            : log.type === 'customer_message'
+                              ? 'bg-emerald-50/90 dark:bg-emerald-950/30 text-emerald-950 dark:text-emerald-100'
+                              : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 text-[10.5px] opacity-75">
                           <span className="font-bold">
                             {log.type === 'manager_message'
                               ? 'پیام مدیر'
-                              : log.type === 'new_booking'
-                                ? 'هشدار رزرو جدید'
-                                : log.type === 'status_changed'
-                                  ? 'تغییر وضعیت'
-                                  : log.type === 'booking_confirmed'
-                                    ? 'تایید رزرو'
-                                    : 'پیامک'}
+                              : log.type === 'customer_message'
+                                ? 'پیام مشتری'
+                                : log.type === 'new_booking'
+                                  ? 'هشدار رزرو جدید'
+                                  : log.type === 'status_changed'
+                                    ? 'تغییر وضعیت'
+                                    : log.type === 'booking_confirmed'
+                                      ? 'تایید رزرو'
+                                      : 'پیامک'}
                           </span>
                           <span className="font-mono-num">
                             {log.createdAt.slice(11, 16) || log.createdAt.slice(0, 10)}

@@ -489,7 +489,7 @@ class KK_REST_API {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( __CLASS__, 'handle_send_appointment_message' ),
-				'permission_callback' => array( 'KK_Security', 'can_access_manager_or_admin' ),
+				'permission_callback' => array( 'KK_Security', 'can_access_authenticated' ),
 			)
 		);
 
@@ -2280,14 +2280,18 @@ class KK_REST_API {
 			return new WP_Error( 'kk_invalid_message', 'متن پیام معتبر نیست.', array( 'status' => 400 ) );
 		}
 
+		$is_manager = KK_Security::can_access_manager_or_admin();
+		$msg_type   = $is_manager ? 'manager_message' : 'customer_message';
+		$recipient  = $is_manager ? 'customer' : 'manager';
+
 		$logs   = get_option( 'kk_notification_logs', array() );
 		$logs   = is_array( $logs ) ? $logs : array();
 		$record = array(
-			'id'            => 'msg-' . wp_generate_uuid4(),
+			'id'            => ( $is_manager ? 'msg-' : 'cmsg-' ) . wp_generate_uuid4(),
 			'appointmentId' => $appt_id,
 			'channel'       => 'system',
-			'type'          => 'manager_message',
-			'recipientRole' => 'customer',
+			'type'          => $msg_type,
+			'recipientRole' => $recipient,
 			'isRead'        => false,
 			'message'       => trim( $message ),
 			'createdAt'     => gmdate( 'c' ),

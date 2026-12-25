@@ -39,6 +39,7 @@ interface MobileBottomTabBarProps {
   onOpenCustomerFavorites?: () => void;
   onOpenManagerQuickToday?: () => void;
   onOpenManagerPage?: () => void;
+  onOpenAlertsDrawer?: () => void;
 }
 
 export function renderMenuGlyph(
@@ -140,6 +141,7 @@ export function MobileBottomTabBar({
   onOpenCustomerFavorites,
   onOpenManagerQuickToday,
   onOpenManagerPage,
+  onOpenAlertsDrawer,
 }: MobileBottomTabBarProps) {
   const safeAccent = isValidHexColor(accentHex) ? accentHex.trim() : undefined;
   const accentText = safeAccent ? getContrastTextForHex(safeAccent) : undefined;
@@ -301,6 +303,14 @@ export function MobileBottomTabBar({
         else onNavigate('businesses');
         return;
       case 'panel_or_auth':
+        if (
+          badgeCount > 0 &&
+          onOpenAlertsDrawer &&
+          (currentUser?.role === 'manager' || currentUser?.role === 'customer')
+        ) {
+          onOpenAlertsDrawer();
+          return;
+        }
         onOpenPanelOrAuth();
         return;
       case 'ticket':

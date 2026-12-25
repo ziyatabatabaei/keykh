@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Bell,
   ChevronDown,
   Coffee,
   Compass,
@@ -61,6 +62,7 @@ interface NavbarProps {
   onOpenSearch?: () => void;
   onJumpToSection?: (sectionId: string) => void;
   unreadAlertsCount?: number;
+  onOpenAlertsDrawer?: () => void;
 }
 
 function renderSubIcon(name?: NavSubMenuItem['iconName']) {
@@ -113,6 +115,7 @@ export function Navbar({
   onOpenSearch,
   onJumpToSection,
   unreadAlertsCount = 0,
+  onOpenAlertsDrawer,
 }: NavbarProps) {
   const headerRef = useRef<HTMLElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -455,6 +458,32 @@ export function Navbar({
                 <Moon className="w-4 h-4 text-slate-700" strokeWidth={2} />
               )}
             </button>
+
+            {onOpenAlertsDrawer &&
+              (currentUser?.role === 'manager' || currentUser?.role === 'customer') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenuId(null);
+                    setMobileOpen(false);
+                    onOpenAlertsDrawer();
+                  }}
+                  aria-label="مشاهده اعلان‌ها و پیام‌های رزرو"
+                  title="اعلان‌ها و پیام‌ها"
+                  className="kk-press relative inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-teal-600/70 dark:hover:border-blue-400/70 transition-colors cursor-pointer shrink-0"
+                >
+                  <Bell className="w-4 h-4" strokeWidth={2} />
+                  {unreadAlertsCount > 0 && (
+                    <span
+                      key={unreadAlertsCount}
+                      aria-label={`${toPersianDigits(unreadAlertsCount)} اعلان جدید`}
+                      className="kk-badge-pop absolute -top-1 -left-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-600 text-white text-[9.5px] font-black font-mono-num leading-none flex items-center justify-center ring-2 ring-white dark:ring-slate-950"
+                    >
+                      {unreadAlertsCount > 9 ? '۹+' : toPersianDigits(unreadAlertsCount)}
+                    </span>
+                  )}
+                </button>
+              )}
 
             {activeView !== 'tenant' && (
               <PWAInstallButton variant="compact" alwaysVisible iconOnlyOnMobile />

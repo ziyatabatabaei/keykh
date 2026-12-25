@@ -2738,7 +2738,7 @@ test('Phase 11: unread manager/customer alerts, direct booking messaging, compac
 
   const managerSrc = read('src/pages/ManagerPanelView.tsx');
   assert.ok(managerSrc.includes('managerUnreadAlerts'));
-  assert.ok(managerSrc.includes('بررسی رزروهای جدید'));
+  assert.ok(managerSrc.includes('نمایش موارد جدید'));
   assert.ok(managerSrc.includes('APPT_PAGE_SIZE = 10'));
   assert.ok(managerSrc.includes('apptTimeframe'));
   assert.ok(managerSrc.includes('apptDateFilter'));
@@ -2757,4 +2757,41 @@ test('Phase 11: unread manager/customer alerts, direct booking messaging, compac
   const wpRestSrc = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
   assert.ok(wpRestSrc.includes('/appointments/(?P<id>[a-zA-Z0-9-]+)/messages'));
   assert.ok(wpRestSrc.includes('/notifications/read'));
+  assert.ok(wpRestSrc.includes('customer_message'));
 });
+
+test('Phase 12: two-way customer messaging, BookingAlertsDrawer & direct jump to exact booking modal without extra floating buttons', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const contractsSrc = read('src/types/contracts.ts');
+  assert.ok(contractsSrc.includes("'customer_message'"));
+
+  const drawerSrc = read('src/components/BookingAlertsDrawer.tsx');
+  assert.ok(drawerSrc.includes('اعلان‌ها و پیام‌های رزرو'));
+  assert.ok(drawerSrc.includes('onSelectAlert'));
+
+  const navbarSrc = read('src/components/Navbar.tsx');
+  assert.ok(navbarSrc.includes('onOpenAlertsDrawer'));
+  assert.ok(navbarSrc.includes('مشاهده اعلان‌ها و پیام‌های رزرو'));
+
+  const mobileBarSrc = read('src/components/MobileBottomTabBar.tsx');
+  assert.ok(mobileBarSrc.includes('onOpenAlertsDrawer'));
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('BookingAlertsDrawer'));
+  assert.ok(appSrc.includes("type: 'customer_message'"));
+  assert.ok(appSrc.includes('appointmentId: alert.appointmentId'));
+
+  const customerSrc = read('src/pages/CustomerPanelView.tsx');
+  assert.ok(customerSrc.includes('پیام‌دار / جدید'));
+  assert.ok(customerSrc.includes('custMessageDraft'));
+  assert.ok(customerSrc.includes('ارسال پیام به مدیر'));
+
+  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(managerSrc.includes('جدید / پیام‌دار'));
+  assert.ok(managerSrc.includes('پیام مشتری'));
+  assert.ok(managerSrc.includes('requestedTab.appointmentId'));
+});
+

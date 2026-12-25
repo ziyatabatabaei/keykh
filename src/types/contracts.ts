@@ -457,7 +457,13 @@ export interface NotificationLog {
   recipientRole?: 'manager' | 'customer';
   recipientUserId?: string;
   channel: 'sms' | 'system';
-  type: 'booking_confirmed' | 'reminder_24h' | 'status_changed' | 'new_booking' | 'manager_message';
+  type:
+    | 'booking_confirmed'
+    | 'reminder_24h'
+    | 'status_changed'
+    | 'new_booking'
+    | 'manager_message'
+    | 'customer_message';
   message: string;
   status: 'scheduled' | 'sent';
   isRead?: boolean;
