@@ -3449,6 +3449,9 @@ export default function App() {
         currentUser={currentUser}
         accentHex={activeTenantAccentHex}
         badgeCount={activeUnreadAlerts.length}
+        isSearchOpen={searchModalOpen}
+        isAuthOpen={authModal.isOpen}
+        isAlertsOpen={alertsDrawerOpen}
         openAlertsOnCenterTap={openAlertsOnCenterTap}
         onNavigate={navigate}
         onJumpToMap={() => handleJumpToSection('kk-nearby-map')}

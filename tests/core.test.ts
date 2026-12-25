@@ -975,7 +975,7 @@ test('Menu custom icons, rounded odd-centered bottom bar, smooth scroll, brandin
 
   // 5) Rounded floating bottom bar with odd-count middle elevation & customIconUrl support
   const mobileBarTsx = read('src/components/MobileBottomTabBar.tsx');
-  assert.ok(mobileBarTsx.includes('rounded-[1.5rem]') || mobileBarTsx.includes('rounded-[1.75rem]'));
+  assert.ok(mobileBarTsx.includes('rounded-[1.5rem]') || mobileBarTsx.includes('rounded-[1.75rem]') || mobileBarTsx.includes('rounded-[1.85rem]'));
   assert.ok(mobileBarTsx.includes('visibleItems.length % 2 === 1'));
   assert.ok(mobileBarTsx.includes('customIconUrl'));
 
@@ -1088,7 +1088,7 @@ test('Continuous transparent street, interior hover lamps, preview switcher, mob
 
   // 3) MobileBottomTabBar center elevated badge is compact with vertical gap separating icon & text
   const mobileBar = read('src/components/MobileBottomTabBar.tsx');
-  assert.ok(mobileBar.includes('w-10 h-10') || mobileBar.includes('w-11 h-11'));
+  assert.ok(mobileBar.includes('w-10 h-10') || mobileBar.includes('w-11 h-11') || mobileBar.includes('w-12 h-12'));
   assert.ok(mobileBar.includes('gap-1'));
   assert.ok(!mobileBar.includes('w-[54px] h-[54px]'));
 
@@ -3167,3 +3167,40 @@ test('Phase 22: RTL-safe prose justification and space-efficient non-wrapping bo
   }
 });
 
+test('Phase 23: unified Liquid Glass mobile dock animation across all roles including circular center orb', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const cssSrc = read('src/index.css');
+  for (const token of [
+    '.kk-liquid-dock-sheen',
+    '.kk-liquid-pill-body',
+    '.kk-liquid-pill-stretch',
+    '.kk-liquid-orb',
+    '.kk-liquid-orb-active',
+    '.kk-liquid-orb-halo',
+    '.kk-liquid-ripple',
+    '.kk-liquid-icon-pop',
+  ]) {
+    assert.ok(cssSrc.includes(token), `missing ${token} in src/index.css`);
+  }
+
+  const barSrc = read('src/components/MobileBottomTabBar.tsx');
+  assert.ok(!barSrc.includes('activeTabIndex !== middleIndex'), 'liquid pill must not vanish on center circular orb');
+  assert.ok(barSrc.includes('kk-liquid-dock-sheen'));
+  assert.ok(barSrc.includes('kk-liquid-pill-body'));
+  assert.ok(barSrc.includes('kk-liquid-orb-active'));
+  assert.ok(barSrc.includes('kk-liquid-orb-halo'));
+  assert.ok(barSrc.includes('kk-liquid-ripple'));
+  assert.ok(barSrc.includes('kk-liquid-icon-pop'));
+  assert.ok(barSrc.includes('isSearchOpen'));
+  assert.ok(barSrc.includes('isAuthOpen'));
+  assert.ok(barSrc.includes('isAlertsOpen'));
+  assert.ok(barSrc.includes("it.actionType === 'view' && it.target === 'customer'"));
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('isSearchOpen={searchModalOpen}'));
+  assert.ok(appSrc.includes('isAuthOpen={authModal.isOpen}'));
+  assert.ok(appSrc.includes('isAlertsOpen={alertsDrawerOpen}'));
+});

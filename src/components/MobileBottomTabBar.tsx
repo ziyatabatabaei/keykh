@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   CalendarCheck,
   Clock,
@@ -44,6 +45,9 @@ interface MobileBottomTabBarProps {
   currentUser: User | null;
   accentHex?: string;
   badgeCount?: number;
+  isSearchOpen?: boolean;
+  isAuthOpen?: boolean;
+  isAlertsOpen?: boolean;
   onNavigate: (view: AppView) => void;
   onJumpToMap: () => void;
   onJumpToSection: (sectionId: string) => void;
@@ -146,8 +150,9 @@ function resolveRoleKey(currentUser: User | null): MobileNavRoleKey {
 }
 
 /**
- * Floating rounded sticky mobile bottom navigation bar with Liquid Glass sliding indicator
- * (fully editable per role from Admin Dashboard). Strictly highlights at most ONE active tab.
+ * Unified Liquid Glass floating mobile bottom navigation bar across ALL roles
+ * (guest, customer, manager, admin) — including the circular elevated center orb.
+ * Strictly highlights at most ONE active tab and animates every tap with fluid GPU motion.
  */
 export function MobileBottomTabBar({
   items,
@@ -157,6 +162,9 @@ export function MobileBottomTabBar({
   currentUser,
   accentHex,
   badgeCount = 0,
+  isSearchOpen = false,
+  isAuthOpen = false,
+  isAlertsOpen = false,
   onNavigate,
   onJumpToMap,
   onJumpToSection,
@@ -186,7 +194,6 @@ export function MobileBottomTabBar({
         : DEFAULT_MOBILE_NAV_BY_ROLE[roleKey] ?? DEFAULT_MOBILE_NAV;
 
   const visibleItems = rawItems.filter((item) => item.isVisible).slice(0, 5);
-  if (visibleItems.length === 0) return null;
 
   const isOddCount = visibleItems.length >= 3 && visibleItems.length % 2 === 1;
   const middleIndex = isOddCount ? Math.floor(visibleItems.length / 2) : -1;
@@ -195,6 +202,127 @@ export function MobileBottomTabBar({
     activeView === 'customer' ||
     activeView === 'manager' ||
     activeView === 'admin';
+
+  // Mutually exclusive active tab resolution across ALL 4 roles + live overlays
+  const activeTabIndex = (() => {
+    if (visibleItems.length === 0) return -1;
+
+    // Live overlay priority so search / auth / alerts also glide the liquid droplet
+    if (isSearchOpen) {
+      const searchIdx = visibleItems.findIndex((it) => it.actionType === 'search');
+      if (searchIdx >= 0) return searchIdx;
+    }
+
+    if (isAuthOpen) {
+      const authIdx = visibleItems.findIndex((it) => it.actionType === 'panel_or_auth');
+      if (authIdx >= 0) return authIdx;
+    }
+
+    if (isAlertsOpen) {
+      const centerOrAlertsIdx =
+        middleIndex >= 0
+          ? middleIndex
+          : visibleItems.findIndex(
+              (it) => it.actionType === 'panel_or_auth' || it.actionType === 'quick_today',
+            );
+      if (centerOrAlertsIdx >= 0) return centerOrAlertsIdx;
+    }
+
+    if (activeView === 'manager') {
+      const desiredTab = activePanelTab || 'overview';
+      const exactIdx = visibleItems.findIndex(
+        (it) =>
+          it.actionType === 'manager_page' &&
+          (it.target || 'overview') === desiredTab,
+      );
+      if (exactIdx >= 0) return exactIdx;
+
+      if (desiredTab === 'overview') {
+        const quickIdx = visibleItems.findIndex(
+          (it) => it.actionType === 'quick_today' || it.actionType === 'panel_or_auth',
+        );
+        if (quickIdx >= 0) return quickIdx;
+      }
+
+      const mgrIdx = visibleItems.findIndex((it) => it.actionType === 'manager_page');
+      if (mgrIdx >= 0) return mgrIdx;
+      return visibleItems.findIndex(
+        (it) => it.actionType === 'quick_today' || it.actionType === 'panel_or_auth',
+      );
+    }
+
+    if (activeView === 'customer') {
+      const desiredTab = activePanelTab || 'appointments';
+      const exactIdx = visibleItems.findIndex(
+        (it) =>
+          it.actionType === 'customer_tab' &&
+          (it.target || 'appointments') === desiredTab,
+      );
+      if (exactIdx >= 0) return exactIdx;
+
+      const viewCustomerIdx = visibleItems.findIndex(
+        (it) => it.actionType === 'view' && it.target === 'customer',
+      );
+      if (viewCustomerIdx >= 0 && desiredTab !== 'favorites') return viewCustomerIdx;
+
+      const panelIdx = visibleItems.findIndex(
+        (it) => it.actionType === 'panel_or_auth',
+      );
+      if (panelIdx >= 0) return panelIdx;
+
+      if (viewCustomerIdx >= 0) return viewCustomerIdx;
+      return visibleItems.findIndex((it) => it.actionType === 'customer_tab');
+    }
+
+    if (activeView === 'admin') {
+      const desiredTab = activePanelTab || 'overview';
+      const exactIdx = visibleItems.findIndex(
+        (it) =>
+          it.actionType === 'admin_tab' &&
+          (it.target || 'overview') === desiredTab,
+      );
+      if (exactIdx >= 0) return exactIdx;
+
+      const adminIdx = visibleItems.findIndex((it) => it.actionType === 'admin_tab');
+      if (adminIdx >= 0) return adminIdx;
+      return visibleItems.findIndex((it) => it.actionType === 'panel_or_auth');
+    }
+
+    if (isPanelActive) {
+      return visibleItems.findIndex((it) => it.actionType === 'panel_or_auth');
+    }
+
+    return visibleItems.findIndex(
+      (it) => it.actionType === 'view' && it.target === activeView,
+    );
+  })();
+
+  // Transient tap liquid feedback so even jump/map/ticket buttons animate fluidly
+  const [tapState, setTapState] = useState<{ idx: number; seq: number } | null>(null);
+  const [glideSeq, setGlideSeq] = useState(0);
+  const lastVisualIdxRef = useRef<number>(activeTabIndex);
+  const tapTimerRef = useRef<number | null>(null);
+
+  const visualIndex = tapState ? tapState.idx : activeTabIndex;
+  const isVisualCenter = visualIndex >= 0 && visualIndex === middleIndex;
+  const showSlidingPill = visualIndex >= 0;
+
+  useEffect(() => {
+    if (visualIndex >= 0 && visualIndex !== lastVisualIdxRef.current) {
+      setGlideSeq((s) => s + 1);
+      lastVisualIdxRef.current = visualIndex;
+    }
+  }, [visualIndex]);
+
+  useEffect(() => {
+    return () => {
+      if (tapTimerRef.current !== null) {
+        window.clearTimeout(tapTimerRef.current);
+      }
+    };
+  }, []);
+
+  if (visibleItems.length === 0) return null;
 
   const resolveLabel = (item: MobileNavItem) => {
     if (item.actionType === 'map' && item.label.trim() === 'نقشه اطراف') {
@@ -221,70 +349,31 @@ export function MobileBottomTabBar({
     return item.label;
   };
 
-  // Mutually exclusive active tab resolution — NEVER highlights two tabs at once
-  const activeTabIndex = (() => {
-    if (activeView === 'manager') {
-      const desiredTab = activePanelTab || 'overview';
-      // 1. Exact manager_page target match (e.g. 'appointments' or 'overview')
-      const exactIdx = visibleItems.findIndex(
-        (it) =>
-          it.actionType === 'manager_page' &&
-          (it.target || 'overview') === desiredTab,
-      );
-      if (exactIdx >= 0) return exactIdx;
-      // 2. When on overview/quick-today, prefer quick_today or center panel button
-      if (desiredTab === 'overview') {
-        const quickIdx = visibleItems.findIndex(
-          (it) => it.actionType === 'quick_today' || it.actionType === 'panel_or_auth',
-        );
-        if (quickIdx >= 0) return quickIdx;
-      }
-      // 3. Fallback to first manager_page (e.g. 'مدیریت') for any other sub-tab like hours/services/spaces
-      const mgrIdx = visibleItems.findIndex((it) => it.actionType === 'manager_page');
-      if (mgrIdx >= 0) return mgrIdx;
-      return visibleItems.findIndex(
-        (it) => it.actionType === 'quick_today' || it.actionType === 'panel_or_auth',
-      );
+  const triggerLiquidTap = (idx: number, isTransientAction: boolean) => {
+    const seq = Date.now();
+    setGlideSeq((s) => s + 1);
+    setTapState({ idx, seq });
+    if (tapTimerRef.current !== null) {
+      window.clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = null;
     }
-
-    if (activeView === 'customer') {
-      const desiredTab = activePanelTab || 'appointments';
-      const exactIdx = visibleItems.findIndex(
-        (it) =>
-          it.actionType === 'customer_tab' &&
-          (it.target || 'appointments') === desiredTab,
-      );
-      if (exactIdx >= 0) return exactIdx;
-      const panelIdx = visibleItems.findIndex(
-        (it) => it.actionType === 'panel_or_auth',
-      );
-      if (panelIdx >= 0) return panelIdx;
-      return visibleItems.findIndex((it) => it.actionType === 'customer_tab');
-    }
-
-    if (activeView === 'admin') {
-      const desiredTab = activePanelTab || 'overview';
-      const exactIdx = visibleItems.findIndex(
-        (it) =>
-          it.actionType === 'admin_tab' &&
-          (it.target || 'overview') === desiredTab,
-      );
-      if (exactIdx >= 0) return exactIdx;
-      const adminIdx = visibleItems.findIndex((it) => it.actionType === 'admin_tab');
-      if (adminIdx >= 0) return adminIdx;
-      return visibleItems.findIndex((it) => it.actionType === 'panel_or_auth');
-    }
-
-    if (isPanelActive) {
-      return visibleItems.findIndex((it) => it.actionType === 'panel_or_auth');
-    }
-
-    return visibleItems.findIndex(
-      (it) => it.actionType === 'view' && it.target === activeView,
+    // Keep transient highlight briefly for jump/scroll/ticket actions, then glide back cleanly
+    tapTimerRef.current = window.setTimeout(
+      () => {
+        setTapState(null);
+        tapTimerRef.current = null;
+      },
+      isTransientAction ? 640 : 280,
     );
-  })();
+  };
 
-  const handleAction = (item: MobileNavItem) => {
+  const handleAction = (item: MobileNavItem, idx: number) => {
+    const isTransient =
+      item.actionType === 'map' ||
+      item.actionType === 'scroll_section' ||
+      item.actionType === 'ticket';
+    triggerLiquidTap(idx, isTransient);
+
     switch (item.actionType) {
       case 'customer_tab': {
         const target =
@@ -359,43 +448,54 @@ export function MobileBottomTabBar({
   };
 
   const count = visibleItems.length;
-  const showSlidingPill = activeTabIndex >= 0 && activeTabIndex !== middleIndex;
   const pillWidthPct = 100 / count;
-  // RTL coordinate: index 0 sits at the right edge, sliding negatively leftward
-  const pillTranslatePct = -(Math.max(0, activeTabIndex) * 100);
+  // RTL coordinate: index 0 sits at the right edge, gliding negatively leftward
+  const pillTranslatePct = -(Math.max(0, visualIndex) * 100);
 
   return (
     <div
       className="lg:hidden fixed inset-x-0 bottom-0 z-40 px-3 pointer-events-none"
-      style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+      style={{ paddingBottom: 'max(0.55rem, env(safe-area-inset-bottom))' }}
     >
       <nav
         aria-label="ناوبری سریع موبایل"
-        className="pointer-events-auto kk-liquid-glass-dock max-w-lg mx-auto rounded-[1.75rem] px-2 py-1.5"
+        className="pointer-events-auto kk-liquid-glass-dock max-w-lg mx-auto rounded-[1.85rem] px-2 py-1.5"
       >
+        <span aria-hidden="true" className="kk-liquid-dock-sheen" />
         <div
           className={`relative grid ${gridColsClass(count)} items-end`}
         >
-          {/* Fluid Liquid Glass sliding pill behind inactive/active non-center items */}
+          {/* Fluid Liquid Glass sliding droplet across ALL slots (including center circular orb!) */}
           <span
             aria-hidden="true"
             style={{
               width: `${pillWidthPct}%`,
               transform: `translate3d(${pillTranslatePct}%, 0, 0)`,
               opacity: showSlidingPill ? 1 : 0,
-              ...(safeAccent
-                ? {
-                    background: `linear-gradient(180deg, ${hexToRgba(safeAccent, 0.2)} 0%, ${hexToRgba(safeAccent, 0.1)} 100%)`,
-                    borderColor: hexToRgba(safeAccent, 0.34),
-                    boxShadow: `0 6px 18px -6px ${hexToRgba(safeAccent, 0.32)}, inset 0 1px 0 rgba(255,255,255,0.5)`,
-                  }
-                : undefined),
             }}
-            className="kk-liquid-pill pointer-events-none absolute top-0.5 bottom-0.5 right-0 rounded-2xl"
-          />
+            className="kk-liquid-pill pointer-events-none absolute top-0.5 bottom-0.5 right-0 px-0.5"
+          >
+            <span
+              key={`drop-${glideSeq}-${isVisualCenter ? 'c' : 's'}`}
+              data-center={isVisualCenter ? 'true' : 'false'}
+              style={
+                safeAccent
+                  ? {
+                      background: isVisualCenter
+                        ? `radial-gradient(circle at 50% 35%, ${hexToRgba(safeAccent, 0.28)} 0%, ${hexToRgba(safeAccent, 0.1)} 70%)`
+                        : `linear-gradient(180deg, ${hexToRgba(safeAccent, 0.24)} 0%, ${hexToRgba(safeAccent, 0.12)} 100%)`,
+                      borderColor: hexToRgba(safeAccent, 0.36),
+                      boxShadow: `0 8px 22px -6px ${hexToRgba(safeAccent, 0.38)}, inset 0 1px 0 rgba(255,255,255,0.62)`,
+                    }
+                  : undefined
+              }
+              className={`kk-liquid-pill-body ${glideSeq > 0 ? 'kk-liquid-pill-stretch' : ''}`}
+            />
+          </span>
 
           {visibleItems.map((item, idx) => {
-            const active = idx === activeTabIndex;
+            const active = idx === visualIndex;
+            const isTapped = tapState?.idx === idx;
             const isCenterElevated = idx === middleIndex;
 
             if (isCenterElevated) {
@@ -403,55 +503,79 @@ export function MobileBottomTabBar({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => handleAction(item)}
-                  aria-current={active ? 'page' : undefined}
-                  className="relative z-10 min-h-[48px] flex flex-col items-center justify-end gap-1 min-w-0 cursor-pointer pb-1 pt-0.5 -mt-4 group"
+                  onClick={() => handleAction(item, idx)}
+                  aria-current={idx === activeTabIndex ? 'page' : undefined}
+                  className="relative z-10 min-h-[48px] flex flex-col items-center justify-end gap-1 min-w-0 cursor-pointer pb-1 pt-0.5 -mt-5 group"
                 >
-                  <span className="relative inline-flex shrink-0">
+                  <span className="relative inline-flex items-center justify-center shrink-0">
+                    {/* Expanding liquid halo ring on active / tap */}
+                    {(active || isTapped) && (
+                      <span
+                        key={`halo-${tapState?.seq ?? glideSeq}`}
+                        aria-hidden="true"
+                        style={
+                          safeAccent
+                            ? { borderColor: hexToRgba(safeAccent, 0.6) }
+                            : undefined
+                        }
+                        className="kk-liquid-orb-halo absolute inset-0 rounded-full border-2 border-teal-500/60 dark:border-blue-400/65"
+                      />
+                    )}
+
                     <span
+                      key={isTapped || active ? `orb-${tapState?.seq ?? glideSeq}` : 'orb-idle'}
                       style={
                         safeAccent
                           ? {
                               backgroundColor: safeAccent,
                               color: accentText,
                               boxShadow: active
-                                ? `0 10px 26px -6px ${hexToRgba(safeAccent, 0.65)}, 0 0 0 4px ${hexToRgba(safeAccent, 0.18)}`
-                                : `0 8px 20px -6px ${hexToRgba(safeAccent, 0.56)}`,
+                                ? `0 12px 28px -6px ${hexToRgba(safeAccent, 0.68)}, 0 0 0 4px ${hexToRgba(safeAccent, 0.22)}`
+                                : `0 10px 22px -6px ${hexToRgba(safeAccent, 0.54)}`,
                             }
                           : undefined
                       }
-                      className={`w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 ease-out group-active:scale-92 ring-[3px] ring-white/95 dark:ring-[#0D1424] shrink-0 ${
+                      className={`kk-liquid-orb w-12 h-12 rounded-full flex items-center justify-center group-active:scale-[0.88] ring-[3px] ring-white/95 dark:ring-[#0D1424] shrink-0 ${
+                        active ? 'kk-liquid-orb-active' : ''
+                      } ${
                         safeAccent
                           ? active
                             ? 'scale-[1.06]'
                             : ''
                           : active
-                            ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 scale-[1.06] shadow-[0_10px_26px_-6px_rgba(15,118,110,0.6),0_0_0_4px_rgba(15,118,110,0.18)] dark:shadow-[0_10px_28px_-6px_rgba(59,130,246,0.62),0_0_0_4px_rgba(59,130,246,0.22)]'
-                            : 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 shadow-[0_8px_20px_-6px_rgba(15,118,110,0.52)]'
+                            ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 scale-[1.06] shadow-[0_12px_28px_-6px_rgba(15,118,110,0.62),0_0_0_4px_rgba(20,184,166,0.22)] dark:shadow-[0_12px_30px_-6px_rgba(59,130,246,0.66),0_0_0_4px_rgba(96,165,250,0.24)]'
+                            : 'bg-teal-700 dark:bg-blue-600 text-white dark:text-slate-50 shadow-[0_10px_22px_-6px_rgba(15,118,110,0.52)] dark:shadow-[0_10px_22px_-6px_rgba(37,99,235,0.52)]'
                       }`}
                     >
-                      {renderMenuGlyph(
-                        item.iconName,
-                        true,
-                        item.customIconUrl,
-                        'w-[19px] h-[19px]',
-                      )}
+                      <span
+                        key={isTapped ? `cicon-${tapState?.seq}` : 'cicon'}
+                        className={`relative z-10 inline-flex ${active || isTapped ? 'kk-liquid-icon-pop' : ''}`}
+                      >
+                        {renderMenuGlyph(
+                          item.iconName,
+                          true,
+                          item.customIconUrl,
+                          'w-[20px] h-[20px]',
+                        )}
+                      </span>
                     </span>
+
                     {badgeCount > 0 &&
                       (currentUser?.role === 'manager' ||
                         currentUser?.role === 'customer') && (
                         <span
                           key={badgeCount}
                           aria-label={`${toPersianDigits(badgeCount)} اعلان خوانده‌نشده`}
-                          className="kk-badge-pop absolute -top-1 -left-1 min-w-[19px] h-[19px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black font-mono-num leading-none flex items-center justify-center ring-2 ring-white dark:ring-[#0D1424]"
+                          className="kk-badge-pop absolute -top-0.5 -left-0.5 z-20 min-w-[19px] h-[19px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black font-mono-num leading-none flex items-center justify-center ring-2 ring-white dark:ring-[#0D1424]"
                         >
                           {badgeCount > 9 ? '۹+' : toPersianDigits(badgeCount)}
                         </span>
                       )}
                   </span>
+
                   <span
                     style={safeAccent && active ? { color: safeAccent } : undefined}
-                    className={`text-[10.5px] font-extrabold truncate max-w-full leading-none whitespace-nowrap transition-colors duration-200 ${
+                    className={`text-[10.5px] font-extrabold truncate max-w-full leading-none whitespace-nowrap transition-colors duration-250 ${
                       safeAccent && active
                         ? ''
                         : active
@@ -469,10 +593,10 @@ export function MobileBottomTabBar({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => handleAction(item)}
-                aria-current={active ? 'page' : undefined}
+                onClick={() => handleAction(item, idx)}
+                aria-current={idx === activeTabIndex ? 'page' : undefined}
                 style={safeAccent && active ? { color: safeAccent } : undefined}
-                className={`relative z-10 kk-press min-h-[48px] flex-1 flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-[10.5px] font-bold transition-colors duration-250 cursor-pointer whitespace-nowrap min-w-0 ${
+                className={`relative z-10 overflow-hidden kk-press min-h-[48px] flex-1 flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-[10.5px] font-bold transition-colors duration-250 cursor-pointer whitespace-nowrap min-w-0 ${
                   safeAccent && active
                     ? ''
                     : active
@@ -480,14 +604,29 @@ export function MobileBottomTabBar({
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
+                {/* Radial liquid glass ripple wave on tap */}
+                {isTapped && (
+                  <span
+                    key={`rip-${tapState?.seq}`}
+                    aria-hidden="true"
+                    style={
+                      safeAccent
+                        ? { backgroundColor: hexToRgba(safeAccent, 0.24) }
+                        : undefined
+                    }
+                    className="kk-liquid-ripple absolute inset-1 rounded-full bg-teal-500/20 dark:bg-blue-400/25"
+                  />
+                )}
+
                 <span
-                  className={`inline-flex transition-transform duration-300 ease-out ${
-                    active ? '-translate-y-0.5 scale-[1.08]' : ''
+                  key={active || isTapped ? `icon-${idx}-${tapState?.seq ?? glideSeq}` : `icon-idle-${idx}`}
+                  className={`relative z-10 inline-flex transition-transform duration-300 ease-out ${
+                    active ? 'kk-liquid-icon-pop' : ''
                   }`}
                 >
                   {renderMenuGlyph(item.iconName, active, item.customIconUrl)}
                 </span>
-                <span className="truncate max-w-full leading-none">
+                <span className="relative z-10 truncate max-w-full leading-none">
                   {resolveLabel(item)}
                 </span>
               </button>

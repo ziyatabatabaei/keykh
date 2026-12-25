@@ -1181,62 +1181,339 @@ main h1 {
   animation: kk-lightbox-stage-enter 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Liquid Glass Mobile Bottom Dock & Fluid Sliding Pill */
+/* Unified Liquid Glass Mobile Bottom Dock (All Roles + Center Circular Orb) */
+@keyframes kk-dock-sheen {
+  0%, 100% {
+    transform: translate3d(120%, 0, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.42;
+  }
+  42% {
+    transform: translate3d(-120%, 0, 0);
+    opacity: 0;
+  }
+}
+
 .kk-liquid-glass-dock {
+  position: relative;
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.84) 0%,
-    rgba(241, 245, 249, 0.78) 100%
+    rgba(240, 246, 252, 0.72) 55%,
+    rgba(232, 240, 249, 0.8) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.88);
   box-shadow:
-    0 14px 36px -10px rgba(15, 23, 42, 0.24),
-    0 2px 10px -2px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.06);
-  backdrop-filter: blur(22px) saturate(1.45);
-  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+    0 18px 42px -12px rgba(15, 23, 42, 0.28),
+    0 4px 14px -4px rgba(15, 118, 110, 0.14),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.08),
+    inset 1px 0 0 rgba(255, 255, 255, 0.55),
+    inset -1px 0 0 rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(28px) saturate(1.75);
+  -webkit-backdrop-filter: blur(28px) saturate(1.75);
+}
+
+.kk-liquid-dock-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.kk-liquid-dock-sheen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.5) 50%,
+    transparent 70%
+  );
+  opacity: 0;
+  animation: kk-dock-sheen 7.5s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 html.dark .kk-liquid-glass-dock {
   background: linear-gradient(
     180deg,
-    rgba(21, 30, 49, 0.82) 0%,
-    rgba(11, 18, 32, 0.88) 100%
+    rgba(28, 39, 64, 0.82) 0%,
+    rgba(13, 21, 38, 0.78) 55%,
+    rgba(9, 15, 28, 0.88) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow:
-    0 18px 42px -10px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+    0 20px 46px -10px rgba(0, 0, 0, 0.78),
+    0 4px 16px -4px rgba(59, 130, 246, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    inset 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset -1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
-.kk-liquid-pill {
+html.dark .kk-liquid-dock-sheen::before {
   background: linear-gradient(
-    180deg,
-    rgba(15, 118, 110, 0.15) 0%,
-    rgba(15, 118, 110, 0.09) 100%
+    105deg,
+    transparent 30%,
+    rgba(147, 197, 253, 0.22) 50%,
+    transparent 70%
   );
-  border: 1px solid rgba(15, 118, 110, 0.24);
-  box-shadow:
-    0 6px 16px -6px rgba(15, 118, 110, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* Sliding liquid droplet track wrapper (always glides across ALL slots incl. center) */
+.kk-liquid-pill {
   transition:
-    transform 360ms cubic-bezier(0.32, 1.24, 0.48, 1),
-    opacity 200ms ease;
+    transform 460ms cubic-bezier(0.28, 1.32, 0.42, 1),
+    opacity 220ms ease;
   will-change: transform, opacity;
 }
 
-html.dark .kk-liquid-pill {
+@keyframes kk-liquid-droplet-stretch {
+  0% {
+    transform: scale3d(1, 1, 1);
+  }
+  32% {
+    transform: scale3d(1.22, 0.88, 1);
+  }
+  64% {
+    transform: scale3d(0.95, 1.05, 1);
+  }
+  84% {
+    transform: scale3d(1.03, 0.98, 1);
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+.kk-liquid-pill-body {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 1.125rem;
   background: linear-gradient(
     180deg,
-    rgba(59, 130, 246, 0.26) 0%,
-    rgba(59, 130, 246, 0.14) 100%
+    rgba(15, 118, 110, 0.22) 0%,
+    rgba(20, 184, 166, 0.11) 55%,
+    rgba(15, 118, 110, 0.16) 100%
   );
-  border: 1px solid rgba(96, 165, 250, 0.32);
+  border: 1px solid rgba(15, 118, 110, 0.3);
   box-shadow:
-    0 6px 18px -6px rgba(59, 130, 246, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    0 8px 20px -8px rgba(15, 118, 110, 0.38),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(15, 118, 110, 0.14);
+  transition:
+    border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease,
+    box-shadow 300ms ease;
+  will-change: transform, opacity;
+}
+
+.kk-liquid-pill-body::before {
+  content: '';
+  position: absolute;
+  inset: 2px 10% auto 10%;
+  height: 40%;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.kk-liquid-pill-body[data-center='true'] {
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 50% 35%,
+    rgba(20, 184, 166, 0.24) 0%,
+    rgba(15, 118, 110, 0.12) 65%,
+    rgba(15, 118, 110, 0.04) 100%
+  );
+  border-color: rgba(15, 118, 110, 0.24);
+  box-shadow:
+    0 8px 22px -6px rgba(15, 118, 110, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.kk-liquid-pill-stretch {
+  animation: kk-liquid-droplet-stretch 460ms cubic-bezier(0.28, 1.25, 0.42, 1) both;
+}
+
+html.dark .kk-liquid-pill-body {
+  background: linear-gradient(
+    180deg,
+    rgba(96, 165, 250, 0.32) 0%,
+    rgba(59, 130, 246, 0.16) 55%,
+    rgba(59, 130, 246, 0.24) 100%
+  );
+  border: 1px solid rgba(147, 197, 253, 0.42);
+  box-shadow:
+    0 8px 22px -6px rgba(59, 130, 246, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(30, 58, 138, 0.35);
+}
+
+html.dark .kk-liquid-pill-body::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.3) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+html.dark .kk-liquid-pill-body[data-center='true'] {
+  background: radial-gradient(
+    circle at 50% 35%,
+    rgba(96, 165, 250, 0.34) 0%,
+    rgba(59, 130, 246, 0.16) 65%,
+    rgba(59, 130, 246, 0.05) 100%
+  );
+  border-color: rgba(147, 197, 253, 0.36);
+}
+
+/* 3D Liquid Glass Center Circular Orb */
+@keyframes kk-liquid-orb-pop {
+  0% {
+    transform: scale3d(0.9, 1.1, 1);
+  }
+  38% {
+    transform: scale3d(1.14, 0.92, 1);
+  }
+  68% {
+    transform: scale3d(1.02, 1.07, 1);
+  }
+  100% {
+    transform: scale3d(1.05, 1.05, 1);
+  }
+}
+
+@keyframes kk-liquid-orb-sheen {
+  0% {
+    transform: translate3d(140%, -30%, 0) rotate(24deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate3d(-160%, 30%, 0) rotate(24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes kk-liquid-halo-pulse {
+  0% {
+    transform: scale3d(0.88, 0.88, 1);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale3d(1.58, 1.58, 1);
+    opacity: 0;
+  }
+}
+
+.kk-liquid-orb {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.32) 0%,
+    rgba(255, 255, 255, 0.04) 44%,
+    rgba(0, 0, 0, 0.14) 100%
+  );
+  transition: transform 320ms cubic-bezier(0.32, 1.38, 0.44, 1), box-shadow 300ms ease;
+  will-change: transform, opacity;
+}
+
+.kk-liquid-orb::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 18%;
+  left: 18%;
+  height: 36%;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.kk-liquid-orb::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% 0;
+  width: 48%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.72),
+    transparent
+  );
+  opacity: 0;
+}
+
+.kk-liquid-orb-active {
+  animation: kk-liquid-orb-pop 460ms cubic-bezier(0.28, 1.35, 0.44, 1) both;
+}
+
+.kk-liquid-orb-active::after {
+  animation: kk-liquid-orb-sheen 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kk-liquid-orb-halo {
+  pointer-events: none;
+  animation: kk-liquid-halo-pulse 1050ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+/* Liquid Touch Ripple & Icon Micro-Spring */
+@keyframes kk-liquid-ripple-wave {
+  0% {
+    transform: scale3d(0.25, 0.25, 1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale3d(1.75, 1.75, 1);
+    opacity: 0;
+  }
+}
+
+.kk-liquid-ripple {
+  pointer-events: none;
+  animation: kk-liquid-ripple-wave 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes kk-liquid-icon-bounce {
+  0% {
+    transform: translate3d(0, 0, 0) scale3d(0.86, 0.86, 1);
+  }
+  45% {
+    transform: translate3d(0, -4px, 0) scale3d(1.16, 1.12, 1);
+  }
+  75% {
+    transform: translate3d(0, -1px, 0) scale3d(0.98, 1.02, 1);
+  }
+  100% {
+    transform: translate3d(0, -2px, 0) scale3d(1.08, 1.08, 1);
+  }
+}
+
+.kk-liquid-icon-pop {
+  animation: kk-liquid-icon-bounce 420ms cubic-bezier(0.28, 1.38, 0.44, 1) both;
+  will-change: transform;
 }
 
 /* Smooth GPU-only Bottom Sheets & Side Drawers */
@@ -1303,7 +1580,16 @@ html.dark .kk-liquid-pill {
   .kk-lightbox-stage,
   .kk-sheet-slide-up,
   .kk-drawer-in-left,
+  .kk-liquid-dock-sheen::before,
   .kk-liquid-pill,
+  .kk-liquid-pill-body,
+  .kk-liquid-pill-stretch,
+  .kk-liquid-orb,
+  .kk-liquid-orb-active,
+  .kk-liquid-orb-active::after,
+  .kk-liquid-orb-halo,
+  .kk-liquid-ripple,
+  .kk-liquid-icon-pop,
   .kk-stagger > *,
   main h1 {
     animation: none !important;
