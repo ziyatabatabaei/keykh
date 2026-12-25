@@ -1,6 +1,7 @@
 import {
   CalendarCheck,
   Compass,
+  Heart,
   Home,
   LifeBuoy,
   MapPin,
@@ -32,10 +33,11 @@ interface MobileBottomTabBarProps {
   onOpenManagerTicket: () => void;
   onOpenPanelOrAuth: () => void;
   onOpenSearch?: () => void;
+  onOpenCustomerFavorites?: () => void;
 }
 
 export function renderMenuGlyph(
-  name: MobileNavIconName | undefined,
+  name: MobileNavIconName | 'heart' | undefined,
   active: boolean,
   customIconUrl?: string,
   sizeClass = 'w-5 h-5',
@@ -63,6 +65,8 @@ export function renderMenuGlyph(
       return <CalendarCheck className={cls} strokeWidth={stroke} />;
     case 'search':
       return <Search className={cls} strokeWidth={stroke} />;
+    case 'heart':
+      return <Heart className={cls} strokeWidth={stroke} />;
     case 'phone':
       return <Phone className={cls} strokeWidth={stroke} />;
     case 'life-buoy':
@@ -103,7 +107,7 @@ function gridColsClass(count: number): string {
  * Floating rounded sticky mobile bottom navigation bar (editable from Admin Dashboard).
  * - Rounded corners + crisp shadow clearly separating it from page content.
  * - When item count is ODD (e.g., 3 or 5), the middle item is elevated and highlighted.
- * - Supports custom favicon/image URL icons alongside built-in icon glyphs.
+ * - For logged-in customers, replaces nearby-map with Search cleanly (promoting favorite access if a second Search slot exists).
  * - Respects iOS/Android gesture safe-area insets (`env(safe-area-inset-bottom)`).
  */
 export function MobileBottomTabBar({
@@ -118,12 +122,40 @@ export function MobileBottomTabBar({
   onOpenManagerTicket,
   onOpenPanelOrAuth,
   onOpenSearch,
+  onOpenCustomerFavorites,
 }: MobileBottomTabBarProps) {
   const safeAccent = isValidHexColor(accentHex) ? accentHex.trim() : undefined;
   const accentText = safeAccent ? getContrastTextForHex(safeAccent) : undefined;
-  const visibleItems = (items && items.length > 0 ? items : DEFAULT_MOBILE_NAV)
+  const baseVisible = (items && items.length > 0 ? items : DEFAULT_MOBILE_NAV)
     .filter((item) => item.isVisible)
     .slice(0, 5);
+
+  const isCustomer = currentUser?.role === 'customer';
+  const hasMapSlotForCustomer = isCustomer && baseVisible.some((item) => item.actionType === 'map');
+  const visibleItems: (MobileNavItem & { _customerFavorites?: boolean })[] = baseVisible.map(
+    (item) => {
+      if (isCustomer && item.actionType === 'map') {
+        return {
+          ...item,
+          label: 'جستجو',
+          iconName: 'search',
+          actionType: 'search',
+          target: 'search',
+        };
+      }
+      if (isCustomer && hasMapSlotForCustomer && item.actionType === 'search') {
+        return {
+          ...item,
+          label: 'محبوب‌ها',
+          iconName: 'sparkles',
+          actionType: 'view',
+          target: 'customer',
+          _customerFavorites: true,
+        };
+      }
+      return item;
+    },
+  );
 
   if (visibleItems.length === 0) return null;
 
@@ -143,7 +175,10 @@ export function MobileBottomTabBar({
     return item.label;
   };
 
-  const resolveIcon = (item: MobileNavItem): MobileNavIconName | undefined => {
+  const resolveIcon = (
+    item: MobileNavItem & { _customerFavorites?: boolean },
+  ): MobileNavIconName | 'heart' | undefined => {
+    if (item._customerFavorites) return 'heart';
     if (item.actionType === 'panel_or_auth' && currentUser?.role === 'manager') {
       return 'calendar-check';
     }
@@ -153,13 +188,19 @@ export function MobileBottomTabBar({
     return item.iconName;
   };
 
-  const isItemActive = (item: MobileNavItem) => {
+  const isItemActive = (item: MobileNavItem & { _customerFavorites?: boolean }) => {
+    if (item._customerFavorites) return false;
     if (item.actionType === 'panel_or_auth') return isPanelActive;
     if (item.actionType === 'view') return activeView === item.target;
     return false;
   };
 
-  const handleAction = (item: MobileNavItem) => {
+  const handleAction = (item: MobileNavItem & { _customerFavorites?: boolean }) => {
+    if (item._customerFavorites) {
+      if (onOpenCustomerFavorites) onOpenCustomerFavorites();
+      else onNavigate('customer');
+      return;
+    }
     switch (item.actionType) {
       case 'map':
         onJumpToMap();

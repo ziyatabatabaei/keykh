@@ -63,6 +63,7 @@ import { isWordPressApiEnabled } from '@/src/lib/apiClient';
 import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { PersianCalendarPicker } from '@/src/components/PersianCalendarPicker';
 import { CafeFloorPlanPicker } from '@/src/components/CafeFloorPlanPicker';
+import { Vertical2DSelector } from '@/src/components/Vertical2DSelector';
 import {
   CategoryActionIcon,
   CategoryAmbientBackdrop,
@@ -594,7 +595,7 @@ export function TenantProfileView({
       style={tenantCssVars}
       className={`bg-gradient-to-b ${themeTokens.surfaceTint} to-transparent`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-32 lg:pb-10 space-y-8 sm:space-y-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-48 lg:pb-10 space-y-8 sm:space-y-10">
         {/* Simulated subdomain address bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
           <button
@@ -762,6 +763,8 @@ export function TenantProfileView({
                   >
                     {tenant.logoText}
                   </div>
+
+                  <div className="lg:flex-1 lg:overflow-y-auto kk-scrollbar-none min-h-0 py-3.5 space-y-4">
                 )}
               </div>
 
@@ -1144,184 +1147,30 @@ export function TenantProfileView({
                 }
 
                 if (showGameNetStations) {
-                  const DEVICE_LABELS: Record<GameDeviceType, string> = {
-                    pc: 'PC',
-                    ps5: 'PS5',
-                    ps4: 'PS4',
-                    xbox_series: 'Xbox',
-                    vr: 'VR',
-                    other: 'سایر',
-                  };
-                  const presentDevices = Array.from(
-                    new Set(
-                      activeGameStations.map((s) => (s.deviceType ?? 'other') as GameDeviceType),
-                    ),
-                  );
-                  const filteredStations =
-                    selectedDeviceFilter === 'all'
-                      ? activeGameStations
-                      : activeGameStations.filter(
-                          (s) => (s.deviceType ?? 'other') === selectedDeviceFilter,
-                        );
                   return (
                     <div key="services" className="space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            aria-hidden="true"
-                            className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
-                            style={softThemeBtnStyle}
-                          >
-                            <Gamepad2 className="w-4 h-4" />
-                          </span>
-                          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
-                            انتخاب کنسول و سیستم بازی
-                          </h2>
-                        </div>
-
-                        {presentDevices.length > 1 && (
-                          <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs font-bold">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedDeviceFilter('all')}
-                              style={selectedDeviceFilter === 'all' ? accentBtnStyle : undefined}
-                              className={`min-h-[34px] px-3 py-1 rounded-lg cursor-pointer whitespace-nowrap ${
-                                selectedDeviceFilter === 'all'
-                                  ? 'shadow-xs'
-                                  : 'text-slate-600 dark:text-slate-300'
-                              }`}
-                            >
-                              همه ({toPersianDigits(activeGameStations.length)})
-                            </button>
-                            {presentDevices.map((dev) => (
-                              <button
-                                key={dev}
-                                type="button"
-                                onClick={() => setSelectedDeviceFilter(dev)}
-                                style={selectedDeviceFilter === dev ? accentBtnStyle : undefined}
-                                className={`min-h-[34px] px-3 py-1 rounded-lg cursor-pointer whitespace-nowrap ${
-                                  selectedDeviceFilter === dev
-                                    ? 'shadow-xs'
-                                    : 'text-slate-600 dark:text-slate-300'
-                                }`}
-                              >
-                                {DEVICE_LABELS[dev]}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="kk-surface rounded-2xl overflow-hidden divide-y divide-slate-200 dark:divide-slate-800">
-                        {filteredStations.map((st) => {
-                          const selected = selectedResourceId === st.id;
-                          const seats = Math.max(1, st.seats ?? st.capacity ?? 1);
-                          const duration = st.durationMinutes ?? selectedService?.durationMinutes ?? 60;
-                          const pricing = computeResourcePricing({
-                            price: st.price,
-                            pricingBasis: st.pricingBasis,
-                            discountPercent: st.discountPercent,
-                            seats,
-                            fallbackPrice: selectedService?.price ?? 0,
-                          });
-                          const dev = (st.deviceType ?? 'other') as GameDeviceType;
-                          return (
-                            <button
-                              key={st.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedResourceId(selected ? '' : st.id);
-                                setSelectedSlot(null);
-                                setConfirmedAppointment(null);
-                                setPaymentStep(false);
-                              }}
-                              style={
-                                selected
-                                  ? { backgroundColor: hexToRgba(resolvedAccentHex, 0.08) }
-                                  : undefined
-                              }
-                              className={`w-full text-right p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors cursor-pointer ${
-                                selected ? '' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                              }`}
-                            >
-                              <div className="space-y-1.5 min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  {dev === 'pc' ? (
-                                    <Monitor className="w-4 h-4 shrink-0" style={{ color: resolvedAccentHex }} />
-                                  ) : (
-                                    <Gamepad2 className="w-4 h-4 shrink-0" style={{ color: resolvedAccentHex }} />
-                                  )}
-                                  <span className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-slate-50">
-                                    {st.name}
-                                  </span>
-                                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                    {DEVICE_LABELS[dev]}
-                                  </span>
-                                  {selected && (
-                                    <span
-                                      className="inline-flex items-center gap-1 text-[11px] font-bold"
-                                      style={{ color: resolvedAccentHex }}
-                                    >
-                                      <Check className="w-3.5 h-3.5" />
-                                      انتخاب شده
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                                  <span>ظرفیت: {toPersianDigits(seats)} نفر / دسته</span>
-                                  <span>·</span>
-                                  <span>مدت سانس: {toPersianDigits(duration)} دقیقه</span>
-                                </div>
-                                {st.description && (
-                                  <p className="text-xs leading-5 text-slate-600 dark:text-slate-400">
-                                    {st.description}
-                                  </p>
-                                )}
-                                {st.amenities && st.amenities.length > 0 && (
-                                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                                    تجهیزات: {st.amenities.join(' · ')}
-                                  </p>
-                                )}
-                                {formatPolicyShortSummary(st) && (
-                                  <p className="text-[11px] font-medium text-teal-800 dark:text-teal-300">
-                                    {formatPolicyShortSummary(st)}
-                                  </p>
-                                )}
-                              </div>
-
-                              <div className="sm:text-left shrink-0 tabular-nums space-y-0.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/70">
-                                {showPrices && pricing.unitPrice > 0 ? (
-                                  <>
-                                    <div className="flex sm:flex-col items-baseline sm:items-end justify-between gap-2">
-                                      {pricing.hasDiscount && (
-                                        <span className="text-[11px] text-rose-600 dark:text-rose-400 font-bold">
-                                          {toPersianDigits(pricing.discountPercent)}٪ تخفیف ·{' '}
-                                          <span className="line-through opacity-75 font-normal">
-                                            {formatPersianPrice(pricing.baseTotal)}
-                                          </span>
-                                        </span>
-                                      )}
-                                      <span
-                                        className="text-sm sm:text-base font-black whitespace-nowrap"
-                                        style={{ color: selected ? resolvedAccentHex : undefined }}
-                                      >
-                                        {formatPersianPrice(pricing.finalTotal)}
-                                      </span>
-                                    </div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                      {pricing.basis === 'per_person'
-                                        ? `${formatPersianPrice(pricing.discountedUnitPrice)} هر نفر × ${toPersianDigits(seats)}`
-                                        : 'هزینه کل دستگاه / اتاق'}
-                                    </div>
-                                  </>
-                                ) : (
-                                  <span className="text-xs text-slate-400">استعلام در محل</span>
-                                )}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <Vertical2DSelector
+                        vertical="gamenet"
+                        presetId={presetId}
+                        tenant={tenant}
+                        resources={activeGameStations}
+                        appointments={db.appointments}
+                        users={db.users}
+                        selectedDate={selectedDate}
+                        selectedSlot={selectedSlot}
+                        durationMinutes={effectiveBookingDuration}
+                        selectedResourceId={selectedResourceId}
+                        onSelectResource={(id) => {
+                          setSelectedResourceId(id);
+                          setSelectedSlot(null);
+                          setWaitlistSlotTime(null);
+                          setConfirmedAppointment(null);
+                          setPaymentStep(false);
+                        }}
+                        accentHex={resolvedAccentHex}
+                        accentTextHex={resolvedAccentTextHex}
+                        showPrices={showPrices}
+                      />
                     </div>
                   );
                 }
@@ -1473,6 +1322,34 @@ export function TenantProfileView({
                         )}
                       </div>
                     )}
+
+                    {specialistPickerEnabled &&
+                      !terms.isCafeOrRestaurant &&
+                      !showGameNetStations &&
+                      serviceFilteredResources.length > 0 && (
+                        <Vertical2DSelector
+                          vertical={terms.vertical}
+                          presetId={presetId}
+                          tenant={tenant}
+                          resources={serviceFilteredResources}
+                          appointments={db.appointments}
+                          users={db.users}
+                          selectedDate={selectedDate}
+                          selectedSlot={selectedSlot}
+                          durationMinutes={effectiveBookingDuration}
+                          selectedResourceId={selectedResourceId}
+                          onSelectResource={(id) => {
+                            setSelectedResourceId(id);
+                            setSelectedSlot(null);
+                            setWaitlistSlotTime(null);
+                            setConfirmedAppointment(null);
+                            setPaymentStep(false);
+                          }}
+                          accentHex={resolvedAccentHex}
+                          accentTextHex={resolvedAccentTextHex}
+                          showPrices={showPrices}
+                        />
+                      )}
                   </div>
                 );
               }
@@ -1899,11 +1776,11 @@ export function TenantProfileView({
           </div>
 
           {/* Booking Sticky Panel */}
-          <aside id="kk-booking-panel" className="lg:col-span-5 lg:sticky lg:top-24 scroll-mt-24">
-            <div className="kk-box-glow relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
+          <aside id="kk-booking-panel" className="lg:col-span-5 lg:sticky lg:top-20 scroll-mt-24">
+            <div className="kk-box-glow relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 lg:max-h-[calc(100vh-5.75rem)] lg:flex lg:flex-col p-4 sm:p-5">
               <CategoryBoxCornerDecor presetId={presetId} accentColor={resolvedAccentHex} glyphIndex={0} />
               {confirmedAppointment ? (
-                <div className="space-y-5 text-center py-2">
+                <div className="space-y-4 text-center py-1 lg:overflow-y-auto kk-scrollbar-none min-h-0">
                   <CheckCircle2 className="w-12 h-12 text-emerald-600 dark:text-emerald-400 mx-auto" />
                   <div className="space-y-2">
                     <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50">
@@ -2033,7 +1910,7 @@ export function TenantProfileView({
                   </button>
                 </div>
               ) : paymentStep && selectedService && selectedSlot ? (
-                <div className="space-y-5">
+                <div className="space-y-4 lg:overflow-y-auto kk-scrollbar-none min-h-0">
                   <div className="flex items-center gap-2 text-slate-900 dark:text-slate-50">
                     <CreditCard className="w-5 h-5 shrink-0" style={{ color: resolvedAccentHex }} />
                     <h2 className="text-lg font-bold">
@@ -2139,7 +2016,7 @@ export function TenantProfileView({
                 </div>
               ) : (
                 <>
-                  <div className="space-y-1">
+                  <div className="shrink-0 space-y-1 pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
                       {terms.bookingVerb}
                     </h2>
@@ -2387,7 +2264,7 @@ export function TenantProfileView({
                           : 'این روز تعطیل است یا بازه‌ای برای مدت این خدمت باقی نمانده.'}
                       </div>
                     ) : (
-                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-56 overflow-y-auto pl-1">
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-44 overflow-y-auto pl-1">
                         {availableSlots.map((slot) => {
                           const isSelected = selectedSlot?.startTime === slot.startTime;
                           const isWaitlistPicked = waitlistSlotTime === slot.startTime;
@@ -2536,8 +2413,10 @@ export function TenantProfileView({
                     </div>
                   )}
 
-                  {/* Action CTA */}
-                  <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  </div>
+
+                  {/* Action CTA pinned to viewport bottom */}
+                  <div className="shrink-0 space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                     <button
                       type="button"
                       disabled={!tenant.isActive || !usage.canAcceptBooking || !selectedService || !selectedSlot}
@@ -2581,13 +2460,13 @@ export function TenantProfileView({
         )}
       </div>
 
-      {/* Mobile sticky quick-book card */}
+      {/* Mobile sticky quick-book card (stacked cleanly above MobileBottomTabBar) */}
       {tenant.isActive && selectedService && !confirmedAppointment && (
         <div
           className="lg:hidden fixed inset-x-0 z-30 px-3 pointer-events-none"
-          style={{ bottom: 'max(0.55rem, env(safe-area-inset-bottom))' }}
+          style={{ bottom: 'calc(4.6rem + env(safe-area-inset-bottom))' }}
         >
-          <div className="pointer-events-auto w-full max-w-lg mx-auto overflow-hidden rounded-2xl border border-slate-300/90 dark:border-slate-700/90 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-lg px-2.5 py-2 shadow-[0_12px_28px_-10px_rgba(15,23,42,0.28)] dark:shadow-[0_14px_32px_-10px_rgba(0,0,0,0.7)] space-y-1.5">
+          <div className="pointer-events-auto w-full max-w-lg mx-auto overflow-hidden rounded-2xl border border-slate-300/90 dark:border-slate-700/90 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-lg px-2.5 py-1.5 shadow-[0_12px_28px_-10px_rgba(15,23,42,0.28)] dark:shadow-[0_14px_32px_-10px_rgba(0,0,0,0.7)] space-y-1">
             {showCafeZones || showCafeFloorPlanInServices ? (
               <>
                 <div className="flex items-center gap-1.5 min-w-0">

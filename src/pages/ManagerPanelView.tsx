@@ -21,6 +21,7 @@ import {
   Phone,
   Plus,
   QrCode,
+  Search,
   Send,
   Settings,
   Tag,
@@ -332,6 +333,8 @@ export function ManagerPanelView({
   const [manualNote, setManualNote] = useState('');
   const [manualError, setManualError] = useState<string | null>(null);
   const [showManualCalendar, setShowManualCalendar] = useState(false);
+  const [manualCustSearch, setManualCustSearch] = useState('');
+  const [mobileNavExpanded, setMobileNavExpanded] = useState(false);
 
   // Manager personal profile state
   const [mgrNameDraft, setMgrNameDraft] = useState(currentUser?.name ?? '');
@@ -857,13 +860,121 @@ export function ManagerPanelView({
               <span>مشاهده صفحه عمومی</span>
             </button>
 
+            {/* Mobile & Tablet Clear Section Switcher (replaces clipped horizontal tabs) */}
+            {(() => {
+              const allItems = navGroups.flatMap((g) =>
+                g.items.map((item) => ({ ...item, groupTitle: g.title })),
+              );
+              const currentItem = allItems.find((i) => i.id === activeTab) ?? allItems[0];
+              const priorityIds: ManagerTab[] = ['overview', 'appointments', 'hours', 'customers'];
+              const priorityItems = priorityIds
+                .map((id) => allItems.find((i) => i.id === id))
+                .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+              return (
+                <div className="lg:hidden pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        انتخاب بخش پنل مدیریت ({currentItem?.groupTitle})
+                      </div>
+                      <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                        <span className="text-teal-700 dark:text-blue-400 shrink-0">{currentItem?.icon}</span>
+                        <span className="truncate">{currentItem?.label}</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setMobileNavExpanded((v) => !v)}
+                      aria-expanded={mobileNavExpanded}
+                      className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      <span>{mobileNavExpanded ? 'بستن منو' : 'همه بخش‌ها'}</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform ${
+                          mobileNavExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {/* Always-visible 4 quick sections without horizontal clipping */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {priorityItems.map((item) => {
+                      const active = activeTab === item.id;
+                      return (
+                        <button
+                          key={`mgr-quick-${item.id}`}
+                          type="button"
+                          onClick={() => {
+                            setTab(item.id);
+                            setMobileNavExpanded(false);
+                          }}
+                          className={`min-h-[40px] flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-bold transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-transparent'
+                              : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200'
+                          }`}
+                        >
+                          <span className="shrink-0">{item.icon}</span>
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {mobileNavExpanded && (
+                    <div className="pt-2 border-t border-slate-200/75 dark:border-slate-800 space-y-3">
+                      {navGroups.map((group) => (
+                        <div key={`mgr-mob-grp-${group.title}`} className="space-y-1.5">
+                          <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-1">
+                            {group.title}
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                            {group.items.map((item) => {
+                              const active = activeTab === item.id;
+                              return (
+                                <button
+                                  key={`mgr-mob-${item.id}`}
+                                  type="button"
+                                  onClick={() => {
+                                    setTab(item.id);
+                                    setMobileNavExpanded(false);
+                                  }}
+                                  className={`min-h-[40px] flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer text-right ${
+                                    active
+                                      ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-transparent'
+                                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-1.5 min-w-0">
+                                    <span className="shrink-0">{item.icon}</span>
+                                    <span className="truncate">{item.label}</span>
+                                  </span>
+                                  {item.badge !== undefined && (
+                                    <span className="text-[10px] font-bold tabular-nums shrink-0">
+                                      {toPersianDigits(item.badge)}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             <nav
               aria-label="بخش‌های پنل مدیریت"
-              className="flex lg:flex-col gap-1.5 lg:gap-4 overflow-x-auto lg:overflow-visible snap-x snap-mandatory kk-scrollbar-none pb-1 lg:pb-0 pt-3 border-t border-slate-200/80 dark:border-slate-800"
+              className="hidden lg:flex lg:flex-col gap-4 pt-3 border-t border-slate-200/80 dark:border-slate-800"
             >
               {navGroups.map((group) => (
-                <div key={group.title} className="flex lg:flex-col gap-1.5 lg:gap-0.5 shrink-0">
-                  <div className="hidden lg:block px-3 pb-1 text-[11px] font-bold text-slate-400 dark:text-slate-500">
+                <div key={group.title} className="flex flex-col gap-0.5 shrink-0">
+                  <div className="px-3 pb-1 text-[11px] font-bold text-slate-400 dark:text-slate-500">
                     {group.title}
                   </div>
                   {group.items.map((item) => (
@@ -871,13 +982,13 @@ export function ManagerPanelView({
                       key={item.id}
                       type="button"
                       onClick={() => setTab(item.id)}
-                      className={`min-h-[42px] shrink-0 lg:w-full snap-start whitespace-nowrap flex items-center justify-between gap-2 rounded-xl lg:rounded-lg px-3.5 lg:px-3 py-2 text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[42px] w-full whitespace-nowrap flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors cursor-pointer ${
                         activeTab === item.id
                           ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
-                          : 'text-slate-600 dark:text-slate-300 bg-slate-50 lg:bg-transparent dark:bg-slate-800/60 lg:dark:bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <span className="flex items-center gap-2 lg:gap-2.5">
+                      <span className="flex items-center gap-2.5">
                         {item.icon}
                         <span>{item.label}</span>
                       </span>
@@ -4159,7 +4270,15 @@ export function ManagerPanelView({
             knownCustomersMap.set(a.customerPhone, { name: a.customerName, phone: a.customerPhone });
           }
         });
-        const knownCustomers = Array.from(knownCustomersMap.values()).slice(0, 8);
+        const allKnownCustomers = Array.from(knownCustomersMap.values());
+        const normalizedManualQ = manualCustSearch.trim().toLowerCase();
+        const filteredKnownCustomers = normalizedManualQ
+          ? allKnownCustomers.filter(
+              (kc) =>
+                kc.name.toLowerCase().includes(normalizedManualQ) ||
+                kc.phone.toLowerCase().includes(normalizedManualQ),
+            )
+          : allKnownCustomers;
 
         return createPortal(
           <div
@@ -4192,31 +4311,59 @@ export function ManagerPanelView({
                 </button>
               </div>
 
-              {knownCustomers.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                    انتخاب سریع از مشتریان قبلی:
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {knownCustomers.map((kc) => (
+              {allKnownCustomers.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    <span>انتخاب سریع از مشتریان قبلی ({toPersianDigits(allKnownCustomers.length)})</span>
+                    {manualCustSearch && (
                       <button
-                        key={kc.phone}
                         type="button"
-                        onClick={() => {
-                          setManualCustName(kc.name);
-                          setManualCustPhone(kc.phone);
-                          setManualError(null);
-                        }}
-                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
-                          manualCustPhone === kc.phone
-                            ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200'
-                            : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-teal-600'
-                        }`}
+                        onClick={() => setManualCustSearch('')}
+                        className="text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
                       >
-                        {kc.name}
+                        پاک کردن جستجو
                       </button>
-                    ))}
+                    )}
                   </div>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="search"
+                      value={manualCustSearch}
+                      onChange={(e) => setManualCustSearch(e.target.value)}
+                      placeholder="جستجوی نام یا موبایل مشتری قبلی..."
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                    />
+                  </div>
+                  {filteredKnownCustomers.length === 0 ? (
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 text-center py-1.5">
+                      مشتری با این نام یا شماره یافت نشد؛ مشخصات را در کادرهای پایین وارد کنید.
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto kk-scrollbar-none">
+                      {filteredKnownCustomers.map((kc) => (
+                        <button
+                          key={kc.phone}
+                          type="button"
+                          onClick={() => {
+                            setManualCustName(kc.name);
+                            setManualCustPhone(kc.phone);
+                            setManualError(null);
+                          }}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1.5 ${
+                            manualCustPhone === kc.phone
+                              ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-teal-600'
+                          }`}
+                        >
+                          <span>{kc.name}</span>
+                          <span className="font-mono-num text-[10px] opacity-75" dir="ltr">
+                            {kc.phone}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 

@@ -12,6 +12,7 @@ import {
   Pencil,
   Phone,
   RefreshCw,
+  Search,
   Star,
   Trash2,
   Upload,
@@ -137,6 +138,7 @@ export function CustomerPanelView({
   const [avatarDraft, setAvatarDraft] = useState(currentUser?.avatarImage ?? '');
   const [profileImageError, setProfileImageError] = useState<string | null>(null);
   const [editingProfile, setEditingProfile] = useState(false);
+  const [quickFavSearch, setQuickFavSearch] = useState('');
   const [reviewTarget, setReviewTarget] = useState<{ appointmentId: string; tenantId: string; label: string } | null>(null);
   const [ratingDraft, setRatingDraft] = useState(5);
   const [commentDraft, setCommentDraft] = useState('');
@@ -526,79 +528,125 @@ export function CustomerPanelView({
       )}
 
       {/* Quick-Book Favorite & Recent Businesses Strip */}
-      {quickAccessTenants.length > 0 && (
-        <section className="space-y-3" aria-label="کسب‌وکارهای سریع و محبوب من">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-50">
-                کسب‌وکارهای سریع و محبوب من
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                مجموعه‌های نشان‌شده و نوبت‌های قبلی شما برای دسترسی یک‌لمسی و رزرو سریع در موبایل
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 kk-scrollbar-none sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible">
-            {quickAccessTenants.map(({ tenant: t, isFavorite }) => {
-              const cat = db.categories.find((c) => c.id === t.categoryId);
-              const accentHex = resolveTenantAccentHex(
-                t.accentOverride,
-                t.themePresetOverride,
-                cat?.themePreset,
-              );
-              const isFav = favoriteIds.has(t.id) || isFavorite;
+      {quickAccessTenants.length > 0 && (() => {
+        const qFav = quickFavSearch.trim().toLowerCase();
+        const filteredQuickAccess = qFav
+          ? quickAccessTenants.filter(({ tenant: t }) => {
+              const catName = db.categories.find((c) => c.id === t.categoryId)?.name ?? '';
               return (
-                <article
-                  key={`quick-${t.id}`}
-                  className="kk-surface rounded-2xl p-3.5 sm:p-4 min-w-[245px] sm:min-w-0 snap-start flex flex-col justify-between gap-3 shrink-0"
+                t.name.toLowerCase().includes(qFav) ||
+                t.city.toLowerCase().includes(qFav) ||
+                (t.neighborhood ?? '').toLowerCase().includes(qFav) ||
+                catName.toLowerCase().includes(qFav)
+              );
+            })
+          : quickAccessTenants;
+
+        return (
+          <section
+            id="kk-customer-favorites"
+            className="space-y-3 scroll-mt-24"
+            aria-label="کسب‌وکارهای سریع و محبوب من"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
+              <div>
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-50">
+                  کسب‌وکارهای سریع و محبوب من
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  مجموعه‌های نشان‌شده و نوبت‌های قبلی شما برای دسترسی یک‌لمسی و رزرو سریع در موبایل
+                </p>
+              </div>
+              <div className="relative w-full sm:w-64 shrink-0">
+                <Search className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  value={quickFavSearch}
+                  onChange={(e) => setQuickFavSearch(e.target.value)}
+                  placeholder="جستجو بین محبوب‌ها و شهرها..."
+                  aria-label="جستجو در کسب‌وکارهای سریع و محبوب من"
+                  className="w-full min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {filteredQuickAccess.length === 0 ? (
+              <div className="kk-surface rounded-2xl p-6 text-center space-y-2">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  کسب‌وکار محبوبی با عبارت «{quickFavSearch}» یافت نشد.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setQuickFavSearch('')}
+                  className="text-xs font-bold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
                 >
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <TenantThumb tenant={t} accentHex={accentHex} size="md" />
-                      <div className="min-w-0 space-y-0.5">
-                        <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
-                          {t.name}
-                        </h3>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate">
-                          <span>{cat?.name ?? 'کسب‌وکار'}</span>
-                          <span aria-hidden="true">·</span>
-                          <MapPin className="w-3 h-3 shrink-0" />
-                          <span>{t.city}</span>
-                        </p>
+                  نمایش همه کسب‌وکارهای سریع
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 kk-scrollbar-none sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible">
+                {filteredQuickAccess.map(({ tenant: t, isFavorite }) => {
+                  const cat = db.categories.find((c) => c.id === t.categoryId);
+                  const accentHex = resolveTenantAccentHex(
+                    t.accentOverride,
+                    t.themePresetOverride,
+                    cat?.themePreset,
+                  );
+                  const isFav = favoriteIds.has(t.id) || isFavorite;
+                  return (
+                    <article
+                      key={`quick-${t.id}`}
+                      className="kk-surface rounded-2xl p-3.5 sm:p-4 min-w-[245px] sm:min-w-0 snap-start flex flex-col justify-between gap-3 shrink-0"
+                    >
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <TenantThumb tenant={t} accentHex={accentHex} size="md" />
+                          <div className="min-w-0 space-y-0.5">
+                            <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                              {t.name}
+                            </h3>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate">
+                              <span>{cat?.name ?? 'کسب‌وکار'}</span>
+                              <span aria-hidden="true">·</span>
+                              <MapPin className="w-3 h-3 shrink-0" />
+                              <span>{t.city}</span>
+                            </p>
+                          </div>
+                        </div>
+                        {onToggleFavoriteTenant && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleFavoriteTenant(t.id)}
+                            aria-label={isFav ? `حذف ${t.name} از علاقه‌مندی‌ها` : `افزودن ${t.name} به علاقه‌مندی‌ها`}
+                            className="w-8 h-8 rounded-lg inline-flex items-center justify-center border border-slate-200 dark:border-slate-700 hover:border-rose-400 cursor-pointer shrink-0"
+                          >
+                            <Heart
+                              className={`w-4 h-4 ${
+                                isFav
+                                  ? 'fill-rose-500 text-rose-500'
+                                  : 'text-slate-400 dark:text-slate-500'
+                              }`}
+                            />
+                          </button>
+                        )}
                       </div>
-                    </div>
-                    {onToggleFavoriteTenant && (
                       <button
                         type="button"
-                        onClick={() => onToggleFavoriteTenant(t.id)}
-                        aria-label={isFav ? `حذف ${t.name} از علاقه‌مندی‌ها` : `افزودن ${t.name} به علاقه‌مندی‌ها`}
-                        className="w-8 h-8 rounded-lg inline-flex items-center justify-center border border-slate-200 dark:border-slate-700 hover:border-rose-400 cursor-pointer shrink-0"
+                        onClick={() => onOpenTenant(t.slug)}
+                        className="w-full min-h-[38px] rounded-xl text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        style={{ backgroundColor: accentHex }}
                       >
-                        <Heart
-                          className={`w-4 h-4 ${
-                            isFav
-                              ? 'fill-rose-500 text-rose-500'
-                              : 'text-slate-400 dark:text-slate-500'
-                          }`}
-                        />
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>رزرو سریع / مشاهده صفحه</span>
                       </button>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onOpenTenant(t.slug)}
-                    className="w-full min-h-[38px] rounded-xl text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-                    style={{ backgroundColor: accentHex }}
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>رزرو سریع / مشاهده صفحه</span>
-                  </button>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* Compact 2-Column Mobile KPI Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

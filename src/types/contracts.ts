@@ -83,6 +83,7 @@ export interface User {
   role: UserRole;
   tenantId?: string;
   tenantIds?: string[]; // Forward-compatible for multi-branch / multi-tenant management
+  isDisabled?: boolean;
   createdAt: string;
 }
 
@@ -574,13 +575,24 @@ export interface ContactMessage {
   createdAt: string;
 }
 
+export type HeaderCtaAction =
+  | 'view'
+  | 'scroll_directory'
+  | 'scroll_section'
+  | 'custom_page'
+  | 'external_url';
+
 export interface HeaderConfig {
   brandFirst: string;
   brandSecond: string;
   brandTagline?: string;
   brandLogoImage?: string;
   primaryCtaLabel: string;
+  primaryCtaAction?: HeaderCtaAction;
+  primaryCtaTarget?: string;
   secondaryCtaLabel?: string;
+  secondaryCtaAction?: HeaderCtaAction;
+  secondaryCtaTarget?: string;
   showSecondaryCta?: boolean;
   loginCtaLabel: string;
   panelCtaLabel?: string;
