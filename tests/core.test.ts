@@ -2895,3 +2895,29 @@ test('Phase 14: compact mobile tenant hero, graphic animated plans with quota ri
   assert.ok(scrollerSrc.includes('SPEED_MULTIPLIERS'));
   assert.ok(scrollerSrc.includes('trackHalfRef'));
 });
+
+test('Phase 15: finalized stationary-height 4-step mobile booking stepper, persistent hero Instagram pill & natural space labels', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const labSrc = read('src/components/MobileBookingLab.tsx');
+  assert.ok(labSrc.includes("export type BookingStepKey = 'service' | 'space' | 'date' | 'time'"));
+  assert.ok(labSrc.includes('h-[390px]'));
+  assert.ok(labSrc.includes('renderDateStep'));
+  assert.ok(labSrc.includes('renderTimeStep'));
+  assert.ok(labSrc.includes('renderFinalFooterAction'));
+  assert.ok(labSrc.includes('renderPaymentOrConfirmed'));
+  assert.ok(!labSrc.includes('onPicked'));
+
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantSrc.includes('MobileBookingLab'));
+  assert.ok(tenantSrc.includes('createPortal'));
+  assert.ok(tenantSrc.includes('handleQuickBookClick'));
+  assert.ok(tenantSrc.includes('spaceSelectionLabel'));
+  assert.ok(tenantSrc.includes('mobileExtrasExpanded'));
+  assert.ok(!tenantSrc.includes('چیدمان ۲‌بعدی'));
+
+  const selectorSrc = read('src/components/Vertical2DSelector.tsx');
+  assert.ok(!selectorSrc.includes('چیدمان'));
+});

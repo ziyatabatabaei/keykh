@@ -81,8 +81,8 @@ function getVerticalSectionCopy(vertical: ResourceVertical, presetId?: string) {
       return {
         title:
           presetId === 'beauty'
-            ? 'چیدمان دوبعدی کابین‌ها و استایلیست‌ها'
-            : 'چیدمان دوبعدی صندلی‌ها و متخصصان اصلاح',
+            ? 'نقشه دوبعدی کابین‌ها و استایلیست‌ها'
+            : 'نقشه دوبعدی صندلی‌ها و متخصصان اصلاح',
         subtitle: 'هر صندلی یا کابین را همراه با تخصص و وضعیت آزادی ساعت بررسی و انتخاب کنید.',
         icon: presetId === 'beauty' ? <Sparkles className="w-4 h-4 shrink-0" /> : <Scissors className="w-4 h-4 shrink-0" />,
         entranceLabel: 'پیشخوان پذیرش و انتظار مهمانان',
@@ -104,7 +104,7 @@ function getVerticalSectionCopy(vertical: ResourceVertical, presetId?: string) {
     case 'sports_coworking':
       return {
         title: 'نقشه دوبعدی زمین‌ها، سالن‌ها و مربیان',
-        subtitle: 'چیدمان کورت، سالن سرپوشیده یا جلسه مربی اختصاصی را انتخاب کنید تا ساعات آزاد همان فضا نمایش داده شود.',
+        subtitle: 'موقعیت کورت، سالن سرپوشیده یا جلسه مربی اختصاصی را انتخاب کنید تا ساعات آزاد همان فضا نمایش داده شود.',
         icon: <Dumbbell className="w-4 h-4 shrink-0" />,
         entranceLabel: 'رختکن، پذیرش و ورودی مجموعه',
       };

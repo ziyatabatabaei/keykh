@@ -1,8 +1,7 @@
 ## Handoff Summary
-- **Goal completed (Phase 14 — Mobile Hero, Plans, About Features & Seamless Scroller)**:
-  - **Compact Mobile Tenant Hero (`TenantProfileView.tsx`)**: Replaced tall stacked mobile hero with a native-app-like `h-32` cover with glass pill controls, inline `w-14 h-14` circular avatar beside truncated title/rating, expandable `"اطلاعات"` bio/contact toggle (`showFullMobileHeroInfo`), and single horizontal action bar.
-  - **Graphic & Animated Plans (`PlansView.tsx`, `index.css`)**: Added RTL sliding pill switcher, shimmer banner (`kk-ribbon-sheen`), tier icons (`Sprout`/`Zap`/`Crown`), watermark emblems, and circular animated SVG `QuotaRing` gauges (`kk-ring-arc`).
-  - **About Features Showcase (`AboutView.tsx`)**: Replaced cramped horizontal tab bar with a single `.kk-surface` vertical accordion on mobile (`aria-expanded`) and a unified 12-col split master-detail canvas on desktop using contextual icons (`renderFeatureGlyph`).
-  - **Seamless Auto-Scroller (`SmoothAutoScroller.tsx`, `AboutView.tsx`)**: Upgraded to a seamless infinite loop (`trackHalfRef` duplicated track) with smooth velocity lerping and user-selectable speed boost (`۱×`, `۲×`, `۳×` via `SPEED_MULTIPLIERS`), keeping `prefers-reduced-motion` safety.
-- **Previous milestone (Phase 13)**: Sticky `MobilePanelNav`, editable `homeLayout` & global palette (`AdminLayoutAndThemeEditor`), per-role `mobileNavByRole`, `GalleryAlbumSlider` (`multi_gallery_albums`), `TenantShareModal` SVG QR, `WeeklyHoursGraphic`, 4-step manual booking wizard, and full WP/TS parity.
-- **Verification**: Passed `npm test` (52/52), `compile_applet`, and `lint_applet` (`tsc --noEmit`).
+- **Goal completed (Phase 15 Final — Stationary 4-Step Mobile Booking Stepper & Hero Instagram Pill)**:
+  - **Mobile Booking Stepper (`MobileBookingLab.tsx`, `TenantProfileView.tsx`)**: Finalized Model 1 (`service` → `space` → `date` → `time`) with manual Next/Prev control (no auto-advance), fixed-height scrollable body (`h-[390px]`) preventing layout jump, separate modern Date (`روزهای نزدیک` / `تقویم ماهانه`) and Time steps, no duplicate specialist dropdown in mobile Date/Time, collapsible optional note/promo, and pinned final CTA/payment/confirmation inside the same card via `createPortal`.
+  - **Mobile Hero Instagram & Copy (`TenantProfileView.tsx`, `Vertical2DSelector.tsx`)**: Always-visible `@handle` Instagram pill with collapsible extra info; replaced «چیدمان» with category-aware labels.
+- **Previous milestone (Phase 14)**: Compact mobile tenant hero, graphic `PlansView` with `QuotaRing` & shimmer banner, `AboutView` accordion/split features showcase, and seamless infinite `SmoothAutoScroller` (`۱×`/`۲×`/`۳×`).
+- **Verification**: Passed `npm test` (53/53), `compile_applet`, and `lint_applet` (`tsc --noEmit`).
+
