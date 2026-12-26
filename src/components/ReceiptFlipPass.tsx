@@ -50,6 +50,7 @@ interface ReceiptFlipPassProps {
   smsReminderEnabled?: boolean;
   onRetryPayment?: () => void;
   onConfirmServerVerify?: () => void;
+  onOpenCustomerPanel?: () => void;
   onArchiveOrClose: () => void;
 }
 
@@ -107,6 +108,7 @@ export function ReceiptFlipPass({
   smsReminderEnabled = false,
   onRetryPayment,
   onConfirmServerVerify,
+  onOpenCustomerPanel,
   onArchiveOrClose,
 }: ReceiptFlipPassProps) {
   const [printCycle, setPrintCycle] = useState(0);
@@ -221,8 +223,18 @@ export function ReceiptFlipPass({
         <div
           className={`kk-pass-flip-inner ${flipped && isSuccessLike ? 'is-flipped' : ''}`}
         >
-          {/* FRONT FACE: Thermal Receipt */}
-          <div className="kk-pass-face relative rounded-t-md bg-white dark:bg-slate-900 border-x border-t border-slate-200 dark:border-slate-700/80 shadow-sm overflow-hidden">
+          {/* FRONT FACE: Compact Thermal Receipt (click card to flip to QR back face) */}
+          <div
+            onClick={(e) => {
+              if (!isSuccessLike) return;
+              const target = e.target as HTMLElement;
+              if (target.closest('button, a')) return;
+              handleFlipToggle();
+            }}
+            className={`kk-pass-face relative rounded-t-md bg-white dark:bg-slate-900 border-x border-t border-slate-200 dark:border-slate-700/80 shadow-sm overflow-hidden ${
+              isSuccessLike ? 'cursor-pointer' : ''
+            }`}
+          >
             {/* Brand top rule */}
             <div
               className="h-1 w-full"
@@ -237,19 +249,19 @@ export function ReceiptFlipPass({
               aria-hidden="true"
             />
 
-            <div className="p-4 space-y-3">
-              {/* Emblem + title */}
-              <div className="text-center space-y-2">
+            <div className="p-3.5 space-y-2.5">
+              {/* Compact emblem + title + tracking code */}
+              <div className="text-center space-y-1.5">
                 {receiptState === 'gateway_verifying' ? (
-                  <div className="mx-auto w-14 h-14 rounded-full bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400 flex items-center justify-center">
-                    <Loader2 className="w-7 h-7 text-amber-600 dark:text-amber-400 animate-spin" />
+                  <div className="mx-auto w-11 h-11 rounded-full bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400 flex items-center justify-center">
+                    <Loader2 className="w-5 h-5 text-amber-600 dark:text-amber-400 animate-spin" />
                   </div>
                 ) : receiptState === 'gateway_failed' ? (
-                  <div className="mx-auto w-14 h-14 rounded-full bg-rose-50 dark:bg-rose-950/50 border-2 border-rose-500 flex items-center justify-center">
-                    <AlertTriangle className="w-7 h-7 text-rose-600 dark:text-rose-400" />
+                  <div className="mx-auto w-11 h-11 rounded-full bg-rose-50 dark:bg-rose-950/50 border-2 border-rose-500 flex items-center justify-center">
+                    <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400" />
                   </div>
                 ) : (
-                  <ConfirmationBurstEmblem accentHex={accentHex} size="md" />
+                  <ConfirmationBurstEmblem accentHex={accentHex} size="sm" />
                 )}
 
                 <div className="space-y-1">
@@ -276,128 +288,108 @@ export function ReceiptFlipPass({
                 )}
               </div>
 
-              {/* Clean hairline-divided receipt details */}
-              <div className="divide-y divide-slate-200/80 dark:divide-slate-800 text-xs border-t border-dashed border-slate-300 dark:border-slate-700 pt-2">
+              {/* Compact 2-column summary grid (zero vertical bloat so popup never scrolls) */}
+              <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-[11.5px] border-y border-dashed border-slate-300 dark:border-slate-700 py-2.5">
                 {tenant && (
-                  <div className="flex justify-between gap-2 py-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">مجموعه</span>
-                    <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                  <div className="min-w-0">
+                    <span className="block text-[10px] text-slate-500 dark:text-slate-400">مجموعه</span>
+                    <span className="font-bold text-slate-900 dark:text-slate-100 truncate block">
                       {tenant.name}
                     </span>
                   </div>
                 )}
                 {appointment?.serviceName && (
-                  <div className="flex justify-between gap-2 py-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">خدمت</span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  <div className="min-w-0">
+                    <span className="block text-[10px] text-slate-500 dark:text-slate-400">خدمت</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 truncate block">
                       {appointment.serviceName}
                     </span>
                   </div>
                 )}
                 {appointment?.date && (
-                  <div className="flex justify-between gap-2 py-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">تاریخ</span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  <div className="min-w-0">
+                    <span className="block text-[10px] text-slate-500 dark:text-slate-400">تاریخ</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 block">
                       {formatJalaliDate(appointment.date)}
                     </span>
                   </div>
                 )}
                 {appointment?.startTime && (
-                  <div className="flex justify-between gap-2 py-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">ساعت</span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 font-mono-num">
+                  <div className="min-w-0">
+                    <span className="block text-[10px] text-slate-500 dark:text-slate-400">ساعت</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 font-mono-num block">
                       {toPersianDigits(appointment.startTime)}
                       {appointment.endTime ? ` – ${toPersianDigits(appointment.endTime)}` : ''}
                     </span>
                   </div>
                 )}
                 {(appointment?.resourceName || appointment?.staffName) && (
-                  <div className="flex justify-between gap-2 py-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">{resourceLabel}</span>
+                  <div className="min-w-0 col-span-2 flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                    <span className="text-[10.5px] text-slate-500 dark:text-slate-400">{resourceLabel}</span>
                     <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
                       {appointment.resourceName || appointment.staffName}
                     </span>
                   </div>
                 )}
                 {refId && (
-                  <div className="flex justify-between gap-2 py-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">شماره مرجع بانکی</span>
-                    <span className="font-mono-num font-bold text-slate-900 dark:text-slate-100">
-                      {refId}
-                    </span>
-                  </div>
-                )}
-                {gatewayMeta?.authority && !refId && (
-                  <div className="flex justify-between gap-2 py-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">شناسه تراکنش درگاه</span>
-                    <span className="font-mono-num text-[11px] font-semibold text-slate-700 dark:text-slate-300 truncate max-w-[160px]" dir="ltr">
-                      {gatewayMeta.authority}
-                    </span>
-                  </div>
-                )}
-                {appointment &&
-                  appointment.depositAmount !== undefined &&
-                  appointment.depositAmount > 0 &&
-                  (appointment.remainingAmount ?? 0) > 0 && (
-                    <>
-                      <div className="flex justify-between py-1.5 tabular-nums">
-                        <span className="text-slate-500 dark:text-slate-400">بیعانه پرداخت‌شده</span>
-                        <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                          {formatPersianPrice(appointment.depositAmount)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between py-1.5 tabular-nums">
-                        <span className="text-slate-500 dark:text-slate-400">باقی‌مانده در محل</span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
-                          {formatPersianPrice(appointment.remainingAmount ?? 0)}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                {appointment && (appointment.freeCancelHours ?? 0) > 0 && (
-                  <div className="flex justify-between py-1.5 tabular-nums">
-                    <span className="text-slate-500 dark:text-slate-400">لغو رایگان</span>
-                    <span className="font-medium text-slate-700 dark:text-slate-300">
-                      تا {toPersianDigits(appointment.freeCancelHours ?? 0)} ساعت قبل
-                    </span>
+                  <div className="min-w-0 col-span-2 flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                    <span className="text-[10.5px] text-slate-500 dark:text-slate-400">مرجع بانکی</span>
+                    <span className="font-mono-num font-bold text-slate-900 dark:text-slate-100">{refId}</span>
                   </div>
                 )}
                 {holdRemainingMs > 0 &&
                   (receiptState === 'gateway_failed' || receiptState === 'gateway_verifying') && (
-                    <div className="flex justify-between py-1.5 tabular-nums">
-                      <span className="text-slate-500 dark:text-slate-400">مهلت نگهداری نوبت</span>
+                    <div className="min-w-0 col-span-2 flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80 tabular-nums">
+                      <span className="text-[10.5px] text-slate-500 dark:text-slate-400">مهلت نگهداری نوبت</span>
                       <span className="font-mono-num font-extrabold text-amber-700 dark:text-amber-300">
                         {formatCountdownMmSs(holdRemainingMs)}
+                      </span>
+                    </div>
+                  )}
+                {appointment &&
+                  appointment.depositAmount !== undefined &&
+                  appointment.depositAmount > 0 &&
+                  (appointment.remainingAmount ?? 0) > 0 && (
+                    <div className="min-w-0 col-span-2 flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80 tabular-nums text-[11px]">
+                      <span className="text-emerald-700 dark:text-emerald-400 font-bold">
+                        بیعانه: {formatPersianPrice(appointment.depositAmount)}
+                      </span>
+                      <span className="text-slate-600 dark:text-slate-300">
+                        باقی: {formatPersianPrice(appointment.remainingAmount ?? 0)}
                       </span>
                     </div>
                   )}
               </div>
 
               {isSuccessLike && trackingCode && (
-                <div className="pt-2 border-t border-dashed border-slate-300 dark:border-slate-700 space-y-1.5 text-center">
+                <div className="pt-0.5 text-center">
                   <ReceiptBarcode code={trackingCode} />
-                  <p className="text-[10px] font-mono-num text-slate-400 tracking-widest" dir="ltr">
-                    {trackingCode}
-                  </p>
                 </div>
               )}
 
-              {smsReminderEnabled && isSuccessLike && (
-                <p className="text-center text-[10.5px] text-slate-500 dark:text-slate-400 leading-5">
-                  پیامک تایید و یادآور نوبت در صف اعلان‌های سیستم ثبت شد.
-                </p>
+              {/* Unmistakable interactive cue telling users clicking the receipt flips it */}
+              {isSuccessLike && (
+                <button
+                  type="button"
+                  onClick={handleFlipToggle}
+                  style={softThemeBtnStyle}
+                  className="kk-press w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed py-2 px-3 text-[11.5px] font-extrabold cursor-pointer hover:opacity-92"
+                >
+                  <QrCode className="w-3.5 h-3.5 shrink-0" />
+                  <span>برای دیدن پشت کارت (کد QR و آدرس) اینجا بزنید</span>
+                </button>
               )}
 
-              {/* Primary Receipt Actions */}
-              <div className="space-y-2 pt-1">
+              {/* Compact Primary Actions */}
+              <div className="space-y-1.5 pt-0.5">
                 {receiptState === 'gateway_verifying' && onConfirmServerVerify && (
                   <button
                     type="button"
                     onClick={onConfirmServerVerify}
                     style={accentBtnStyle}
-                    className="kk-press w-full inline-flex items-center justify-center gap-2 rounded-xl border py-2.5 text-xs sm:text-sm font-bold cursor-pointer hover:opacity-92"
+                    className="kk-press w-full inline-flex items-center justify-center gap-2 rounded-xl border py-2 text-xs font-bold cursor-pointer hover:opacity-92"
                   >
-                    <RefreshCw className="w-4 h-4 shrink-0" />
+                    <RefreshCw className="w-3.5 h-3.5 shrink-0" />
                     <span>استعلام مجدد از سرور</span>
                   </button>
                 )}
@@ -407,88 +399,112 @@ export function ReceiptFlipPass({
                     type="button"
                     onClick={onRetryPayment}
                     style={accentBtnStyle}
-                    className="kk-press w-full inline-flex items-center justify-center gap-2 rounded-xl border py-2.5 text-xs sm:text-sm font-bold cursor-pointer hover:opacity-92"
+                    className="kk-press w-full inline-flex items-center justify-center gap-2 rounded-xl border py-2 text-xs font-bold cursor-pointer hover:opacity-92"
                   >
-                    <RefreshCw className="w-4 h-4 shrink-0" />
+                    <RefreshCw className="w-3.5 h-3.5 shrink-0" />
                     <span>تلاش مجدد برای پرداخت</span>
                   </button>
                 )}
 
-                {isSuccessLike && (
-                  <div className="grid grid-cols-2 gap-2">
+                <div className="flex items-center gap-2">
+                  {isSuccessLike && onOpenCustomerPanel ? (
                     <button
                       type="button"
-                      onClick={handleFlipToggle}
-                      style={softThemeBtnStyle}
-                      className="kk-press inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold cursor-pointer hover:opacity-90"
+                      onClick={() => {
+                        playUiSound('open');
+                        onOpenCustomerPanel();
+                      }}
+                      style={accentBtnStyle}
+                      className="kk-press flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold cursor-pointer hover:opacity-92 whitespace-nowrap"
                     >
-                      <QrCode className="w-3.5 h-3.5 shrink-0" />
-                      <span>پشت کارت (QR)</span>
+                      <span>جزئیات کامل در پنل</span>
                     </button>
+                  ) : isSuccessLike && offlineCalendarEnabled && appointment && tenant ? (
                     <button
                       type="button"
-                      onClick={handleReprint}
-                      className="kk-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      onClick={() => {
+                        playUiSound('tap');
+                        downloadAppointmentIcs({ appointment, tenant });
+                      }}
+                      style={accentBtnStyle}
+                      className="kk-press flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold cursor-pointer hover:opacity-92 whitespace-nowrap"
                     >
-                      <Printer className="w-3.5 h-3.5 shrink-0" />
-                      <span>چاپ مجدد</span>
+                      <CalendarPlus className="w-3.5 h-3.5 shrink-0" />
+                      <span>ذخیره در تقویم</span>
                     </button>
-                  </div>
-                )}
+                  ) : null}
 
-                {isSuccessLike && offlineCalendarEnabled && appointment && tenant && (
                   <button
                     type="button"
                     onClick={() => {
-                      playUiSound('tap');
-                      downloadAppointmentIcs({ appointment, tenant });
+                      playUiSound('switch');
+                      onArchiveOrClose();
                     }}
-                    style={accentBtnStyle}
-                    className="kk-press w-full inline-flex items-center justify-center gap-2 rounded-xl border py-2.5 text-xs sm:text-sm font-bold transition-opacity hover:opacity-92 cursor-pointer"
+                    className="kk-press flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
                   >
-                    <CalendarPlus className="w-4 h-4 shrink-0" />
-                    <span>ذخیره آفلاین در تقویم (.ics)</span>
+                    <Archive className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                    <span>{receiptState === 'gateway_failed' ? 'تغییر زمان' : bookAnotherLabel}</span>
                   </button>
-                )}
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    playUiSound('switch');
-                    onArchiveOrClose();
-                  }}
-                  className="kk-press w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  <Archive className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                  <span>{receiptState === 'gateway_failed' ? 'بازگشت به انتخاب زمان' : bookAnotherLabel}</span>
-                </button>
+                {isSuccessLike && (
+                  <div className="flex items-center justify-center gap-4 pt-0.5 text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
+                    <button
+                      type="button"
+                      onClick={handleReprint}
+                      className="inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                    >
+                      <Printer className="w-3 h-3" />
+                      <span>چاپ مجدد</span>
+                    </button>
+                    {offlineCalendarEnabled && appointment && tenant && onOpenCustomerPanel && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playUiSound('tap');
+                          downloadAppointmentIcs({ appointment, tenant });
+                        }}
+                        className="inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                      >
+                        <CalendarPlus className="w-3 h-3" />
+                        <span>ذخیره در تقویم (.ics)</span>
+                      </button>
+                    )}
+                    {smsReminderEnabled && <span>یادآور در پنل ثبت شد</span>}
+                  </div>
+                )}
               </div>
             </div>
 
             {/* Serrated thermal receipt bottom edge */}
-            <div className="kk-receipt-serrated h-3 w-full" aria-hidden="true" />
+            <div className="kk-receipt-serrated h-2.5 w-full" aria-hidden="true" />
           </div>
 
-          {/* BACK FACE: Digital Check-in QR Pass */}
+          {/* BACK FACE: Digital Check-in QR Pass (click card to flip back) */}
           {isSuccessLike && (
             <m.div
               transition={KK_SPRING_MODAL}
-              className="kk-pass-face kk-pass-face-back absolute inset-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 shadow-sm p-4 flex flex-col justify-between overflow-hidden"
+              onClick={(e) => {
+                const target = e.target as HTMLElement;
+                if (target.closest('button, a')) return;
+                handleFlipToggle();
+              }}
+              className="kk-pass-face kk-pass-face-back absolute inset-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 shadow-sm p-3.5 flex flex-col justify-between overflow-hidden cursor-pointer"
             >
-              <div className="text-center space-y-3 my-auto">
+              <div className="text-center space-y-2.5 my-auto">
                 <div className="space-y-0.5">
                   <p className="text-xs font-extrabold text-slate-900 dark:text-slate-50">
                     کارت دیجیتال پذیرش
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    هنگام مراجعه این کد را به پذیرش نشان دهید
+                    هنگام مراجعه این کد را نشان دهید
                   </p>
                 </div>
 
-                <div className="inline-flex p-2.5 rounded-2xl bg-white border border-slate-200 shadow-xs">
+                <div className="inline-flex p-2 rounded-2xl bg-white border border-slate-200 shadow-xs">
                   <QrCodeSvg
                     value={shareUrl}
-                    size={140}
+                    size={128}
                     label={`کد QR پیگیری ${trackingCode}`}
                   />
                 </div>
@@ -500,13 +516,13 @@ export function ReceiptFlipPass({
                 )}
 
                 {tenant?.address && (
-                  <div className="flex items-start justify-center gap-1.5 text-[11px] leading-5 text-slate-600 dark:text-slate-300 px-2">
+                  <div className="flex items-start justify-center gap-1.5 text-[11px] leading-4 text-slate-600 dark:text-slate-300 px-2 line-clamp-2">
                     <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: accentHex }} />
                     <span>{tenant.address}</span>
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center justify-center gap-2">
                   <LiquidCopyButton
                     value={shareUrl}
                     label="کپی لینک رسید"
@@ -531,10 +547,10 @@ export function ReceiptFlipPass({
               <button
                 type="button"
                 onClick={handleFlipToggle}
-                className="kk-press mt-3 w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="kk-press mt-2 w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>بازگشت به روی رسید</span>
+                <span>روی کارت بزنید · بازگشت به رسید</span>
               </button>
             </m.div>
           )}

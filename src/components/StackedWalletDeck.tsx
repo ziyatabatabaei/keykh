@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, Ticket } from 'lucide-react';
 import { Appointment, Tenant } from '@/src/types/contracts';
 import { formatJalaliDate, toPersianDigits } from '@/src/lib/booking';
@@ -15,7 +15,8 @@ interface StackedWalletDeckProps {
 
 /**
  * Interactive Stacked Wallet Deck shown when a customer has 2+ active/upcoming
- * bookings. Cards fan and cycle cleanly with GPU depth transforms.
+ * bookings. Supports touch/mouse horizontal swipe on mobile to cycle passes,
+ * tapping the front card opens details, and dot indicators track position.
  */
 export function StackedWalletDeck({
   appointments,
@@ -23,6 +24,13 @@ export function StackedWalletDeck({
   onOpenDetail,
 }: StackedWalletDeckProps) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const startXRef = useRef(0);
+  const startYRef = useRef(0);
+  const axisRef = useRef<'none' | 'x' | 'y'>('none');
+  const didSwipeRef = useRef(false);
+
   const count = appointments.length;
   const reduced = prefersReducedMotion();
 
@@ -90,22 +98,79 @@ export function StackedWalletDeck({
           const yOffset = depth * 10;
           const scale = 1 - depth * 0.045;
           const opacity = depth === 0 ? 1 : depth === 1 ? 0.88 : 0.72;
-          const rotate = depth === 0 ? 0 : depth === 1 ? -1.4 : 1.6;
+          const baseRotate = depth === 0 ? 0 : depth === 1 ? -1.4 : 1.6;
+          const liveX = isFront ? dragX : 0;
+          const liveRotate = isFront && !reduced ? dragX * 0.035 : baseRotate;
 
           return (
             <m.div
               key={appt.id}
-              layout={!reduced}
+              layout={!reduced && !dragging}
               initial={false}
               animate={{
+                x: liveX,
                 y: yOffset,
                 scale,
                 opacity,
-                rotate: reduced ? 0 : rotate,
+                rotate: reduced ? 0 : liveRotate,
                 zIndex: 30 - depth * 10,
               }}
-              transition={KK_SPRING_SNAPPY}
+              transition={
+                dragging && isFront
+                  ? { duration: 0 }
+                  : KK_SPRING_SNAPPY
+              }
+              onPointerDown={(e) => {
+                if (!isFront) return;
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                startXRef.current = e.clientX;
+                startYRef.current = e.clientY;
+                axisRef.current = 'none';
+                didSwipeRef.current = false;
+                setDragging(true);
+                setDragX(0);
+              }}
+              onPointerMove={(e) => {
+                if (!isFront || !dragging) return;
+                const dx = e.clientX - startXRef.current;
+                const dy = e.clientY - startYRef.current;
+                if (axisRef.current === 'none') {
+                  if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+                    axisRef.current = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+                    if (axisRef.current === 'x') {
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                    }
+                  } else {
+                    return;
+                  }
+                }
+                if (axisRef.current !== 'x') return;
+                didSwipeRef.current = true;
+                setDragX(Math.max(-135, Math.min(135, dx)));
+              }}
+              onPointerUp={() => {
+                if (!isFront || !dragging) return;
+                const dx = dragX;
+                const wasHorizontal = axisRef.current === 'x';
+                setDragging(false);
+                setDragX(0);
+                axisRef.current = 'none';
+                if (wasHorizontal && Math.abs(dx) >= 48) {
+                  if (dx < 0) handleNext();
+                  else handlePrev();
+                }
+              }}
+              onPointerCancel={() => {
+                if (!isFront) return;
+                setDragging(false);
+                setDragX(0);
+                axisRef.current = 'none';
+              }}
               onClick={() => {
+                if (didSwipeRef.current) {
+                  didSwipeRef.current = false;
+                  return;
+                }
                 if (isFront) {
                   playUiSound('open');
                   onOpenDetail(appt);
@@ -120,6 +185,12 @@ export function StackedWalletDeck({
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   onOpenDetail(appt);
+                } else if (e.key === 'ArrowLeft') {
+                  e.preventDefault();
+                  handleNext();
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault();
+                  handlePrev();
                 }
               }}
               aria-label={
@@ -127,7 +198,7 @@ export function StackedWalletDeck({
                   ? `مشاهده بلیت ${tenant?.name ?? ''} در تاریخ ${formatJalaliDate(appt.date)}`
                   : 'رفتن به نوبت بعدی'
               }
-              className={`absolute inset-x-0 top-0 rounded-2xl border p-4 transition-shadow cursor-pointer select-none will-change-transform ${
+              className={`absolute inset-x-0 top-0 rounded-2xl border p-4 transition-shadow cursor-grab active:cursor-grabbing select-none touch-pan-y will-change-transform ${
                 isFront
                   ? 'border-teal-700/35 dark:border-blue-400/40 bg-gradient-to-l from-white via-white to-teal-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/45 shadow-lg'
                   : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/95 shadow-sm'
@@ -166,6 +237,36 @@ export function StackedWalletDeck({
             </m.div>
           );
         })}
+      </div>
+
+      {/* Touch swipe pagination dots + subtle cue */}
+      <div className="flex items-center justify-between max-w-xl mx-auto sm:mx-0 pt-1">
+        <div className="flex items-center gap-1.5" role="tablist" aria-label="انتخاب نوبت">
+          {appointments.slice(0, 6).map((a, idx) => {
+            const active = idx === safeActive;
+            return (
+              <button
+                key={a.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-label={`نوبت ${toPersianDigits(idx + 1)}`}
+                onClick={() => {
+                  playUiSound('switch');
+                  setActiveIndex(idx);
+                }}
+                className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                  active
+                    ? 'w-5 bg-teal-700 dark:bg-blue-400'
+                    : 'w-1.5 bg-slate-300 dark:bg-slate-600'
+                }`}
+              />
+            );
+          })}
+        </div>
+        <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 sm:hidden">
+          برای جابه‌جایی کارت‌ها به چپ یا راست بکشید
+        </span>
       </div>
     </section>
   );

@@ -4,7 +4,7 @@ import { KK_EASE_OUT, KK_SPRING_MODAL, KK_SPRING_SNAPPY } from '@/src/lib/motion
 
 interface ConfirmationBurstEmblemProps {
   accentHex?: string;
-  size?: 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg';
 }
 
 /**
@@ -14,9 +14,10 @@ export function ConfirmationBurstEmblem({
   accentHex,
   size = 'lg',
 }: ConfirmationBurstEmblemProps) {
-  const isLg = size === 'lg';
-  const ringClass = isLg ? 'w-20 h-20' : 'w-14 h-14';
-  const svgClass = isLg ? 'w-10 h-10' : 'w-7 h-7';
+  const ringClass =
+    size === 'lg' ? 'w-20 h-20' : size === 'sm' ? 'w-11 h-11' : 'w-14 h-14';
+  const svgClass =
+    size === 'lg' ? 'w-10 h-10' : size === 'sm' ? 'w-5 h-5' : 'w-7 h-7';
 
   return (
     <div className={`relative mx-auto ${ringClass} flex items-center justify-center`}>

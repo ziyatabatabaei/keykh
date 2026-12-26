@@ -1608,55 +1608,62 @@ export function TenantProfileView({
                             : `${toPersianDigits(availableSlots.filter((s) => s.available).length)} خالی`;
 
                   const latestActiveMob = activeTenantBookings[0];
-                  return (
-                    <div key="services" className="space-y-3">
-                      {latestActiveMob && !dismissedActiveNotice && !isReceiptPopupOpen && (
-                        <div className="rounded-2xl border border-teal-600/35 dark:border-blue-400/40 bg-teal-50/85 dark:bg-blue-950/35 p-3.5 space-y-2.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0 space-y-1">
-                              <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50">
-                                {activeTenantBookings.length > 1
-                                  ? `شما ${toPersianDigits(activeTenantBookings.length)} رزرو فعال در این مجموعه دارید`
-                                  : 'شما در این مجموعه یک رزرو فعال دارید'}
-                              </div>
-                              <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-5">
-                                {latestActiveMob.serviceName} · {formatJalaliDate(latestActiveMob.date)} · ساعت{' '}
-                                <span className="font-mono-num">{toPersianDigits(latestActiveMob.startTime)}</span>
-                              </p>
+                  if (latestActiveMob && !dismissedActiveNotice && !isReceiptPopupOpen) {
+                    return (
+                      <div key="services" className="kk-surface rounded-2xl p-4 sm:p-5 space-y-4">
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="min-w-0 space-y-1">
+                            <div className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
+                              {activeTenantBookings.length > 1
+                                ? `شما ${toPersianDigits(activeTenantBookings.length)} رزرو فعال در این مجموعه دارید`
+                                : 'شما در این مجموعه یک رزرو فعال دارید'}
                             </div>
-                            <InkStampBadge status={latestActiveMob.status} compact />
+                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-5">
+                              {latestActiveMob.serviceName} · {formatJalaliDate(latestActiveMob.date)} · ساعت{' '}
+                              <span className="font-mono-num font-bold">{toPersianDigits(latestActiveMob.startTime)}</span>
+                            </p>
                           </div>
-                          <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                          <InkStampBadge status={latestActiveMob.status} compact />
+                        </div>
+                        <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-3">
+                          <p className="text-xs leading-6 text-slate-700 dark:text-slate-200 font-medium">
                             آیا می‌خواهید نوبت فعلی را تغییر دهید یا یک رزرو جدید ثبت کنید؟
                           </p>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                             {onOpenCustomerPanel && (
                               <button
                                 type="button"
                                 onClick={() => onOpenCustomerPanel(latestActiveMob.id)}
                                 style={accentBtnStyle}
-                                className="flex-1 min-h-[38px] rounded-xl px-3 py-2 text-xs font-extrabold cursor-pointer whitespace-nowrap"
+                                className="flex-1 min-h-[42px] rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer whitespace-nowrap"
                               >
                                 تغییر یا مشاهده نوبت
                               </button>
                             )}
                             <button
                               type="button"
-                              onClick={() => setDismissedActiveNotice(true)}
-                              className="flex-1 min-h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-3 py-2 text-xs font-bold cursor-pointer whitespace-nowrap"
+                              onClick={() => {
+                                playUiSound('switch');
+                                setDismissedActiveNotice(true);
+                              }}
+                              className="flex-1 min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-4 py-2 text-xs font-bold cursor-pointer whitespace-nowrap"
                             >
                               رزرو جدید
                             </button>
                           </div>
                         </div>
-                      )}
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key="services" className="space-y-3">
                       {latestActiveMob && dismissedActiveNotice && !isReceiptPopupOpen && (
                         <button
                           type="button"
                           onClick={() => setDismissedActiveNotice(false)}
                           className="text-[11px] font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
                         >
-                          شما یک رزرو فعال در این مجموعه دارید (مشاهده)
+                          شما یک رزرو فعال در این مجموعه دارید (بازگشت به کارت رزرو فعال)
                         </button>
                       )}
                     <MobileBookingLab
@@ -3106,56 +3113,54 @@ export function TenantProfileView({
             const latestActiveDesktop = activeTenantBookings[0];
             const bookingPanelInner = (
               <>
-              {latestActiveDesktop && !dismissedActiveNotice && !isReceiptPopupOpen && !isMobileViewport && (
-                <div className="mb-3 rounded-xl border border-teal-600/35 dark:border-blue-400/40 bg-teal-50/85 dark:bg-blue-950/35 p-3.5 space-y-2.5 shrink-0">
-                  <div className="flex items-start justify-between gap-2">
+              {latestActiveDesktop && !dismissedActiveNotice && !isReceiptPopupOpen && !isMobileViewport ? (
+                <div className="py-2 space-y-4">
+                  <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0 space-y-1">
-                      <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50">
+                      <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50">
                         {activeTenantBookings.length > 1
                           ? `شما ${toPersianDigits(activeTenantBookings.length)} رزرو فعال در این مجموعه دارید`
                           : 'شما در این مجموعه یک رزرو فعال دارید'}
-                      </div>
-                      <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-5">
+                      </h2>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-5">
                         {latestActiveDesktop.serviceName} · {formatJalaliDate(latestActiveDesktop.date)} · ساعت{' '}
-                        <span className="font-mono-num">{toPersianDigits(latestActiveDesktop.startTime)}</span>
+                        <span className="font-mono-num font-bold">{toPersianDigits(latestActiveDesktop.startTime)}</span>
+                      </p>
+                      <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400">
+                        کد پیگیری: {latestActiveDesktop.trackingCode}
                       </p>
                     </div>
                     <InkStampBadge status={latestActiveDesktop.status} compact />
                   </div>
-                  <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                    آیا می‌خواهید نوبت فعلی را تغییر دهید یا یک رزرو جدید ثبت کنید؟
-                  </p>
-                  <div className="flex items-center gap-2">
-                    {onOpenCustomerPanel && (
+                  <div className="border-t border-slate-200 dark:border-slate-800 pt-3.5 space-y-3">
+                    <p className="text-xs leading-6 font-medium text-slate-700 dark:text-slate-200">
+                      آیا می‌خواهید نوبت فعلی را تغییر دهید یا یک رزرو جدید ثبت کنید؟
+                    </p>
+                    <div className="flex flex-col gap-2">
+                      {onOpenCustomerPanel && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenCustomerPanel(latestActiveDesktop.id)}
+                          style={accentBtnStyle}
+                          className="w-full min-h-[42px] rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer whitespace-nowrap"
+                        >
+                          تغییر یا مشاهده نوبت
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => onOpenCustomerPanel(latestActiveDesktop.id)}
-                        style={accentBtnStyle}
-                        className="flex-1 min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-extrabold cursor-pointer whitespace-nowrap"
+                        onClick={() => {
+                          playUiSound('switch');
+                          setDismissedActiveNotice(true);
+                        }}
+                        className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-4 py-2 text-xs font-bold cursor-pointer whitespace-nowrap hover:bg-slate-50 dark:hover:bg-slate-800"
                       >
-                        تغییر یا مشاهده نوبت
+                        رزرو جدید
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setDismissedActiveNotice(true)}
-                      className="flex-1 min-h-[36px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-3 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap"
-                    >
-                      رزرو جدید
-                    </button>
+                    </div>
                   </div>
                 </div>
-              )}
-              {latestActiveDesktop && dismissedActiveNotice && !isReceiptPopupOpen && !isMobileViewport && (
-                <button
-                  type="button"
-                  onClick={() => setDismissedActiveNotice(false)}
-                  className="mb-2 text-[11px] font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer text-right shrink-0"
-                >
-                  شما یک رزرو فعال در این مجموعه دارید (مشاهده)
-                </button>
-              )}
-              {paymentStep && selectedService && selectedSlot ? (
+              ) : paymentStep && selectedService && selectedSlot ? (
                 <div className="relative space-y-4 lg:overflow-y-auto kk-scrollbar-none min-h-0">
                   {/* Subtle Hold Countdown Halo top-edge drain */}
                   {holdExpiresAt !== null && (
@@ -3888,68 +3893,86 @@ export function TenantProfileView({
         isOpen={isReceiptPopupOpen}
         onClose={closeReceiptPopup}
         ariaLabel={terms.confirmedTitle || 'نتیجه رزرو'}
-        backdropClassName="kk-modal-backdrop fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs"
-        panelClassName="relative w-full max-w-md max-h-[90dvh] overflow-y-auto overflow-x-hidden rounded-3xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-4 sm:p-5 shadow-2xl space-y-2 kk-scrollbar-none"
+        backdropClassName="kk-modal-backdrop fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-4 bg-slate-950/72 backdrop-blur-xs"
+        panelClassName={`kk-receipt-aura-frame relative w-full max-w-md max-h-[92dvh] ${
+          receiptState === 'gateway_verifying'
+            ? 'is-verifying'
+            : receiptState === 'gateway_failed'
+              ? 'is-failed'
+              : 'is-success'
+        }`}
       >
-        <div className="flex items-center justify-between gap-2 pb-1">
-          <span className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
-            {receiptState === 'gateway_verifying'
-              ? 'استعلام وضعیت پرداخت'
-              : receiptState === 'gateway_failed'
-                ? 'نتیجه تراکنش درگاه'
-                : 'رسید دیجیتال رزرو'}
-          </span>
-          <button
-            type="button"
-            onClick={closeReceiptPopup}
-            aria-label="بستن پنجره رسید"
-            className="w-8 h-8 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <div className="kk-receipt-aura-inner relative w-full max-h-[calc(92dvh-6px)] overflow-y-auto overflow-x-hidden bg-slate-50 dark:bg-slate-950 p-4 sm:p-5 space-y-2 kk-scrollbar-none">
+          <div className="kk-receipt-sheen" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-2 pb-1">
+            <span className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+              {receiptState === 'gateway_verifying'
+                ? 'استعلام وضعیت پرداخت'
+                : receiptState === 'gateway_failed'
+                  ? 'نتیجه تراکنش درگاه'
+                  : 'رسید دیجیتال رزرو'}
+            </span>
+            <button
+              type="button"
+              onClick={closeReceiptPopup}
+              aria-label="بستن پنجره رسید"
+              className="w-8 h-8 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
 
-        <ReceiptFlipPass
-          appointment={confirmedAppointment}
-          tenant={tenant}
-          receiptState={receiptState}
-          gatewayMeta={gatewayMeta}
-          holdRemainingMs={holdRemainingMs}
-          accentHex={resolvedAccentHex}
-          accentBtnStyle={accentBtnStyle}
-          softThemeBtnStyle={softThemeBtnStyle}
-          resourceLabel={
-            terms.isCafeOrRestaurant ? 'میز / فضا' : terms.isGameNet ? 'سیستم / کنسول' : 'متخصص / فضا'
-          }
-          confirmedTitle={terms.confirmedTitle}
-          bookAnotherLabel={terms.bookAnotherLabel}
-          offlineCalendarEnabled={offlineCalendarEnabled}
-          smsReminderEnabled={smsReminderEnabled}
-          onConfirmServerVerify={
-            !isLiveBackend
-              ? () => {
-                  if (selectedService && selectedSlot) {
-                    handleSimulatedPayment('success');
-                  } else {
-                    setReceiptState('sandbox_paid');
-                    setHoldExpiresAt(null);
-                    playUiSound('success');
+          <ReceiptFlipPass
+            appointment={confirmedAppointment}
+            tenant={tenant}
+            receiptState={receiptState}
+            gatewayMeta={gatewayMeta}
+            holdRemainingMs={holdRemainingMs}
+            accentHex={resolvedAccentHex}
+            accentBtnStyle={accentBtnStyle}
+            softThemeBtnStyle={softThemeBtnStyle}
+            resourceLabel={
+              terms.isCafeOrRestaurant ? 'میز / فضا' : terms.isGameNet ? 'سیستم / کنسول' : 'متخصص / فضا'
+            }
+            confirmedTitle={terms.confirmedTitle}
+            bookAnotherLabel={terms.bookAnotherLabel}
+            offlineCalendarEnabled={offlineCalendarEnabled}
+            smsReminderEnabled={smsReminderEnabled}
+            onConfirmServerVerify={
+              !isLiveBackend
+                ? () => {
+                    if (selectedService && selectedSlot) {
+                      handleSimulatedPayment('success');
+                    } else {
+                      setReceiptState('sandbox_paid');
+                      setHoldExpiresAt(null);
+                      playUiSound('success');
+                    }
                   }
-                }
-              : undefined
-          }
-          onRetryPayment={
-            selectedService && selectedSlot
-              ? () => {
-                  setGatewayCallbackActive(false);
-                  setPaymentError('');
-                  setHoldExpiresAt(buildHoldExpiryTimestamp(5));
-                  setPaymentStep(true);
-                }
-              : undefined
-          }
-          onArchiveOrClose={closeReceiptPopup}
-        />
+                : undefined
+            }
+            onRetryPayment={
+              selectedService && selectedSlot
+                ? () => {
+                    setGatewayCallbackActive(false);
+                    setPaymentError('');
+                    setHoldExpiresAt(buildHoldExpiryTimestamp(5));
+                    setPaymentStep(true);
+                  }
+                : undefined
+            }
+            onOpenCustomerPanel={
+              onOpenCustomerPanel
+                ? () => {
+                    const apptId = confirmedAppointment?.id;
+                    closeReceiptPopup();
+                    onOpenCustomerPanel(apptId);
+                  }
+                : undefined
+            }
+            onArchiveOrClose={closeReceiptPopup}
+          />
+        </div>
       </MotionPortalModal>
       <TenantShareModal
         open={showShareModal}

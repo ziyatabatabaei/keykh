@@ -2074,4 +2074,245 @@ html.dark .kk-receipt-serrated {
   }
 }
 
+/* Luminous semantic dual-beam border for Payment Result / Receipt popup (GPU-only) */
+@keyframes kk-receipt-aura-spin-rev {
+  from {
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  }
+  to {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+}
+
+@keyframes kk-receipt-sheen-sweep {
+  0% {
+    transform: translate3d(120%, -18%, 0) rotate(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(-140%, 18%, 0) rotate(-18deg);
+    opacity: 0;
+  }
+}
+
+.kk-receipt-aura-frame {
+  position: relative;
+  padding: 3px;
+  border-radius: 1.7rem;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: rgba(15, 118, 110, 0.16);
+  box-shadow:
+    0 24px 60px -18px rgba(15, 23, 42, 0.34),
+    0 0 0 1px rgba(16, 185, 129, 0.28),
+    0 0 42px -6px rgba(16, 185, 129, 0.36);
+}
+
+.kk-receipt-aura-frame::before,
+.kk-receipt-aura-frame::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(220%, 1080px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.kk-receipt-aura-frame::before {
+  z-index: 0;
+  background: conic-gradient(
+    from 0deg,
+    #0f766e 0deg,
+    #10b981 48deg,
+    #34d399 88deg,
+    #06b6d4 132deg,
+    rgba(255, 255, 255, 0.92) 168deg,
+    #fbbf24 205deg,
+    #14b8a6 255deg,
+    #0ea5e9 308deg,
+    #0f766e 360deg
+  );
+  transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  animation: kk-auth-aura-spin 5.5s linear infinite;
+}
+
+.kk-receipt-aura-frame::after {
+  z-index: 0;
+  opacity: 0.45;
+  background: conic-gradient(
+    from 180deg,
+    transparent 0deg,
+    rgba(52, 211, 153, 0.95) 55deg,
+    transparent 125deg,
+    rgba(251, 191, 36, 0.78) 215deg,
+    transparent 290deg,
+    rgba(34, 211, 238, 0.85) 335deg,
+    transparent 360deg
+  );
+  transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  animation: kk-receipt-aura-spin-rev 9s linear infinite;
+}
+
+html.dark .kk-receipt-aura-frame {
+  background-color: rgba(16, 185, 129, 0.22);
+  box-shadow:
+    0 28px 68px -14px rgba(0, 0, 0, 0.88),
+    0 0 0 1px rgba(52, 211, 153, 0.36),
+    0 0 48px -4px rgba(45, 212, 191, 0.38);
+}
+
+html.dark .kk-receipt-aura-frame::before {
+  background: conic-gradient(
+    from 0deg,
+    #10b981 0deg,
+    #34d399 48deg,
+    #22d3ee 102deg,
+    rgba(255, 255, 255, 0.9) 148deg,
+    #3b82f6 196deg,
+    #fde047 242deg,
+    #2dd4bf 296deg,
+    #10b981 360deg
+  );
+}
+
+/* Verifying (gateway polling) amber-gold scanning aura */
+.kk-receipt-aura-frame.is-verifying {
+  background-color: rgba(245, 158, 11, 0.22);
+  box-shadow:
+    0 24px 60px -18px rgba(15, 23, 42, 0.34),
+    0 0 0 1px rgba(245, 158, 11, 0.34),
+    0 0 40px -6px rgba(245, 158, 11, 0.38);
+}
+
+.kk-receipt-aura-frame.is-verifying::before {
+  animation-duration: 3.6s;
+  background: conic-gradient(
+    from 0deg,
+    #d97706 0deg,
+    #fbbf24 55deg,
+    rgba(255, 251, 235, 0.95) 105deg,
+    #0ea5e9 175deg,
+    #f59e0b 245deg,
+    #fde68a 305deg,
+    #d97706 360deg
+  );
+}
+
+.kk-receipt-aura-frame.is-verifying::after {
+  animation-duration: 6.2s;
+  background: conic-gradient(
+    from 90deg,
+    transparent 0deg,
+    rgba(251, 191, 36, 0.9) 70deg,
+    transparent 150deg,
+    rgba(56, 189, 248, 0.72) 260deg,
+    transparent 360deg
+  );
+}
+
+html.dark .kk-receipt-aura-frame.is-verifying {
+  box-shadow:
+    0 28px 68px -14px rgba(0, 0, 0, 0.88),
+    0 0 0 1px rgba(251, 191, 36, 0.4),
+    0 0 46px -4px rgba(251, 191, 36, 0.34);
+}
+
+/* Failed transaction rose-crimson alert aura */
+.kk-receipt-aura-frame.is-failed {
+  background-color: rgba(225, 29, 72, 0.22);
+  box-shadow:
+    0 24px 60px -18px rgba(15, 23, 42, 0.34),
+    0 0 0 1px rgba(244, 63, 94, 0.32),
+    0 0 38px -6px rgba(244, 63, 94, 0.35);
+}
+
+.kk-receipt-aura-frame.is-failed::before {
+  animation-duration: 6.5s;
+  background: conic-gradient(
+    from 0deg,
+    #be123c 0deg,
+    #f43f5e 65deg,
+    #fda4af 120deg,
+    #9f1239 185deg,
+    #fb7185 250deg,
+    #e11d48 315deg,
+    #be123c 360deg
+  );
+}
+
+.kk-receipt-aura-frame.is-failed::after {
+  animation-duration: 10s;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(251, 113, 133, 0.85) 60deg,
+    transparent 160deg,
+    rgba(244, 63, 94, 0.72) 255deg,
+    transparent 360deg
+  );
+}
+
+html.dark .kk-receipt-aura-frame.is-failed {
+  box-shadow:
+    0 28px 68px -14px rgba(0, 0, 0, 0.88),
+    0 0 0 1px rgba(251, 113, 133, 0.4),
+    0 0 44px -4px rgba(244, 63, 94, 0.34);
+}
+
+.kk-receipt-aura-inner {
+  position: relative;
+  z-index: 1;
+  border-radius: calc(1.7rem - 3px);
+}
+
+.kk-receipt-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.kk-receipt-sheen::before {
+  content: '';
+  position: absolute;
+  inset: -40% -30%;
+  background: linear-gradient(
+    115deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 60%
+  );
+  transform: translate3d(120%, -18%, 0) rotate(-18deg);
+  animation: kk-receipt-sheen-sweep 1.25s cubic-bezier(0.16, 1, 0.3, 1) 180ms 1 both;
+  will-change: transform, opacity;
+}
+
+html.dark .kk-receipt-sheen::before {
+  background: linear-gradient(
+    115deg,
+    transparent 42%,
+    rgba(255, 255, 255, 0.14) 50%,
+    transparent 58%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-receipt-aura-frame::before,
+  .kk-receipt-aura-frame::after,
+  .kk-receipt-sheen::before {
+    animation: none !important;
+  }
+  .kk-receipt-sheen::before {
+    opacity: 0 !important;
+  }
+}
+
+
 

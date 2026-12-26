@@ -18,9 +18,11 @@
     - Wired Stage 2 components into `AuthModal.tsx` (`pwErrorSeq`, `otpShakeSeq`, `LockProgressEmblem`, `ButtonProgressRing`), `ConfirmDialog.tsx` (`HoldToDeleteButton` on `tone === 'danger'`), and `TenantProfileView.tsx` (`ShareBloomButton` mobile/desktop + promo `GravityDropError`).
   - **Stage 3 Manager Speed, Wallet & Discovery**:
     - Added `/src/components/InkStampBadge.tsx` (GPU status stamp in `ManagerPanelView` desktop & mobile), `/src/components/SwipeActionRow.tsx` (mobile `touch-pan-y` quick confirm/complete/cancel rows in `ManagerPanelView`), `/src/components/StackedWalletDeck.tsx` (interactive card deck for `>= 2` upcoming customer bookings in `CustomerPanelView`), `/src/components/LiveSearchOrb.tsx` (live Persian result count chip in `BusinessesDirectoryView`), `/src/components/ElasticThemeSwitch.tsx` (spring sun/moon toggle in `Navbar` keeping View Transition wave), `/src/components/TactileStepper.tsx` (seat-capacity filter in `CafeFloorPlanPicker`), and `.kk-radar-pulse` concentric rings in `NearbyMapSection`.
-  - **UX refinements (Cafe Floor Plan, Receipt Popup, Active Booking Notice)**:
-    - `CafeFloorPlanPicker.tsx`: restored inline 2D graphical floor plan on mobile & desktop with optional fullscreen expand button (`بزرگ‌نمایی`).
-    - `TenantProfileView.tsx` + `App.tsx`: moved `ReceiptFlipPass` into a centered `MotionPortalModal` (`isReceiptPopupOpen`) so completion and gateway-return callbacks pop open over the business page with full 3D flip; added active reservation notice inside mobile & desktop booking panels with `تغییر یا مشاهده نوبت` (`onOpenCustomerPanel`) and `رزرو جدید`.
+  - **UX refinements (Cafe Floor Plan, Receipt Popup, Wallet Swipe, Active Booking Gate)**:
+    - `CafeFloorPlanPicker.tsx`: inline 2D graphical floor plan on mobile & desktop with optional fullscreen expand button (`بزرگ‌نمایی`).
+    - `StackedWalletDeck.tsx`: horizontal touch/mouse swipe gesture (`touch-pan-y`, live GPU drag tilt) + dot indicators.
+    - `ReceiptFlipPass.tsx`: compact 2-column zero-scroll thermal pass inside centered `MotionPortalModal` (`isReceiptPopupOpen`) with click-anywhere 3D flip, clear Persian flip cues, and `جزئیات کامل در پنل`.
+    - `TenantProfileView.tsx` + `App.tsx`: hard-gated mobile & desktop booking panels behind the active reservation card until user clicks `رزرو جدید` or `تغییر یا مشاهده نوبت`.
   - **`tests/core.test.ts`**: Updated Test #75/#78, added Test #79–#82.
 - **Verification**: `npm test` (`82/82` pass), `npm run lint`, `npm run build`, `compile_applet`, and `lint_applet`.
 - **Architecture note**: Zero nested box-in-box violations introduced; preview-only `localStorage` remains isolated from SSR/production backend parity.
