@@ -2129,7 +2129,7 @@ test('Stage 1: percentage deposit, free cancellation window, no-show penalty & s
   assert.ok(read('src/components/SpaceAndStationManager.tsx').includes('depositPercent'));
   const managerSrc = read('src/pages/ManagerPanelView.tsx');
   assert.ok(managerSrc.includes('renderServicePolicyFields'));
-  assert.ok(managerSrc.includes('value="no_show"'));
+  assert.ok(managerSrc.includes("value: 'no_show'"));
   const profileSrc = read('src/pages/TenantProfileView.tsx');
   assert.ok(profileSrc.includes('computeDepositBreakdown'));
   assert.ok(profileSrc.includes('پرداخت بیعانه'));
@@ -2537,7 +2537,7 @@ test('Phase 6: cache backfill migration, slim plans matrix, circular avatars, mo
 
   const nfcTabSrc = read('src/components/BranchesAndNfcTab.tsx');
   assert.ok(nfcTabSrc.includes('nfc-cta'));
-  assert.ok(nfcTabSrc.includes('nfc-pattern'));
+  assert.ok(nfcTabSrc.includes('patternStyle'));
   assert.ok(nfcTabSrc.includes('downloadNfcStandPng'));
 
   const { buildNfcStandSvgMarkup, DEFAULT_NFC_STAND_CONFIG } = await import('../src/lib/nfcStand');
@@ -2661,7 +2661,7 @@ test('Phase 9: desktop header fit, role-adaptive mobile bar with in-panel jumps,
 
   const spaceSrc = read('src/components/SpaceAndStationManager.tsx');
   assert.ok(spaceSrc.includes('customKindLabel'));
-  assert.ok(spaceSrc.includes('handleAddCustomAmenity'));
+  assert.ok(spaceSrc.includes('onCreateOption'));
   assert.ok(spaceSrc.includes('onQuickAddService'));
   assert.ok(!spaceSrc.includes('نوع منبع'));
 
@@ -5663,8 +5663,56 @@ test('Phase 28: desktop/mobile overlap fixes, opaque sticky nav vs isolated wall
   assert.ok(mgrSrc.includes('<FieldInfoPopover'));
   const smsSrc = read('src/components/SmsMarketingTab.tsx');
   assert.ok(smsSrc.includes('<FieldInfoPopover'));
-  assert.ok(smsSrc.includes('openVarsRuleId'));
-  assert.ok(smsSrc.includes('openPreviewRuleId'));
+  assert.ok(smsSrc.includes('varsModalOpen'));
+  assert.ok(smsSrc.includes('copiedToken'));
+  assert.ok(smsSrc.includes('previewRuleId'));
+  assert.ok(smsSrc.includes('MotionPortalModal'));
   assert.ok(smsSrc.includes('rows={3}'));
 });
+
+test('Phase 32: unified popup SmartSelect, SmartMultiSelect & creatable Combobox rollout across Manager and Admin panels', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1. SmartSelectField implements single SmartSelect & SmartMultiSelect with centered MotionPortalModal and creatable combobox support
+  const smartSrc = read('src/components/SmartSelectField.tsx');
+  assert.ok(smartSrc.includes('export function SmartSelect'));
+  assert.ok(smartSrc.includes('export function SmartMultiSelect'));
+  assert.ok(smartSrc.includes('MotionPortalModal'));
+  assert.ok(smartSrc.includes('kk-popup-aura'));
+  assert.ok(smartSrc.includes('z-[140]'));
+  assert.ok(smartSrc.includes('onCreateOption'));
+  assert.ok(smartSrc.includes('aria-multiselectable="true"'));
+
+  // 2. Time24Select, CustomerCrmTab & SpaceAndStationManager use SmartSelect / creatable SmartMultiSelect for services & amenities
+  assert.ok(read('src/components/Time24Select.tsx').includes('<SmartSelect'));
+  const crmSrc = read('src/components/CustomerCrmTab.tsx');
+  assert.ok(crmSrc.includes('<SmartSelect'));
+  assert.ok(crmSrc.includes('<SmartMultiSelect'));
+  const spaceSrc = read('src/components/SpaceAndStationManager.tsx');
+  assert.ok(spaceSrc.includes('<SmartSelect'));
+  assert.ok(spaceSrc.includes('<SmartMultiSelect'));
+  assert.ok(spaceSrc.includes('onQuickAddService'));
+  assert.ok(spaceSrc.includes('afzoodan') || spaceSrc.includes('افزودن خدمت'));
+
+  // 3. Zero native <select> tags remain in Manager or Admin panel views and editors
+  const panelFiles = [
+    'src/components/Time24Select.tsx',
+    'src/components/OffersAndGiftCardsTab.tsx',
+    'src/components/CustomerCrmTab.tsx',
+    'src/components/BranchesAndNfcTab.tsx',
+    'src/components/SpaceAndStationManager.tsx',
+    'src/components/AdminPanelMenusEditor.tsx',
+    'src/components/AdminMenusAndRoadmapEditor.tsx',
+    'src/pages/ManagerPanelView.tsx',
+    'src/pages/AdminPanelView.tsx',
+  ];
+  for (const rel of panelFiles) {
+    const src = read(rel);
+    assert.ok(!src.includes('<select'), `${rel} should not contain native <select elements`);
+    assert.ok(src.includes('SmartSelect'), `${rel} should use SmartSelect`);
+  }
+});
+
 

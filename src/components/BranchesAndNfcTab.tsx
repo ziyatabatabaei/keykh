@@ -22,6 +22,8 @@ import {
   downloadNfcStandSvg,
   sanitizeNfcSubpath,
 } from '@/src/lib/nfcStand';
+import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 
 interface BranchesAndNfcTabProps {
@@ -219,29 +221,32 @@ export function BranchesAndNfcTab({
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="nfc-theme" className="block text-xs font-bold text-slate-800 dark:text-slate-100">
-                تم رنگی استند چاپی
-              </label>
-              <select
-                id="nfc-theme"
+              <div className="flex items-center gap-1.5">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
+                  تم رنگی استند چاپی
+                </label>
+                <FieldInfoPopover
+                  title="تم رنگی استند چاپی"
+                  description="رنگ‌بندی کلی کارت و استند رومیزی را متناسب با دکور پیشخوان تعیین می‌کند."
+                />
+              </div>
+              <SmartSelect
                 value={config.cardTheme}
-                onChange={(e) => {
+                onChange={(val) => {
                   setConfig((prev) => ({
                     ...prev,
-                    cardTheme: e.target.value as NfcStandConfig['cardTheme'],
+                    cardTheme: val as NfcStandConfig['cardTheme'],
                   }));
                   setSavedNotice(false);
                 }}
-                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              >
-                <option value="accent">رنگ برند کسب‌وکار</option>
-                <option value="dark">سرمه‌ای تیره (لوکس)</option>
-                <option value="light">سفید مینیمال</option>
-                <option value="custom">رنگ دلخواه (سفارشی)</option>
-              </select>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                رنگ‌بندی کلی کارت و استند رومیزی را متناسب با دکور پیشخوان تعیین می‌کند.
-              </p>
+                title="تم رنگی استند چاپی"
+                options={[
+                  { value: 'accent', label: 'رنگ برند کسب‌وکار' },
+                  { value: 'dark', label: 'سرمه‌ای تیره (لوکس)' },
+                  { value: 'light', label: 'سفید مینیمال' },
+                  { value: 'custom', label: 'رنگ دلخواه (سفارشی)' },
+                ]}
+              />
             </div>
 
             {config.cardTheme === 'custom' && (
@@ -291,99 +296,111 @@ export function BranchesAndNfcTab({
             )}
 
             <div className="space-y-1">
-              <label htmlFor="nfc-style" className="block text-xs font-bold text-slate-800 dark:text-slate-100">
-                سبک طراحی استند
-              </label>
-              <select
-                id="nfc-style"
+              <div className="flex items-center gap-1.5">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
+                  سبک طراحی استند
+                </label>
+                <FieldInfoPopover
+                  title="سبک طراحی استند"
+                  description="چیدمان کادر، امواج NFC و محل قرارگیری نشان روی استند را تغییر می‌دهد."
+                />
+              </div>
+              <SmartSelect
                 value={config.cardStyle ?? 'classic'}
-                onChange={(e) => {
+                onChange={(val) => {
                   setConfig((prev) => ({
                     ...prev,
-                    cardStyle: e.target.value as NfcStandConfig['cardStyle'],
+                    cardStyle: val as NfcStandConfig['cardStyle'],
                   }));
                   setSavedNotice(false);
                 }}
-                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              >
-                <option value="classic">کلاسیک متعادل</option>
-                <option value="minimal">مینیمال مدرن</option>
-                <option value="framed">قاب‌دار رسمی</option>
-              </select>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                چیدمان کادر، امواج NFC و محل قرارگیری نشان روی استند را تغییر می‌دهد.
-              </p>
+                title="سبک طراحی استند"
+                options={[
+                  { value: 'classic', label: 'کلاسیک متعادل' },
+                  { value: 'minimal', label: 'مینیمال مدرن' },
+                  { value: 'framed', label: 'قاب‌دار رسمی' },
+                ]}
+              />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="nfc-corner" className="block text-xs font-bold text-slate-800 dark:text-slate-100">
-                فرم گوشه‌های کارت
-              </label>
-              <select
-                id="nfc-corner"
+              <div className="flex items-center gap-1.5">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
+                  فرم گوشه‌های کارت
+                </label>
+                <FieldInfoPopover
+                  title="فرم گوشه‌های کارت"
+                  description="مطابق قالب برش کارت ویزیت یا استند پلکسی چاپخانه انتخاب کنید."
+                />
+              </div>
+              <SmartSelect
                 value={config.cornerStyle ?? 'rounded'}
-                onChange={(e) => {
+                onChange={(val) => {
                   setConfig((prev) => ({
                     ...prev,
-                    cornerStyle: e.target.value as NfcStandConfig['cornerStyle'],
+                    cornerStyle: val as NfcStandConfig['cornerStyle'],
                   }));
                   setSavedNotice(false);
                 }}
-                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              >
-                <option value="rounded">گوشه‌گرد استاندارد</option>
-                <option value="sharp">گوشه‌تیز (معماری)</option>
-              </select>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                مطابق قالب برش کارت ویزیت یا استند پلکسی چاپخانه انتخاب کنید.
-              </p>
+                title="فرم گوشه‌های کارت"
+                options={[
+                  { value: 'rounded', label: 'گوشه‌گرد استاندارد' },
+                  { value: 'sharp', label: 'گوشه‌تیز (معماری)' },
+                ]}
+              />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="nfc-pattern" className="block text-xs font-bold text-slate-800 dark:text-slate-100">
-                الگوی پس‌زمینه استند
-              </label>
-              <select
-                id="nfc-pattern"
+              <div className="flex items-center gap-1.5">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
+                  الگوی پس‌زمینه استند
+                </label>
+                <FieldInfoPopover
+                  title="الگوی پس‌زمینه استند"
+                  description="بافت گرافیکی ملایمی به پس‌زمینه کارت چاپی اضافه می‌کند."
+                />
+              </div>
+              <SmartSelect
                 value={config.patternStyle ?? 'none'}
-                onChange={(e) => {
+                onChange={(val) => {
                   setConfig((prev) => ({
                     ...prev,
-                    patternStyle: e.target.value as NfcStandConfig['patternStyle'],
+                    patternStyle: val as NfcStandConfig['patternStyle'],
                   }));
                   setSavedNotice(false);
                 }}
-                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              >
-                <option value="none">ساده و یک‌دست</option>
-                <option value="dots">نقطه‌ای مینیمال</option>
-                <option value="grid">شبکه هندسی ظریف</option>
-                <option value="waves">خطوط موج‌دار</option>
-              </select>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                بافت گرافیکی ملایمی به پس‌زمینه کارت چاپی اضافه می‌کند.
-              </p>
+                title="الگوی پس‌زمینه استند"
+                options={[
+                  { value: 'none', label: 'ساده و یک‌دست' },
+                  { value: 'dots', label: 'نقطه‌ای مینیمال' },
+                  { value: 'grid', label: 'شبکه هندسی ظریف' },
+                  { value: 'waves', label: 'خطوط موج‌دار' },
+                ]}
+              />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="nfc-target-path" className="block text-xs font-bold text-slate-800 dark:text-slate-100">
-                مقصد اسکن یا لمس مشتری
-              </label>
-              <select
-                id="nfc-target-path"
+              <div className="flex items-center gap-1.5">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
+                  مقصد اسکن یا لمس مشتری
+                </label>
+                <FieldInfoPopover
+                  title="مقصد اسکن یا لمس مشتری"
+                  description="تعیین می‌کند مشتری پس از نزدیک‌کردن گوشی مستقیم کجا باز شود."
+                />
+              </div>
+              <SmartSelect
                 value={config.targetPath ?? ''}
-                onChange={(e) => {
-                  setConfig((prev) => ({ ...prev, targetPath: e.target.value }));
+                onChange={(val) => {
+                  setConfig((prev) => ({ ...prev, targetPath: val }));
                   setSavedNotice(false);
                 }}
-                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              >
-                <option value="">صفحه معرفی و خدمات مجموعه (پیش‌فرض)</option>
-                <option value="/book">مستقیم بخش تقویم و ساعت رزرو</option>
-              </select>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                تعیین می‌کند مشتری پس از نزدیک‌کردن گوشی مستقیم کجا باز شود.
-              </p>
+                title="مقصد اسکن یا لمس مشتری"
+                options={[
+                  { value: '', label: 'صفحه معرفی و خدمات مجموعه (پیش‌فرض)' },
+                  { value: '/book', label: 'مستقیم بخش تقویم و ساعت رزرو' },
+                ]}
+              />
             </div>
 
             <div className="space-y-1 sm:col-span-2">

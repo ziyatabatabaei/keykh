@@ -8,6 +8,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 import {
   PanelMenuGroupConfig,
   PanelMenuItemConfig,
@@ -272,18 +273,19 @@ export function AdminPanelMenusEditor({
                       />
 
                       {layout.groups.length > 1 && (
-                        <select
-                          value={item.groupId}
-                          onChange={(e) => moveItemToGroup(item.id, e.target.value)}
-                          aria-label={`گروه بخش ${item.label}`}
-                          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                        >
-                          {layout.groups.map((targetG) => (
-                            <option key={targetG.id} value={targetG.id}>
-                              گروه: {targetG.title}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="w-full sm:w-44 shrink-0">
+                          <SmartSelect
+                            compact
+                            value={item.groupId}
+                            onChange={(val) => moveItemToGroup(item.id, val)}
+                            title={`انتقال «${item.label}» به گروه`}
+                            ariaLabel={`گروه بخش ${item.label}`}
+                            options={layout.groups.map((targetG) => ({
+                              value: targetG.id,
+                              label: `گروه: ${targetG.title}`,
+                            }))}
+                          />
+                        </div>
                       )}
 
                       <div className="flex items-center gap-1 shrink-0">

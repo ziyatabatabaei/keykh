@@ -38,6 +38,7 @@ import {
   X,
 } from 'lucide-react';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 import {
   Appointment,
   AppointmentStatus,
@@ -1203,20 +1204,21 @@ export function ManagerPanelView({
                 <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   مشاهده پنل کسب‌وکار (حالت ادمین کل):
                 </label>
-                <select
+                <SmartSelect
+                  compact
+                  searchable
                   value={activeTenant.id}
-                  onChange={(e) => {
-                    setAdminPreviewTenantId(e.target.value);
+                  title="انتخاب کسب‌وکار برای پیش‌نمایش پنل"
+                  onChange={(val) => {
+                    setAdminPreviewTenantId(val);
                     setProfileDraft(null);
                   }}
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100"
-                >
-                  {db.tenants.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.slug})
-                    </option>
-                  ))}
-                </select>
+                  options={db.tenants.map((t) => ({
+                    value: t.id,
+                    label: `${t.name} (${t.slug})`,
+                    hint: t.city,
+                  }))}
+                />
               </div>
             )}
 
@@ -2191,21 +2193,25 @@ export function ManagerPanelView({
                   </div>
 
                   {/* Desktop status select */}
-                  <select
-                    value={apptFilter}
-                    onChange={(e) => {
-                      setApptFilter(e.target.value as 'all' | AppointmentStatus);
-                      setApptPage(1);
-                    }}
-                    className="hidden md:block rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="all">همه وضعیت‌ها</option>
-                    <option value="pending">در انتظار تایید</option>
-                    <option value="confirmed">تایید شده</option>
-                    <option value="completed">تکمیل شده</option>
-                    <option value="no_show">عدم حضور (No-Show)</option>
-                    <option value="cancelled">لغو شده</option>
-                  </select>
+                  <div className="hidden md:block min-w-[145px]">
+                    <SmartSelect
+                      compact
+                      value={apptFilter}
+                      title="فیلتر وضعیت نوبت‌ها"
+                      onChange={(val) => {
+                        setApptFilter(val as 'all' | AppointmentStatus);
+                        setApptPage(1);
+                      }}
+                      options={[
+                        { value: 'all', label: 'همه وضعیت‌ها' },
+                        { value: 'pending', label: 'در انتظار تایید' },
+                        { value: 'confirmed', label: 'تایید شده' },
+                        { value: 'completed', label: 'تکمیل شده' },
+                        { value: 'no_show', label: 'عدم حضور (No-Show)' },
+                        { value: 'cancelled', label: 'لغو شده' },
+                      ]}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -2289,18 +2295,22 @@ export function ManagerPanelView({
                       </button>
                     )}
                   </div>
-                  <select
-                    aria-label="مرتب‌سازی نوبت‌ها"
-                    value={apptSort}
-                    onChange={(e) => {
-                      setApptSort(e.target.value as 'newest' | 'soonest');
-                      setApptPage(1);
-                    }}
-                    className="min-h-[34px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11.5px] font-semibold text-slate-800 dark:text-slate-100"
-                  >
-                    <option value="newest">جدیدترین ثبت</option>
-                    <option value="soonest">نزدیک‌ترین زمان</option>
-                  </select>
+                  <div className="min-w-[132px]">
+                    <SmartSelect
+                      compact
+                      ariaLabel="مرتب‌سازی نوبت‌ها"
+                      title="مرتب‌سازی نوبت‌ها"
+                      value={apptSort}
+                      onChange={(val) => {
+                        setApptSort(val as 'newest' | 'soonest');
+                        setApptPage(1);
+                      }}
+                      options={[
+                        { value: 'newest', label: 'جدیدترین ثبت' },
+                        { value: 'soonest', label: 'نزدیک‌ترین زمان' },
+                      ]}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -2544,28 +2554,32 @@ export function ManagerPanelView({
                                       <MessageSquare className="w-3.5 h-3.5" />
                                       <span>جزئیات و پیام</span>
                                     </button>
-                                    <select
-                                      value={appt.status}
-                                      onChange={(e) => {
-                                        const nextStatus = e.target.value as AppointmentStatus;
-                                        const nextMeta = getAppointmentStatusMeta(nextStatus);
-                                        setConfirmDialog({
-                                          title: 'تایید تغییر وضعیت نوبت',
-                                          message: `وضعیت نوبت «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
-                                          confirmLabel: 'ثبت وضعیت جدید',
-                                          tone: nextStatus === 'cancelled' ? 'danger' : 'default',
-                                          onConfirm: () =>
-                                            onUpdateAppointmentStatus(appt.id, nextStatus),
-                                        });
-                                      }}
-                                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1.5 text-xs text-slate-800 dark:text-slate-200"
-                                    >
-                                      <option value="pending">در انتظار تایید</option>
-                                      <option value="confirmed">تایید شده</option>
-                                      <option value="completed">تکمیل شده</option>
-                                      <option value="no_show">عدم حضور (No-Show)</option>
-                                      <option value="cancelled">لغو شده</option>
-                                    </select>
+                                    <div className="min-w-[136px]">
+                                      <SmartSelect
+                                        compact
+                                        value={appt.status}
+                                        title={`تغییر وضعیت ${terms.noun} ${appt.trackingCode}`}
+                                        onChange={(val) => {
+                                          const nextStatus = val as AppointmentStatus;
+                                          const nextMeta = getAppointmentStatusMeta(nextStatus);
+                                          setConfirmDialog({
+                                            title: 'تایید تغییر وضعیت نوبت',
+                                            message: `وضعیت نوبت «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
+                                            confirmLabel: 'ثبت وضعیت جدید',
+                                            tone: nextStatus === 'cancelled' ? 'danger' : 'default',
+                                            onConfirm: () =>
+                                              onUpdateAppointmentStatus(appt.id, nextStatus),
+                                          });
+                                        }}
+                                        options={[
+                                          { value: 'pending', label: 'در انتظار تایید' },
+                                          { value: 'confirmed', label: 'تایید شده' },
+                                          { value: 'completed', label: 'تکمیل شده' },
+                                          { value: 'no_show', label: 'عدم حضور (No-Show)' },
+                                          { value: 'cancelled', label: 'لغو شده' },
+                                        ]}
+                                      />
+                                    </div>
                                     {onRescheduleAppointment && appt.status !== 'cancelled' && appt.status !== 'completed' && (
                                       <button
                                         type="button"
@@ -3053,56 +3067,59 @@ export function ManagerPanelView({
                       <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                         {terms.slotIntervalLabel}
                       </label>
-                      <select
-                        value={intervalDraft}
-                        onChange={(e) => {
-                          setIntervalDraft(Number(e.target.value));
+                      <SmartSelect
+                        value={String(intervalDraft)}
+                        title={terms.slotIntervalLabel}
+                        onChange={(val) => {
+                          setIntervalDraft(Number(val));
                           setHoursDirty(true);
                         }}
-                        className="w-full min-h-[40px] rounded-xl border border-slate-300/80 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100"
-                      >
-                        <option value={15}>هر ۱۵ دقیقه</option>
-                        <option value={30}>هر ۳۰ دقیقه</option>
-                        <option value={45}>هر ۴۵ دقیقه</option>
-                        <option value={60}>هر ۶۰ دقیقه</option>
-                      </select>
+                        options={[
+                          { value: '15', label: 'هر ۱۵ دقیقه' },
+                          { value: '30', label: 'هر ۳۰ دقیقه' },
+                          { value: '45', label: 'هر ۴۵ دقیقه' },
+                          { value: '60', label: 'هر ۶۰ دقیقه' },
+                        ]}
+                      />
                     </div>
                     <div className="space-y-1">
                       <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                         {terms.bufferLabel}
                       </label>
-                      <select
-                        value={bufferDraft}
-                        onChange={(e) => {
-                          setBufferDraft(Number(e.target.value));
+                      <SmartSelect
+                        value={String(bufferDraft)}
+                        title={terms.bufferLabel}
+                        onChange={(val) => {
+                          setBufferDraft(Number(val));
                           setHoursDirty(true);
                         }}
-                        className="w-full min-h-[40px] rounded-xl border border-slate-300/80 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100"
-                      >
-                        <option value={0}>بدون فاصله</option>
-                        <option value={5}>۵ دقیقه</option>
-                        <option value={10}>۱۰ دقیقه</option>
-                        <option value={15}>۱۵ دقیقه</option>
-                        <option value={30}>۳۰ دقیقه</option>
-                      </select>
+                        options={[
+                          { value: '0', label: 'بدون فاصله' },
+                          { value: '5', label: '۵ دقیقه' },
+                          { value: '10', label: '۱۰ دقیقه' },
+                          { value: '15', label: '۱۵ دقیقه' },
+                          { value: '30', label: '۳۰ دقیقه' },
+                        ]}
+                      />
                     </div>
                     <div className="space-y-1">
                       <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                         بازه باز تقویم
                       </label>
-                      <select
-                        value={bookingWindowDraft}
-                        onChange={(e) => {
-                          setBookingWindowDraft(Number(e.target.value));
+                      <SmartSelect
+                        value={String(bookingWindowDraft)}
+                        title="بازه باز تقویم"
+                        onChange={(val) => {
+                          setBookingWindowDraft(Number(val));
                           setHoursDirty(true);
                         }}
-                        className="w-full min-h-[40px] rounded-xl border border-slate-300/80 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100"
-                      >
-                        <option value={14}>۲ هفته آینده</option>
-                        <option value={30}>۱ ماه آینده</option>
-                        <option value={45}>۴۵ روز آینده</option>
-                        <option value={60}>۲ ماه آینده</option>
-                      </select>
+                        options={[
+                          { value: '14', label: '۲ هفته آینده' },
+                          { value: '30', label: '۱ ماه آینده' },
+                          { value: '45', label: '۴۵ روز آینده' },
+                          { value: '60', label: '۲ ماه آینده' },
+                        ]}
+                      />
                     </div>
                   </div>
                 </div>
@@ -3832,18 +3849,20 @@ export function ManagerPanelView({
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
                           خدمت مرتبط (اختیاری)
                         </label>
-                        <select
+                        <SmartSelect
+                          searchable
                           value={galServiceName}
-                          onChange={(e) => setGalServiceName(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                        >
-                          <option value="">بدون برچسب خدمت مشخص</option>
-                          {tenantServices.map((s) => (
-                            <option key={s.id} value={s.name}>
-                              {s.name}
-                            </option>
-                          ))}
-                        </select>
+                          title="انتخاب خدمت مرتبط با نمونه‌کار"
+                          onChange={setGalServiceName}
+                          options={[
+                            { value: '', label: 'بدون برچسب خدمت مشخص' },
+                            ...tenantServices.map((s) => ({
+                              value: s.name,
+                              label: s.name,
+                              hint: `${toPersianDigits(s.durationMinutes)} دقیقه`,
+                            })),
+                          ]}
+                        />
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           مشخص می‌کند این نمونه‌کار مربوط به کدام خدمت است.
                         </p>
@@ -3854,20 +3873,21 @@ export function ManagerPanelView({
                           <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
                             آلبوم مقصد (اختیاری)
                           </label>
-                          <select
+                          <SmartSelect
+                            searchable
                             value={galAlbumId}
-                            onChange={(e) => setGalAlbumId(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                          >
-                            <option value="">تصاویر عمومی (بدون آلبوم خاص)</option>
-                            {(db.galleryAlbums ?? [])
-                              .filter((a) => a.tenantId === activeTenant.id)
-                              .map((a) => (
-                                <option key={a.id} value={a.id}>
-                                  {a.title}
-                                </option>
-                              ))}
-                          </select>
+                            title="انتخاب آلبوم مقصد"
+                            onChange={setGalAlbumId}
+                            options={[
+                              { value: '', label: 'تصاویر عمومی (بدون آلبوم خاص)' },
+                              ...(db.galleryAlbums ?? [])
+                                .filter((a) => a.tenantId === activeTenant.id)
+                                .map((a) => ({
+                                  value: a.id,
+                                  label: a.title,
+                                })),
+                            ]}
+                          />
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
                             اگر چند عکس را هم‌زمان آپلود کنید، همه به همین آلبوم اضافه می‌شوند.
                           </p>
@@ -3995,19 +4015,25 @@ export function ManagerPanelView({
                                 {item.caption}
                               </p>
                               {showAlbumSelect && canAssignAlbums && (
-                                <select
-                                  aria-label={`تغییر آلبوم ${item.title}`}
-                                  value={item.albumId ?? ''}
-                                  onChange={(e) => onUpdateGalleryItemAlbum?.(item.id, e.target.value || undefined)}
-                                  className="w-full mt-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-[11px] text-slate-700 dark:text-slate-200"
-                                >
-                                  <option value="">عمومی (بدون آلبوم)</option>
-                                  {tenantAlbums.map((a) => (
-                                    <option key={a.id} value={a.id}>
-                                      آلبوم: {a.title}
-                                    </option>
-                                  ))}
-                                </select>
+                                <div className="mt-1">
+                                  <SmartSelect
+                                    compact
+                                    searchable
+                                    ariaLabel={`تغییر آلبوم ${item.title}`}
+                                    title={`آلبوم تصویر «${item.title}»`}
+                                    value={item.albumId ?? ''}
+                                    onChange={(val) =>
+                                      onUpdateGalleryItemAlbum?.(item.id, val || undefined)
+                                    }
+                                    options={[
+                                      { value: '', label: 'عمومی (بدون آلبوم)' },
+                                      ...tenantAlbums.map((a) => ({
+                                        value: a.id,
+                                        label: `آلبوم: ${a.title}`,
+                                      })),
+                                    ]}
+                                  />
+                                </div>
                               )}
                             </div>
                           </div>
@@ -4103,19 +4129,18 @@ export function ManagerPanelView({
                   <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
                     دسته‌بندی شغلی
                   </label>
-                  <select
+                  <SmartSelect
+                    searchable
                     value={currentDraft.categoryId}
-                    onChange={(e) =>
-                      setProfileDraft({ ...currentDraft, categoryId: e.target.value })
+                    title="انتخاب دسته‌بندی شغلی"
+                    onChange={(val) =>
+                      setProfileDraft({ ...currentDraft, categoryId: val })
                     }
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
-                  >
-                    {db.categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    options={db.categories.map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                    }))}
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -4884,29 +4909,31 @@ export function ManagerPanelView({
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       بخش مرتبط
                     </label>
-                    <select
+                    <SmartSelect
                       value={ticketCategory}
-                      onChange={(e) => setTicketCategory(e.target.value as TicketCategory)}
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                    >
-                      <option value="technical">فنی و راهنمایی پنل</option>
-                      <option value="billing">پلن و امور مالی</option>
-                      <option value="feature">درخواست قابلیت جدید</option>
-                      <option value="account">اطلاعات کسب‌وکار</option>
-                    </select>
+                      title="انتخاب بخش مرتبط تیکت"
+                      onChange={(val) => setTicketCategory(val as TicketCategory)}
+                      options={[
+                        { value: 'technical', label: 'فنی و راهنمایی پنل' },
+                        { value: 'billing', label: 'پلن و امور مالی' },
+                        { value: 'feature', label: 'درخواست قابلیت جدید' },
+                        { value: 'account', label: 'اطلاعات کسب‌وکار' },
+                      ]}
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       اولویت بررسی
                     </label>
-                    <select
+                    <SmartSelect
                       value={ticketPriority}
-                      onChange={(e) => setTicketPriority(e.target.value as TicketPriority)}
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                    >
-                      <option value="normal">عادی</option>
-                      <option value="urgent">فوری</option>
-                    </select>
+                      title="اولویت بررسی تیکت"
+                      onChange={(val) => setTicketPriority(val as TicketPriority)}
+                      options={[
+                        { value: 'normal', label: 'عادی' },
+                        { value: 'urgent', label: 'فوری' },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -5127,10 +5154,12 @@ export function ManagerPanelView({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <select
+                  <SmartSelect
+                    searchable
                     value={newChannelPlatform}
-                    onChange={(e) => {
-                      const plat = e.target.value as any;
+                    title="انتخاب پیام‌رسان یا کانال"
+                    onChange={(val) => {
+                      const plat = val as any;
                       setNewChannelPlatform(plat);
                       if (!newChannelLabel) {
                         const labels: Record<string, string> = {
@@ -5144,15 +5173,15 @@ export function ManagerPanelView({
                         setNewChannelLabel(labels[plat] || '');
                       }
                     }}
-                    className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="eitaa">ایتا</option>
-                    <option value="rubika">روبیکا</option>
-                    <option value="whatsapp">واتس‌اپ</option>
-                    <option value="telegram">تلگرام</option>
-                    <option value="instagram">اینستاگرام</option>
-                    <option value="custom">سایر / سفارشی</option>
-                  </select>
+                    options={[
+                      { value: 'eitaa', label: 'ایتا' },
+                      { value: 'rubika', label: 'روبیکا' },
+                      { value: 'whatsapp', label: 'واتس‌اپ' },
+                      { value: 'telegram', label: 'تلگرام' },
+                      { value: 'instagram', label: 'اینستاگرام' },
+                      { value: 'custom', label: 'سایر / سفارشی' },
+                    ]}
+                  />
                   <input
                     type="text"
                     value={newChannelLabel}
@@ -5565,21 +5594,22 @@ export function ManagerPanelView({
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
                         متخصص / میز / فضا (اختیاری)
                       </label>
-                      <select
+                      <SmartSelect
+                        searchable
                         value={selectedRes?.id ?? ''}
-                        onChange={(e) => {
-                          setManualResourceId(e.target.value);
+                        title="انتخاب متخصص، میز یا فضا"
+                        onChange={(val) => {
+                          setManualResourceId(val);
                           setManualSlot(null);
                         }}
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-xs text-slate-900 dark:text-slate-100"
-                      >
-                        <option value="">انتخاب خودکار اولین ظرفیت آزاد</option>
-                        {tenantResources.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.name}
-                          </option>
-                        ))}
-                      </select>
+                        options={[
+                          { value: '', label: 'انتخاب خودکار اولین ظرفیت آزاد' },
+                          ...tenantResources.map((r) => ({
+                            value: r.id,
+                            label: r.name,
+                          })),
+                        ]}
+                      />
                     </div>
                   )}
                 </div>
@@ -5933,28 +5963,31 @@ export function ManagerPanelView({
 
               {/* Actions bar */}
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label={`تغییر وضعیت ${appt.customerName}`}
-                  value={appt.status}
-                  onChange={(e) => {
-                    const nextStatus = e.target.value as AppointmentStatus;
-                    const nextMeta = getAppointmentStatusMeta(nextStatus);
-                    setConfirmDialog({
-                      title: `تایید تغییر وضعیت ${terms.noun}`,
-                      message: `وضعیت ${terms.noun} «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
-                      confirmLabel: 'ثبت وضعیت جدید',
-                      tone: nextStatus === 'cancelled' ? 'danger' : 'default',
-                      onConfirm: () => onUpdateAppointmentStatus(appt.id, nextStatus),
-                    });
-                  }}
-                  className="flex-1 min-w-[140px] min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-bold text-slate-900 dark:text-slate-100"
-                >
-                  <option value="pending">در انتظار تایید</option>
-                  <option value="confirmed">تایید شده</option>
-                  <option value="completed">تکمیل شده</option>
-                  <option value="no_show">عدم حضور</option>
-                  <option value="cancelled">لغو شده</option>
-                </select>
+                <div className="flex-1 min-w-[140px]">
+                  <SmartSelect
+                    ariaLabel={`تغییر وضعیت ${appt.customerName}`}
+                    title={`تغییر وضعیت ${terms.noun}`}
+                    value={appt.status}
+                    onChange={(val) => {
+                      const nextStatus = val as AppointmentStatus;
+                      const nextMeta = getAppointmentStatusMeta(nextStatus);
+                      setConfirmDialog({
+                        title: `تایید تغییر وضعیت ${terms.noun}`,
+                        message: `وضعیت ${terms.noun} «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
+                        confirmLabel: 'ثبت وضعیت جدید',
+                        tone: nextStatus === 'cancelled' ? 'danger' : 'default',
+                        onConfirm: () => onUpdateAppointmentStatus(appt.id, nextStatus),
+                      });
+                    }}
+                    options={[
+                      { value: 'pending', label: 'در انتظار تایید' },
+                      { value: 'confirmed', label: 'تایید شده' },
+                      { value: 'completed', label: 'تکمیل شده' },
+                      { value: 'no_show', label: 'عدم حضور' },
+                      { value: 'cancelled', label: 'لغو شده' },
+                    ]}
+                  />
+                </div>
                 {onRescheduleAppointment &&
                   appt.status !== 'cancelled' &&
                   appt.status !== 'completed' && (

@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 import {
   DiscountCode,
   GiftCard,
@@ -231,18 +232,18 @@ export function OffersAndGiftCardsTab({
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="dc-type" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                   نوع تخفیف
                 </label>
-                <select
-                  id="dc-type"
+                <SmartSelect
                   value={codeType}
-                  onChange={(e) => setCodeType(e.target.value as 'percent' | 'fixed')}
-                  className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-                >
-                  <option value="percent">درصدی (%)</option>
-                  <option value="fixed">مبلغ ثابت (تومان)</option>
-                </select>
+                  onChange={(val) => setCodeType(val as 'percent' | 'fixed')}
+                  title="نوع تخفیف"
+                  options={[
+                    { value: 'percent', label: 'درصدی (%)' },
+                    { value: 'fixed', label: 'مبلغ ثابت (تومان)' },
+                  ]}
+                />
               </div>
 
               <div className="space-y-1">
@@ -414,22 +415,23 @@ export function OffersAndGiftCardsTab({
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="pkg-svc" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                   خدمت مرتبط (اختیاری)
                 </label>
-                <select
-                  id="pkg-svc"
+                <SmartSelect
                   value={pkgServiceId}
-                  onChange={(e) => setPkgServiceId(e.target.value)}
-                  className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-                >
-                  <option value="">همه خدمات</option>
-                  {services.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setPkgServiceId}
+                  title="انتخاب خدمت مرتبط"
+                  searchable
+                  options={[
+                    { value: '', label: 'همه خدمات' },
+                    ...services.map((s) => ({
+                      value: s.id,
+                      label: s.name,
+                      hint: formatPersianPrice(s.price),
+                    })),
+                  ]}
+                />
               </div>
 
               <div className="space-y-1">

@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
+import { SmartMultiSelect, SmartSelect } from '@/src/components/SmartSelectField';
 import {
   BookingResource,
   GameDeviceType,
@@ -157,8 +158,6 @@ export function SpaceAndStationManager({
   const [genericKind, setGenericKind] = useState<ResourceKind>(verticalConfig.defaultKind);
   const [useCustomKind, setUseCustomKind] = useState(false);
   const [customKindLabel, setCustomKindLabel] = useState('');
-  const [customAmenityDraft, setCustomAmenityDraft] = useState('');
-  const [quickServiceDraft, setQuickServiceDraft] = useState('');
   const [specialty, setSpecialty] = useState('');
   const [serviceIds, setServiceIds] = useState<string[]>([]);
   const [depositPercent, setDepositPercent] = useState('0');
@@ -186,8 +185,6 @@ export function SpaceAndStationManager({
     setGenericKind(verticalConfig.defaultKind);
     setUseCustomKind(false);
     setCustomKindLabel('');
-    setCustomAmenityDraft('');
-    setQuickServiceDraft('');
     setSpecialty('');
     setServiceIds([]);
     setDepositPercent('0');
@@ -213,7 +210,6 @@ export function SpaceAndStationManager({
     setGenericKind(res.kind);
     setUseCustomKind(Boolean(res.customKindLabel?.trim()));
     setCustomKindLabel(res.customKindLabel ?? '');
-    setCustomAmenityDraft('');
     setSpecialty(res.specialty ?? '');
     setServiceIds(res.serviceIds ?? []);
     setDepositPercent(String(res.depositPercent ?? 0));
@@ -259,25 +255,6 @@ export function SpaceAndStationManager({
     setDescription('');
     setAmenities(device === 'pc' ? ['مانیتور ۲۴۰ هرتز'] : ['۲ دسته اصلی']);
     focusFormBelowSticky();
-  };
-
-  const toggleAmenity = (tag: string) => {
-    setAmenities((prev) =>
-      prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag],
-    );
-  };
-
-  const handleAddCustomAmenity = () => {
-    const clean = customAmenityDraft.trim();
-    if (!clean) return;
-    setAmenities((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
-    setCustomAmenityDraft('');
-  };
-
-  const toggleServiceId = (svcId: string) => {
-    setServiceIds((prev) =>
-      prev.includes(svcId) ? prev.filter((id) => id !== svcId) : [...prev, svcId],
-    );
   };
 
   const liveCalc = computeResourcePricing({
@@ -591,14 +568,15 @@ export function SpaceAndStationManager({
           <label className="block font-semibold text-slate-700 dark:text-slate-300">
             حالت رزروپذیری
           </label>
-          <select
+          <SmartSelect
             value={bookingMode}
-            onChange={(e) => setBookingMode(e.target.value as 'online_and_walkin' | 'online_only')}
-            className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
-          >
-            <option value="online_and_walkin">رزرو آنلاین و حضوری</option>
-            <option value="online_only">فقط رزرو آنلاین</option>
-          </select>
+            onChange={(val) => setBookingMode(val as 'online_and_walkin' | 'online_only')}
+            title="حالت رزروپذیری"
+            options={[
+              { value: 'online_and_walkin', label: 'رزرو آنلاین و حضوری' },
+              { value: 'online_only', label: 'فقط رزرو آنلاین' },
+            ]}
+          />
         </div>
         <div className={`space-y-1 ${showMinOrder ? 'sm:col-span-2 lg:col-span-1' : 'sm:col-span-2 lg:col-span-1'}`}>
           <label className="block font-semibold text-slate-700 dark:text-slate-300">
@@ -614,53 +592,29 @@ export function SpaceAndStationManager({
         </div>
       </div>
 
-      {/* Quick Amenity Tags + Custom Inline Option */}
-      <div className="space-y-2">
+      {/* Unified Multi-Select Combobox for Amenities */}
+      <div className="space-y-1">
         <label className="block font-semibold text-slate-700 dark:text-slate-300">
           ویژگی‌ها و امکانات (اختیاری — برای نمایش به مشتری)
         </label>
-        <div className="flex flex-wrap gap-1.5">
-          {Array.from(new Set([...amenityChoices, ...amenities])).map((tag) => {
-            const active = amenities.includes(tag);
-            return (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => toggleAmenity(tag)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border ${
-                  active
-                    ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-teal-700 dark:border-blue-500'
-                    : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-600/60'
-                }`}
-              >
-                {tag}
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            value={customAmenityDraft}
-            onChange={(e) => setCustomAmenityDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleAddCustomAmenity();
-              }
-            }}
-            placeholder="افزودن ویژگی دلخواه (مثلاً پارکینگ اختصاصی یا موزیک زنده)..."
-            className="flex-1 min-w-[190px] min-h-[36px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-[11.5px] text-slate-900 dark:text-slate-100"
-          />
-          <button
-            type="button"
-            onClick={handleAddCustomAmenity}
-            className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-teal-700/40 dark:border-blue-400/40 px-3 py-1 text-[11px] font-bold text-teal-800 dark:text-blue-300 hover:bg-teal-50 dark:hover:bg-blue-950/40 cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>افزودن مورد جدید</span>
-          </button>
-        </div>
+        <SmartMultiSelect
+          values={amenities}
+          onChange={setAmenities}
+          title="ویژگی‌ها و امکانات"
+          emptySummary="انتخاب امکانات یا افزودن مورد جدید..."
+          options={Array.from(new Set([...amenityChoices, ...amenities])).map((tag) => ({
+            value: tag,
+            label: tag,
+          }))}
+          onCreateOption={(clean) => {
+            if (!amenities.includes(clean)) {
+              setAmenities((prev) => [...prev, clean]);
+            }
+            return clean;
+          }}
+          createPlaceholder="افزودن ویژگی دلخواه (مثلاً پارکینگ اختصاصی)..."
+          createButtonLabel="افزودن"
+        />
       </div>
 
       {/* Deposit & Cancellation / No-Show Policy */}
@@ -1463,51 +1417,42 @@ export function SpaceAndStationManager({
             />
           </div>
           <div className="space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <label className="block font-semibold text-slate-700 dark:text-slate-300">
-                {kindFieldLabel}
-              </label>
-              <button
-                type="button"
-                onClick={() => setUseCustomKind((prev) => !prev)}
-                className="text-[10.5px] font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
-              >
-                {useCustomKind ? 'انتخاب از لیست' : '+ نوع دلخواه'}
-              </button>
-            </div>
-            {useCustomKind ? (
-              <input
-                type="text"
-                value={customKindLabel}
-                onChange={(e) => setCustomKindLabel(e.target.value)}
-                placeholder={
-                  verticalConfig.vertical === 'clinic'
-                    ? 'مثلاً جراح، روانشناس، اتاق لیزر...'
-                    : 'عنوان دلخواه خود را بنویسید...'
+            <label className="block font-semibold text-slate-700 dark:text-slate-300">
+              {kindFieldLabel}
+            </label>
+            <SmartSelect
+              value={useCustomKind ? '__custom__' : genericKind}
+              title={kindFieldLabel}
+              onChange={(val) => {
+                if (val === '__custom__') {
+                  setUseCustomKind(true);
+                  return;
                 }
-                className="w-full min-h-[40px] rounded-xl border border-teal-600/60 dark:border-blue-400/60 bg-white dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
-              />
-            ) : (
-              <select
-                value={genericKind}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === '__custom__') {
-                    setUseCustomKind(true);
-                    return;
-                  }
-                  setGenericKind(val as ResourceKind);
-                }}
-                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
-              >
-                {verticalConfig.kindOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-                <option value="__custom__">+ افزودن نوع دلخواه (دستی)...</option>
-              </select>
-            )}
+                setUseCustomKind(false);
+                setCustomKindLabel('');
+                setGenericKind(val as ResourceKind);
+              }}
+              onCreateOption={(label) => {
+                setCustomKindLabel(label);
+                setUseCustomKind(true);
+                return '__custom__';
+              }}
+              createPlaceholder={
+                verticalConfig.vertical === 'clinic'
+                  ? 'نوع دلخواه (مثلاً جراح، اتاق لیزر)...'
+                  : 'عنوان نوع دلخواه را بنویسید...'
+              }
+              createButtonLabel="ثبت نوع"
+              options={[
+                ...verticalConfig.kindOptions.map((opt) => ({
+                  value: opt.value,
+                  label: opt.label,
+                })),
+                ...(useCustomKind && customKindLabel.trim()
+                  ? [{ value: '__custom__', label: customKindLabel.trim(), hint: 'نوع سفارشی ثبت‌شده' }]
+                  : []),
+              ]}
+            />
           </div>
           <div className="space-y-1">
             <label className="block font-semibold text-slate-700 dark:text-slate-300">
@@ -1537,9 +1482,15 @@ export function SpaceAndStationManager({
             />
           </div>
           <div className="space-y-1">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300">
-              {verticalConfig.capacityLabel}
-            </label>
+            <div className="flex items-center gap-1.5">
+              <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                {verticalConfig.capacityLabel}
+              </label>
+              <FieldInfoPopover
+                title={verticalConfig.capacityLabel}
+                description={verticalConfig.capacityHelper}
+              />
+            </div>
             <input
               type="number"
               min={1}
@@ -1548,22 +1499,22 @@ export function SpaceAndStationManager({
               onChange={(e) => setCapacity(e.target.value)}
               className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 font-bold tabular-nums text-slate-900 dark:text-slate-100"
             />
-            <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-              {verticalConfig.capacityHelper}
-            </p>
           </div>
           <div className="space-y-1">
             <label className="block font-semibold text-slate-700 dark:text-slate-300">
               حالت رزروپذیری
             </label>
-            <select
+            <SmartSelect
               value={bookingMode}
-              onChange={(e) => setBookingMode(e.target.value as 'online_and_walkin' | 'online_only')}
-              className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
-            >
-              <option value="online_and_walkin">رزرو آنلاین و حضوری</option>
-              <option value="online_only">فقط رزرو آنلاین</option>
-            </select>
+              title="حالت رزروپذیری"
+              onChange={(val) =>
+                setBookingMode(val as 'online_and_walkin' | 'online_only')
+              }
+              options={[
+                { value: 'online_and_walkin', label: 'رزرو آنلاین و حضوری' },
+                { value: 'online_only', label: 'فقط رزرو آنلاین' },
+              ]}
+            />
           </div>
         </div>
 
@@ -1590,14 +1541,17 @@ export function SpaceAndStationManager({
                 <label className="block font-semibold text-slate-700 dark:text-slate-300">
                   مبنای قیمت‌گذاری
                 </label>
-                <select
+                <SmartSelect
                   value={pricingBasis}
-                  onChange={(e) => setPricingBasis(e.target.value as 'per_table' | 'per_person')}
-                  className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
-                >
-                  <option value="per_table">کل فضا / سانس</option>
-                  <option value="per_person">به‌ازای هر نفر</option>
-                </select>
+                  title="مبنای قیمت‌گذاری"
+                  onChange={(val) =>
+                    setPricingBasis(val as 'per_table' | 'per_person')
+                  }
+                  options={[
+                    { value: 'per_table', label: 'کل فضا / سانس' },
+                    { value: 'per_person', label: 'به‌ازای هر نفر' },
+                  ]}
+                />
               </div>
               <div className="space-y-1">
                 <label className="block font-semibold text-slate-700 dark:text-slate-300">
@@ -1644,118 +1598,65 @@ export function SpaceAndStationManager({
           />
         </div>
 
-        {(services.length > 0 || onQuickAddService) && (
-          <div className="space-y-2">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300">
-              {servicesLinkLabel}
-            </label>
-            {services.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {services.map((svc) => {
-                  const checked = serviceIds.includes(svc.id);
-                  return (
-                    <button
-                      key={svc.id}
-                      type="button"
-                      onClick={() => toggleServiceId(svc.id)}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border ${
-                        checked
-                          ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-teal-700 dark:border-blue-500'
-                          : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-600/60'
-                      }`}
-                    >
-                      {svc.name}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {onQuickAddService && (
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="text"
-                  value={quickServiceDraft}
-                  onChange={(e) => setQuickServiceDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      const clean = quickServiceDraft.trim();
-                      if (clean.length >= 2) {
-                        onQuickAddService(clean);
-                        setQuickServiceDraft('');
-                      }
-                    }
-                  }}
-                  placeholder="افزودن سریع یک خدمت جدید به لیست..."
-                  className="flex-1 min-w-[190px] min-h-[36px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-[11.5px] text-slate-900 dark:text-slate-100"
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {(services.length > 0 || onQuickAddService) && (
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5">
+                <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                  {servicesLinkLabel}
+                </label>
+                <FieldInfoPopover
+                  title={servicesLinkLabel}
+                  description={`اگر موردی انتخاب نکنید، این ${unitShortLabel} برای همه خدمات فعال خواهد بود. همچنین می‌توانید مستقیماً از داخل لیست، خدمت جدید اضافه کنید.`}
                 />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const clean = quickServiceDraft.trim();
-                    if (clean.length >= 2) {
-                      onQuickAddService(clean);
-                      setQuickServiceDraft('');
-                    }
-                  }}
-                  className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-teal-700/40 dark:border-blue-400/40 px-3 py-1 text-[11px] font-bold text-teal-800 dark:text-blue-300 hover:bg-teal-50 dark:hover:bg-blue-950/40 cursor-pointer whitespace-nowrap"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>افزودن خدمت جدید</span>
-                </button>
               </div>
-            )}
-            <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-              اگر موردی انتخاب نکنید، این {unitShortLabel} برای همه خدمات فعال خواهد بود.
-            </p>
-          </div>
-        )}
-
-        <div className="space-y-2">
-          <label className="block font-semibold text-slate-700 dark:text-slate-300">
-            {verticalConfig.amenityLabel}
-          </label>
-          <div className="flex flex-wrap gap-1.5">
-            {Array.from(new Set([...verticalConfig.amenityPresets, ...amenities])).map((tag) => {
-              const active = amenities.includes(tag);
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => toggleAmenity(tag)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border ${
-                    active
-                      ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-teal-700 dark:border-blue-500'
-                      : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-600/60'
-                  }`}
-                >
-                  {tag}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              value={customAmenityDraft}
-              onChange={(e) => setCustomAmenityDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddCustomAmenity();
+              <SmartMultiSelect
+                values={serviceIds}
+                onChange={setServiceIds}
+                title={servicesLinkLabel}
+                emptySummary={`همه خدمات (${unitShortLabel} آزاد)`}
+                options={services.map((svc) => ({
+                  value: svc.id,
+                  label: svc.name,
+                  hint: `${toPersianDigits(svc.durationMinutes)} دقیقه`,
+                }))}
+                onCreateOption={
+                  onQuickAddService
+                    ? (clean) => {
+                        onQuickAddService(clean);
+                      }
+                    : undefined
                 }
+                createPlaceholder="افزودن سریع یک خدمت جدید..."
+                createButtonLabel="افزودن خدمت"
+              />
+            </div>
+          )}
+
+          <div className="space-y-1">
+            <label className="block font-semibold text-slate-700 dark:text-slate-300">
+              {verticalConfig.amenityLabel}
+            </label>
+            <SmartMultiSelect
+              values={amenities}
+              onChange={setAmenities}
+              title={verticalConfig.amenityLabel}
+              emptySummary="انتخاب امکانات یا افزودن شرط دلخواه..."
+              options={Array.from(new Set([...verticalConfig.amenityPresets, ...amenities])).map(
+                (tag) => ({
+                  value: tag,
+                  label: tag,
+                }),
+              )}
+              onCreateOption={(clean) => {
+                if (!amenities.includes(clean)) {
+                  setAmenities((prev) => [...prev, clean]);
+                }
+                return clean;
               }}
-              placeholder="افزودن امکان یا شرط دلخواه (مثلاً پارکینگ یا ترجمه همزمان)..."
-              className="flex-1 min-w-[190px] min-h-[36px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-[11.5px] text-slate-900 dark:text-slate-100"
+              createPlaceholder="افزودن امکان یا شرط دلخواه (مثلاً پارکینگ)..."
+              createButtonLabel="افزودن"
             />
-            <button
-              type="button"
-              onClick={handleAddCustomAmenity}
-              className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-teal-700/40 dark:border-blue-400/40 px-3 py-1 text-[11px] font-bold text-teal-800 dark:text-blue-300 hover:bg-teal-50 dark:hover:bg-blue-950/40 cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>افزودن مورد جدید</span>
-            </button>
           </div>
         </div>
 

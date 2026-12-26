@@ -72,6 +72,7 @@ import { AdminPanelMenusEditor } from '@/src/components/AdminPanelMenusEditor';
 import { AdminLayoutAndThemeEditor } from '@/src/components/AdminLayoutAndThemeEditor';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
 import { MobilePanelNav } from '@/src/components/MobilePanelNav';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 import { playUiSound } from '@/src/lib/soundEffects';
 import {
   AnimatedProgressBar,
@@ -1364,18 +1365,20 @@ export function AdminPanelView({
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                     نوع مقصد لینک
                   </label>
-                  <select
+                  <SmartSelect
+                    searchable
                     value={newMenuAction}
-                    onChange={(e) => setNewMenuAction(e.target.value as NavActionType)}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="view">صفحه داخلی</option>
-                    <option value="custom_page">برگه سفارشی</option>
-                    <option value="scroll_directory">لیست کسب‌وکارها</option>
-                    <option value="category">فیلتر دسته‌بندی</option>
-                    <option value="tenant">صفحه کسب‌وکار</option>
-                    <option value="scroll_how">بخش راهنما</option>
-                  </select>
+                    title="نوع مقصد لینک منو"
+                    onChange={(val) => setNewMenuAction(val as NavActionType)}
+                    options={[
+                      { value: 'view', label: 'صفحه داخلی' },
+                      { value: 'custom_page', label: 'برگه سفارشی' },
+                      { value: 'scroll_directory', label: 'لیست کسب‌وکارها' },
+                      { value: 'category', label: 'فیلتر دسته‌بندی' },
+                      { value: 'tenant', label: 'صفحه کسب‌وکار' },
+                      { value: 'scroll_how', label: 'بخش راهنما' },
+                    ]}
+                  />
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -1403,20 +1406,18 @@ export function AdminPanelView({
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       آیکون پیش‌فرض کنار عنوان منو (اختیاری)
                     </label>
-                    <select
+                    <SmartSelect
+                      searchable
                       value={newMenuIcon}
-                      onChange={(e) =>
-                        setNewMenuIcon(e.target.value as MobileNavIconName | '')
+                      title="انتخاب آیکون منو"
+                      onChange={(val) =>
+                        setNewMenuIcon(val as MobileNavIconName | '')
                       }
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                    >
-                      <option value="">بدون آیکون</option>
-                      {MENU_ICON_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: '', label: 'بدون آیکون' },
+                        ...MENU_ICON_OPTIONS,
+                      ]}
+                    />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -1475,23 +1476,26 @@ export function AdminPanelView({
                                 <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                                   نوع مقصد منو
                                 </label>
-                                <select
+                                <SmartSelect
+                                  compact
+                                  searchable
                                   value={editingMenuDraft.actionType}
-                                  onChange={(e) =>
+                                  title="نوع مقصد منو"
+                                  onChange={(val) =>
                                     setEditingMenuDraft({
                                       ...editingMenuDraft,
-                                      actionType: e.target.value as NavActionType,
+                                      actionType: val as NavActionType,
                                     })
                                   }
-                                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100"
-                                >
-                                  <option value="view">صفحه داخلی</option>
-                                  <option value="custom_page">برگه سفارشی</option>
-                                  <option value="scroll_directory">لیست کسب‌وکارها</option>
-                                  <option value="category">فیلتر دسته‌بندی</option>
-                                  <option value="tenant">صفحه کسب‌وکار</option>
-                                  <option value="scroll_how">بخش راهنما</option>
-                                </select>
+                                  options={[
+                                    { value: 'view', label: 'صفحه داخلی' },
+                                    { value: 'custom_page', label: 'برگه سفارشی' },
+                                    { value: 'scroll_directory', label: 'لیست کسب‌وکارها' },
+                                    { value: 'category', label: 'فیلتر دسته‌بندی' },
+                                    { value: 'tenant', label: 'صفحه کسب‌وکار' },
+                                    { value: 'scroll_how', label: 'بخش راهنما' },
+                                  ]}
+                                />
                               </div>
                               <div className="space-y-1">
                                 <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
@@ -1518,23 +1522,22 @@ export function AdminPanelView({
                                 <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                                   آیکون پیش‌فرض (اختیاری)
                                 </label>
-                                <select
+                                <SmartSelect
+                                  compact
+                                  searchable
                                   value={editingMenuDraft.iconName}
-                                  onChange={(e) =>
+                                  title="آیکون پیش‌فرض منو"
+                                  onChange={(val) =>
                                     setEditingMenuDraft({
                                       ...editingMenuDraft,
-                                      iconName: e.target.value as MobileNavIconName | '',
+                                      iconName: val as MobileNavIconName | '',
                                     })
                                   }
-                                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100"
-                                >
-                                  <option value="">بدون آیکون</option>
-                                  {MENU_ICON_OPTIONS.map((opt) => (
-                                    <option key={opt.value} value={opt.value}>
-                                      {opt.label}
-                                    </option>
-                                  ))}
-                                </select>
+                                  options={[
+                                    { value: '', label: 'بدون آیکون' },
+                                    ...MENU_ICON_OPTIONS,
+                                  ]}
+                                />
                               </div>
                               <div className="space-y-1">
                                 <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
@@ -1847,16 +1850,19 @@ export function AdminPanelView({
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       گروه دسته‌بندی قابلیت
                     </label>
-                    <select
+                    <SmartSelect
                       value={featGroup}
-                      onChange={(e) => setFeatGroup(e.target.value as FeatureCatalogItem['group'])}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                    >
-                      <option value="profile">پروفایل</option>
-                      <option value="booking">رزرو و پرداخت</option>
-                      <option value="growth">رشد و بازاریابی</option>
-                      <option value="branding">برندسازی</option>
-                    </select>
+                      title="گروه دسته‌بندی قابلیت"
+                      onChange={(val) =>
+                        setFeatGroup(val as FeatureCatalogItem['group'])
+                      }
+                      options={[
+                        { value: 'profile', label: 'پروفایل' },
+                        { value: 'booking', label: 'رزرو و پرداخت' },
+                        { value: 'growth', label: 'رشد و بازاریابی' },
+                        { value: 'branding', label: 'برندسازی' },
+                      ]}
+                    />
                   </div>
                 </div>
                 <div className="space-y-1">
@@ -1990,17 +1996,18 @@ export function AdminPanelView({
                                 {cat?.name ?? '—'}
                               </td>
                               <td className="py-3.5 px-4">
-                                <select
-                                  value={t.planId}
-                                  onChange={(e) => onChangeTenantPlan(t.id, e.target.value)}
-                                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200"
-                                >
-                                  {db.plans.map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                      {p.name}
-                                    </option>
-                                  ))}
-                                </select>
+                                <div className="min-w-[130px]">
+                                  <SmartSelect
+                                    compact
+                                    value={t.planId}
+                                    title={`تغییر پلن اشتراک «${t.name}»`}
+                                    onChange={(val) => onChangeTenantPlan(t.id, val)}
+                                    options={db.plans.map((p) => ({
+                                      value: p.id,
+                                      label: p.name,
+                                    }))}
+                                  />
+                                </div>
                               </td>
                               <td className="py-3.5 px-4 text-xs tabular-nums">
                                 {toPersianDigits(apptCount)}
@@ -2098,27 +2105,31 @@ export function AdminPanelView({
                                           <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
                                             {feat.name}
                                           </span>
-                                          <select
-                                            value={selectVal}
-                                            onChange={(e) => {
-                                              const nextFeat = { ...(t.featureOverrides ?? {}) };
-                                              if (e.target.value === 'inherit') {
-                                                delete nextFeat[feat.key];
-                                              } else {
-                                                nextFeat[feat.key] = e.target.value === 'enable';
-                                              }
-                                              onUpdateTenantOverrides(
-                                                t.id,
-                                                nextFeat,
-                                                t.limitOverrides ?? {},
-                                              );
-                                            }}
-                                            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100"
-                                          >
-                                            <option value="inherit">مطابق پلن</option>
-                                            <option value="enable">فعال اختصاصی</option>
-                                            <option value="disable">غیرفعال اختصاصی</option>
-                                          </select>
+                                          <div className="w-[135px] shrink-0">
+                                            <SmartSelect
+                                              compact
+                                              value={selectVal}
+                                              title={`وضعیت «${feat.name}» برای ${t.name}`}
+                                              onChange={(val) => {
+                                                const nextFeat = { ...(t.featureOverrides ?? {}) };
+                                                if (val === 'inherit') {
+                                                  delete nextFeat[feat.key];
+                                                } else {
+                                                  nextFeat[feat.key] = val === 'enable';
+                                                }
+                                                onUpdateTenantOverrides(
+                                                  t.id,
+                                                  nextFeat,
+                                                  t.limitOverrides ?? {},
+                                                );
+                                              }}
+                                              options={[
+                                                { value: 'inherit', label: 'مطابق پلن' },
+                                                { value: 'enable', label: 'فعال اختصاصی' },
+                                                { value: 'disable', label: 'غیرفعال اختصاصی' },
+                                              ]}
+                                            />
+                                          </div>
                                         </div>
                                       );
                                     })}
@@ -2284,18 +2295,20 @@ export function AdminPanelView({
                     <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
                       تم بصری
                     </label>
-                    <select
+                    <SmartSelect
+                      searchable
                       value={catTheme}
-                      onChange={(e) => setCatTheme(e.target.value as ThemePresetId)}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                    >
-                      <option value="neutral">عمومی مینیمال</option>
-                      <option value="barber">آرایشگاه مردانه</option>
-                      <option value="beauty">سالن زیبایی</option>
-                      <option value="gamenet">گیم‌نت</option>
-                      <option value="mechanic">تعمیرگاه</option>
-                      <option value="cafe">کافه</option>
-                    </select>
+                      title="انتخاب تم بصری دسته‌بندی"
+                      onChange={(val) => setCatTheme(val as ThemePresetId)}
+                      options={[
+                        { value: 'neutral', label: 'عمومی مینیمال' },
+                        { value: 'barber', label: 'آرایشگاه مردانه' },
+                        { value: 'beauty', label: 'سالن زیبایی' },
+                        { value: 'gamenet', label: 'گیم‌نت' },
+                        { value: 'mechanic', label: 'تعمیرگاه' },
+                        { value: 'cafe', label: 'کافه' },
+                      ]}
+                    />
                   </div>
 
                   <div className="flex items-end">
@@ -2548,29 +2561,33 @@ export function AdminPanelView({
                       )}
                     </div>
                     <div className="sm:col-span-3">
-                      <select
+                      <SmartSelect
                         value={userRoleFilter}
-                        onChange={(e) => setUserRoleFilter(e.target.value as 'all' | UserRole)}
-                        aria-label="فیلتر نقش کاربری"
-                        className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100"
-                      >
-                        <option value="all">همه نقش‌ها</option>
-                        <option value="customer">مشتری</option>
-                        <option value="manager">مدیر کسب‌وکار</option>
-                        <option value="admin">ادمین کل</option>
-                      </select>
+                        ariaLabel="فیلتر نقش کاربری"
+                        title="فیلتر نقش کاربری"
+                        onChange={(val) => setUserRoleFilter(val as 'all' | UserRole)}
+                        options={[
+                          { value: 'all', label: 'همه نقش‌ها' },
+                          { value: 'customer', label: 'مشتری' },
+                          { value: 'manager', label: 'مدیر کسب‌وکار' },
+                          { value: 'admin', label: 'ادمین کل' },
+                        ]}
+                      />
                     </div>
                     <div className="sm:col-span-3">
-                      <select
+                      <SmartSelect
                         value={userStatusFilter}
-                        onChange={(e) => setUserStatusFilter(e.target.value as 'all' | 'active' | 'disabled')}
-                        aria-label="فیلتر وضعیت حساب"
-                        className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100"
-                      >
-                        <option value="all">همه وضعیت‌ها</option>
-                        <option value="active">فقط فعال</option>
-                        <option value="disabled">فقط غیرفعال / مسدود</option>
-                      </select>
+                        ariaLabel="فیلتر وضعیت حساب"
+                        title="فیلتر وضعیت حساب"
+                        onChange={(val) =>
+                          setUserStatusFilter(val as 'all' | 'active' | 'disabled')
+                        }
+                        options={[
+                          { value: 'all', label: 'همه وضعیت‌ها' },
+                          { value: 'active', label: 'فقط فعال' },
+                          { value: 'disabled', label: 'فقط غیرفعال / مسدود' },
+                        ]}
+                      />
                     </div>
                   </div>
 
@@ -2987,25 +3004,26 @@ export function AdminPanelView({
                             <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-300">
                               نوع عملکرد دکمه اصلی
                             </label>
-                            <select
+                            <SmartSelect
                               value={siteConfig.header.primaryCtaAction ?? 'view'}
-                              onChange={(e) =>
+                              title="نوع عملکرد دکمه اصلی هدر"
+                              onChange={(val) =>
                                 patchSiteConfig((prev) => ({
                                   ...prev,
                                   header: {
                                     ...prev.header,
-                                    primaryCtaAction: e.target.value as HeaderCtaAction,
+                                    primaryCtaAction: val as HeaderCtaAction,
                                   },
                                 }))
                               }
-                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                            >
-                              <option value="view">بازکردن صفحه داخلی سایت</option>
-                              <option value="scroll_directory">اسکرول به لیست کسب‌وکارها</option>
-                              <option value="scroll_section">اسکرول به بخش دلخواه صفحه اصلی</option>
-                              <option value="custom_page">بازکردن برگه سفارشی</option>
-                              <option value="external_url">لینک خارجی (https://...)</option>
-                            </select>
+                              options={[
+                                { value: 'view', label: 'بازکردن صفحه داخلی سایت' },
+                                { value: 'scroll_directory', label: 'اسکرول به لیست کسب‌وکارها' },
+                                { value: 'scroll_section', label: 'اسکرول به بخش دلخواه صفحه اصلی' },
+                                { value: 'custom_page', label: 'بازکردن برگه سفارشی' },
+                                { value: 'external_url', label: 'لینک خارجی (https://...)' },
+                              ]}
+                            />
                           </div>
                           <div className="space-y-1">
                             <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-300">
@@ -3038,25 +3056,26 @@ export function AdminPanelView({
                             <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-300">
                               نوع عملکرد دکمه ثانویه
                             </label>
-                            <select
+                            <SmartSelect
                               value={siteConfig.header.secondaryCtaAction ?? 'view'}
-                              onChange={(e) =>
+                              title="نوع عملکرد دکمه ثانویه هدر"
+                              onChange={(val) =>
                                 patchSiteConfig((prev) => ({
                                   ...prev,
                                   header: {
                                     ...prev.header,
-                                    secondaryCtaAction: e.target.value as HeaderCtaAction,
+                                    secondaryCtaAction: val as HeaderCtaAction,
                                   },
                                 }))
                               }
-                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                            >
-                              <option value="view">بازکردن صفحه داخلی سایت</option>
-                              <option value="scroll_directory">اسکرول به لیست کسب‌وکارها</option>
-                              <option value="scroll_section">اسکرول به بخش دلخواه صفحه اصلی</option>
-                              <option value="custom_page">بازکردن برگه سفارشی</option>
-                              <option value="external_url">لینک خارجی (https://...)</option>
-                            </select>
+                              options={[
+                                { value: 'view', label: 'بازکردن صفحه داخلی سایت' },
+                                { value: 'scroll_directory', label: 'اسکرول به لیست کسب‌وکارها' },
+                                { value: 'scroll_section', label: 'اسکرول به بخش دلخواه صفحه اصلی' },
+                                { value: 'custom_page', label: 'بازکردن برگه سفارشی' },
+                                { value: 'external_url', label: 'لینک خارجی (https://...)' },
+                              ]}
+                            />
                           </div>
                           <div className="space-y-1">
                             <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-300">
@@ -3311,36 +3330,41 @@ export function AdminPanelView({
                                 }
                                 className="sm:col-span-5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
                               />
-                              <select
-                                value={item.action}
-                                onChange={(e) =>
-                                  patchSiteConfig((prev) => ({
-                                    ...prev,
-                                    footer: {
-                                      ...prev.footer,
-                                      [col.key]: prev.footer[col.key].map((it, i) =>
-                                        i === idx
-                                          ? {
-                                              ...it,
-                                              action: e.target.value as typeof item.action,
-                                            }
-                                          : it,
-                                      ),
-                                    },
-                                  }))
-                                }
-                                className="sm:col-span-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px]"
-                              >
-                                <option value="map">نقشه</option>
-                                <option value="businesses">کسب‌وکارها</option>
-                                <option value="street">خیابان</option>
-                                <option value="register-business">ثبت کسب‌وکار</option>
-                                <option value="plans">پلن‌ها</option>
-                                <option value="about">درباره ما</option>
-                                <option value="contact">تماس با ما</option>
-                                <option value="ticket">تیکت</option>
-                                <option value="faq">سوالات</option>
-                              </select>
+                              <div className="sm:col-span-2">
+                                <SmartSelect
+                                  compact
+                                  searchable
+                                  value={item.action}
+                                  title={`مقصد لینک «${item.label}»`}
+                                  onChange={(val) =>
+                                    patchSiteConfig((prev) => ({
+                                      ...prev,
+                                      footer: {
+                                        ...prev.footer,
+                                        [col.key]: prev.footer[col.key].map((it, i) =>
+                                          i === idx
+                                            ? {
+                                                ...it,
+                                                action: val as typeof item.action,
+                                              }
+                                            : it,
+                                        ),
+                                      },
+                                    }))
+                                  }
+                                  options={[
+                                    { value: 'map', label: 'نقشه' },
+                                    { value: 'businesses', label: 'کسب‌وکارها' },
+                                    { value: 'street', label: 'خیابان' },
+                                    { value: 'register-business', label: 'ثبت کسب‌وکار' },
+                                    { value: 'plans', label: 'پلن‌ها' },
+                                    { value: 'about', label: 'درباره ما' },
+                                    { value: 'contact', label: 'تماس با ما' },
+                                    { value: 'ticket', label: 'تیکت' },
+                                    { value: 'faq', label: 'سوالات' },
+                                  ]}
+                                />
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -4573,17 +4597,23 @@ export function AdminPanelView({
                     پیام‌های ارسال‌شده از پنل مدیران را بررسی کنید، وضعیت را تغییر دهید و پاسخ مستقیم ارسال نمایید.
                   </p>
                 </div>
-                <select
-                  value={ticketStatusFilter}
-                  onChange={(e) => setTicketStatusFilter(e.target.value as 'all' | TicketStatus)}
-                  className="self-start sm:self-center shrink-0 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100"
-                >
-                  <option value="all">همه وضعیت‌ها</option>
-                  <option value="open">ثبت‌شده (باز)</option>
-                  <option value="in_progress">در حال پیگیری</option>
-                  <option value="answered">پاسخ داده‌شده</option>
-                  <option value="closed">بسته‌شده</option>
-                </select>
+                <div className="self-start sm:self-center shrink-0 min-w-[160px]">
+                  <SmartSelect
+                    compact
+                    value={ticketStatusFilter}
+                    title="فیلتر وضعیت تیکت‌ها"
+                    onChange={(val) =>
+                      setTicketStatusFilter(val as 'all' | TicketStatus)
+                    }
+                    options={[
+                      { value: 'all', label: 'همه وضعیت‌ها' },
+                      { value: 'open', label: 'ثبت‌شده (باز)' },
+                      { value: 'in_progress', label: 'در حال پیگیری' },
+                      { value: 'answered', label: 'پاسخ داده‌شده' },
+                      { value: 'closed', label: 'بسته‌شده' },
+                    ]}
+                  />
+                </div>
               </div>
 
               <div className="space-y-4">
@@ -4619,16 +4649,22 @@ export function AdminPanelView({
                             </div>
                           </div>
 
-                          <select
-                            value={tk.status}
-                            onChange={(e) => onUpdateTicketStatus(tk.id, e.target.value as TicketStatus)}
-                            className="rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100"
-                          >
-                            <option value="open">ثبت‌شده</option>
-                            <option value="in_progress">در حال پیگیری</option>
-                            <option value="answered">پاسخ داده‌شده</option>
-                            <option value="closed">بسته‌شده</option>
-                          </select>
+                          <div className="min-w-[140px]">
+                            <SmartSelect
+                              compact
+                              value={tk.status}
+                              title={`وضعیت تیکت ${tk.ticketCode}`}
+                              onChange={(val) =>
+                                onUpdateTicketStatus(tk.id, val as TicketStatus)
+                              }
+                              options={[
+                                { value: 'open', label: 'ثبت‌شده' },
+                                { value: 'in_progress', label: 'در حال پیگیری' },
+                                { value: 'answered', label: 'پاسخ داده‌شده' },
+                                { value: 'closed', label: 'بسته‌شده' },
+                              ]}
+                            />
+                          </div>
                         </div>
 
                         <div className="space-y-2">
@@ -4801,15 +4837,16 @@ export function AdminPanelView({
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   نقش کاربری در پلتفرم
                 </label>
-                <select
+                <SmartSelect
                   value={editUserRole}
-                  onChange={(e) => setEditUserRole(e.target.value as UserRole)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                >
-                  <option value="customer">مشتری</option>
-                  <option value="manager">مدیر کسب‌وکار</option>
-                  <option value="admin">ادمین کل</option>
-                </select>
+                  title="انتخاب نقش کاربری"
+                  onChange={(val) => setEditUserRole(val as UserRole)}
+                  options={[
+                    { value: 'customer', label: 'مشتری' },
+                    { value: 'manager', label: 'مدیر کسب‌وکار' },
+                    { value: 'admin', label: 'ادمین کل' },
+                  ]}
+                />
               </div>
 
               {editUserRole === 'manager' && (
@@ -4817,18 +4854,20 @@ export function AdminPanelView({
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                     کسب‌وکار متصل به مدیر
                   </label>
-                  <select
+                  <SmartSelect
+                    searchable
                     value={editUserTenantId}
-                    onChange={(e) => setEditUserTenantId(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="">بدون اتصال به کسب‌وکار</option>
-                    {db.tenants.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name} ({t.city})
-                      </option>
-                    ))}
-                  </select>
+                    title="انتخاب کسب‌وکار متصل به مدیر"
+                    onChange={setEditUserTenantId}
+                    options={[
+                      { value: '', label: 'بدون اتصال به کسب‌وکار' },
+                      ...db.tenants.map((t) => ({
+                        value: t.id,
+                        label: `${t.name} (${t.city})`,
+                        keywords: t.slug,
+                      })),
+                    ]}
+                  />
                 </div>
               )}
 

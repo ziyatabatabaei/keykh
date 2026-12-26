@@ -28,6 +28,7 @@ import {
   DEFAULT_MOBILE_NAV_BY_ROLE,
   DEFAULT_ROADMAP_CONFIG,
 } from '@/src/data/landingContent';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 import { toPersianDigits } from '@/src/lib/booking';
 
 interface AdminMenusAndRoadmapEditorProps {
@@ -384,36 +385,26 @@ export function AdminMenusAndRoadmapEditor({
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               آیکون
             </label>
-            <select
+            <SmartSelect
+              searchable
               value={newMobIcon}
-              onChange={(e) => setNewMobIcon(e.target.value as MobileNavIconName)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-            >
-              {MOBILE_ICON_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              title="انتخاب آیکون دکمه"
+              onChange={(val) => setNewMobIcon(val as MobileNavIconName)}
+              options={MOBILE_ICON_OPTIONS}
+            />
           </div>
 
           <div className="space-y-1">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               نوع عملکرد
             </label>
-            <select
+            <SmartSelect
+              searchable
               value={newMobAction}
-              onChange={(e) =>
-                setNewMobAction(e.target.value as MobileNavActionType)
-              }
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-            >
-              {MOBILE_ACTION_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              title="نوع عملکرد دکمه"
+              onChange={(val) => setNewMobAction(val as MobileNavActionType)}
+              options={MOBILE_ACTION_OPTIONS}
+            />
           </div>
 
           <div className="space-y-1">
@@ -496,43 +487,37 @@ export function AdminMenusAndRoadmapEditor({
                       <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                         آیکون
                       </label>
-                      <select
+                      <SmartSelect
+                        compact
+                        searchable
                         value={editingMobDraft.iconName}
-                        onChange={(e) =>
+                        title="ویرایش آیکون دکمه"
+                        onChange={(val) =>
                           setEditingMobDraft({
                             ...editingMobDraft,
-                            iconName: e.target.value as MobileNavIconName,
+                            iconName: val as MobileNavIconName,
                           })
                         }
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100"
-                      >
-                        {MOBILE_ICON_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                        options={MOBILE_ICON_OPTIONS}
+                      />
                     </div>
                     <div className="space-y-1">
                       <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                         عملکرد
                       </label>
-                      <select
+                      <SmartSelect
+                        compact
+                        searchable
                         value={editingMobDraft.actionType}
-                        onChange={(e) =>
+                        title="ویرایش عملکرد دکمه"
+                        onChange={(val) =>
                           setEditingMobDraft({
                             ...editingMobDraft,
-                            actionType: e.target.value as MobileNavActionType,
+                            actionType: val as MobileNavActionType,
                           })
                         }
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100"
-                      >
-                        {MOBILE_ACTION_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                        options={MOBILE_ACTION_OPTIONS}
+                      />
                     </div>
                     <div className="space-y-1">
                       <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
@@ -790,23 +775,24 @@ export function AdminMenusAndRoadmapEditor({
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               مقصد دکمه نهایی
             </label>
-            <select
+            <SmartSelect
               value={
                 roadmap.outcomeCtaTarget ??
                 DEFAULT_ROADMAP_CONFIG.outcomeCtaTarget ??
                 'businesses'
               }
-              onChange={(e) =>
-                commitRoadmap({ ...roadmap, outcomeCtaTarget: e.target.value })
+              title="مقصد دکمه نهایی نقشه مسیر"
+              onChange={(val) =>
+                commitRoadmap({ ...roadmap, outcomeCtaTarget: val })
               }
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-            >
-              <option value="businesses">فهرست کسب‌وکارها و رزرو</option>
-              <option value="register-business">ثبت کسب‌وکار جدید</option>
-              <option value="plans">پلن‌ها و تعرفه‌ها</option>
-              <option value="contact">تماس با ما</option>
-              <option value="about">درباره ما</option>
-            </select>
+              options={[
+                { value: 'businesses', label: 'فهرست کسب‌وکارها و رزرو' },
+                { value: 'register-business', label: 'ثبت کسب‌وکار جدید' },
+                { value: 'plans', label: 'پلن‌ها و تعرفه‌ها' },
+                { value: 'contact', label: 'تماس با ما' },
+                { value: 'about', label: 'درباره ما' },
+              ]}
+            />
           </div>
         </div>
 
@@ -855,17 +841,13 @@ export function AdminMenusAndRoadmapEditor({
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               آیکون
             </label>
-            <select
+            <SmartSelect
+              searchable
               value={newStepIcon}
-              onChange={(e) => setNewStepIcon(e.target.value as RoadmapIconName)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100"
-            >
-              {ROADMAP_ICON_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              title="انتخاب آیکون مرحله"
+              onChange={(val) => setNewStepIcon(val as RoadmapIconName)}
+              options={ROADMAP_ICON_OPTIONS}
+            />
           </div>
           <button
             type="submit"
@@ -942,22 +924,19 @@ export function AdminMenusAndRoadmapEditor({
                       <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                         آیکون
                       </label>
-                      <select
+                      <SmartSelect
+                        compact
+                        searchable
                         value={editingStepDraft.iconName}
-                        onChange={(e) =>
+                        title="ویرایش آیکون مرحله"
+                        onChange={(val) =>
                           setEditingStepDraft({
                             ...editingStepDraft,
-                            iconName: e.target.value as RoadmapIconName,
+                            iconName: val as RoadmapIconName,
                           })
                         }
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100"
-                      >
-                        {ROADMAP_ICON_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                        options={ROADMAP_ICON_OPTIONS}
+                      />
                     </div>
                     <div className="lg:col-span-2 flex items-center gap-2">
                       <button

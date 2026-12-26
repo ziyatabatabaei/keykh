@@ -1,6 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
-import { Award, Braces, Check, Eye, MessageSquare, RotateCcw, Send, Sparkles } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Award, Braces, Check, Copy, Eye, MessageSquare, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
+import { MotionPortalModal } from '@/src/components/MotionPrimitives';
+import { playUiSound } from '@/src/lib/soundEffects';
 import {
   Appointment,
   CustomerCrmRecord,
@@ -48,9 +50,10 @@ export function SmsMarketingTab({
     () => initialLoyalty ?? DEFAULT_LOYALTY_CONFIG,
   );
   const [savedNotice, setSavedNotice] = useState(false);
-  const [openVarsRuleId, setOpenVarsRuleId] = useState<string | null>(null);
-  const [openPreviewRuleId, setOpenPreviewRuleId] = useState<string | null>(null);
-  const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+  const [varsModalOpen, setVarsModalOpen] = useState(false);
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [previewRuleId, setPreviewRuleId] = useState<string | null>(null);
+  const [copiedPreview, setCopiedPreview] = useState(false);
 
   const defaultTemplatesById = useMemo(() => {
     const map = new Map<string, string>();
@@ -62,33 +65,66 @@ export function SmsMarketingTab({
   }, []);
 
   const SMS_VAR_CHIPS = [
-    { token: '{name}', label: 'نام مشتری' },
-    { token: '{business}', label: 'نام مجموعه' },
-    { token: '{time}', label: 'ساعت نوبت' },
-    { token: '{code}', label: 'کد تخفیف' },
-    { token: '{link}', label: 'لینک' },
+    { token: '{name}', label: 'نام مشتری', sample: 'سارا' },
+    { token: '{business}', label: 'نام مجموعه', sample: tenant.name },
+    { token: '{time}', label: 'ساعت نوبت', sample: '۱۷:۳۰' },
+    { token: '{code}', label: 'کد تخفیف', sample: 'BACK15' },
+    { token: '{link}', label: 'لینک مجموعه', sample: `${tenant.slug}.keykhalie.ir` },
   ];
 
-  const insertToken = (ruleId: string, currentTemplate: string, token: string) => {
-    const el = textareaRefs.current[ruleId];
-    if (el && typeof el.selectionStart === 'number') {
-      const start = el.selectionStart;
-      const end = el.selectionEnd ?? start;
-      const next = `${currentTemplate.slice(0, start)}${token}${currentTemplate.slice(end)}`;
-      updateRule(ruleId, { template: next });
-      window.requestAnimationFrame(() => {
-        el.focus();
-        const pos = start + token.length;
-        el.setSelectionRange(pos, pos);
-      });
-      return;
+  const copyTextSafely = async (text: string): Promise<boolean> => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // Fallback below
     }
-    updateRule(ruleId, {
-      template: currentTemplate.endsWith(' ') || !currentTemplate
-        ? `${currentTemplate}${token}`
-        : `${currentTemplate} ${token}`,
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', 'true');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleCopyToken = (token: string) => {
+    void copyTextSafely(token).then(() => {
+      playUiSound('success');
+      setCopiedToken(token);
+      window.setTimeout(() => {
+        setCopiedToken((cur) => (cur === token ? null : cur));
+      }, 1500);
     });
   };
+
+  const activePreviewRule = useMemo(
+    () => (previewRuleId ? rules.find((r) => r.id === previewRuleId) ?? null : null),
+    [previewRuleId, rules],
+  );
+  const activePreviewText = useMemo(() => {
+    if (!activePreviewRule) return '';
+    return renderSmsTemplate(activePreviewRule.template, {
+      name: 'سارا',
+      business: tenant.name,
+      time: '۱۷:۳۰',
+      code: 'BACK15',
+      link: `${tenant.slug}.keykhalie.ir`,
+    });
+  }, [activePreviewRule, tenant.name, tenant.slug]);
+  const activePreviewSeg = useMemo(
+    () => estimateSmsSegments(activePreviewText),
+    [activePreviewText],
+  );
 
   const todayIso = useMemo(() => getTodayIso(), []);
   const customers = useMemo(
@@ -188,7 +224,7 @@ export function SmsMarketingTab({
             <span>سناریوهای پیامکی خودکار</span>
             <FieldInfoPopover
               title="راهنمای متغیرهای هوشمند"
-              description="کلمات داخل آکولاد هنگام ارسال به اطلاعات واقعی مشتری تبدیل می‌شوند. برای درج سریع، در هر پیامک روی دکمه «متغیرها» بزنید و برای دیدن متن نهایی روی «پیش‌نمایش» کلیک کنید."
+              description="کلمات داخل آکولاد هنگام ارسال به اطلاعات واقعی مشتری تبدیل می‌شوند. با کلیک روی «متغیرها» می‌توانید هر متغیر را کپی کرده و در محل دلخواه پیامک جای‌گذاری کنید."
               example="{name} ← سارا · {time} ← ۱۷:۳۰"
             />
           </div>
@@ -209,8 +245,6 @@ export function SmsMarketingTab({
           const defaultTpl =
             defaultTemplatesById.get(rule.id) ?? defaultTemplatesById.get(rule.trigger) ?? '';
           const isModified = Boolean(defaultTpl) && rule.template !== defaultTpl;
-          const varsOpen = openVarsRuleId === rule.id;
-          const previewOpen = openPreviewRuleId === rule.id;
           return (
             <div key={rule.id} className="p-4 sm:p-5 space-y-2.5">
               <div className="flex items-center justify-between gap-3">
@@ -237,7 +271,7 @@ export function SmsMarketingTab({
               </div>
 
               <div className="space-y-2">
-                {/* Slim single-row compact toolbar */}
+                {/* Slim single-row compact toolbar (popups prevent any layout shift) */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label
                     htmlFor={`tpl-${rule.id}`}
@@ -249,13 +283,11 @@ export function SmsMarketingTab({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setOpenVarsRuleId(varsOpen ? null : rule.id)}
-                      aria-expanded={varsOpen}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                        varsOpen
-                          ? 'border-teal-700 bg-teal-700 text-white dark:border-blue-500 dark:bg-blue-500 dark:text-slate-950'
-                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-teal-600 dark:hover:border-blue-400'
-                      }`}
+                      onClick={() => {
+                        playUiSound('open');
+                        setVarsModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-2 py-1 text-[10.5px] font-bold text-slate-700 dark:text-slate-200 hover:border-teal-600 dark:hover:border-blue-400 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Braces className="w-3 h-3" />
                       <span>متغیرها</span>
@@ -263,13 +295,12 @@ export function SmsMarketingTab({
 
                     <button
                       type="button"
-                      onClick={() => setOpenPreviewRuleId(previewOpen ? null : rule.id)}
-                      aria-expanded={previewOpen}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                        previewOpen
-                          ? 'border-teal-700 bg-teal-700 text-white dark:border-blue-500 dark:bg-blue-500 dark:text-slate-950'
-                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-teal-600 dark:hover:border-blue-400'
-                      }`}
+                      onClick={() => {
+                        playUiSound('open');
+                        setCopiedPreview(false);
+                        setPreviewRuleId(rule.id);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-2 py-1 text-[10.5px] font-bold text-slate-700 dark:text-slate-200 hover:border-teal-600 dark:hover:border-blue-400 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Eye className="w-3 h-3" />
                       <span>پیش‌نمایش</span>
@@ -290,32 +321,7 @@ export function SmsMarketingTab({
                   </div>
                 </div>
 
-                {/* Collapsible variable chips tray — only shown when requested */}
-                {varsOpen && (
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 px-2.5 py-2">
-                    {SMS_VAR_CHIPS.map((chip) => (
-                      <button
-                        key={chip.token}
-                        type="button"
-                        onClick={() => insertToken(rule.id, rule.template, chip.token)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-600 dark:hover:border-blue-400 px-2 py-1 text-[10.5px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
-                      >
-                        <span>+ {chip.label}</span>
-                        <span
-                          dir="ltr"
-                          className="font-mono-num text-[10px] text-teal-700 dark:text-blue-300"
-                        >
-                          {chip.token}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
                 <textarea
-                  ref={(el) => {
-                    textareaRefs.current[rule.id] = el;
-                  }}
                   id={`tpl-${rule.id}`}
                   rows={3}
                   dir="rtl"
@@ -324,15 +330,6 @@ export function SmsMarketingTab({
                   onChange={(e) => updateRule(rule.id, { template: e.target.value })}
                   className="w-full min-h-[84px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 leading-6 resize-y"
                 />
-
-                {/* Toggleable realistic SMS bubble preview */}
-                {previewOpen && (
-                  <div className="rounded-xl bg-slate-100/90 dark:bg-slate-800/70 p-2.5">
-                    <div className="max-w-[92%] rounded-2xl rounded-tr-sm bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 px-3 py-2 text-[11.5px] leading-6 text-slate-800 dark:text-slate-100 shadow-xs text-justify">
-                      {preview}
-                    </div>
-                  </div>
-                )}
 
                 {/* Minimal 1-line counter */}
                 <div className="flex items-center justify-between gap-2 text-[10.5px]">
@@ -541,6 +538,192 @@ export function SmsMarketingTab({
           </div>
         </section>
       )}
+
+      {/* Click-to-copy SMS Variables Popup Modal (zero layout shift) */}
+      <MotionPortalModal
+        isOpen={varsModalOpen}
+        onClose={() => {
+          playUiSound('close');
+          setVarsModalOpen(false);
+        }}
+        role="dialog"
+        aura={false}
+        ariaLabelledBy="kk-sms-vars-title"
+        backdropClassName="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+        panelClassName="w-full max-w-sm rounded-2xl kk-popup-aura"
+        panelStyle={undefined}
+      >
+        <div
+          data-tone="default"
+          className="kk-popup-aura-inner kk-popup-inner-stagger rounded-[14px] bg-white dark:bg-slate-900 p-5 space-y-4 text-right"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-teal-50 dark:bg-blue-950/60 text-teal-700 dark:text-blue-400 border border-teal-200/80 dark:border-blue-800/70">
+                <Braces className="w-4 h-4" />
+              </span>
+              <h3 id="kk-sms-vars-title" className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
+                متغیرهای هوشمند پیامک
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                playUiSound('close');
+                setVarsModalOpen(false);
+              }}
+              aria-label="بستن"
+              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <p className="w-full text-xs leading-5 text-slate-600 dark:text-slate-300 text-justify">
+            روی هر متغیر بزنید تا کپی شود؛ سپس آن را در محل دلخواه داخل متن پیامک جای‌گذاری کنید.
+          </p>
+
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+            {SMS_VAR_CHIPS.map((chip) => {
+              const isCopied = copiedToken === chip.token;
+              return (
+                <button
+                  key={chip.token}
+                  type="button"
+                  onClick={() => handleCopyToken(chip.token)}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer text-right"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      {chip.label}
+                    </div>
+                    <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                      مثال: {chip.sample}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      dir="ltr"
+                      className="font-mono-num text-[11px] font-bold text-teal-700 dark:text-blue-300 bg-teal-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-md"
+                    >
+                      {chip.token}
+                    </span>
+                    {isCopied ? (
+                      <span className="inline-flex items-center gap-0.5 text-[10.5px] font-extrabold text-emerald-700 dark:text-emerald-400">
+                        <Check className="w-3.5 h-3.5" />
+                        کپی شد
+                      </span>
+                    ) : (
+                      <Copy className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              playUiSound('close');
+              setVarsModalOpen(false);
+            }}
+            className="w-full min-h-[40px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-extrabold cursor-pointer"
+          >
+            بستن
+          </button>
+        </div>
+      </MotionPortalModal>
+
+      {/* SMS Live Preview Popup Modal (zero layout shift) */}
+      <MotionPortalModal
+        isOpen={Boolean(activePreviewRule)}
+        onClose={() => {
+          playUiSound('close');
+          setPreviewRuleId(null);
+        }}
+        role="dialog"
+        aura={false}
+        ariaLabelledBy="kk-sms-preview-title"
+        backdropClassName="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+        panelClassName="w-full max-w-sm rounded-2xl kk-popup-aura"
+        panelStyle={undefined}
+      >
+        {activePreviewRule ? (
+          <div
+            data-tone="default"
+            className="kk-popup-aura-inner kk-popup-inner-stagger rounded-[14px] bg-white dark:bg-slate-900 p-5 space-y-4 text-right"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-teal-50 dark:bg-blue-950/60 text-teal-700 dark:text-blue-400 border border-teal-200/80 dark:border-blue-800/70">
+                  <Eye className="w-4 h-4" />
+                </span>
+                <h3 id="kk-sms-preview-title" className="text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                  پیش‌نمایش: {activePreviewRule.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playUiSound('close');
+                  setPreviewRuleId(null);
+                }}
+                aria-label="بستن پیش‌نمایش"
+                className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-slate-100/90 dark:bg-slate-800/70 p-3.5 space-y-2">
+              <div className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
+                فرستنده: {tenant.name}
+              </div>
+              <div className="rounded-2xl rounded-tr-sm bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 px-3.5 py-2.5 text-xs leading-6 text-slate-800 dark:text-slate-100 shadow-xs text-justify">
+                {activePreviewText}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={() => {
+                  void copyTextSafely(activePreviewText).then(() => {
+                    playUiSound('success');
+                    setCopiedPreview(true);
+                    window.setTimeout(() => setCopiedPreview(false), 1500);
+                  });
+                }}
+                className="inline-flex items-center gap-1 font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
+              >
+                {copiedPreview ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedPreview ? 'کپی شد' : 'کپی متن نمونه'}</span>
+              </button>
+              <span
+                className={`tabular-nums font-bold whitespace-nowrap ${
+                  activePreviewSeg.segments <= 1
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-amber-700 dark:text-amber-400'
+                }`}
+              >
+                {toPersianDigits(activePreviewSeg.chars)} کاراکتر · {toPersianDigits(activePreviewSeg.segments)} پیامک
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                playUiSound('close');
+                setPreviewRuleId(null);
+              }}
+              className="w-full min-h-[40px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-extrabold cursor-pointer"
+            >
+              بستن
+            </button>
+          </div>
+        ) : null}
+      </MotionPortalModal>
     </div>
   );
 }

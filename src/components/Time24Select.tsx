@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 import { toPersianDigits } from '@/src/lib/booking';
 
 interface Time24SelectProps {
@@ -12,9 +13,9 @@ interface Time24SelectProps {
 }
 
 /**
- * Clean, RTL-friendly 24-hour Persian time selector.
- * Replaces inconsistent browser-native `<input type="time">` (which renders AM/PM English text
- * and oversized clock controls across mobile browsers).
+ * Clean, RTL-friendly 24-hour Persian time selector built on SmartSelect.
+ * Replaces browser-native select controls so 24h slots stay visually unified,
+ * searchable, and popup-driven across mobile and desktop.
  */
 export function Time24Select({
   value,
@@ -37,24 +38,28 @@ export function Time24Select({
     if (value && /^\d{2}:\d{2}$/.test(value)) {
       set.add(value);
     }
-    return Array.from(set).sort();
-  }, [stepMinutes, value]);
+    const items = Array.from(set)
+      .sort()
+      .map((slot) => ({
+        value: slot,
+        label: toPersianDigits(slot),
+        keywords: slot,
+      }));
+    if (allowEmpty) {
+      return [{ value: '', label: emptyLabel }, ...items];
+    }
+    return items;
+  }, [allowEmpty, emptyLabel, stepMinutes, value]);
 
   return (
-    <select
-      aria-label={ariaLabel}
+    <SmartSelect
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={`w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600/35 dark:focus:ring-blue-500/35 cursor-pointer ${className}`}
-    >
-      {allowEmpty && (
-        <option value="">{emptyLabel}</option>
-      )}
-      {options.map((slot) => (
-        <option key={slot} value={slot}>
-          {toPersianDigits(slot)}
-        </option>
-      ))}
-    </select>
+      onChange={onChange}
+      options={options}
+      title={ariaLabel}
+      ariaLabel={ariaLabel}
+      searchable
+      className={`font-mono-num ${className}`}
+    />
   );
 }
