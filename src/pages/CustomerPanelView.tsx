@@ -1295,7 +1295,7 @@ export function CustomerPanelView({
                     closeEditModal();
                   }}
                   aria-label="بستن پنجره"
-                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1325,7 +1325,7 @@ export function CustomerPanelView({
                 >
                   <span>{appt.trackingCode}</span>
                   {copiedCodeId === appt.id ? (
-                    <Check className="w-3 h-3 text-emerald-600" />
+                    <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                   ) : (
                     <Copy className="w-3 h-3" />
                   )}
@@ -1524,7 +1524,7 @@ export function CustomerPanelView({
                     }}
                     className="col-span-2 min-h-[42px] rounded-xl border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-300 inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
+                    <Star className="w-4 h-4 fill-amber-500 text-amber-600 dark:text-amber-400" />
                     <span>ثبت امتیاز و نظر</span>
                   </button>
                 )}
@@ -1701,7 +1701,7 @@ export function CustomerPanelView({
             <button
               type="button"
               onClick={() => setReviewTarget(null)}
-              className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+              className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
             >
               انصراف
             </button>
@@ -1719,7 +1719,7 @@ export function CustomerPanelView({
                 <Star
                   className={`w-5 h-5 ${
                     star <= ratingDraft
-                      ? 'fill-amber-500 text-amber-500'
+                      ? 'fill-amber-500 text-amber-600 dark:text-amber-400'
                       : 'text-slate-300 dark:text-slate-600'
                   }`}
                 />

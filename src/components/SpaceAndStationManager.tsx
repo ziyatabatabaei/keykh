@@ -545,7 +545,7 @@ export function SpaceAndStationManager({
         </span>
         <span className="font-extrabold text-teal-700 dark:text-blue-400 tabular-nums">
           {liveCalc.hasDiscount && (
-            <span className="line-through text-slate-400 font-normal ml-2">
+            <span className="line-through text-slate-500 dark:text-slate-400 font-normal ml-2">
               {formatPersianPrice(liveCalc.baseTotal)}
             </span>
           )}
@@ -925,7 +925,7 @@ export function SpaceAndStationManager({
                             {tbl.price && tbl.price > 0 ? (
                               <span>
                                 {pricing.hasDiscount && (
-                                  <span className="line-through text-slate-400 ml-1.5">
+                                  <span className="line-through text-slate-500 dark:text-slate-400 ml-1.5">
                                     {formatPersianPrice(pricing.unitPrice)}
                                   </span>
                                 )}

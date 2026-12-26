@@ -449,7 +449,7 @@ export function MotionPortalModal({
             onClick={(e) => e.stopPropagation()}
             className={`touch-auto ${needsRelative ? 'relative' : ''} ${
               shouldRenderAura ? 'kk-popup-halo kk-popup-inner-stagger' : ''
-            } ${panelClassName}`}
+            } ${shouldRenderAura && !hasOwnScroll ? 'overflow-hidden' : ''} ${panelClassName}`}
           >
             {shouldRenderAura && !hasOwnScroll && (
               <span

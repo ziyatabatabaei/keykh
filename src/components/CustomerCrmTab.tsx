@@ -537,7 +537,7 @@ export function CustomerCrmTab({
                       >
                         {copiedPhone === selectedCustomer.phone ? (
                           <>
-                            <Check className="w-3 h-3 text-emerald-600" />
+                            <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                             <span>کپی شد</span>
                           </>
                         ) : (
@@ -793,7 +793,7 @@ export function CustomerCrmTab({
                 {selectedCustomer.reviews.length > 0 && (
                   <div className="p-5 space-y-3">
                     <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50 flex items-center gap-1.5">
-                      <Star className="w-4 h-4 text-amber-500" />
+                      <Star className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                       <span>نظرات ثبت‌شده ({toPersianDigits(selectedCustomer.reviews.length)})</span>
                     </h3>
                     <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -801,7 +801,7 @@ export function CustomerCrmTab({
                         <div key={rev.id} className="py-2.5 space-y-1 text-xs">
                           <div className="flex items-center justify-between text-amber-600 dark:text-amber-400 font-bold">
                             <span>امتیاز: {toPersianDigits(rev.rating)} از ۵</span>
-                            <span className="text-[11px] font-normal text-slate-400">
+                            <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
                               {formatJalaliDate(rev.createdAt.slice(0, 10))}
                             </span>
                           </div>

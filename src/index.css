@@ -2051,23 +2051,27 @@ html.dark .kk-popup-aura[data-tone='success'] {
   max-height: inherit;
 }
 
-/* Mask-composited 2px rotating perimeter ring — works directly inside any rounded dialog/sheet */
+/* Mask-composited 2px rotating perimeter ring — hugs the exact outer edge of any rounded dialog/sheet */
 .kk-popup-aura-ring {
   position: absolute;
   inset: 0;
+  box-sizing: border-box;
   border-radius: inherit;
   padding: 2px;
   overflow: hidden;
   pointer-events: none;
+  contain: layout paint;
   z-index: 30;
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
+  -webkit-mask-clip: content-box, border-box;
   mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
+  mask-clip: content-box, border-box;
 }
 
 .kk-popup-aura-ring::before {
@@ -2075,17 +2079,17 @@ html.dark .kk-popup-aura[data-tone='success'] {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: max(220%, 1080px);
+  width: max(260%, 1400px);
   aspect-ratio: 1;
   background: conic-gradient(
     from 0deg,
-    rgba(15, 118, 110, 0.95) 0deg,
+    rgba(15, 118, 110, 0.96) 0deg,
     rgba(20, 184, 166, 0.95) 55deg,
-    rgba(6, 182, 212, 0.85) 115deg,
+    rgba(6, 182, 212, 0.86) 115deg,
     rgba(15, 118, 110, 0.14) 175deg,
     rgba(16, 185, 129, 0.9) 250deg,
-    rgba(2, 132, 199, 0.85) 310deg,
-    rgba(15, 118, 110, 0.95) 360deg
+    rgba(2, 132, 199, 0.86) 310deg,
+    rgba(15, 118, 110, 0.96) 360deg
   );
   transform: translate3d(-50%, -50%, 0) rotate(0deg);
   animation: kk-auth-aura-spin 7.5s linear infinite;
@@ -2184,47 +2188,95 @@ html.dark .kk-popup-aura-ring[data-tone='success']::before {
   animation-delay: 148ms;
 }
 
-/* Direct standalone popup glow rim */
+/* Direct standalone popup glow rim — zero border-width ensures padding-box === border-box so .kk-popup-aura-ring hugs exact outer edge */
 .kk-popup-halo {
+  border-width: 0 !important;
+  background-clip: padding-box;
   box-shadow:
     0 24px 56px -18px rgba(15, 23, 42, 0.3),
-    0 0 0 1px rgba(15, 118, 110, 0.22),
+    0 0 0 1px rgba(15, 118, 110, 0.16),
     0 0 28px -8px rgba(20, 184, 166, 0.32);
 }
 
 .kk-popup-halo[data-tone='danger'] {
   box-shadow:
     0 24px 56px -18px rgba(15, 23, 42, 0.34),
-    0 0 0 1px rgba(225, 29, 72, 0.28),
+    0 0 0 1px rgba(225, 29, 72, 0.22),
     0 0 30px -8px rgba(244, 63, 94, 0.36);
 }
 
 .kk-popup-halo[data-tone='success'] {
   box-shadow:
     0 24px 56px -18px rgba(15, 23, 42, 0.28),
-    0 0 0 1px rgba(5, 150, 105, 0.26),
+    0 0 0 1px rgba(5, 150, 105, 0.2),
     0 0 28px -8px rgba(16, 185, 129, 0.34);
 }
 
 html.dark .kk-popup-halo {
   box-shadow:
     0 28px 64px -16px rgba(0, 0, 0, 0.86),
-    0 0 0 1px rgba(59, 130, 246, 0.34),
+    0 0 0 1px rgba(59, 130, 246, 0.24),
     0 0 36px -8px rgba(56, 189, 248, 0.36);
 }
 
 html.dark .kk-popup-halo[data-tone='danger'] {
   box-shadow:
     0 28px 64px -16px rgba(0, 0, 0, 0.88),
-    0 0 0 1px rgba(251, 113, 133, 0.38),
+    0 0 0 1px rgba(251, 113, 133, 0.28),
     0 0 36px -8px rgba(244, 63, 94, 0.42);
 }
 
 html.dark .kk-popup-halo[data-tone='success'] {
   box-shadow:
     0 28px 64px -16px rgba(0, 0, 0, 0.86),
-    0 0 0 1px rgba(52, 211, 153, 0.36),
+    0 0 0 1px rgba(52, 211, 153, 0.26),
     0 0 36px -8px rgba(16, 185, 129, 0.4);
+}
+
+/* Zero-CLS GPU-only shimmer placeholders replacing plain loading text */
+@keyframes kk-skeleton-sweep {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.kk-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(148, 163, 184, 0.22);
+  contain: layout paint;
+}
+
+.kk-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 48%,
+    transparent 100%
+  );
+  transform: translate3d(-100%, 0, 0);
+  animation: kk-skeleton-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
+html.dark .kk-skeleton {
+  background-color: rgba(51, 65, 85, 0.55);
+}
+
+html.dark .kk-skeleton::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(148, 163, 184, 0.16) 48%,
+    transparent 100%
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2233,6 +2285,7 @@ html.dark .kk-popup-halo[data-tone='success'] {
   .kk-popup-aura::before,
   .kk-popup-aura-ring::before,
   .kk-popup-inner-stagger > *,
+  .kk-skeleton::after,
   .kk-step-forward,
   .kk-step-backward,
   .kk-otp-digit-pop,

@@ -5,7 +5,7 @@ import { formatJalaliDate, toPersianDigits } from '@/src/lib/booking';
 import { InkStampBadge } from '@/src/components/InkStampBadge';
 import { m } from '@/src/components/MotionPrimitives';
 import { KK_SPRING_SNAPPY, prefersReducedMotion } from '@/src/lib/motionTokens';
-import { playUiSound } from '@/src/lib/soundEffects';
+import { playUiSound, triggerHaptic } from '@/src/lib/soundEffects';
 
 interface StackedWalletDeckProps {
   appointments: Appointment[];
@@ -39,12 +39,14 @@ export function StackedWalletDeck({
   const safeActive = ((activeIndex % count) + count) % count;
 
   const handleNext = () => {
-    playUiSound('wallet-scroll', { pan: -0.28, stepIndex: (safeActive + 1) % count });
+    triggerHaptic('wallet-scroll', { force: true });
+    playUiSound('wallet-scroll', { pan: -0.28, stepIndex: (safeActive + 1) % count, skipHaptic: true });
     setActiveIndex((prev) => (prev + 1) % count);
   };
 
   const handlePrev = () => {
-    playUiSound('wallet-scroll', { pan: 0.28, stepIndex: (safeActive - 1 + count) % count });
+    triggerHaptic('wallet-scroll', { force: true });
+    playUiSound('wallet-scroll', { pan: 0.28, stepIndex: (safeActive - 1 + count) % count, skipHaptic: true });
     setActiveIndex((prev) => (prev - 1 + count) % count);
   };
 

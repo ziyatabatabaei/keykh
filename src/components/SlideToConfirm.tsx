@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Check, ChevronLeft } from 'lucide-react';
 import { getContrastTextForHex } from '@/src/lib/categoryDecor';
-import { playUiSound } from '@/src/lib/soundEffects';
+import { playUiSound, triggerHaptic } from '@/src/lib/soundEffects';
 
 interface SlideToConfirmProps {
   label: string;
@@ -57,7 +57,8 @@ export function SlideToConfirm({
     startXRef.current = e.clientX;
     lastSlideMilestoneRef.current = 0;
     setDragging(true);
-    playUiSound('tap', { pan: 0.2 });
+    triggerHaptic('slide-tick', { progressRatio: 0.1, force: true });
+    playUiSound('tap', { pan: 0.2, skipHaptic: true });
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
 

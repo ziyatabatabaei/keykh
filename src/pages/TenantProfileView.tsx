@@ -2494,7 +2494,7 @@ export function TenantProfileView({
 
                       {!showPrices && (
                         <div className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 px-3.5 py-2 text-xs text-slate-600 dark:text-slate-300">
-                          <Info className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
+                          <Info className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400 dark:text-slate-400" />
                           <span>نمایش قیمت میزها در پلن فعلی این کسب‌وکار غیرفعال است.</span>
                         </div>
                       )}
@@ -2592,7 +2592,7 @@ export function TenantProfileView({
 
                       {!showPrices && (
                         <div className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 px-3.5 py-2 text-xs text-slate-600 dark:text-slate-300">
-                          <Info className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
+                          <Info className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400 dark:text-slate-400" />
                           <span>نمایش قیمت خدمات در پلن فعلی این کسب‌وکار غیرفعال است.</span>
                         </div>
                       )}
@@ -2759,7 +2759,7 @@ export function TenantProfileView({
 
                     {!showPrices && (
                       <div className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 px-3.5 py-2 text-xs text-slate-600 dark:text-slate-300">
-                        <Info className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
+                        <Info className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400 dark:text-slate-400" />
                         <span>نمایش قیمت خدمات در پلن فعلی این کسب‌وکار غیرفعال است.</span>
                       </div>
                     )}
@@ -2857,7 +2857,7 @@ export function TenantProfileView({
                                       {formatPersianPrice(service.price)}
                                     </span>
                                   ) : (
-                                    <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                                    <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
                                       استعلام در محل
                                     </span>
                                   )}
@@ -3004,7 +3004,7 @@ export function TenantProfileView({
                       </div>
                       {ratingSummary.count > 0 && (
                         <div className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                          <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
+                          <Star className="w-4 h-4 fill-amber-500 text-amber-600 dark:text-amber-400" />
                           <span>{toPersianDigits(ratingSummary.average.toFixed(1).replace('.', '٫'))}</span>
                           <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                             ({toPersianDigits(ratingSummary.count)} نظر)
@@ -3084,7 +3084,7 @@ export function TenantProfileView({
                     ) : (
                       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs text-slate-600 dark:text-slate-300">
                         <span className="inline-flex items-center gap-1.5 flex-1 min-w-0">
-                          <Info className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+                          <Info className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
                           <span className="min-w-0">
                             {currentUser
                               ? terms.requireBookingForReview
@@ -3117,9 +3117,9 @@ export function TenantProfileView({
                           <div className="sm:col-span-4 text-center sm:text-right space-y-1">
                             <div className="text-3xl font-black text-slate-900 dark:text-slate-50 tabular-nums">
                               {toPersianDigits(ratingSummary.average.toFixed(1).replace('.', '٫'))}
-                              <span className="text-sm font-medium text-slate-400 mr-1">/ ۵</span>
+                              <span className="text-sm font-medium text-slate-500 dark:text-slate-400 mr-1">/ ۵</span>
                             </div>
-                            <div className="inline-flex items-center gap-0.5 text-amber-500">
+                            <div className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400">
                               {Array.from({ length: 5 }).map((_, i) => (
                                 <Star
                                   key={i}
@@ -3189,7 +3189,7 @@ export function TenantProfileView({
                                     </div>
                                   </div>
                                 </div>
-                                <span className="inline-flex items-center gap-0.5 text-amber-500 shrink-0">
+                                <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 shrink-0">
                                   {Array.from({ length: 5 }).map((_, i) => (
                                     <Star
                                       key={i}
@@ -3561,7 +3561,7 @@ export function TenantProfileView({
                           type="button"
                           aria-label="روزهای قبلی"
                           onClick={() => dateScrollerRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
-                          className="w-7 h-12 rounded-lg border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white shrink-0 cursor-pointer"
+                          className="w-7 h-12 rounded-lg border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white shrink-0 cursor-pointer"
                         >
                           <ChevronRight className="w-4 h-4" />
                         </button>
@@ -3599,7 +3599,7 @@ export function TenantProfileView({
                           type="button"
                           aria-label="روزهای بعدی"
                           onClick={() => dateScrollerRef.current?.scrollBy({ left: -160, behavior: 'smooth' })}
-                          className="w-7 h-12 rounded-lg border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white shrink-0 cursor-pointer"
+                          className="w-7 h-12 rounded-lg border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white shrink-0 cursor-pointer"
                         >
                           <ChevronLeft className="w-4 h-4" />
                         </button>

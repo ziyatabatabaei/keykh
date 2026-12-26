@@ -5481,7 +5481,51 @@ test('83. Action-specific Web Audio effects, paired navigator.vibrate haptics & 
   assert.ok(read('src/pages/CustomerPanelView.tsx').includes('kk-popup-aura-ring'));
 });
 
+test('Phase 26: real hardware haptics without sawtooth buzz, exact perimeter aura alignment, layout-matching skeletons, light/dark contrast fixes & bundle/filter speed optimizations', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
+  // 1. No harsh sawtooth buzzing waveforms remain in soundEffects.ts
+  const soundSrc = read('src/lib/soundEffects.ts');
+  assert.ok(!soundSrc.includes("type: 'sawtooth'"), 'Remove sawtooth speaker buzz oscillators');
+  assert.ok(soundSrc.includes('delete: [45, 50, 72]'));
+  assert.ok(soundSrc.includes("'wrong-code': [42, 46, 42, 46, 68]"));
+  assert.ok(read('src/components/HoldToDeleteButton.tsx').includes('triggerHaptic('));
+  assert.ok(read('src/components/SlideToConfirm.tsx').includes('triggerHaptic('));
+  assert.ok(read('src/components/StackedWalletDeck.tsx').includes('triggerHaptic('));
 
+  // 2. Exact perimeter aura hugging (border-width: 0 on .kk-popup-halo + GPU containment)
+  const css = read('src/index.css');
+  assert.ok(css.includes('border-width: 0 !important;'));
+  assert.ok(css.includes('contain: layout paint;'));
+  assert.ok(css.includes('mask-clip: content-box, border-box;'));
+  assert.ok(css.includes('.kk-skeleton'));
+  assert.ok(css.includes('kk-skeleton-sweep'));
 
+  // 3. Layout-matching skeleton shimmer replaces plain "در حال بارگذاری..." text
+  const appSrc = read('src/App.tsx');
+  const homeSrc = read('src/pages/HomeView.tsx');
+  assert.ok(!appSrc.includes('در حال بارگذاری بخش...'));
+  assert.ok(!homeSrc.includes('در حال بارگذاری نقشه و کسب‌وکارهای اطراف...'));
+  assert.ok(appSrc.includes('<PageSkeleton'));
+  assert.ok(homeSrc.includes('<PageSkeleton variant="map" />'));
+  assert.ok(read('src/components/PageSkeleton.tsx').includes('kk-skeleton'));
+  assert.ok(appSrc.includes('requestIdleCallback'));
 
+  // 4. Contrast & directory optimization checks
+  const dirSrc = read('src/pages/BusinessesDirectoryView.tsx');
+  assert.ok(dirSrc.includes('activeServicesByTenant'));
+  assert.ok(!dirSrc.includes('text-slate-400 dark:text-slate-500'));
+  assert.ok(!dirSrc.includes('bg-emerald-600 dark:bg-emerald-500'));
+  assert.ok(!read('src/lib/topicColors.ts').includes('bg-amber-600 hover:bg-amber-700'));
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('bg-slate-950/25 text-white'));
+  assert.ok(read('src/pages/AdminPanelView.tsx').includes('bg-slate-950/25 text-white'));
+
+  // 5. Vite vendor chunk splitting configured
+  const viteSrc = read('vite.config.ts');
+  assert.ok(viteSrc.includes('manualChunks'));
+  assert.ok(viteSrc.includes('vendor-three'));
+  assert.ok(viteSrc.includes('vendor-maps'));
+  assert.ok(viteSrc.includes('vendor-gsap'));
+});

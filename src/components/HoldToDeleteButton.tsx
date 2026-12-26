@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { playUiSound } from '@/src/lib/soundEffects';
+import { playUiSound, triggerHaptic } from '@/src/lib/soundEffects';
 import { prefersReducedMotion } from '@/src/lib/motionTokens';
 
 interface HoldToDeleteButtonProps {
@@ -126,6 +126,7 @@ export function HoldToDeleteButton({
         disabled={disabled || completed}
         onPointerDown={(e) => {
           if (e.button !== 0 && e.pointerType === 'mouse') return;
+          triggerHaptic('hold-tick', { progressRatio: 0.08, force: true });
           e.currentTarget.setPointerCapture?.(e.pointerId);
           startHold();
         }}

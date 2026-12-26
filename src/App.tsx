@@ -105,6 +105,7 @@ import {
 } from '@/src/lib/categoryDecor';
 import { OfflineIndicator } from '@/src/components/OfflineIndicator';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
+import { PageSkeleton, type PageSkeletonVariant } from '@/src/components/PageSkeleton';
 import { GMP_QUOTA_EXCEEDED_EVENT } from '@/src/lib/mapsResilience';
 import {
   cacheCustomerAppointments,
@@ -345,6 +346,33 @@ export default function App() {
 
   useEffect(() => {
     return installAudioAutoUnlock();
+  }, []);
+
+  // Pre-warm most-visited lazy routes during browser idle time so switching pages feels instant
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData) return;
+
+    const prefetchRoutes = () => {
+      void import('@/src/pages/BusinessesDirectoryView');
+      void import('@/src/pages/TenantProfileView');
+      void import('@/src/pages/PlansView');
+      void import('@/src/pages/CustomerPanelView');
+      void import('@/src/pages/ManagerPanelView');
+    };
+
+    type IdleWindow = Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const w = window as IdleWindow;
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetchRoutes, { timeout: 3000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetchRoutes, 1800);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -3287,11 +3315,22 @@ export default function App() {
         >
         <Suspense
           fallback={
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-              <div className="kk-surface rounded-2xl p-6 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
-                در حال بارگذاری بخش...
-              </div>
-            </div>
+            <PageSkeleton
+              variant={((): PageSkeletonVariant => {
+                if (activeView === 'businesses') return 'directory';
+                if (activeView === 'tenant') return 'tenant';
+                if (
+                  activeView === 'customer' ||
+                  activeView === 'manager' ||
+                  activeView === 'admin'
+                ) {
+                  return 'panel';
+                }
+                if (activeView === 'plans') return 'plans';
+                if (activeView === 'articles' || activeView === 'article') return 'articles';
+                return 'default';
+              })()}
+            />
           }
         >
         {activeView === 'home' && (

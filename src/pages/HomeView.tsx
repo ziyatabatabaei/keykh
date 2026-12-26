@@ -15,6 +15,7 @@ import { BusinessStreetShowcase } from '@/src/components/BusinessStreetShowcase'
 import { FeaturesTabShowcase } from '@/src/components/FeaturesTabShowcase';
 import { HowItWorksStrip } from '@/src/components/HowItWorksStrip';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
+import { PageSkeleton } from '@/src/components/PageSkeleton';
 
 const NearbyMapSection = lazy(() =>
   import('@/src/components/NearbyMapSection').then((m) => ({
@@ -286,18 +287,7 @@ export function HomeView({
           description="سایر بخش‌های صفحه بدون مشکل کار می‌کنند. می‌توانید همین بخش را مجدداً بارگذاری کنید."
           onRetry={onRetryMap}
         >
-          <Suspense
-            fallback={
-              <section
-                id="kk-nearby-map"
-                className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
-              >
-                <div className="kk-surface rounded-2xl p-8 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
-                  در حال بارگذاری نقشه و کسب‌وکارهای اطراف...
-                </div>
-              </section>
-            }
-          >
+          <Suspense fallback={<PageSkeleton variant="map" />}>
             <NearbyMapSection
               db={db}
               locationFilter={locationFilter}

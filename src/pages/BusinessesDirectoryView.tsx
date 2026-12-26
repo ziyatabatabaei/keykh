@@ -146,6 +146,23 @@ export function BusinessesDirectoryView({
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const categoryById = new Map(db.categories.map((c) => [c.id, c]));
+    const activeServicesByTenant = new Map<string, { count: number; searchNames: string }>();
+
+    for (const s of db.services) {
+      if (!s.isActive) continue;
+      const existing = activeServicesByTenant.get(s.tenantId);
+      if (existing) {
+        existing.count += 1;
+        existing.searchNames += ` ${s.name.toLowerCase()}`;
+      } else {
+        activeServicesByTenant.set(s.tenantId, {
+          count: 1,
+          searchNames: s.name.toLowerCase(),
+        });
+      }
+    }
+
     const list = db.tenants
       .filter((t) => t.isActive)
       .filter((t) => selectedCategoryId === 'all' || t.categoryId === selectedCategoryId)
@@ -154,11 +171,8 @@ export function BusinessesDirectoryView({
       .filter((t) => !openOnly || isTenantOpenToday(t))
       .filter((t) => {
         if (!q) return true;
-        const cat = db.categories.find((c) => c.id === t.categoryId);
-        const servicesText = db.services
-          .filter((s) => s.tenantId === t.id && s.isActive)
-          .map((s) => s.name)
-          .join(' ');
+        const cat = categoryById.get(t.categoryId);
+        const svcMeta = activeServicesByTenant.get(t.id);
         return (
           t.name.toLowerCase().includes(q) ||
           t.tagline.toLowerCase().includes(q) ||
@@ -167,12 +181,12 @@ export function BusinessesDirectoryView({
           (t.province?.toLowerCase().includes(q) ?? false) ||
           t.address.toLowerCase().includes(q) ||
           (cat?.name.toLowerCase().includes(q) ?? false) ||
-          servicesText.toLowerCase().includes(q)
+          (svcMeta?.searchNames.includes(q) ?? false)
         );
       })
       .map((tenant) => {
-        const services = db.services.filter((s) => s.tenantId === tenant.id && s.isActive);
-        const category = db.categories.find((c) => c.id === tenant.categoryId);
+        const svcMeta = activeServicesByTenant.get(tenant.id);
+        const category = categoryById.get(tenant.categoryId);
         const distanceKm =
           initialLocationFilter?.center &&
           typeof tenant.lat === 'number' &&
@@ -185,7 +199,7 @@ export function BusinessesDirectoryView({
         return {
           tenant,
           category,
-          serviceCount: services.length,
+          serviceCount: svcMeta?.count ?? 0,
           distanceKm,
           isOpenToday: isTenantOpenToday(tenant),
         };
@@ -465,7 +479,7 @@ export function BusinessesDirectoryView({
               aria-pressed={openOnly}
               className={`shrink-0 min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
                 openOnly
-                  ? 'border-emerald-600 bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950'
+                  ? 'border-emerald-700 bg-emerald-700 dark:bg-emerald-500 text-white dark:text-slate-950'
                   : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200'
               }`}
             >
@@ -644,7 +658,7 @@ export function BusinessesDirectoryView({
           <button
             type="button"
             onClick={resetAll}
-            className="mt-2 inline-flex rounded-xl bg-sky-700 dark:bg-sky-500 text-white dark:text-slate-950 px-5 py-2.5 text-xs font-bold cursor-pointer"
+            className="mt-2 inline-flex rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-5 py-2.5 text-xs font-bold cursor-pointer transition-colors"
           >
             نمایش همه کسب‌وکارها
           </button>
@@ -701,7 +715,7 @@ export function BusinessesDirectoryView({
                       {distanceKm !== null && (
                         <span className="hidden sm:inline-flex items-center gap-1.5">
                           <span aria-hidden="true">·</span>
-                          <span className="text-sky-700 dark:text-sky-300 font-bold tabular-nums">
+                          <span className="text-teal-700 dark:text-teal-300 font-bold tabular-nums">
                             {formatDistancePersian(distanceKm)}
                           </span>
                         </span>
@@ -722,7 +736,7 @@ export function BusinessesDirectoryView({
                       className={`inline-flex items-center gap-1 tabular-nums truncate ${
                         isOpenToday
                           ? 'text-emerald-700 dark:text-emerald-400 sm:text-slate-700 sm:dark:text-slate-200 font-bold sm:font-medium'
-                          : 'text-slate-400 dark:text-slate-500'
+                          : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
                       <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />

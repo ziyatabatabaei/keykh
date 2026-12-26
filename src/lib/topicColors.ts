@@ -84,7 +84,7 @@ export const TOPIC_STYLES: Record<TopicTone, TopicStyle> = {
       'border-amber-600 dark:border-amber-400 bg-amber-50/75 dark:bg-amber-950/40 shadow-[0_8px_24px_-14px_rgba(217,119,6,0.22)]',
     progressBg: 'bg-amber-600 dark:bg-amber-400',
     solidBg:
-      'bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950',
+      'bg-amber-700 hover:bg-amber-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950',
     softBox:
       'bg-amber-50/85 dark:bg-amber-950/40 border border-amber-600/30 dark:border-amber-400/40 text-amber-950 dark:text-amber-100',
     barBg: 'bg-amber-600 dark:bg-amber-400',

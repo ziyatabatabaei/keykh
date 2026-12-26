@@ -94,35 +94,35 @@ export function subscribeSoundPreference(cb: (enabled: boolean) => void): () => 
  * Always guarded for browsers/devices without navigator.vibrate.
  */
 const HAPTIC_PATTERNS: Partial<Record<UiSoundEffect, number | number[]>> = {
-  tap: 6,
-  switch: 8,
-  navigate: 7,
-  open: 10,
-  close: 6,
-  'drawer-open': [10, 20, 8],
-  'drawer-close': 8,
-  accordion: 7,
-  key: 5,
-  'lock-in': [12, 20, 22],
-  'scribble-tick': [8, 16, 12],
-  lamp: 6,
-  progress: 8,
-  'tick-roll': 4,
-  success: [12, 24, 20],
-  error: [24, 36, 32],
-  delete: [32, 34, 48],
-  edit: [8, 18, 10],
-  'hold-tick': 10,
-  'hold-cancel': 10,
-  'wallet-scroll': 9,
-  'slide-tick': 6,
-  copy: [7, 16, 7],
-  share: [8, 22, 12],
-  flip: [9, 14, 9],
-  'wrong-code': [30, 42, 30, 42, 46],
-  'code-valid': [10, 24, 18],
-  'booking-confirm': [14, 28, 14, 28, 30],
-  notification: [14, 32, 18],
+  tap: 18,
+  switch: 22,
+  navigate: 18,
+  open: 22,
+  close: 16,
+  'drawer-open': [20, 28, 16],
+  'drawer-close': 18,
+  accordion: 18,
+  key: 14,
+  'lock-in': [22, 32, 36],
+  'scribble-tick': [16, 26, 20],
+  lamp: 16,
+  progress: 18,
+  'tick-roll': 12,
+  success: [24, 34, 36],
+  error: [40, 46, 52],
+  delete: [45, 50, 72],
+  edit: [18, 28, 20],
+  'hold-tick': 20,
+  'hold-cancel': 22,
+  'wallet-scroll': 20,
+  'slide-tick': 16,
+  copy: [16, 30, 16],
+  share: [18, 32, 22],
+  flip: [18, 26, 18],
+  'wrong-code': [42, 46, 42, 46, 68],
+  'code-valid': [22, 35, 32],
+  'booking-confirm': [28, 38, 28, 38, 56],
+  notification: [26, 44, 34],
 };
 
 const HAPTIC_PRIORITY_EFFECTS = new Set<UiSoundEffect>([
@@ -171,10 +171,10 @@ export function triggerHaptic(
 
   if (effect === 'hold-tick') {
     const ratio = Math.max(0, Math.min(1, options?.progressRatio ?? 0.5));
-    pattern = Math.round(6 + ratio * 12);
+    pattern = Math.round(16 + ratio * 20);
   } else if (effect === 'slide-tick') {
     const ratio = Math.max(0, Math.min(1, options?.progressRatio ?? 0.5));
-    pattern = Math.round(5 + ratio * 7);
+    pattern = Math.round(14 + ratio * 14);
   }
 
   lastHapticAt = nowMs;
@@ -496,22 +496,22 @@ export function playUiSound(
       break;
 
     case 'delete':
-      // Distinct firm descending drop + muted thud for confirmed deletion
+      // Smooth muted descending tone for confirmed deletion (no harsh speaker buzz)
       scheduleTone(ctx, now, {
-        type: 'sawtooth',
-        freqStart: 240,
-        freqEnd: 105,
-        duration: 0.11,
+        type: 'triangle',
+        freqStart: 320,
+        freqEnd: 175,
+        duration: 0.095,
         gain: 0.022,
         pan,
       });
       scheduleTone(ctx, now, {
-        type: 'triangle',
-        freqStart: 165,
-        freqEnd: 78,
+        type: 'sine',
+        freqStart: 220,
+        freqEnd: 130,
         delay: 0.055,
-        duration: 0.145,
-        gain: 0.034,
+        duration: 0.135,
+        gain: 0.026,
         pan,
       });
       break;
@@ -682,31 +682,22 @@ export function playUiSound(
       break;
 
     case 'wrong-code':
-      // Unmistakable dull rapid triple-knock warning buzz for wrong password / OTP / promo
+      // Refined soft descending double-knock for wrong password / OTP / promo (no speaker rattle)
       scheduleTone(ctx, now, {
-        type: 'sawtooth',
-        freqStart: 185,
-        freqEnd: 140,
-        duration: 0.078,
-        gain: 0.028,
-        pan,
-      });
-      scheduleTone(ctx, now, {
-        type: 'sawtooth',
-        freqStart: 165,
-        freqEnd: 118,
-        delay: 0.088,
-        duration: 0.09,
-        gain: 0.03,
+        type: 'sine',
+        freqStart: 330,
+        freqEnd: 248,
+        duration: 0.08,
+        gain: 0.024,
         pan,
       });
       scheduleTone(ctx, now, {
         type: 'triangle',
-        freqStart: 132,
-        freqEnd: 92,
-        delay: 0.18,
-        duration: 0.12,
-        gain: 0.032,
+        freqStart: 262,
+        freqEnd: 196,
+        delay: 0.092,
+        duration: 0.115,
+        gain: 0.022,
         pan,
       });
       break;
