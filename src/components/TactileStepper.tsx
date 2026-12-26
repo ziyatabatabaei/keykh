@@ -48,8 +48,10 @@ export function TactileStepper({
           disabled={!canDec}
           onClick={() => {
             if (!canDec) return;
-            playUiSound('tap');
-            onChange(value - 1);
+            const next = value - 1;
+            const ratio = max > min ? (next - min) / (max - min) : 0.5;
+            playUiSound('slide-tick', { progressRatio: ratio, pan: 0.12 });
+            onChange(next);
           }}
           aria-label="کاهش تعداد"
           className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors"
@@ -77,8 +79,10 @@ export function TactileStepper({
           disabled={!canInc}
           onClick={() => {
             if (!canInc) return;
-            playUiSound('tap');
-            onChange(value + 1);
+            const next = value + 1;
+            const ratio = max > min ? (next - min) / (max - min) : 0.5;
+            playUiSound('slide-tick', { progressRatio: ratio, pan: -0.12 });
+            onChange(next);
           }}
           aria-label="افزایش تعداد"
           className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors"

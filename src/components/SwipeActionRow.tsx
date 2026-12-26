@@ -64,7 +64,13 @@ export function SwipeActionRow({
             tabIndex={offsetX > 20 ? 0 : -1}
             onClick={(e) => {
               e.stopPropagation();
-              playUiSound('tap');
+              playUiSound(
+                action.tone === 'rose'
+                  ? 'delete'
+                  : action.tone === 'emerald'
+                    ? 'success'
+                    : 'edit',
+              );
               closeRow();
               action.onAction();
             }}

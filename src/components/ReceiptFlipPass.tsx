@@ -145,7 +145,7 @@ export function ReceiptFlipPass({
   };
 
   const handleFlipToggle = () => {
-    playUiSound('switch', { pan: flipped ? 0.18 : -0.18 });
+    playUiSound('flip', { pan: flipped ? 0.22 : -0.22 });
     setFlipped((f) => !f);
   };
 

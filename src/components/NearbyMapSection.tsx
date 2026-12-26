@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { KeyKhalieDatabase, Tenant } from '@/src/types/contracts';
+import { playUiSound } from '@/src/lib/soundEffects';
 import {
   calculateDistanceKm,
   formatDistancePersian,
@@ -385,7 +386,10 @@ export function NearbyMapSection({
 
               <button
                 type="button"
-                onClick={() => setFilterPopupOpen(true)}
+                onClick={() => {
+                  playUiSound('open');
+                  setFilterPopupOpen(true);
+                }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-3 py-2 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -630,12 +634,16 @@ export function NearbyMapSection({
           role="dialog"
           aria-modal="true"
           aria-label="تنظیمات جستجو و فیلتر نقشه"
-          onClick={() => setFilterPopupOpen(false)}
+          onClick={() => {
+            playUiSound('close');
+            setFilterPopupOpen(false);
+          }}
         >
           <div
-            className="kk-modal-pop kk-surface-elevated w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-5 space-y-4"
+            className="relative kk-modal-pop kk-surface-elevated kk-popup-halo kk-popup-inner-stagger w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-5 space-y-4 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
+            <span aria-hidden="true" className="kk-popup-aura-ring" />
             <div className="flex items-center justify-between border-b border-slate-300/70 dark:border-slate-700 pb-3">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-teal-700 dark:text-teal-300" />
@@ -645,7 +653,10 @@ export function NearbyMapSection({
               </div>
               <button
                 type="button"
-                onClick={() => setFilterPopupOpen(false)}
+                onClick={() => {
+                  playUiSound('close');
+                  setFilterPopupOpen(false);
+                }}
                 aria-label="بستن تنظیمات فیلتر"
                 className="w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >

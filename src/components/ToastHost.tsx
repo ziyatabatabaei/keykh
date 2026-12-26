@@ -29,7 +29,7 @@ export function ToastHost({ toasts, onDismiss }: ToastHostProps) {
         } else if (toast.type === 'success') {
           playUiSound('success', { pan: -0.45 });
         } else {
-          playUiSound('open', { pan: -0.45 });
+          playUiSound('notification', { pan: -0.45 });
         }
       }
     }

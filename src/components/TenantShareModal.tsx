@@ -90,7 +90,7 @@ export function TenantShareModal({
         document.execCommand('copy');
         input.remove();
       }
-      playUiSound('success');
+      playUiSound('copy');
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -160,6 +160,7 @@ export function TenantShareModal({
       isOpen={open}
       onClose={onClose}
       variant="sheet"
+      openSound="share"
       ariaLabel={`اشتراک‌گذاری ${businessName}`}
       backdropClassName="kk-modal-backdrop fixed inset-0 z-[92] bg-slate-950/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       panelClassName="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-slate-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"

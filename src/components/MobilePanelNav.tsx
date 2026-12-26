@@ -42,7 +42,7 @@ export function MobilePanelNav<T extends string>({
   const current = items.find((i) => i.id === activeId) ?? items[0];
 
   const handleChoose = (id: T) => {
-    playUiSound('switch');
+    playUiSound('navigate');
     onSelect(id);
     setSheetOpen(false);
     if (sticky && typeof window !== 'undefined' && window.scrollY > 180) {

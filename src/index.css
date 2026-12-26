@@ -1921,9 +1921,318 @@ html.dark .kk-auth-aura-frame::before {
   display: none;
 }
 
+/* Unified sleek animated perimeter aura + inner staggered entrance for all platform popups */
+@keyframes kk-popup-inner-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.kk-popup-aura {
+  position: relative;
+  padding: 2px;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: rgba(15, 23, 42, 0.12);
+  box-shadow:
+    0 24px 56px -18px rgba(15, 23, 42, 0.28),
+    0 0 0 1px rgba(15, 118, 110, 0.18),
+    0 0 26px -8px rgba(15, 118, 110, 0.28);
+}
+
+.kk-popup-aura::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(210%, 1080px);
+  aspect-ratio: 1;
+  background: conic-gradient(
+    from 0deg,
+    #0f766e 0deg,
+    #14b8a6 70deg,
+    #06b6d4 135deg,
+    #0284c7 200deg,
+    #10b981 275deg,
+    #0f766e 360deg
+  );
+  transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  animation: kk-auth-aura-spin 8.5s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.92;
+  will-change: transform;
+}
+
+.kk-popup-aura[data-tone='danger'] {
+  box-shadow:
+    0 24px 56px -18px rgba(15, 23, 42, 0.34),
+    0 0 0 1px rgba(225, 29, 72, 0.24),
+    0 0 28px -8px rgba(244, 63, 94, 0.36);
+}
+
+.kk-popup-aura[data-tone='danger']::before {
+  background: conic-gradient(
+    from 0deg,
+    #e11d48 0deg,
+    #fb7185 68deg,
+    #f97316 140deg,
+    #be123c 220deg,
+    #f43f5e 300deg,
+    #e11d48 360deg
+  );
+  animation-duration: 6.5s;
+}
+
+.kk-popup-aura[data-tone='success'] {
+  box-shadow:
+    0 24px 56px -18px rgba(15, 23, 42, 0.28),
+    0 0 0 1px rgba(5, 150, 105, 0.22),
+    0 0 28px -8px rgba(16, 185, 129, 0.34);
+}
+
+.kk-popup-aura[data-tone='success']::before {
+  background: conic-gradient(
+    from 0deg,
+    #059669 0deg,
+    #34d399 75deg,
+    #0d9488 150deg,
+    #10b981 240deg,
+    #2dd4bf 310deg,
+    #059669 360deg
+  );
+  animation-duration: 7.5s;
+}
+
+html.dark .kk-popup-aura {
+  background-color: rgba(148, 163, 184, 0.22);
+  box-shadow:
+    0 28px 64px -16px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(59, 130, 246, 0.3),
+    0 0 34px -8px rgba(56, 189, 248, 0.34);
+}
+
+html.dark .kk-popup-aura::before {
+  background: conic-gradient(
+    from 0deg,
+    #3b82f6 0deg,
+    #38bdf8 70deg,
+    #2dd4bf 145deg,
+    #6366f1 220deg,
+    #60a5fa 295deg,
+    #3b82f6 360deg
+  );
+}
+
+html.dark .kk-popup-aura[data-tone='danger'] {
+  box-shadow:
+    0 28px 64px -16px rgba(0, 0, 0, 0.88),
+    0 0 0 1px rgba(251, 113, 133, 0.34),
+    0 0 34px -8px rgba(244, 63, 94, 0.4);
+}
+
+html.dark .kk-popup-aura[data-tone='success'] {
+  box-shadow:
+    0 28px 64px -16px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(52, 211, 153, 0.32),
+    0 0 34px -8px rgba(16, 185, 129, 0.38);
+}
+
+.kk-popup-aura-inner {
+  position: relative;
+  z-index: 1;
+  border-radius: inherit;
+  min-height: 0;
+  max-height: inherit;
+}
+
+/* Mask-composited 2px rotating perimeter ring — works directly inside any rounded dialog/sheet */
+.kk-popup-aura-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 30;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.kk-popup-aura-ring::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(220%, 1080px);
+  aspect-ratio: 1;
+  background: conic-gradient(
+    from 0deg,
+    rgba(15, 118, 110, 0.95) 0deg,
+    rgba(20, 184, 166, 0.95) 55deg,
+    rgba(6, 182, 212, 0.85) 115deg,
+    rgba(15, 118, 110, 0.14) 175deg,
+    rgba(16, 185, 129, 0.9) 250deg,
+    rgba(2, 132, 199, 0.85) 310deg,
+    rgba(15, 118, 110, 0.95) 360deg
+  );
+  transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  animation: kk-auth-aura-spin 7.5s linear infinite;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.kk-popup-aura-ring[data-tone='danger']::before {
+  background: conic-gradient(
+    from 0deg,
+    rgba(225, 29, 72, 0.96) 0deg,
+    rgba(251, 113, 133, 0.92) 60deg,
+    rgba(249, 115, 22, 0.85) 120deg,
+    rgba(225, 29, 72, 0.14) 190deg,
+    rgba(244, 63, 94, 0.92) 275deg,
+    rgba(225, 29, 72, 0.96) 360deg
+  );
+  animation-duration: 5.8s;
+}
+
+.kk-popup-aura-ring[data-tone='success']::before {
+  background: conic-gradient(
+    from 0deg,
+    rgba(5, 150, 105, 0.96) 0deg,
+    rgba(52, 211, 153, 0.92) 65deg,
+    rgba(13, 148, 136, 0.85) 130deg,
+    rgba(5, 150, 105, 0.14) 200deg,
+    rgba(45, 212, 191, 0.9) 280deg,
+    rgba(5, 150, 105, 0.96) 360deg
+  );
+  animation-duration: 6.8s;
+}
+
+html.dark .kk-popup-aura-ring::before {
+  background: conic-gradient(
+    from 0deg,
+    rgba(59, 130, 246, 0.96) 0deg,
+    rgba(56, 189, 248, 0.94) 60deg,
+    rgba(45, 212, 191, 0.85) 120deg,
+    rgba(59, 130, 246, 0.16) 185deg,
+    rgba(129, 140, 248, 0.92) 260deg,
+    rgba(96, 165, 250, 0.9) 320deg,
+    rgba(59, 130, 246, 0.96) 360deg
+  );
+}
+
+html.dark .kk-popup-aura-ring[data-tone='danger']::before {
+  background: conic-gradient(
+    from 0deg,
+    rgba(244, 63, 94, 0.96) 0deg,
+    rgba(251, 113, 133, 0.92) 65deg,
+    rgba(251, 146, 60, 0.86) 130deg,
+    rgba(244, 63, 94, 0.18) 195deg,
+    rgba(251, 113, 133, 0.92) 285deg,
+    rgba(244, 63, 94, 0.96) 360deg
+  );
+}
+
+html.dark .kk-popup-aura-ring[data-tone='success']::before {
+  background: conic-gradient(
+    from 0deg,
+    rgba(16, 185, 129, 0.96) 0deg,
+    rgba(52, 211, 153, 0.92) 65deg,
+    rgba(45, 212, 191, 0.86) 130deg,
+    rgba(16, 185, 129, 0.18) 195deg,
+    rgba(52, 211, 153, 0.92) 285deg,
+    rgba(16, 185, 129, 0.96) 360deg
+  );
+}
+
+/* Remove duplicate border on inner surface when wrapped by animated aura */
+.kk-popup-aura-inner.kk-modal-pop,
+.kk-popup-aura-inner.kk-surface-elevated {
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+
+/* Sleek staggered entrance for direct inner sections inside any opened popup */
+.kk-popup-inner-stagger > *:not(.kk-popup-aura-ring) {
+  animation: kk-popup-inner-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kk-popup-inner-stagger > *:not(.kk-popup-aura-ring):nth-child(2) {
+  animation-delay: 42ms;
+}
+
+.kk-popup-inner-stagger > *:not(.kk-popup-aura-ring):nth-child(3) {
+  animation-delay: 82ms;
+}
+
+.kk-popup-inner-stagger > *:not(.kk-popup-aura-ring):nth-child(4) {
+  animation-delay: 118ms;
+}
+
+.kk-popup-inner-stagger > *:not(.kk-popup-aura-ring):nth-child(n + 5) {
+  animation-delay: 148ms;
+}
+
+/* Direct standalone popup glow rim */
+.kk-popup-halo {
+  box-shadow:
+    0 24px 56px -18px rgba(15, 23, 42, 0.3),
+    0 0 0 1px rgba(15, 118, 110, 0.22),
+    0 0 28px -8px rgba(20, 184, 166, 0.32);
+}
+
+.kk-popup-halo[data-tone='danger'] {
+  box-shadow:
+    0 24px 56px -18px rgba(15, 23, 42, 0.34),
+    0 0 0 1px rgba(225, 29, 72, 0.28),
+    0 0 30px -8px rgba(244, 63, 94, 0.36);
+}
+
+.kk-popup-halo[data-tone='success'] {
+  box-shadow:
+    0 24px 56px -18px rgba(15, 23, 42, 0.28),
+    0 0 0 1px rgba(5, 150, 105, 0.26),
+    0 0 28px -8px rgba(16, 185, 129, 0.34);
+}
+
+html.dark .kk-popup-halo {
+  box-shadow:
+    0 28px 64px -16px rgba(0, 0, 0, 0.86),
+    0 0 0 1px rgba(59, 130, 246, 0.34),
+    0 0 36px -8px rgba(56, 189, 248, 0.36);
+}
+
+html.dark .kk-popup-halo[data-tone='danger'] {
+  box-shadow:
+    0 28px 64px -16px rgba(0, 0, 0, 0.88),
+    0 0 0 1px rgba(251, 113, 133, 0.38),
+    0 0 36px -8px rgba(244, 63, 94, 0.42);
+}
+
+html.dark .kk-popup-halo[data-tone='success'] {
+  box-shadow:
+    0 28px 64px -16px rgba(0, 0, 0, 0.86),
+    0 0 0 1px rgba(52, 211, 153, 0.36),
+    0 0 36px -8px rgba(16, 185, 129, 0.4);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kk-modal-beam::before,
   .kk-auth-aura-frame::before,
+  .kk-popup-aura::before,
+  .kk-popup-aura-ring::before,
+  .kk-popup-inner-stagger > *,
   .kk-step-forward,
   .kk-step-backward,
   .kk-otp-digit-pop,

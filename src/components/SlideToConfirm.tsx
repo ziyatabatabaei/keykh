@@ -28,6 +28,7 @@ export function SlideToConfirm({
   const trackRef = useRef<HTMLDivElement | null>(null);
   const startXRef = useRef<number | null>(null);
   const maxTravelRef = useRef<number>(180);
+  const lastSlideMilestoneRef = useRef(-1);
   const [dragPx, setDragPx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -40,7 +41,8 @@ export function SlideToConfirm({
     if (confirmed || disabled) return;
     setConfirmed(true);
     setDragging(false);
-    playUiSound('lock-in', { pan: -0.15 });
+    lastSlideMilestoneRef.current = -1;
+    playUiSound('booking-confirm', { pan: -0.1, force: true });
     onConfirm();
     window.setTimeout(() => {
       setConfirmed(false);
@@ -53,7 +55,9 @@ export function SlideToConfirm({
     const trackWidth = trackRef.current?.getBoundingClientRect().width ?? 260;
     maxTravelRef.current = Math.max(80, trackWidth - thumbSize - padding * 2);
     startXRef.current = e.clientX;
+    lastSlideMilestoneRef.current = 0;
     setDragging(true);
+    playUiSound('tap', { pan: 0.2 });
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
 
@@ -63,16 +67,29 @@ export function SlideToConfirm({
     const deltaLeft = startXRef.current - e.clientX;
     const clamped = Math.max(0, Math.min(maxTravelRef.current, deltaLeft));
     setDragPx(clamped);
+
+    const ratio = maxTravelRef.current > 0 ? clamped / maxTravelRef.current : 0;
+    const milestones = [0.25, 0.5, 0.72];
+    let nextIdx = lastSlideMilestoneRef.current;
+    while (nextIdx >= 0 && nextIdx < milestones.length && ratio >= milestones[nextIdx]) {
+      playUiSound('slide-tick', { progressRatio: milestones[nextIdx], pan: 0.25 - ratio * 0.5 });
+      nextIdx += 1;
+    }
+    lastSlideMilestoneRef.current = nextIdx;
   };
 
   const handlePointerEnd = () => {
     if (!dragging) return;
     const ratio = maxTravelRef.current > 0 ? dragPx / maxTravelRef.current : 0;
     startXRef.current = null;
+    lastSlideMilestoneRef.current = -1;
     if (ratio >= 0.82) {
       setDragPx(maxTravelRef.current);
       commitConfirm();
     } else {
+      if (ratio > 0.12) {
+        playUiSound('hold-cancel', { pan: 0.15 });
+      }
       setDragging(false);
       setDragPx(0);
     }

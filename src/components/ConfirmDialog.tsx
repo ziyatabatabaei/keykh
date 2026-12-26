@@ -44,6 +44,7 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
       isOpen={Boolean(dialog)}
       onClose={onClose}
       role="alertdialog"
+      tone={isDanger ? 'danger' : 'default'}
       ariaLabelledBy="kk-confirm-title"
       ariaDescribedBy="kk-confirm-desc"
       backdropClassName="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
@@ -110,7 +111,7 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
               <button
                 type="button"
                 onClick={() => {
-                  playUiSound('tap');
+                  playUiSound(isDanger ? 'delete' : 'edit', { force: isDanger });
                   const fn = dialog.onConfirm;
                   onClose();
                   fn();

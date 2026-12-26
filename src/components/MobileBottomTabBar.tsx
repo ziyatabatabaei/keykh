@@ -369,7 +369,7 @@ export function MobileBottomTabBar({
   };
 
   const handleAction = (item: MobileNavItem, idx: number) => {
-    playUiSound('tap');
+    playUiSound('navigate');
     const isTransient =
       item.actionType === 'map' ||
       item.actionType === 'scroll_section' ||

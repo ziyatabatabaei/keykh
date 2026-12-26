@@ -785,6 +785,7 @@ export function TenantProfileView({
         amount: dcRes.discountAmount,
         label: dcRes.label ?? 'کد تخفیف',
       });
+      playUiSound('code-valid', { force: true });
       return;
     }
     const gfRes = validateGiftCard({
@@ -801,6 +802,7 @@ export function TenantProfileView({
         amount: gfRes.discountAmount,
         label: gfRes.label ?? 'گیفت‌کارت',
       });
+      playUiSound('code-valid', { force: true });
       return;
     }
     setAppliedPromo(null);
@@ -808,7 +810,7 @@ export function TenantProfileView({
     setDroppedPromoChars(badChars);
     setPromoInput('');
     setPromoErrorSeq((s) => s + 1);
-    playUiSound('error');
+    playUiSound('wrong-code', { force: true });
     setPromoError(dcRes.error || gfRes.error || 'کد تخفیف یا گیفت‌کارت معتبر نیست.');
     window.setTimeout(() => {
       if (promoMobileInputRef.current?.offsetParent) {
@@ -935,7 +937,7 @@ export function TenantProfileView({
       giftCardAmount: appliedPromo?.kind === 'gift' ? appliedPromoDeduction : undefined,
     });
     if (created) {
-      playUiSound('success');
+      playUiSound('booking-confirm', { force: true });
       flashBookingCta('success', 1200);
       setReceiptState('pay_at_venue');
       setGatewayMeta(undefined);
@@ -1015,7 +1017,7 @@ export function TenantProfileView({
       giftCardAmount: appliedPromo?.kind === 'gift' ? appliedPromoDeduction : undefined,
     });
     if (created) {
-      playUiSound('success');
+      playUiSound('booking-confirm', { force: true });
       setPaymentStep(false);
       setPaymentError('');
       setHoldExpiresAt(null);

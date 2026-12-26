@@ -329,6 +329,10 @@ interface MotionPortalModalProps {
   variant?: 'modal' | 'drawer-left' | 'drawer-right' | 'sheet';
   openSound?: UiSoundEffect;
   closeSound?: UiSoundEffect;
+  /** Visual perimeter glow tone for modal/drawer aura */
+  tone?: 'default' | 'danger' | 'success';
+  /** Render animated perimeter aura ring and staggered inner reveal (default true) */
+  aura?: boolean;
   panelStyle?: React.CSSProperties;
   children: ReactNode;
 }
@@ -365,6 +369,8 @@ export function MotionPortalModal({
   variant = 'modal',
   openSound = 'open',
   closeSound = 'close',
+  tone = 'default',
+  aura = true,
   panelStyle,
   children,
 }: MotionPortalModalProps) {
@@ -372,6 +378,11 @@ export function MotionPortalModal({
     if (!isOpen) return;
     playUiSound(openSound);
   }, [isOpen, openSound]);
+
+  const hasCustomAura = panelClassName.includes('kk-auth-aura-frame');
+  const shouldRenderAura = aura && !hasCustomAura;
+  const needsRelative = !/\b(relative|absolute|fixed|sticky)\b/.test(panelClassName);
+  const hasOwnScroll = panelClassName.includes('overflow-y-auto') || panelClassName.includes('overflow-auto');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -434,9 +445,19 @@ export function MotionPortalModal({
             animate={{ ...panelAnimate, transition: KK_SPRING_MODAL }}
             exit={panelExit}
             style={panelStyle}
+            data-tone={shouldRenderAura ? tone : undefined}
             onClick={(e) => e.stopPropagation()}
-            className={`touch-auto ${panelClassName}`}
+            className={`touch-auto ${needsRelative ? 'relative' : ''} ${
+              shouldRenderAura ? 'kk-popup-halo kk-popup-inner-stagger' : ''
+            } ${panelClassName}`}
           >
+            {shouldRenderAura && !hasOwnScroll && (
+              <span
+                aria-hidden="true"
+                data-tone={tone}
+                className="kk-popup-aura-ring"
+              />
+            )}
             {children}
           </m.div>
         </m.div>

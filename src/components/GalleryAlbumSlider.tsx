@@ -12,6 +12,7 @@ import {
 import { GalleryAlbum, GalleryItem } from '@/src/types/contracts';
 import { SafeImage } from '@/src/components/SafeImage';
 import { toPersianDigits } from '@/src/lib/booking';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface GalleryAlbumSliderProps {
   albums: GalleryAlbum[];
@@ -141,6 +142,10 @@ export function GalleryAlbumSlider({
       setSlideIndex(wrapped);
       setSlideSeq((s) => s + 1);
       setIsZoomed(false);
+      playUiSound('wallet-scroll', {
+        pan: dir === 'next' ? -0.24 : dir === 'prev' ? 0.24 : 0,
+        stepIndex: wrapped,
+      });
     },
     [photos, slideIndex, scheduleExitClear],
   );
@@ -553,11 +558,14 @@ export function GalleryAlbumSlider({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[95] bg-slate-950/95 backdrop-blur-xl flex flex-col justify-between p-4 sm:p-6 kk-lightbox-backdrop"
+            className="fixed inset-0 z-[95] bg-slate-950/95 backdrop-blur-xl flex flex-col justify-between p-4 sm:p-6 kk-lightbox-backdrop kk-popup-inner-stagger"
             role="dialog"
             aria-modal="true"
             aria-label={`نمایش بزرگ‌نمایی ${activePhoto.title || activeAlbum.title}`}
-            onClick={closeLightbox}
+            onClick={() => {
+              playUiSound('close');
+              closeLightbox();
+            }}
           >
             {/* Minimal Floating Top Bar */}
             <div

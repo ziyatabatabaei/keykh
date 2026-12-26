@@ -4,6 +4,7 @@ import { Check, Copy, Download, ExternalLink, MoreVertical, Share, Smartphone, X
 import { usePWAInstall } from '@/src/hooks/usePWAInstall';
 import { getContrastTextForHex, isValidHexColor } from '@/src/lib/categoryDecor';
 import { formatShortAppName, getAppScopeKey, sanitizeManifestSlug } from '@/src/lib/tenantPwa';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface PWAInstallButtonProps {
   variant?: 'compact' | 'full';
@@ -130,6 +131,7 @@ export function PWAInstallButton({
         // Fallback smoothly to guided install popup if native prompt cannot run
       }
     }
+    playUiSound('open');
     setShowGuide(true);
   };
 
@@ -148,6 +150,7 @@ export function PWAInstallButton({
     void navigator.clipboard
       .writeText(`https://${tenantSubdomain}`)
       .then(() => {
+        playUiSound('copy');
         setCopiedLink(true);
         window.setTimeout(() => setCopiedLink(false), 1800);
       })
@@ -162,12 +165,16 @@ export function PWAInstallButton({
             role="dialog"
             aria-modal="true"
             aria-label={`راهنمای نصب ${appName ?? 'کی خالیه'}`}
-            onClick={() => setShowGuide(false)}
+            onClick={() => {
+              playUiSound('close');
+              setShowGuide(false);
+            }}
           >
             <div
-              className="kk-modal-pop kk-surface-elevated w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 p-5 space-y-4 text-right"
+              className="relative kk-modal-pop kk-surface-elevated kk-popup-halo kk-popup-inner-stagger w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 p-5 space-y-4 text-right overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
+              <span aria-hidden="true" className="kk-popup-aura-ring" />
               <div className="flex items-center justify-between border-b border-slate-300/70 dark:border-slate-700 pb-3">
                 <div className="flex items-center gap-2 min-w-0">
                   <Smartphone className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0" />
@@ -177,7 +184,10 @@ export function PWAInstallButton({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowGuide(false)}
+                  onClick={() => {
+                    playUiSound('close');
+                    setShowGuide(false);
+                  }}
                   aria-label="بستن"
                   className="w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
                 >

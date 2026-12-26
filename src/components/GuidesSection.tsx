@@ -16,6 +16,7 @@ import {
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { SafeImage } from './SafeImage';
 import { toPersianDigits } from '@/src/lib/booking';
+import { playUiSound } from '@/src/lib/soundEffects';
 import {
   formatReadTime,
   getArticleCategories,
@@ -54,6 +55,7 @@ export function GuidesSection({
       onOpenArticle(resolveArticleSlug(article));
       return;
     }
+    playUiSound('open');
     setSelected(article);
   };
 
@@ -212,12 +214,16 @@ export function GuidesSection({
           role="dialog"
           aria-modal="true"
           aria-labelledby="kk-guide-modal-title"
-          onClick={() => setSelected(null)}
+          onClick={() => {
+            playUiSound('close');
+            setSelected(null);
+          }}
         >
           <div
-            className="kk-modal-pop kk-surface-elevated w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 overflow-hidden max-h-[88vh] flex flex-col"
+            className="relative kk-modal-pop kk-surface-elevated kk-popup-halo kk-popup-inner-stagger w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 overflow-hidden max-h-[88vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
+            <span aria-hidden="true" className="kk-popup-aura-ring" />
             <div className="relative h-48 sm:h-56 w-full shrink-0 bg-slate-200 dark:bg-slate-800 border-b border-slate-300/70 dark:border-slate-700">
               <SafeImage
                 src={resolveImage(selected.featuredImage)}
@@ -226,7 +232,10 @@ export function GuidesSection({
               />
               <button
                 type="button"
-                onClick={() => setSelected(null)}
+                onClick={() => {
+                  playUiSound('close');
+                  setSelected(null);
+                }}
                 aria-label="بستن مقاله"
                 className="absolute top-3 left-3 w-9 h-9 rounded-xl bg-slate-950/75 text-white border border-white/25 inline-flex items-center justify-center hover:bg-slate-950 cursor-pointer"
               >

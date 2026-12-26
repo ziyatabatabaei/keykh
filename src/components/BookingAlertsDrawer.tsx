@@ -85,7 +85,7 @@ export function BookingAlertsDrawer({
       isOpen={isOpen}
       onClose={onClose}
       variant="sheet"
-      openSound="drawer-open"
+      openSound="notification"
       closeSound="drawer-close"
       ariaLabel="مرکز اعلان‌های رزرو"
       backdropClassName="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs"

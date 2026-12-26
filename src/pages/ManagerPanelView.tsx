@@ -5192,15 +5192,20 @@ export function ManagerPanelView({
         return createPortal(
           <div
             className="kk-modal-backdrop fixed inset-0 z-[115] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
-            onClick={() => setManualBookingOpen(false)}
+            onClick={() => {
+              playUiSound('close');
+              setManualBookingOpen(false);
+            }}
             role="dialog"
             aria-modal="true"
             aria-label="ثبت نوبت دستی برای مشتری"
           >
             <div
-              className="kk-sheet-slide-up sm:kk-modal-pop w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-5"
+              className="relative kk-sheet-slide-up sm:kk-modal-pop kk-popup-halo w-full max-w-lg max-h-[92vh] rounded-t-3xl sm:rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
+              <span aria-hidden="true" className="kk-popup-aura-ring" />
+              <div className="kk-popup-inner-stagger flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5">
               <div className="space-y-3 border-b border-slate-200 dark:border-slate-800 pb-4">
                 <div className="sm:hidden w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" aria-hidden="true" />
                 <div className="flex items-start justify-between gap-3">
@@ -5630,9 +5635,11 @@ export function ManagerPanelView({
                         },
                       });
                       if (created) {
+                        playUiSound('booking-confirm', { force: true });
                         setManualBookingOpen(false);
                         setManualStep(1);
                       } else {
+                        playUiSound('error');
                         setManualError('ثبت نوبت انجام نشد؛ ظرفیت ساعت انتخابی را بررسی کنید.');
                       }
                     }}
@@ -5642,6 +5649,7 @@ export function ManagerPanelView({
                     <span>تایید و ثبت نهایی نوبت</span>
                   </button>
                 )}
+              </div>
               </div>
             </div>
           </div>,
@@ -5671,15 +5679,19 @@ export function ManagerPanelView({
         return createPortal(
           <div
             className="fixed inset-0 z-[115] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs kk-modal-backdrop"
-            onClick={() => setSelectedApptModalId(null)}
+            onClick={() => {
+              playUiSound('close');
+              setSelectedApptModalId(null);
+            }}
             role="dialog"
             aria-modal="true"
             aria-label={`جزئیات ${terms.noun} ${appt.customerName}`}
           >
             <div
-              className="w-full sm:max-w-lg max-h-[82dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl kk-modal-pop"
+              className="relative w-full sm:max-w-lg max-h-[82dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl kk-modal-pop kk-popup-halo kk-popup-inner-stagger"
               onClick={(e) => e.stopPropagation()}
             >
+              <span aria-hidden="true" className="kk-popup-aura-ring" />
               {/* Header */}
               <div className="shrink-0 px-4 sm:px-5 pt-3 sm:pt-4 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">

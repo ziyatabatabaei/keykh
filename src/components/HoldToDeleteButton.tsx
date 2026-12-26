@@ -31,6 +31,7 @@ export function HoldToDeleteButton({
   const rafRef = useRef<number | null>(null);
   const startAtRef = useRef<number | null>(null);
   const completedRef = useRef(false);
+  const lastMilestoneRef = useRef(-1);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
@@ -40,6 +41,7 @@ export function HoldToDeleteButton({
       rafRef.current = null;
     }
     startAtRef.current = null;
+    lastMilestoneRef.current = -1;
     setHolding(false);
     if (resetVisual && !completedRef.current) {
       setProgress(0);
@@ -61,7 +63,7 @@ export function HoldToDeleteButton({
       completedRef.current = true;
       setCompleted(true);
       setProgress(1);
-      playUiSound('lock-in');
+      playUiSound('delete', { force: true });
       onCompleteRef.current();
       return;
     }
@@ -69,7 +71,11 @@ export function HoldToDeleteButton({
     stopLoop(false);
     setHolding(true);
     setProgress(0);
+    lastMilestoneRef.current = 0;
     startAtRef.current = performance.now();
+    playUiSound('hold-tick', { progressRatio: 0.08 });
+
+    const milestones = [0.2, 0.4, 0.6, 0.78, 0.92];
 
     const step = (now: number) => {
       if (startAtRef.current === null || completedRef.current) return;
@@ -77,12 +83,19 @@ export function HoldToDeleteButton({
       const ratio = Math.min(1, elapsed / Math.max(250, holdDurationMs));
       setProgress(ratio);
 
+      let nextIdx = lastMilestoneRef.current;
+      while (nextIdx < milestones.length && ratio >= milestones[nextIdx]) {
+        playUiSound('hold-tick', { progressRatio: milestones[nextIdx] });
+        nextIdx += 1;
+      }
+      lastMilestoneRef.current = nextIdx;
+
       if (ratio >= 1) {
         completedRef.current = true;
         setCompleted(true);
         setHolding(false);
         rafRef.current = null;
-        playUiSound('lock-in');
+        playUiSound('delete', { force: true });
         onCompleteRef.current();
         return;
       }
@@ -94,6 +107,9 @@ export function HoldToDeleteButton({
 
   const cancelHold = useCallback(() => {
     if (completedRef.current) return;
+    if (startAtRef.current !== null) {
+      playUiSound('hold-cancel');
+    }
     stopLoop(true);
   }, [stopLoop]);
 

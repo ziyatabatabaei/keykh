@@ -75,7 +75,7 @@ export function ShareBloomButton({
     : '';
 
   const handleCopy = async () => {
-    playUiSound('lock-in');
+    playUiSound('copy', { pan: 0.12 });
     try {
       if (safeUrl && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(safeUrl);
@@ -109,7 +109,7 @@ export function ShareBloomButton({
       <button
         type="button"
         onClick={() => {
-          playUiSound(open ? 'close' : 'open');
+          playUiSound(open ? 'close' : 'share');
           setOpen((v) => !v);
         }}
         aria-label={open ? 'بستن گزینه‌های اشتراک‌گذاری' : `اشتراک‌گذاری صفحه ${title}`}

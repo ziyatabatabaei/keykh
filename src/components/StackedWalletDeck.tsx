@@ -39,12 +39,12 @@ export function StackedWalletDeck({
   const safeActive = ((activeIndex % count) + count) % count;
 
   const handleNext = () => {
-    playUiSound('switch');
+    playUiSound('wallet-scroll', { pan: -0.28, stepIndex: (safeActive + 1) % count });
     setActiveIndex((prev) => (prev + 1) % count);
   };
 
   const handlePrev = () => {
-    playUiSound('switch');
+    playUiSound('wallet-scroll', { pan: 0.28, stepIndex: (safeActive - 1 + count) % count });
     setActiveIndex((prev) => (prev - 1 + count) % count);
   };
 
@@ -252,7 +252,10 @@ export function StackedWalletDeck({
                 aria-selected={active}
                 aria-label={`نوبت ${toPersianDigits(idx + 1)}`}
                 onClick={() => {
-                  playUiSound('switch');
+                  playUiSound('wallet-scroll', {
+                    pan: idx > safeActive ? -0.22 : 0.22,
+                    stepIndex: idx,
+                  });
                   setActiveIndex(idx);
                 }}
                 className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${

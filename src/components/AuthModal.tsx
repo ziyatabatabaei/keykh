@@ -259,7 +259,7 @@ export function AuthModal({
   const triggerOtpError = (message: string, wrongCode?: string) => {
     const raw = (wrongCode ?? otpCode).slice(0, 5);
     const digits = raw.length > 0 ? toPersianDigits(raw).split('') : [];
-    playUiSound('error');
+    playUiSound('wrong-code', { force: true });
     setDroppedOtpDigits(digits);
     setOtpCode('');
     setOtpStatus('error');
@@ -268,7 +268,7 @@ export function AuthModal({
   };
 
   const triggerPasswordError = (message: string) => {
-    playUiSound('error');
+    playUiSound('wrong-code', { force: true });
     setDroppedPwCount(Math.min(12, Math.max(4, password.length)));
     setPassword('');
     setPwErrorSeq((s) => s + 1);
@@ -315,6 +315,7 @@ export function AuthModal({
         setError('این حساب کاربری توسط مدیریت غیرفعال شده است.');
         return;
       }
+      playUiSound('code-valid', { force: true });
       onLogin(candidate);
       onClose();
     } finally {
@@ -367,7 +368,7 @@ export function AuthModal({
     }
     setError('');
     setOtpStatus('success');
-    playUiSound('success');
+    playUiSound('code-valid', { force: true });
     verifyTimerRef.current = window.setTimeout(() => {
       onLogin(otpCandidate);
       onClose();
@@ -405,7 +406,7 @@ export function AuthModal({
     setError('');
     setOtpStatus('success');
     setRegisterPhoneVerified(true);
-    playUiSound('success');
+    playUiSound('code-valid', { force: true });
     verifyTimerRef.current = window.setTimeout(() => {
       setStepDir('fwd');
       setRegisterStep((prev) => {

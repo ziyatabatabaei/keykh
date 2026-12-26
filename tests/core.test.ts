@@ -5302,7 +5302,7 @@ test('80. Stage 2 Auth, Trust & Tactile Actions: Lock morph, Gravity Drop, Hold 
   assert.ok(holdSrc.includes('onPointerDown'));
   assert.ok(holdSrc.includes('touch-none'));
   assert.ok(holdSrc.includes('scaleX('));
-  assert.ok(holdSrc.includes("playUiSound('lock-in')"));
+  assert.ok(holdSrc.includes("playUiSound('delete'"));
 
   const bloomSrc = read('src/components/ShareBloomButton.tsx');
   assert.ok(bloomSrc.includes('export function ShareBloomButton'));
@@ -5406,6 +5406,79 @@ test('82. UX polish: inline mobile cafe floor plan, centered 3D-flip receipt pop
   assert.ok(motionSrc.includes('kk-scroll-locked'));
   assert.ok(motionSrc.includes('acquirePortalScrollLock'));
   assert.ok(motionSrc.includes('overscroll-contain'));
+});
+
+test('83. Action-specific Web Audio effects, paired navigator.vibrate haptics & unified animated popup aura/inner motion', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const soundSrc = read('src/lib/soundEffects.ts');
+  for (const fx of [
+    'delete',
+    'edit',
+    'navigate',
+    'hold-tick',
+    'hold-cancel',
+    'wallet-scroll',
+    'slide-tick',
+    'copy',
+    'share',
+    'flip',
+    'wrong-code',
+    'code-valid',
+    'booking-confirm',
+    'notification',
+  ]) {
+    assert.ok(soundSrc.includes(`'${fx}'`), `Missing sound effect: ${fx}`);
+  }
+  assert.ok(soundSrc.includes('export function triggerHaptic'));
+  assert.ok(soundSrc.includes('navigator.vibrate'));
+  assert.ok(soundSrc.includes('HAPTIC_PATTERNS'));
+
+  // Controls wired to distinct semantic sounds
+  assert.ok(read('src/components/HoldToDeleteButton.tsx').includes("'hold-tick'"));
+  assert.ok(read('src/components/HoldToDeleteButton.tsx').includes("'hold-cancel'"));
+  assert.ok(read('src/components/HoldToDeleteButton.tsx').includes("'delete'"));
+  assert.ok(read('src/components/StackedWalletDeck.tsx').includes("'wallet-scroll'"));
+  assert.ok(read('src/components/SlideToConfirm.tsx').includes("'slide-tick'"));
+  assert.ok(read('src/components/SlideToConfirm.tsx').includes("'booking-confirm'"));
+  assert.ok(read('src/components/LiquidCopyButton.tsx').includes("'copy'"));
+  assert.ok(read('src/components/ShareBloomButton.tsx').includes("'share'"));
+  assert.ok(read('src/components/ReceiptFlipPass.tsx').includes("'flip'"));
+  assert.ok(read('src/components/TactileStepper.tsx').includes("'slide-tick'"));
+  assert.ok(read('src/components/SwipeActionRow.tsx').includes("'delete'"));
+  assert.ok(read('src/components/AuthModal.tsx').includes("'wrong-code'"));
+  assert.ok(read('src/components/AuthModal.tsx').includes("'code-valid'"));
+  assert.ok(read('src/pages/TenantProfileView.tsx').includes("'wrong-code'"));
+  assert.ok(read('src/pages/TenantProfileView.tsx').includes("'code-valid'"));
+  assert.ok(read('src/pages/TenantProfileView.tsx').includes("'booking-confirm'"));
+  assert.ok(read('src/components/ToastHost.tsx').includes("'notification'"));
+  assert.ok(read('src/components/BookingAlertsDrawer.tsx').includes('openSound="notification"'));
+  assert.ok(read('src/components/MobileBottomTabBar.tsx').includes("'navigate'"));
+  assert.ok(read('src/components/MobilePanelNav.tsx').includes("'navigate'"));
+
+  // Unified animated perimeter aura & inner stagger motion on CSS + all popups
+  const css = read('src/index.css');
+  assert.ok(css.includes('.kk-popup-aura-ring'));
+  assert.ok(css.includes(".kk-popup-aura-ring[data-tone='danger']"));
+  assert.ok(css.includes(".kk-popup-aura-ring[data-tone='success']"));
+  assert.ok(css.includes('.kk-popup-halo'));
+  assert.ok(css.includes('.kk-popup-inner-stagger'));
+  assert.ok(css.includes('.kk-popup-aura-ring::before'));
+
+  const motionSrc = read('src/components/MotionPrimitives.tsx');
+  assert.ok(motionSrc.includes('kk-popup-aura-ring'));
+  assert.ok(motionSrc.includes('kk-popup-halo'));
+  assert.ok(motionSrc.includes('kk-popup-inner-stagger'));
+  assert.ok(motionSrc.includes("tone = 'default'"));
+  assert.ok(read('src/components/ConfirmDialog.tsx').includes("tone={isDanger ? 'danger' : 'default'}"));
+  assert.ok(read('src/components/GuidesSection.tsx').includes('kk-popup-aura-ring'));
+  assert.ok(read('src/components/NearbyMapSection.tsx').includes('kk-popup-aura-ring'));
+  assert.ok(read('src/components/PWAInstallButton.tsx').includes('kk-popup-aura-ring'));
+  assert.ok(read('src/pages/AdminPanelView.tsx').includes('kk-popup-aura-ring'));
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('kk-popup-aura-ring'));
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('kk-popup-aura-ring'));
 });
 
 

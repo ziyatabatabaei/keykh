@@ -42,7 +42,7 @@ export function LiquidCopyButton({
     const finish = () => {
       setCopied(true);
       setRippleKey((k) => k + 1);
-      playUiSound('lock-in', { pan: 0.1 });
+      playUiSound('copy', { pan: 0.12 });
       onCopied?.();
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(() => {

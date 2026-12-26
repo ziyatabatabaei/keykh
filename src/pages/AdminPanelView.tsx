@@ -4687,13 +4687,20 @@ export function AdminPanelView({
           role="dialog"
           aria-modal="true"
           aria-labelledby="kk-admin-edit-user-title"
-          onClick={() => setEditingUser(null)}
+          onClick={() => {
+            playUiSound('close');
+            setEditingUser(null);
+          }}
         >
-          <form
-            onSubmit={handleSaveEditedUser}
+          <div
             onClick={(e) => e.stopPropagation()}
-            className="kk-modal-pop w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-5 shadow-2xl"
+            className="relative kk-modal-pop kk-popup-halo w-full max-w-2xl max-h-[90vh] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden flex flex-col"
           >
+            <span aria-hidden="true" className="kk-popup-aura-ring" />
+            <form
+              onSubmit={handleSaveEditedUser}
+              className="kk-popup-inner-stagger flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5"
+            >
             <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
               <div className="space-y-0.5">
                 <h3
@@ -4709,7 +4716,10 @@ export function AdminPanelView({
               </div>
               <button
                 type="button"
-                onClick={() => setEditingUser(null)}
+                onClick={() => {
+                  playUiSound('close');
+                  setEditingUser(null);
+                }}
                 aria-label="بستن پنجره ویرایش کاربر"
                 className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
               >
@@ -4899,7 +4909,8 @@ export function AdminPanelView({
                 <span>{editUserSaving ? 'در حال ذخیره...' : 'ذخیره تغییرات کاربر'}</span>
               </button>
             </div>
-          </form>
+            </form>
+          </div>
         </div>
       )}
 
