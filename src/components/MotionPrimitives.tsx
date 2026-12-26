@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
@@ -24,6 +25,33 @@ import {
 import { playUiSound, type UiSoundEffect } from '@/src/lib/soundEffects';
 
 export { AnimatePresence, m };
+
+/**
+ * Reactive SSR/Node-shim-safe hook tracking whether `html.dark` is active.
+ */
+export function useIsDarkTheme(): boolean {
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    if (typeof document === 'undefined' || !document.documentElement?.classList) {
+      return false;
+    }
+    return document.documentElement.classList.contains('dark');
+  });
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || !document.documentElement?.classList) return;
+    const root = document.documentElement;
+    const sync = () => {
+      setIsDark(root.classList.contains('dark'));
+    };
+    sync();
+    if (typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
+  return isDark;
+}
 
 let scrollChoreographyEngaged = false;
 let scrollEngagementInstalled = false;

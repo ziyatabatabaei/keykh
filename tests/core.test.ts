@@ -1218,7 +1218,10 @@ test('Offline QR poster, ICS calendar export, plan feature parity & living day/n
   assert.ok(read('src/pages/ManagerPanelView.tsx').includes('TenantQrPosterCard'));
   assert.ok(read('src/pages/ManagerPanelView.tsx').includes('downloadAppointmentIcs'));
   assert.ok(read('src/pages/TenantProfileView.tsx').includes('qrPosterEnabled'));
-  assert.ok(read('src/pages/TenantProfileView.tsx').includes('downloadAppointmentIcs'));
+  assert.ok(
+    read('src/pages/TenantProfileView.tsx').includes('downloadAppointmentIcs') ||
+      read('src/components/ReceiptFlipPass.tsx').includes('downloadAppointmentIcs'),
+  );
   assert.ok(read('src/pages/CustomerPanelView.tsx').includes('downloadAppointmentIcs'));
   assert.ok(read('src/pages/PlansView.tsx').includes('offline_calendar'));
 
@@ -4811,8 +4814,8 @@ test('Phase 2 Motion & Audio: RhythmicPhoneInput, morphing layoutId tabs, 3D Ani
   assert.ok(labSrc.includes("playUiSound('progress'"));
 
   const profileSrc = read('src/pages/TenantProfileView.tsx');
-  assert.ok(profileSrc.includes('<PerforatedTicketCard'));
-  assert.ok(profileSrc.includes('<ConfirmationBurstEmblem'));
+  assert.ok(profileSrc.includes('<ReceiptFlipPass') || profileSrc.includes('<PerforatedTicketCard'));
+  assert.ok(read('src/components/ReceiptFlipPass.tsx').includes('<ConfirmationBurstEmblem'));
   assert.ok(profileSrc.includes('<MotionPortalModal'));
 
   const regSuccessSrc = read('src/components/RegistrationSuccessScreen.tsx');
@@ -4926,18 +4929,15 @@ test('Phase 3 Motion & Audio: ScrollJourneyBeam, HomeView per-section ScrollChor
   assert.ok(homeSrc.includes('variant="cta-lift"'));
   assert.ok(!homeSrc.includes('kk-box-sub'));
 
-  // 3) HowItWorksStrip wires scribble-tick, stereo pentatonic & success while preserving T-04D contracts
+  // 3) HowItWorksStrip plays scribble-tick & pentatonic strictly on deliberate step clicks while preserving T-04D contracts
   const howSrc = read('src/components/HowItWorksStrip.tsx');
-  assert.ok(howSrc.includes("playUiSound('scribble-tick'"));
-  assert.ok(howSrc.includes("playUiSound('pentatonic'"));
-  assert.ok(howSrc.includes("playUiSound('success'"));
   assert.ok(howSrc.includes('audioArmedRef'));
+  assert.ok(howSrc.includes("idx === 0 ? 'scribble-tick' : 'pentatonic'"));
   assert.ok(!howSrc.includes('observe(document.body)'));
 
-  // 4) BusinessStreetShowcase wires spatial lamp + gated footstep audio strictly behind visibility/reduced-motion/hidden checks
+  // 4) BusinessStreetShowcase keeps passive scroll quiet and plays lamp relay on explicit shop click
   const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
   assert.ok(streetSrc.includes("playUiSound('lamp'"));
-  assert.ok(streetSrc.includes("playUiSound('footstep'"));
   assert.ok(streetSrc.includes('isStreetVisibleRef.current'));
   assert.ok(streetSrc.includes('prefersReducedRef.current'));
   assert.ok(streetSrc.includes('document.hidden'));
@@ -5159,5 +5159,175 @@ test('Phase 4 Data Motion & Tactile Polish: RollingNumberTicker, AnimatedProgres
     dom.restore();
   }
 });
+
+test('Bugfix regression: dark-mode tenant contrast lifting, mobile AuthModal sheet & no-reset fix, unlayered 16px mobile inputs & calm intentional audio', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const {
+    ensureReadableAccentOnDark,
+    getContrastRatio,
+    getSafeHeroPalette,
+  } = await import('../src/lib/categoryDecor');
+
+  // 1) Dark-mode tenant accent lifting ensures WCAG AA (>= 5.2) even for barber #0F172A & mechanic #334155
+  for (const hex of ['#0F172A', '#334155', '#BE185D', '#047857', '#0F766E', '#1D4ED8', '#2563EB']) {
+    const lifted = ensureReadableAccentOnDark(hex, '#0F172A', 5.2);
+    assert.ok(
+      getContrastRatio(lifted, '#0F172A') >= 5.2,
+      `Expected lifted dark accent for ${hex} (${lifted}) to reach >= 5.2 contrast on #0F172A`,
+    );
+  }
+  const barberDarkHero = getSafeHeroPalette(undefined, '#0F172A', true);
+  assert.ok(getContrastRatio(barberDarkHero.iconColor, '#0F172A') >= 5.2);
+  assert.ok(getContrastRatio(barberDarkHero.primaryBtn.color, barberDarkHero.primaryBtn.backgroundColor) >= 4.5);
+
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantSrc.includes('useIsDarkTheme()'));
+  assert.ok(tenantSrc.includes('ensureReadableAccentOnDark(rawAccentHex)'));
+  assert.ok(tenantSrc.includes('getSafeHeroPalette(tenant.heroBgColor, rawAccentHex, isDarkMode)'));
+
+  // 2) AuthModal: centered compact popup on mobile (max-h-[86dvh], variant="modal"), rotating Light/Dark chromatic border frame, pinned header, and NO onClose in reset effect deps (prevents register->login snap)
+  const authSrc = read('src/components/AuthModal.tsx');
+  assert.ok(authSrc.includes('wasOpenRef.current'));
+  assert.ok(authSrc.includes('onCloseRef.current'));
+  assert.ok(!authSrc.includes('}, [isOpen, initialMode, onClose]);'));
+  assert.ok(authSrc.includes('variant="modal"'));
+  assert.ok(authSrc.includes('kk-auth-aura-frame'));
+  assert.ok(authSrc.includes('kk-auth-aura-inner'));
+  assert.ok(authSrc.includes('max-h-[86dvh]'));
+  assert.ok(authSrc.includes('overscroll-contain'));
+
+  // 3) Unlayered mobile input font-size: 16px !important prevents iOS Safari auto-zoom & rotating border beam defined for Light/Dark
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('font-size: 16px !important;'));
+  assert.ok(cssSrc.includes('(hover: none) and (pointer: coarse)'));
+  assert.ok(cssSrc.includes('.kk-auth-aura-frame'));
+  assert.ok(cssSrc.includes('kk-auth-aura-spin'));
+  assert.ok(cssSrc.includes('html.dark .kk-auth-aura-frame::before'));
+
+  // 4) Calm intentional audio: no passive revealSound on HomeView sections & playSoundOnHover defaults false
+  const homeSrc = read('src/pages/HomeView.tsx');
+  assert.ok(!homeSrc.includes('revealSound='));
+  const dataMotionSrc = read('src/components/DataMotionPrimitives.tsx');
+  assert.ok(dataMotionSrc.includes('playSoundOnHover = false'));
+  assert.ok(dataMotionSrc.includes('!isInitialZeroStart'));
+  const plansSrc = read('src/pages/PlansView.tsx');
+  assert.ok(!plansSrc.includes("playUiSound('progress'"));
+});
+
+test('Stage 1 Booking & Ticket: gateway-return safe receipt parsing, 3D flip thermal pass, liquid copy, slide-to-confirm, horizon scrubber & calendar heat-dots', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const {
+    parsePaymentCallbackParams,
+    resolveReceiptStateFromCallback,
+    formatCountdownMmSs,
+  } = await import('../src/lib/paymentReceipt');
+
+  // 1) Gateway callback parsing handles Iranian Status/Authority/RefID safely
+  const okCb = parsePaymentCallbackParams('?Status=OK&Authority=A000000012345&code=KK-99123&RefID=778899');
+  assert.equal(okCb.detected, true);
+  assert.equal(okCb.hint, 'verified_hint');
+  assert.equal(okCb.trackingCode, 'KK-99123');
+  assert.equal(okCb.refId, '778899');
+
+  // Critical security law: live backend MUST NOT trust URL params alone as paid
+  assert.equal(
+    resolveReceiptStateFromCallback(okCb, { isLiveBackend: true, serverVerified: false }),
+    'gateway_verifying',
+  );
+  assert.equal(
+    resolveReceiptStateFromCallback(okCb, { isLiveBackend: true, serverVerified: true }),
+    'gateway_verified',
+  );
+  assert.equal(
+    resolveReceiptStateFromCallback(okCb, { isLiveBackend: false, serverVerified: false }),
+    'sandbox_paid',
+  );
+
+  const failCb = parsePaymentCallbackParams('?Status=NOK&Authority=A000000099999');
+  assert.equal(failCb.hint, 'failed');
+  assert.equal(resolveReceiptStateFromCallback(failCb, { isLiveBackend: true }), 'gateway_failed');
+  assert.equal(formatCountdownMmSs(125000), '۰۲:۰۵');
+
+  // 2) Pure React SVG QR (zero dangerouslySetInnerHTML)
+  const qrSrc = read('src/components/QrCodeSvg.tsx');
+  assert.ok(!qrSrc.includes('dangerouslySetInnerHTML'));
+  assert.ok(qrSrc.includes('encodeQrMatrix'));
+
+  // 3) Stage 1 components wired into TenantProfileView, PersianCalendarPicker & CSS
+  const receiptSrc = read('src/components/ReceiptFlipPass.tsx');
+  assert.ok(receiptSrc.includes('kk-pass-flip-inner'));
+  assert.ok(receiptSrc.includes('kk-receipt-serrated'));
+  assert.ok(receiptSrc.includes('<LiquidCopyButton'));
+  assert.ok(receiptSrc.includes('<QrCodeSvg'));
+  assert.ok(read('src/components/SlideToConfirm.tsx').includes('role="slider"'));
+  assert.ok(read('src/components/LiveHorizonScrubber.tsx').includes('role="tablist"'));
+  assert.ok(read('src/components/PersianCalendarPicker.tsx').includes('dayAvailability'));
+
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantSrc.includes('<ReceiptFlipPass'));
+  assert.ok(tenantSrc.includes('<LiveHorizonScrubber'));
+  assert.ok(tenantSrc.includes('<SlideToConfirm'));
+  assert.ok(tenantSrc.includes('kk-hold-halo-bar'));
+  assert.ok(tenantSrc.includes('parsePaymentCallbackParams'));
+  assert.ok(tenantSrc.includes('dayAvailability={calendarDayAvailability}'));
+  assert.ok(tenantSrc.includes("gatewayCallbackActive && (receiptState === 'gateway_verifying' || receiptState === 'gateway_failed')"));
+});
+
+test('80. Stage 2 Auth, Trust & Tactile Actions: Lock morph, Gravity Drop, Hold to Delete, Share Bloom', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const lockSrc = read('src/components/LockProgressEmblem.tsx');
+  assert.ok(lockSrc.includes('export function LockProgressEmblem'));
+  assert.ok(lockSrc.includes('export function ButtonProgressRing'));
+  assert.ok(lockSrc.includes('strokeDashoffset'));
+  assert.ok(lockSrc.includes('prefersReducedMotion'));
+
+  const dropSrc = read('src/components/GravityDropError.tsx');
+  assert.ok(dropSrc.includes('export function GravityDropError'));
+  assert.ok(dropSrc.includes('prefersReducedMotion'));
+  assert.ok(!dropSrc.includes('dangerouslySetInnerHTML'));
+
+  const holdSrc = read('src/components/HoldToDeleteButton.tsx');
+  assert.ok(holdSrc.includes('export function HoldToDeleteButton'));
+  assert.ok(holdSrc.includes('onPointerDown'));
+  assert.ok(holdSrc.includes('touch-none'));
+  assert.ok(holdSrc.includes('scaleX('));
+  assert.ok(holdSrc.includes("playUiSound('lock-in')"));
+
+  const bloomSrc = read('src/components/ShareBloomButton.tsx');
+  assert.ok(bloomSrc.includes('export function ShareBloomButton'));
+  assert.ok(bloomSrc.includes('wa.me'));
+  assert.ok(bloomSrc.includes('t.me/share/url'));
+  assert.ok(bloomSrc.includes("url.startsWith('https://')"));
+  assert.ok(!bloomSrc.includes('feColorMatrix'));
+  assert.ok(!bloomSrc.includes('feGaussianBlur'));
+
+  const authSrc = read('src/components/AuthModal.tsx');
+  assert.ok(authSrc.includes('<LockProgressEmblem'));
+  assert.ok(authSrc.includes('<ButtonProgressRing'));
+  assert.ok(authSrc.includes('<GravityDropError triggerSeq={pwErrorSeq}'));
+  assert.ok(authSrc.includes('<GravityDropError triggerSeq={otpShakeSeq}'));
+  assert.ok(authSrc.includes('wasOpenRef'));
+  assert.ok(authSrc.includes('onCloseRef'));
+
+  const confirmSrc = read('src/components/ConfirmDialog.tsx');
+  assert.ok(confirmSrc.includes('<HoldToDeleteButton'));
+  assert.ok(confirmSrc.includes('isDanger && dialog.holdToConfirm !== false'));
+
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantSrc.includes('<ShareBloomButton'));
+  assert.ok(tenantSrc.includes('variant="overlay"'));
+  assert.ok(tenantSrc.includes('variant="inline"'));
+  assert.ok(tenantSrc.includes('<GravityDropError triggerSeq={promoErrorSeq}'));
+  assert.ok(tenantSrc.includes('setPromoErrorSeq((s) => s + 1)'));
+});
+
+
+
 
 

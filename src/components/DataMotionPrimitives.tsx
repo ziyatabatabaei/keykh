@@ -63,7 +63,7 @@ export function RollingNumberTicker({
       const next = startVal + (safeTarget - startVal) * eased;
       setDisplayValue(Math.round(next));
 
-      if (playAudio && ticksFired < 2 && t > 0.25 + ticksFired * 0.35) {
+      if (playAudio && !isInitialZeroStart && ticksFired < 1 && t > 0.45) {
         ticksFired += 1;
         playUiSound('tick-roll', { pan: soundPan });
       }
@@ -111,7 +111,7 @@ export function AnimatedProgressBar({
   barClassName = 'bg-teal-700 dark:bg-blue-500 rounded-full',
   pan = 0,
   playSoundOnUpdate = false,
-  playSoundOnHover = true,
+  playSoundOnHover = false,
   delay = 0,
   title,
 }: AnimatedProgressBarProps) {

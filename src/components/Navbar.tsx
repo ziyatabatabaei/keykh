@@ -459,7 +459,7 @@ export function Navbar({
               {theme === 'dark' ? (
                 <Sun className="w-4 h-4 text-amber-400" strokeWidth={2} />
               ) : (
-                <Moon className="w-4 h-4 text-slate-700" strokeWidth={2} />
+                <Moon className="w-4 h-4 text-slate-700 dark:text-slate-200" strokeWidth={2} />
               )}
             </button>
 

@@ -370,7 +370,7 @@ export function SmsMarketingTab({
               <div key={log.id} className="px-5 py-3 flex items-start justify-between gap-3 text-xs">
                 <div className="space-y-0.5 min-w-0">
                   <div className="font-semibold text-slate-900 dark:text-slate-100">
-                    {log.recipientName} <span className="font-mono-num text-[11px] text-slate-500">({log.recipientPhone})</span>
+                    {log.recipientName} <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">({log.recipientPhone})</span>
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                     {log.message}

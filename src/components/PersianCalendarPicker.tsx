@@ -4,12 +4,19 @@ import { DateScheduleOverride, WorkingDay } from '@/src/types/contracts';
 import { buildJalaliMonthGrid, IRAN_WEEKDAY_SHORT } from '@/src/lib/jalaliCalendar';
 import { getIranDayIndex, toPersianDigits } from '@/src/lib/booking';
 
+export interface CalendarDayAvailability {
+  open: number;
+  total: number;
+  closed?: boolean;
+}
+
 interface PersianCalendarPickerProps {
   selectedDate: string;
   onSelectDate: (isoDate: string) => void;
   workingDays?: WorkingDay[];
   holidayDates?: string[];
   dateOverrides?: Record<string, DateScheduleOverride>;
+  dayAvailability?: Record<string, CalendarDayAvailability>;
   accentHex?: string;
   accentTextHex?: string;
   allowPastDates?: boolean;
@@ -23,6 +30,7 @@ export function PersianCalendarPicker({
   workingDays,
   holidayDates,
   dateOverrides,
+  dayAvailability,
   accentHex = '#0f766e',
   accentTextHex = '#ffffff',
   allowPastDates = false,
@@ -93,21 +101,38 @@ export function PersianCalendarPicker({
       <div className="grid grid-cols-7 gap-1">
         {grid.cells.map((cell) => {
           const { closed, hasOverride } = isDateClosed(cell.iso);
+          const avail = dayAvailability?.[cell.iso];
           const isSelected = selectedDate === cell.iso;
           const disabled = (!allowPastDates && cell.isPast) || !cell.inCurrentMonth;
+          const availRatio = avail && avail.total > 0 ? avail.open / avail.total : null;
+          const heatTone =
+            !disabled && avail && !closed && !avail.closed
+              ? avail.open === 0
+                ? 'full'
+                : availRatio !== null && availRatio >= 0.45
+                  ? 'open'
+                  : 'limited'
+              : null;
+          const titleLabel = closed
+            ? 'تعطیل'
+            : hasOverride
+              ? avail
+                ? `ساعت اختصاصی · ${toPersianDigits(avail.open)} بازه خالی`
+                : 'دارای برنامه اختصاصی'
+              : avail && !disabled
+                ? avail.open === 0
+                  ? 'تکمیل ظرفیت'
+                  : `${toPersianDigits(avail.open)} بازه خالی`
+                : undefined;
+
           return (
             <button
               key={cell.iso}
               type="button"
               disabled={disabled}
               onClick={() => onSelectDate(cell.iso)}
-              title={
-                closed
-                  ? 'تعطیل'
-                  : hasOverride
-                    ? 'دارای برنامه اختصاصی'
-                    : undefined
-              }
+              title={titleLabel}
+              aria-label={titleLabel ? `${toPersianDigits(cell.dayNumber)} - ${titleLabel}` : undefined}
               style={
                 isSelected
                   ? { backgroundColor: accentHex, color: accentTextHex, borderColor: accentHex }
@@ -128,10 +153,18 @@ export function PersianCalendarPicker({
               }`}
             >
               <span>{toPersianDigits(cell.dayNumber)}</span>
-              {hasOverride && !isSelected && cell.inCurrentMonth && (
+              {!isSelected && cell.inCurrentMonth && !disabled && (heatTone || hasOverride) && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-0.5 w-1.5 h-1.5 rounded-full bg-amber-500"
+                  className={`absolute bottom-0.5 w-1.5 h-1.5 rounded-full ${
+                    hasOverride
+                      ? 'bg-amber-500'
+                      : heatTone === 'open'
+                        ? 'bg-emerald-500'
+                        : heatTone === 'limited'
+                          ? 'bg-amber-500'
+                          : 'bg-slate-300 dark:bg-slate-600'
+                  }`}
                 />
               )}
             </button>
@@ -141,21 +174,40 @@ export function PersianCalendarPicker({
 
       {/* Tiny Legend */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10.5px] text-slate-500 dark:text-slate-400">
-        <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-rose-400" aria-hidden="true" />
-          <span>تعطیل</span>
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
-          <span>ساعت اختصاصی</span>
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span
-            className="w-2 h-2 rounded-full border border-teal-600 dark:border-blue-400"
-            aria-hidden="true"
-          />
-          <span>امروز</span>
-        </span>
+        {dayAvailability ? (
+          <>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span>خلوت</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
+              <span>در حال پر شدن</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-rose-400" aria-hidden="true" />
+              <span>تعطیل</span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-rose-400" aria-hidden="true" />
+              <span>تعطیل</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
+              <span>ساعت اختصاصی</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span
+                className="w-2 h-2 rounded-full border border-teal-600 dark:border-blue-400"
+                aria-hidden="true"
+              />
+              <span>امروز</span>
+            </span>
+          </>
+        )}
       </div>
     </div>
   );

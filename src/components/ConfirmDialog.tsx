@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import { MotionPortalModal } from '@/src/components/MotionPrimitives';
+import { HoldToDeleteButton } from '@/src/components/HoldToDeleteButton';
 import { playUiSound } from '@/src/lib/soundEffects';
 
 export interface ConfirmDialogState {
@@ -9,6 +10,8 @@ export interface ConfirmDialogState {
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: 'default' | 'danger';
+  /** Defaults to true when tone === 'danger' to guard against accidental deletes */
+  holdToConfirm?: boolean;
   onConfirm: () => void;
 }
 
@@ -92,23 +95,35 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
             </button>
           </div>
 
-          <div className="flex items-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                playUiSound('tap');
-                const fn = dialog.onConfirm;
-                onClose();
-                fn();
-              }}
-              className={`flex-1 min-h-[42px] rounded-xl px-4 py-2 text-xs font-bold transition-colors cursor-pointer ${
-                isDanger
-                  ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                  : 'bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950'
-              }`}
-            >
-              {dialog.confirmLabel ?? 'تایید و انجام'}
-            </button>
+          <div className="flex items-start gap-2 pt-1">
+            {isDanger && dialog.holdToConfirm !== false ? (
+              <HoldToDeleteButton
+                label={dialog.confirmLabel ?? 'حذف نهایی'}
+                holdHint="برای حذف، دکمه را نگه دارید"
+                onComplete={() => {
+                  const fn = dialog.onConfirm;
+                  onClose();
+                  fn();
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  playUiSound('tap');
+                  const fn = dialog.onConfirm;
+                  onClose();
+                  fn();
+                }}
+                className={`flex-1 min-h-[42px] rounded-xl px-4 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                  isDanger
+                    ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                    : 'bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950'
+                }`}
+              >
+                {dialog.confirmLabel ?? 'تایید و انجام'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

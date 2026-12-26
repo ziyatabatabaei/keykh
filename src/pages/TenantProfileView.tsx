@@ -5,7 +5,6 @@ import {
   BellRing,
   Briefcase,
   CalendarDays,
-  CalendarPlus,
   Camera,
   Check,
   ChevronDown,
@@ -13,7 +12,6 @@ import {
   ChevronRight,
   ChevronUp,
   Clock,
-  Copy,
   CreditCard,
   Gamepad2,
   Globe,
@@ -30,7 +28,6 @@ import {
   Navigation,
   Phone,
   QrCode,
-  Share2,
   ShieldAlert,
   Lock,
   Star,
@@ -63,9 +60,11 @@ import { computeDepositBreakdown, formatPolicyShortSummary } from '@/src/lib/boo
 import { validateDiscountCode, validateGiftCard } from '@/src/lib/marketingAndOffers';
 import { isWordPressApiEnabled } from '@/src/lib/apiClient';
 import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
-import { PersianCalendarPicker } from '@/src/components/PersianCalendarPicker';
+import { PersianCalendarPicker, type CalendarDayAvailability } from '@/src/components/PersianCalendarPicker';
 import { CafeFloorPlanPicker } from '@/src/components/CafeFloorPlanPicker';
 import { TenantShareModal } from '@/src/components/TenantShareModal';
+import { ShareBloomButton } from '@/src/components/ShareBloomButton';
+import { GravityDropError } from '@/src/components/GravityDropError';
 import { GalleryAlbumSlider } from '@/src/components/GalleryAlbumSlider';
 import { WeeklyHoursGraphic } from '@/src/components/WeeklyHoursGraphic';
 import { Vertical2DSelector } from '@/src/components/Vertical2DSelector';
@@ -81,19 +80,30 @@ import {
 import { PWAInstallButton } from '@/src/components/PWAInstallButton';
 import { TenantQrPosterCard } from '@/src/components/TenantQrPosterCard';
 import { StatefulButton, type StatefulButtonPhase } from '@/src/components/StatefulButton';
+import { ReceiptFlipPass } from '@/src/components/ReceiptFlipPass';
 import {
-  ConfirmationBurstEmblem,
-  PerforatedTicketCard,
-} from '@/src/components/ConfirmationBurstTicket';
-import { MotionPortalModal } from '@/src/components/MotionPrimitives';
+  LiveHorizonScrubber,
+  classifySlotPeriod,
+  type HorizonPeriod,
+} from '@/src/components/LiveHorizonScrubber';
+import { SlideToConfirm } from '@/src/components/SlideToConfirm';
+import {
+  buildHoldExpiryTimestamp,
+  formatCountdownMmSs,
+  parsePaymentCallbackParams,
+  resolveReceiptStateFromCallback,
+  stripPaymentCallbackParams,
+  type PaymentReceiptState,
+} from '@/src/lib/paymentReceipt';
+import { MotionPortalModal, useIsDarkTheme } from '@/src/components/MotionPrimitives';
 import { playUiSound } from '@/src/lib/soundEffects';
-import { downloadAppointmentIcs } from '@/src/lib/calendarExport';
 import {
   applyTenantPwaHead,
   buildTenantManifest,
   cacheTenantManifestResponse,
 } from '@/src/lib/tenantPwa';
 import {
+  ensureReadableAccentOnDark,
   getContrastTextForHex,
   getSafeHeroPalette,
   hexToRgba,
@@ -160,6 +170,7 @@ export function TenantProfileView({
   onToggleFavoriteTenant,
   onMobileStickyBookingVisibleChange,
 }: TenantProfileViewProps) {
+  const isDarkMode = useIsDarkTheme();
   const tenant = useMemo(
     () => db.tenants.find((t) => t.slug === tenantSlug),
     [db.tenants, tenantSlug],
@@ -210,11 +221,23 @@ export function TenantProfileView({
     label: string;
   } | null>(null);
   const [promoError, setPromoError] = useState('');
+  const [promoErrorSeq, setPromoErrorSeq] = useState(0);
   const [promoExpanded, setPromoExpanded] = useState(false);
   const [paymentStep, setPaymentStep] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
-  const [copiedTracking, setCopiedTracking] = useState(false);
+  const [receiptState, setReceiptState] = useState<PaymentReceiptState>('pay_at_venue');
+  const [gatewayMeta, setGatewayMeta] = useState<{
+    authority?: string;
+    refId?: string;
+    gatewayName?: string;
+    trackingCode?: string;
+  }>();
+  const [gatewayCallbackActive, setGatewayCallbackActive] = useState(false);
+  const [holdExpiresAt, setHoldExpiresAt] = useState<number | null>(null);
+  const [holdRemainingMs, setHoldRemainingMs] = useState<number>(0);
+  const [horizonPeriod, setHorizonPeriod] = useState<HorizonPeriod>('all');
+  const HOLD_DURATION_MS = 5 * 60 * 1000;
   const [showQrModal, setShowQrModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showAllServicesMobile, setShowAllServicesMobile] = useState(false);
@@ -314,16 +337,59 @@ export function TenantProfileView({
     };
   }, [showMobileStickyQuickBook, onMobileStickyBookingVisibleChange]);
 
-  const handleCopyTracking = (code: string) => {
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-    void navigator.clipboard
-      .writeText(code)
-      .then(() => {
-        setCopiedTracking(true);
-        window.setTimeout(() => setCopiedTracking(false), 1800);
-      })
-      .catch(() => undefined);
-  };
+  // Tick temporary slot hold countdown while user completes payment or returns from gateway
+  useEffect(() => {
+    const shouldTick =
+      holdExpiresAt !== null &&
+      (paymentStep || (gatewayCallbackActive && (receiptState === 'gateway_verifying' || receiptState === 'gateway_failed')));
+    if (!shouldTick) {
+      setHoldRemainingMs(0);
+      return;
+    }
+    const update = () => {
+      const rem = Math.max(0, holdExpiresAt - Date.now());
+      setHoldRemainingMs(rem);
+    };
+    update();
+    const id = window.setInterval(update, 1000);
+    return () => window.clearInterval(id);
+  }, [holdExpiresAt, paymentStep, gatewayCallbackActive, receiptState]);
+
+  // Real availability heat-dots for the monthly Jalali calendar (only computed when calendar is open)
+  const calendarDayAvailability = useMemo<Record<string, CalendarDayAvailability> | undefined>(() => {
+    if (!showCalendarView || !tenant) return undefined;
+    const svc = services.find((s) => s.id === selectedServiceId) ?? services[0];
+    if (!svc) return undefined;
+    const map: Record<string, CalendarDayAvailability> = {};
+    const days = getUpcomingDates(Math.min(42, Math.max(21, tenant.bookingWindowDays ?? 35)));
+    days.forEach((d) => {
+      const ov = tenant.dateOverrides?.[d.iso];
+      const closed = ov ? !ov.isOpen : Boolean(tenant.holidayDates?.includes(d.iso));
+      if (closed) {
+        map[d.iso] = { open: 0, total: 0, closed: true };
+        return;
+      }
+      const daySlots = generateAvailableSlots({
+        tenant,
+        date: d.iso,
+        durationMinutes: svc.durationMinutes ?? 60,
+        appointments: db.appointments,
+        resources: db.resources,
+        resourceId: selectedResourceId || undefined,
+        serviceId: svc.id,
+      });
+      map[d.iso] = {
+        open: daySlots.filter((s) => s.available).length,
+        total: daySlots.length,
+        closed: false,
+      };
+    });
+    return map;
+  }, [showCalendarView, tenant, services, selectedServiceId, selectedResourceId, db.appointments, db.resources]);
+
+  useEffect(() => {
+    setHorizonPeriod('all');
+  }, [selectedDate, selectedServiceId, selectedResourceId]);
 
   useEffect(() => {
     setSelectedServiceId(services[0]?.id ?? '');
@@ -333,7 +399,40 @@ export function TenantProfileView({
     setPaymentStep(false);
     setPaymentError('');
     setConfirmedAppointment(null);
+    setGatewayCallbackActive(false);
+    setGatewayMeta(undefined);
+    setHoldExpiresAt(null);
+    setHorizonPeriod('all');
     setShowAllServicesMobile(false);
+
+    // Handle returning users redirected back from a payment gateway URL (?payment=...&booking=...&RefID=...)
+    if (typeof window !== 'undefined' && tenant) {
+      const cb = parsePaymentCallbackParams(window.location.search);
+      if (cb.detected) {
+        const live = isWordPressApiEnabled();
+        const nextState = resolveReceiptStateFromCallback(cb, { isLiveBackend: live });
+        const matched = db.appointments.find(
+          (a) =>
+            a.tenantId === tenant.id &&
+            ((cb.trackingCode && a.trackingCode === cb.trackingCode) ||
+              (cb.bookingId && a.id === cb.bookingId)),
+        );
+        setReceiptState(nextState);
+        setGatewayMeta({
+          authority: cb.authority,
+          refId: cb.refId,
+          gatewayName: cb.gatewayName,
+          trackingCode: cb.trackingCode ?? matched?.trackingCode,
+        });
+        setConfirmedAppointment(matched ?? null);
+        setGatewayCallbackActive(true);
+        if (nextState === 'gateway_failed' || nextState === 'gateway_verifying') {
+          setHoldExpiresAt(buildHoldExpiryTimestamp(5));
+        }
+        stripPaymentCallbackParams();
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantSlug, services.length]);
 
   useEffect(() => {
@@ -368,11 +467,14 @@ export function TenantProfileView({
 
   const presetId = tenant.themePresetOverride ?? category?.themePreset ?? 'neutral';
   const themeTokens = CATEGORY_THEMES[presetId] ?? CATEGORY_THEMES.neutral;
-  const resolvedAccentHex = resolveTenantAccentHex(
+  const rawAccentHex = resolveTenantAccentHex(
     tenant.accentOverride,
     tenant.themePresetOverride,
     category?.themePreset,
   );
+  const resolvedAccentHex = isDarkMode
+    ? ensureReadableAccentOnDark(rawAccentHex)
+    : rawAccentHex;
   const resolvedAccentTextHex = getContrastTextForHex(resolvedAccentHex);
   const accentBtnStyle = {
     backgroundColor: resolvedAccentHex,
@@ -380,11 +482,11 @@ export function TenantProfileView({
     borderColor: resolvedAccentHex,
   };
   const softThemeBtnStyle = {
-    backgroundColor: hexToRgba(resolvedAccentHex, 0.1),
-    borderColor: hexToRgba(resolvedAccentHex, 0.42),
+    backgroundColor: hexToRgba(resolvedAccentHex, isDarkMode ? 0.16 : 0.1),
+    borderColor: hexToRgba(resolvedAccentHex, isDarkMode ? 0.48 : 0.42),
     color: resolvedAccentHex,
   };
-  const heroPalette = getSafeHeroPalette(tenant.heroBgColor, resolvedAccentHex);
+  const heroPalette = getSafeHeroPalette(tenant.heroBgColor, rawAccentHex, isDarkMode);
   const instagramHandle = normalizeInstagramHandle(tenant.instagram);
   const tenantCssVars = { '--kk-tenant-accent': resolvedAccentHex } as CSSProperties;
   const showPrices = hasFeature(db, tenant, 'show_prices');
@@ -565,6 +667,7 @@ export function TenantProfileView({
       return;
     }
     setAppliedPromo(null);
+    setPromoErrorSeq((s) => s + 1);
     setPromoError(dcRes.error || gfRes.error || 'کد تخفیف یا گیفت‌کارت معتبر نیست.');
   };
 
@@ -654,6 +757,7 @@ export function TenantProfileView({
     }
     if (onlinePaymentEnabled && effectiveBookingPrice > 0) {
       playUiSound('switch');
+      setHoldExpiresAt(buildHoldExpiryTimestamp(5));
       setPaymentStep(true);
       return;
     }
@@ -685,6 +789,10 @@ export function TenantProfileView({
     if (created) {
       playUiSound('success');
       flashBookingCta('success', 1200);
+      setReceiptState('pay_at_venue');
+      setGatewayMeta(undefined);
+      setGatewayCallbackActive(false);
+      setHoldExpiresAt(null);
       setConfirmedAppointment(created);
       setSelectedSlot(null);
       setWaitlistSlotTime(null);
@@ -697,15 +805,35 @@ export function TenantProfileView({
     }
   };
 
-  const handleSimulatedPayment = (outcome: 'success' | 'fail' | 'cancel') => {
+  const handleSimulatedPayment = (outcome: 'success' | 'verifying' | 'fail' | 'cancel') => {
     if (!selectedService || !selectedSlot) return;
     if (outcome === 'cancel') {
+      playUiSound('close');
       setPaymentStep(false);
+      setHoldExpiresAt(null);
       setPaymentError('پرداخت توسط کاربر لغو شد. زمان انتخاب‌شده همچنان آزاد است.');
       return;
     }
     if (outcome === 'fail') {
+      playUiSound('error');
+      setReceiptState('gateway_failed');
+      setGatewayMeta({
+        authority: `A00000${Date.now().toString().slice(-6)}`,
+        gatewayName: isLiveBackend ? 'درگاه بانکی' : 'شبیه‌ساز درگاه',
+      });
       setPaymentError('تراکنش پرداخت ناموفق بود. لطفاً دوباره تلاش کنید.');
+      setGatewayCallbackActive(true);
+      return;
+    }
+    if (outcome === 'verifying') {
+      playUiSound('switch');
+      setReceiptState('gateway_verifying');
+      setGatewayMeta({
+        authority: `A00000${Date.now().toString().slice(-6)}`,
+        gatewayName: 'شبیه‌ساز بازگشت درگاه',
+      });
+      setConfirmedAppointment(null);
+      setGatewayCallbackActive(true);
       return;
     }
     const created = onCreateAppointment({
@@ -734,8 +862,16 @@ export function TenantProfileView({
       giftCardAmount: appliedPromo?.kind === 'gift' ? appliedPromoDeduction : undefined,
     });
     if (created) {
+      playUiSound('success');
       setPaymentStep(false);
       setPaymentError('');
+      setHoldExpiresAt(null);
+      setGatewayCallbackActive(false);
+      setReceiptState(isLiveBackend ? 'gateway_verified' : 'sandbox_paid');
+      setGatewayMeta({
+        refId: isLiveBackend ? undefined : `TEST-${Date.now().toString().slice(-6)}`,
+        trackingCode: created.trackingCode,
+      });
       setConfirmedAppointment(created);
       setSelectedSlot(null);
       setWaitlistSlotTime(null);
@@ -808,14 +944,16 @@ export function TenantProfileView({
                       <Heart className={`w-3.5 h-3.5 ${isFavoriteTenant ? 'fill-rose-400 text-rose-400' : ''}`} />
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setShowShareModal(true)}
-                    aria-label={`اشتراک‌گذاری صفحه ${tenant.name}`}
-                    className="w-8 h-8 rounded-full bg-slate-950/55 backdrop-blur-md text-white ring-1 ring-white/15 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                  </button>
+                  <ShareBloomButton
+                    variant="overlay"
+                    url={
+                      typeof window !== 'undefined'
+                        ? `${window.location.origin}/business/${encodeURIComponent(tenant.slug)}`
+                        : `https://keykhalie.ir/business/${encodeURIComponent(tenant.slug)}`
+                    }
+                    title={tenant.name}
+                    onOpenFullModal={() => setShowShareModal(true)}
+                  />
                   {qrPosterEnabled && (
                     <button
                       type="button"
@@ -1147,20 +1285,19 @@ export function TenantProfileView({
                       />
                     </>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setShowShareModal(true)}
-                    aria-label={`اشتراک‌گذاری صفحه ${tenant.name}`}
-                    style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                    className={`min-h-[34px] inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      heroPalette.isCustomBg
-                        ? 'hover:bg-white/15'
-                        : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100/90 dark:hover:bg-slate-800/70'
-                    }`}
-                  >
-                    <Share2 className="w-4 h-4 shrink-0" style={{ color: heroPalette.actionLinkColor }} />
-                    <span>اشتراک‌گذاری</span>
-                  </button>
+                  <ShareBloomButton
+                    variant="inline"
+                    url={
+                      typeof window !== 'undefined'
+                        ? `${window.location.origin}/business/${encodeURIComponent(tenant.slug)}`
+                        : `https://keykhalie.ir/business/${encodeURIComponent(tenant.slug)}`
+                    }
+                    title={tenant.name}
+                    isCustomBg={heroPalette.isCustomBg}
+                    headingStyle={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
+                    iconColor={heroPalette.actionLinkColor}
+                    onOpenFullModal={() => setShowShareModal(true)}
+                  />
                   <span
                     aria-hidden="true"
                     className="h-4 w-px bg-slate-300 dark:bg-slate-700 shrink-0"
@@ -1439,10 +1576,11 @@ export function TenantProfileView({
                       timeDone={Boolean(selectedSlot)}
                       selectionHint={activeStepHint}
                       paymentActive={paymentStep}
-                      confirmed={Boolean(confirmedAppointment)}
+                      confirmed={Boolean(confirmedAppointment || (gatewayCallbackActive && (receiptState === 'gateway_verifying' || receiptState === 'gateway_failed')))}
                       onBackFromPayment={() => {
                         setPaymentStep(false);
                         setPaymentError('');
+                        setHoldExpiresAt(null);
                       }}
                       renderServices={() => {
                         const isGrid = services.length >= 4;
@@ -1742,6 +1880,7 @@ export function TenantProfileView({
                               workingDays={tenant.workingDays}
                               holidayDates={tenant.holidayDates}
                               dateOverrides={tenant.dateOverrides}
+                              dayAvailability={calendarDayAvailability}
                               accentHex={resolvedAccentHex}
                               accentTextHex={resolvedAccentTextHex}
                               maxMonthOffset={Math.max(1, Math.ceil((tenant.bookingWindowDays ?? 35) / 30))}
@@ -1806,7 +1945,7 @@ export function TenantProfileView({
                             </div>
                           )}
 
-                          {/* Clean modern time slots grid */}
+                          {/* Clean modern time slots grid + live horizon scrubber */}
                           <div className="space-y-2">
                             <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
                               <span>ساعت‌های آزاد</span>
@@ -1818,6 +1957,14 @@ export function TenantProfileView({
                               </span>
                             </div>
 
+                            <LiveHorizonScrubber
+                              slots={availableSlots}
+                              activePeriod={horizonPeriod}
+                              onSelectPeriod={setHorizonPeriod}
+                              accentHex={resolvedAccentHex}
+                              layoutIdPrefix="kk-horizon-mobile"
+                            />
+
                             {availableSlots.length === 0 ? (
                               <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 py-8 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
                                 {isSelectedDateHoliday
@@ -1826,7 +1973,13 @@ export function TenantProfileView({
                               </div>
                             ) : (
                               <div className="grid grid-cols-4 gap-1.5">
-                                {availableSlots.map((slot) => {
+                                {availableSlots
+                                  .filter(
+                                    (s) =>
+                                      horizonPeriod === 'all' ||
+                                      classifySlotPeriod(s.startTime) === horizonPeriod,
+                                  )
+                                  .map((slot) => {
                                   const isSelected = selectedSlot?.startTime === slot.startTime;
                                   const isWaitlistPicked = waitlistSlotTime === slot.startTime;
                                   const remainingCap = slot.remainingCapacity ?? 0;
@@ -1953,6 +2106,7 @@ export function TenantProfileView({
                                     {promoError && (
                                       <p className="text-[11px] text-rose-600 dark:text-rose-400">{promoError}</p>
                                     )}
+                                    <GravityDropError triggerSeq={promoErrorSeq} />
                                     {appliedPromo && (
                                       <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
                                         <span>
@@ -1964,7 +2118,7 @@ export function TenantProfileView({
                                             setAppliedPromo(null);
                                             setPromoInput('');
                                           }}
-                                          className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                                          className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                                         >
                                           حذف
                                         </button>
@@ -2843,155 +2997,85 @@ export function TenantProfileView({
           {(() => {
             const bookingPanelInner = (
               <>
-              {confirmedAppointment ? (
+              {confirmedAppointment || (gatewayCallbackActive && (receiptState === 'gateway_verifying' || receiptState === 'gateway_failed')) ? (
                 <div className="py-1 lg:overflow-y-auto kk-scrollbar-none min-h-0">
-                  <PerforatedTicketCard
+                  <ReceiptFlipPass
+                    appointment={confirmedAppointment}
+                    tenant={tenant}
+                    receiptState={receiptState}
+                    gatewayMeta={gatewayMeta}
+                    holdRemainingMs={holdRemainingMs}
                     accentHex={resolvedAccentHex}
-                    header={
-                      <div className="space-y-2.5">
-                        <ConfirmationBurstEmblem accentHex={resolvedAccentHex} size="md" />
-                        <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
-                          {terms.confirmedTitle}
-                        </h2>
-                        <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs">
-                          <span className="text-slate-500 dark:text-slate-400">کد پیگیری:</span>
-                          <span className="font-mono-num font-bold text-slate-900 dark:text-slate-100">
-                            {confirmedAppointment.trackingCode}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyTracking(confirmedAppointment.trackingCode)}
-                            aria-label="کپی کد پیگیری"
-                            style={softThemeBtnStyle}
-                            className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer hover:opacity-85"
-                          >
-                            {copiedTracking ? (
-                              <>
-                                <Check className="w-3.5 h-3.5" />
-                                <span>کپی شد</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5" />
-                                <span>کپی</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      </div>
+                    accentBtnStyle={accentBtnStyle}
+                    softThemeBtnStyle={softThemeBtnStyle}
+                    resourceLabel={
+                      terms.isCafeOrRestaurant ? 'میز / فضا' : terms.isGameNet ? 'سیستم / کنسول' : 'متخصص / فضا'
                     }
-                    body={
-                      <div className="space-y-3">
-                        <div className="divide-y divide-slate-200/75 dark:divide-slate-800 text-xs">
-                          <div className="flex justify-between py-1.5">
-                            <span className="text-slate-500">خدمت</span>
-                            <span className="font-semibold text-slate-900 dark:text-slate-100">
-                              {confirmedAppointment.serviceName}
-                            </span>
-                          </div>
-                          <div className="flex justify-between py-1.5">
-                            <span className="text-slate-500">تاریخ</span>
-                            <span className="font-semibold text-slate-900 dark:text-slate-100">
-                              {formatJalaliDate(confirmedAppointment.date)}
-                            </span>
-                          </div>
-                          <div className="flex justify-between py-1.5">
-                            <span className="text-slate-500">ساعت</span>
-                            <span className="font-semibold text-slate-900 dark:text-slate-100 font-mono-num">
-                              {toPersianDigits(confirmedAppointment.startTime)} – {toPersianDigits(confirmedAppointment.endTime)}
-                            </span>
-                          </div>
-                          {(confirmedAppointment.resourceName || confirmedAppointment.staffName) && (
-                            <div className="flex justify-between py-1.5">
-                              <span className="text-slate-500">
-                                {terms.isCafeOrRestaurant ? 'میز / فضا' : terms.isGameNet ? 'سیستم / کنسول' : 'متخصص / فضا'}
-                              </span>
-                              <span className="font-semibold text-slate-900 dark:text-slate-100">
-                                {confirmedAppointment.resourceName || confirmedAppointment.staffName}
-                              </span>
-                            </div>
-                          )}
-                          <div className="flex justify-between py-1.5">
-                            <span className="text-slate-500">وضعیت پرداخت</span>
-                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                              {confirmedAppointment.paymentStatus === 'paid'
-                                ? isLiveBackend
-                                  ? 'پرداخت آنلاین موفق'
-                                  : 'پرداخت آنلاین ثبت‌شده (پیش‌نمایش)'
-                                : 'پرداخت در محل'}
-                            </span>
-                          </div>
-                          {confirmedAppointment.depositAmount !== undefined &&
-                            confirmedAppointment.depositAmount > 0 &&
-                            (confirmedAppointment.remainingAmount ?? 0) > 0 && (
-                              <>
-                                <div className="flex justify-between py-1.5 tabular-nums">
-                                  <span className="text-slate-500">بیعانه پرداخت‌شده</span>
-                                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                    {formatPersianPrice(confirmedAppointment.depositAmount)}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between py-1.5 tabular-nums">
-                                  <span className="text-slate-500">باقی‌مانده در محل</span>
-                                  <span className="font-semibold text-slate-900 dark:text-slate-100">
-                                    {formatPersianPrice(confirmedAppointment.remainingAmount ?? 0)}
-                                  </span>
-                                </div>
-                              </>
-                            )}
-                          {(confirmedAppointment.freeCancelHours ?? 0) > 0 && (
-                            <div className="flex justify-between py-1.5 tabular-nums">
-                              <span className="text-slate-500">لغو رایگان</span>
-                              <span className="font-medium text-slate-700 dark:text-slate-300">
-                                تا {toPersianDigits(confirmedAppointment.freeCancelHours ?? 0)} ساعت قبل
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        {smsReminderEnabled && (
-                          <p className="text-center text-[11px] text-slate-500 dark:text-slate-400 leading-5">
-                            پیامک تایید و یادآور ۲۴ ساعت قبل در صف اعلان‌های سیستم ثبت شد.
-                          </p>
-                        )}
-                      </div>
+                    confirmedTitle={terms.confirmedTitle}
+                    bookAnotherLabel={terms.bookAnotherLabel}
+                    offlineCalendarEnabled={offlineCalendarEnabled}
+                    smsReminderEnabled={smsReminderEnabled}
+                    onConfirmServerVerify={
+                      !isLiveBackend
+                        ? () => {
+                            if (selectedService && selectedSlot) {
+                              handleSimulatedPayment('success');
+                            } else {
+                              setReceiptState('sandbox_paid');
+                              setHoldExpiresAt(null);
+                              playUiSound('success');
+                            }
+                          }
+                        : undefined
                     }
-                    footer={
-                      <div className="space-y-2">
-                        {offlineCalendarEnabled && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              playUiSound('tap');
-                              downloadAppointmentIcs({
-                                appointment: confirmedAppointment,
-                                tenant,
-                              });
-                            }}
-                            style={accentBtnStyle}
-                            className="w-full inline-flex items-center justify-center gap-2 rounded-lg border py-2.5 text-xs sm:text-sm font-bold transition-opacity hover:opacity-90 cursor-pointer"
-                          >
-                            <CalendarPlus className="w-4 h-4 shrink-0" />
-                            <span>ذخیره آفلاین در تقویم (.ics)</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playUiSound('switch');
-                            setConfirmedAppointment(null);
-                          }}
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                        >
-                          {terms.bookAnotherLabel}
-                        </button>
-                      </div>
+                    onRetryPayment={
+                      selectedService && selectedSlot
+                        ? () => {
+                            setGatewayCallbackActive(false);
+                            setPaymentError('');
+                            setHoldExpiresAt(buildHoldExpiryTimestamp(5));
+                            setPaymentStep(true);
+                          }
+                        : undefined
                     }
+                    onArchiveOrClose={() => {
+                      setConfirmedAppointment(null);
+                      setGatewayCallbackActive(false);
+                      setGatewayMeta(undefined);
+                      setPaymentError('');
+                      setHoldExpiresAt(null);
+                      if (receiptState !== 'gateway_failed') {
+                        setPaymentStep(false);
+                      }
+                    }}
                   />
                 </div>
               ) : paymentStep && selectedService && selectedSlot ? (
-                <div className="space-y-4 lg:overflow-y-auto kk-scrollbar-none min-h-0">
+                <div className="relative space-y-4 lg:overflow-y-auto kk-scrollbar-none min-h-0">
+                  {/* Subtle Hold Countdown Halo top-edge drain */}
+                  {holdExpiresAt !== null && (
+                    <div className="space-y-1">
+                      <div className="h-1 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden" aria-hidden="true">
+                        <div
+                          className="kk-hold-halo-bar h-full rounded-full"
+                          style={{
+                            backgroundColor: holdRemainingMs < 60000 ? '#f59e0b' : resolvedAccentHex,
+                            transform: `scaleX(${Math.max(0.02, Math.min(1, holdRemainingMs / HOLD_DURATION_MS))})`,
+                          }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                        <span>مهلت نگهداری موقت زمان انتخاب‌شده</span>
+                        <span
+                          className="font-mono-num"
+                          style={{ color: holdRemainingMs < 60000 ? '#d97706' : resolvedAccentHex }}
+                        >
+                          {formatCountdownMmSs(holdRemainingMs)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex items-center gap-2 text-slate-900 dark:text-slate-50">
                     <CreditCard className="w-5 h-5 shrink-0" style={{ color: resolvedAccentHex }} />
                     <h2 className="text-lg font-bold">
@@ -3002,20 +3086,20 @@ export function TenantProfileView({
                   <p className="text-xs leading-6 text-slate-600 dark:text-slate-400">
                     این کسب‌وکار در پلن خود پیش‌پرداخت آنلاین را فعال دارد.
                     {isLiveBackend
-                      ? ' وضعیت پرداخت تراکنش را تایید کنید:'
-                      : ' در محیط پیش‌نمایش، یکی از وضعیت‌های زیر را برای شبیه‌سازی نتیجه درگاه انتخاب کنید:'}
+                      ? ' پس از پرداخت در درگاه بانکی و بازگشت به سایت، رسید دیجیتال شما به‌صورت خودکار چاپ می‌شود.'
+                      : ' در محیط پیش‌نمایش، می‌توانید مسیر رفت و برگشت از درگاه را با گزینه‌های زیر تست کنید:'}
                   </p>
 
                   <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">{terms.itemSingular}</span>
+                      <span className="text-slate-500 dark:text-slate-400">{terms.itemSingular}</span>
                       <span className="font-semibold text-slate-900 dark:text-slate-100">
                         {selectedResource ? selectedResource.name : selectedService.name}
                       </span>
                     </div>
                     {activePricing && (
                       <div className="flex justify-between">
-                        <span className="text-slate-500">مبنای محاسبه</span>
+                        <span className="text-slate-500 dark:text-slate-400">مبنای محاسبه</span>
                         <span className="font-medium text-slate-700 dark:text-slate-300 tabular-nums">
                           {activePricing.basis === 'per_person'
                             ? `${formatPersianPrice(activePricing.discountedUnitPrice)} × ${toPersianDigits(activePricing.seats)} نفر`
@@ -3024,7 +3108,7 @@ export function TenantProfileView({
                       </div>
                     )}
                     <div className="flex justify-between">
-                      <span className="text-slate-500">زمان</span>
+                      <span className="text-slate-500 dark:text-slate-400">زمان</span>
                       <span className="font-mono-num text-slate-900 dark:text-slate-100">
                         {toPersianDigits(selectedSlot.startTime)} · {formatJalaliDate(selectedDate)}
                       </span>
@@ -3048,7 +3132,7 @@ export function TenantProfileView({
                           </span>
                         </div>
                         <div className="flex justify-between tabular-nums">
-                          <span className="text-slate-500">باقی‌مانده در محل</span>
+                          <span className="text-slate-500 dark:text-slate-400">باقی‌مانده در محل</span>
                           <span className="font-medium text-slate-700 dark:text-slate-300">
                             {formatPersianPrice(depositBreakdown.remainingAmount)}
                           </span>
@@ -3071,25 +3155,51 @@ export function TenantProfileView({
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      onClick={() => handleSimulatedPayment('success')}
-                      className="w-full rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white py-2.5 text-sm font-semibold transition-colors cursor-pointer"
-                    >
-                      شبیه‌سازی پرداخت موفق
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSimulatedPayment('fail')}
-                      className="w-full rounded-lg border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 py-2.5 text-xs font-semibold transition-colors cursor-pointer"
-                    >
-                      شبیه‌سازی خطا در پرداخت
-                    </button>
+                  <div className="space-y-2.5">
+                    {isMobileViewport ? (
+                      <SlideToConfirm
+                        label={
+                          isLiveBackend
+                            ? 'برای انتقال به درگاه بکشید'
+                            : 'برای پرداخت موفق آزمایشی بکشید'
+                        }
+                        confirmedLabel="در حال صدور رسید..."
+                        accentHex={resolvedAccentHex}
+                        onConfirm={() => handleSimulatedPayment('success')}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleSimulatedPayment('success')}
+                        className="kk-press w-full rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+                      >
+                        {isLiveBackend ? 'ادامه و پرداخت آنلاین' : 'شبیه‌سازی بازگشت موفق از درگاه'}
+                      </button>
+                    )}
+
+                    {!isLiveBackend && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSimulatedPayment('verifying')}
+                          className="kk-press rounded-xl border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 py-2 text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          تست «در انتظار تایید»
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSimulatedPayment('fail')}
+                          className="kk-press rounded-xl border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 py-2 text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          تست «ناموفق درگاه»
+                        </button>
+                      </div>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => handleSimulatedPayment('cancel')}
-                      className="w-full rounded-lg py-2 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                      className="w-full rounded-lg py-2 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
                     >
                       انصراف و بازگشت
                     </button>
@@ -3189,6 +3299,7 @@ export function TenantProfileView({
                         workingDays={tenant.workingDays}
                         holidayDates={tenant.holidayDates}
                         dateOverrides={tenant.dateOverrides}
+                        dayAvailability={calendarDayAvailability}
                         accentHex={resolvedAccentHex}
                         accentTextHex={resolvedAccentTextHex}
                         maxMonthOffset={Math.max(1, Math.ceil((tenant.bookingWindowDays ?? 35) / 30))}
@@ -3339,6 +3450,14 @@ export function TenantProfileView({
                       </span>
                     </div>
 
+                    <LiveHorizonScrubber
+                      slots={availableSlots}
+                      activePeriod={horizonPeriod}
+                      onSelectPeriod={setHorizonPeriod}
+                      accentHex={resolvedAccentHex}
+                      layoutIdPrefix="kk-horizon-desktop"
+                    />
+
                     {availableSlots.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 py-8 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
                         {isSelectedDateHoliday
@@ -3347,7 +3466,13 @@ export function TenantProfileView({
                       </div>
                     ) : (
                       <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-[152px] overflow-y-auto kk-scrollbar-none">
-                        {availableSlots.map((slot) => {
+                        {availableSlots
+                          .filter(
+                            (s) =>
+                              horizonPeriod === 'all' ||
+                              classifySlotPeriod(s.startTime) === horizonPeriod,
+                          )
+                          .map((slot) => {
                           const isSelected = selectedSlot?.startTime === slot.startTime;
                           const isWaitlistPicked = waitlistSlotTime === slot.startTime;
                           const remainingCap = slot.remainingCapacity ?? 0;
@@ -3499,6 +3624,7 @@ export function TenantProfileView({
                           {promoError && (
                             <p className="text-[11px] text-rose-600 dark:text-rose-400">{promoError}</p>
                           )}
+                          <GravityDropError triggerSeq={promoErrorSeq} />
                           {appliedPromo && (
                             <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
                               <span>
@@ -3511,7 +3637,7 @@ export function TenantProfileView({
                                   setPromoInput('');
                                   setPromoExpanded(false);
                                 }}
-                                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                               >
                                 حذف
                               </button>

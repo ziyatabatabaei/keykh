@@ -199,11 +199,11 @@ export function RhythmicPhoneInput({
               <div
                 dir="ltr"
                 aria-hidden="true"
-                className="px-3 py-1.5 flex items-center justify-between gap-2 select-none"
+                className="px-2 sm:px-3 py-1.5 flex items-center justify-between gap-1.5 sm:gap-2 select-none"
               >
-                <div className="flex items-center gap-2 font-mono-num text-[12px] font-black">
+                <div className="flex items-center gap-1 sm:gap-2 font-mono-num text-[11px] sm:text-[12px] font-black">
                   {slotGroups.map((group, gIdx) => (
-                    <div key={group.key} className="flex items-center gap-1">
+                    <div key={group.key} className="flex items-center gap-0.5 sm:gap-1">
                       {gIdx > 0 && (
                         <span className="text-slate-300 dark:text-slate-600 text-[10px] mx-0.5">·</span>
                       )}
@@ -214,7 +214,7 @@ export function RhythmicPhoneInput({
                         return (
                           <span
                             key={slotIdx}
-                            className={`relative w-[17px] h-[22px] flex items-center justify-center rounded-md transition-colors ${
+                            className={`relative w-[15px] sm:w-[17px] h-[20px] sm:h-[22px] flex items-center justify-center rounded-md transition-colors ${
                               validPhone
                                 ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10'
                                 : isFilled

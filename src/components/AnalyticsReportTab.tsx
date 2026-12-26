@@ -302,7 +302,6 @@ export function AnalyticsReportTab({
                     orientation="vertical"
                     percent={pct}
                     delay={Math.min(0.24, idx * 0.015)}
-                    playSoundOnHover={b.count > 0}
                     trackClassName="w-full h-14 rounded-md bg-slate-100 dark:bg-slate-800 flex items-end overflow-hidden"
                     barClassName={`w-full rounded-t-sm ${
                       b.count > 0

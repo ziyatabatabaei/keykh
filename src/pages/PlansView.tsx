@@ -41,12 +41,7 @@ function QuotaRing({ label, raw, pct, accent = false }: QuotaRingProps) {
   const isUnlimited = raw < 0;
 
   return (
-    <div
-      onMouseEnter={() => {
-        playUiSound('progress', { progressRatio: safePct / 100 });
-      }}
-      className="flex flex-col items-center gap-1.5 text-center py-1"
-    >
+    <div className="flex flex-col items-center gap-1.5 text-center py-1">
       <div className="relative w-16 h-16 flex items-center justify-center">
         <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
           <circle

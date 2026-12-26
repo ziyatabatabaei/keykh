@@ -742,7 +742,6 @@ export function AdminPanelView({
                         <AnimatedProgressBar
                           percent={Math.max(4, pct)}
                           delay={idx * 0.05}
-                          playSoundOnHover
                           trackClassName="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
                           barClassName="bg-teal-700 dark:bg-blue-500 rounded-full"
                         />
@@ -2390,7 +2389,7 @@ export function AdminPanelView({
                           </div>
                           {onUpdateCategory && (
                             <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
-                              <span className="text-slate-500">واژه نمایشی:</span>
+                              <span className="text-slate-500 dark:text-slate-400">واژه نمایشی:</span>
                               {(['نوبت', 'رزرو', 'پذیرش'] as const).map((nounOption) => (
                                 <button
                                   key={nounOption}
@@ -2572,7 +2571,7 @@ export function AdminPanelView({
                   {/* Mobile cards */}
                   <div className="md:hidden kk-surface rounded-2xl divide-y divide-slate-200/80 dark:divide-slate-800 overflow-hidden">
                     {filteredUsers.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-slate-500">
+                      <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                         کاربری مطابق فیلترهای انتخابی یافت نشد.
                       </div>
                     ) : (
@@ -2639,7 +2638,7 @@ export function AdminPanelView({
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                           {filteredUsers.length === 0 ? (
                             <tr>
-                              <td colSpan={6} className="py-8 text-center text-xs text-slate-500">
+                              <td colSpan={6} className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
                                 کاربری مطابق فیلترهای انتخابی یافت نشد.
                               </td>
                             </tr>
@@ -2713,7 +2712,7 @@ export function AdminPanelView({
                 </div>
                 <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
                   {db.notifications.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-slate-500">
+                    <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                       هنوز یادآوری ثبت نشده است.
                     </div>
                   ) : (
@@ -3910,7 +3909,7 @@ export function AdminPanelView({
                               <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                                 {art.title}
                               </div>
-                              <div className="text-[11px] text-slate-500">
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
                                 {art.category} ·{' '}
                                 {art.featuredImage ? 'تصویر اختصاصی' : 'تصویر پیش‌فرض ثابت'}
                               </div>
@@ -3971,7 +3970,7 @@ export function AdminPanelView({
                       </span>
                     </div>
                     {(db.articleComments ?? []).length === 0 ? (
-                      <p className="text-xs text-slate-500">هنوز دیدگاهی روی مقالات ثبت نشده است.</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">هنوز دیدگاهی روی مقالات ثبت نشده است.</p>
                     ) : (
                       <div className="divide-y divide-slate-200 dark:divide-slate-800">
                         {(db.articleComments ?? []).map((cm) => {
@@ -3985,7 +3984,7 @@ export function AdminPanelView({
                               <div className="space-y-1 min-w-0 flex-1">
                                 <div className="font-bold text-slate-900 dark:text-slate-100">
                                   {cm.authorName}{' '}
-                                  <span className="text-[11px] font-normal text-slate-500">
+                                  <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
                                     روی «{artTitle}»
                                   </span>
                                 </div>
@@ -4038,7 +4037,7 @@ export function AdminPanelView({
                       </span>
                     </div>
                     {(db.reviews ?? []).length === 0 ? (
-                      <p className="text-xs text-slate-500">هنوز نظری برای کسب‌وکارها ثبت نشده است.</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">هنوز نظری برای کسب‌وکارها ثبت نشده است.</p>
                     ) : (
                       <div className="divide-y divide-slate-200 dark:divide-slate-800">
                         {(db.reviews ?? []).map((rev) => {
@@ -4052,7 +4051,7 @@ export function AdminPanelView({
                               <div className="space-y-1 min-w-0 flex-1">
                                 <div className="font-bold text-slate-900 dark:text-slate-100">
                                   {rev.customerName}{' '}
-                                  <span className="text-[11px] font-normal text-slate-500">
+                                  <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
                                     برای «{tenantName}» · امتیاز {toPersianDigits(rev.rating)}/۵
                                   </span>
                                 </div>
@@ -4502,7 +4501,7 @@ export function AdminPanelView({
                     </div>
 
                     {contactMessages.length === 0 ? (
-                      <div className="kk-box-sub rounded-xl p-6 text-center text-xs text-slate-500">
+                      <div className="kk-box-sub rounded-xl p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                         هنوز پیامی از فرم صفحه تماس با ما ارسال نشده است.
                       </div>
                     ) : (

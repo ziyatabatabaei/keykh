@@ -492,7 +492,8 @@ export function NearbyMapSection({
                       <button
                         type="button"
                         onClick={() => onOpenTenant(selectedItem.tenant.slug)}
-                        className="text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
+                        style={{ color: '#0f766e' }}
+                        className="text-[11px] font-bold hover:underline cursor-pointer"
                       >
                         مشاهده صفحه و رزرو نوبت
                       </button>

@@ -189,6 +189,50 @@ export function resolveTenantAccentHex(
   return CATEGORY_DECOR_MAP[preset]?.recommendedHex ?? '#0F766E';
 }
 
+function mixHex(hexA: string, hexB: string, ratioB: number): string {
+  const a = hexA.trim().replace('#', '');
+  const b = hexB.trim().replace('#', '');
+  const t = Math.max(0, Math.min(1, ratioB));
+  const mix = (idx: number) => {
+    const va = parseInt(a.slice(idx, idx + 2), 16) || 0;
+    const vb = parseInt(b.slice(idx, idx + 2), 16) || 0;
+    return Math.round(va + (vb - va) * t)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${mix(0)}${mix(2)}${mix(4)}`.toUpperCase();
+}
+
+/**
+ * Ensures any tenant brand accent color has crisp WCAG contrast on dark surfaces (#0F172A / #060A13).
+ * Near-black/charcoal accents (e.g. barber #0F172A, mechanic #334155) lift to crisp luminous slate,
+ * while chromatic brand accents (teal, blue, emerald, rose, amber) lighten cleanly preserving hue.
+ */
+export function ensureReadableAccentOnDark(
+  hex: string,
+  darkSurfaceHex = '#0F172A',
+  minContrast = 5.2,
+): string {
+  const safe = isValidHexColor(hex) ? hex.trim().toUpperCase() : '#60A5FA';
+  if (getContrastRatio(safe, darkSurfaceHex) >= minContrast) {
+    return safe;
+  }
+  const clean = safe.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16) || 0;
+  const g = parseInt(clean.slice(2, 4), 16) || 0;
+  const b = parseInt(clean.slice(4, 6), 16) || 0;
+  const spread = Math.max(r, g, b) - Math.min(r, g, b);
+  // Near-neutral dark colors (e.g. barber #0F172A, mechanic #334155) lift toward cool luminous slate
+  const targetMix = spread <= 40 ? '#CBD5E1' : '#FFFFFF';
+  for (let step = 1; step <= 18; step += 1) {
+    const candidate = mixHex(safe, targetMix, step * 0.05);
+    if (getContrastRatio(candidate, darkSurfaceHex) >= minContrast) {
+      return candidate;
+    }
+  }
+  return targetMix;
+}
+
 export interface SafeHeroPalette {
   isCustomBg: boolean;
   bgHex?: string;
@@ -214,35 +258,37 @@ export interface SafeHeroPalette {
 
 /**
  * Resolves WCAG-safe colors for the business profile hero section so custom
- * background colors (e.g., deep pink, navy, pastel rose) never clash with
- * headings, metadata links, or CTA buttons.
+ * background colors (e.g., deep pink, navy, pastel rose) and dark mode surfaces
+ * never clash with headings, metadata links, or CTA buttons.
  */
 export function getSafeHeroPalette(
   heroBgHex: string | null | undefined,
   accentHex: string,
+  isDarkMode = false,
 ): SafeHeroPalette {
   const safeAccent = isValidHexColor(accentHex) ? accentHex.trim() : '#0F766E';
   if (!isValidHexColor(heroBgHex)) {
-    const accentText = getContrastTextForHex(safeAccent);
+    const effectiveAccent = isDarkMode ? ensureReadableAccentOnDark(safeAccent) : safeAccent;
+    const accentText = getContrastTextForHex(effectiveAccent);
     return {
       isCustomBg: false,
-      isDarkBg: false,
+      isDarkBg: isDarkMode,
       headingColor: '',
       bodyColor: '',
       mutedColor: '',
-      iconColor: safeAccent,
+      iconColor: effectiveAccent,
       dividerColor: '',
       avatarRingColor: '',
-      actionLinkColor: safeAccent,
+      actionLinkColor: effectiveAccent,
       primaryBtn: {
-        backgroundColor: safeAccent,
+        backgroundColor: effectiveAccent,
         color: accentText,
-        borderColor: safeAccent,
+        borderColor: effectiveAccent,
       },
       secondaryBtn: {
-        backgroundColor: hexToRgba(safeAccent, 0.1),
-        color: safeAccent,
-        borderColor: hexToRgba(safeAccent, 0.42),
+        backgroundColor: hexToRgba(effectiveAccent, isDarkMode ? 0.16 : 0.1),
+        color: effectiveAccent,
+        borderColor: hexToRgba(effectiveAccent, isDarkMode ? 0.48 : 0.42),
       },
     };
   }

@@ -168,25 +168,14 @@ export function HowItWorksStrip({
   }, []);
 
   useEffect(() => {
-    if (checkPopped && !prevCheckPoppedRef.current && audioArmedRef.current && !prefersReducedRef.current) {
-      playUiSound('scribble-tick', { pan: 0 });
-    }
     prevCheckPoppedRef.current = checkPopped;
   }, [checkPopped]);
 
   useEffect(() => {
-    if (litCount > prevLitCountRef.current && audioArmedRef.current && !prefersReducedRef.current) {
-      const stepIdx = Math.max(0, litCount - 1);
-      const pan = stepIdx % 2 === 0 ? 0.36 : -0.36;
-      playUiSound('pentatonic', { stepIndex: stepIdx, pan });
-    }
     prevLitCountRef.current = litCount;
   }, [litCount]);
 
   useEffect(() => {
-    if (outcomeLit && !prevOutcomeLitRef.current && audioArmedRef.current && !prefersReducedRef.current) {
-      playUiSound('success', { pan: 0 });
-    }
     prevOutcomeLitRef.current = outcomeLit;
   }, [outcomeLit]);
 
@@ -583,20 +572,20 @@ export function HowItWorksStrip({
               return (
                 <article
                   key={step.id}
-                  onMouseEnter={() => {
-                    setHoveredIdx(idx);
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                  onFocus={() => setHoveredIdx(idx)}
+                  onBlur={() => setHoveredIdx(null)}
+                  onClick={() => {
                     if (audioArmedRef.current && !prefersReducedRef.current) {
-                      playUiSound('pentatonic', {
+                      playUiSound(idx === 0 ? 'scribble-tick' : 'pentatonic', {
                         stepIndex: idx,
                         pan: textOnRight ? 0.36 : -0.36,
                       });
                     }
                   }}
-                  onMouseLeave={() => setHoveredIdx(null)}
-                  onFocus={() => setHoveredIdx(idx)}
-                  onBlur={() => setHoveredIdx(null)}
                   tabIndex={0}
-                  className="group relative grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-32 items-center outline-none pr-12 md:pr-0"
+                  className="group relative grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-32 items-center outline-none pr-12 md:pr-0 cursor-pointer"
                 >
                   {/* Mobile dot node centered cleanly on right track */}
                   <span

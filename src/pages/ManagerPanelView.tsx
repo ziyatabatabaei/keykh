@@ -1636,7 +1636,6 @@ export function ManagerPanelView({
                             delay={idx * 0.06}
                             pan={idx === 0 ? 0.25 : idx === 2 ? -0.25 : 0}
                             playSoundOnUpdate
-                            playSoundOnHover
                             trackClassName="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
                             barClassName={`rounded-full ${
                               isFull ? 'bg-rose-500' : 'bg-teal-700 dark:bg-blue-500'
@@ -3256,7 +3255,7 @@ export function ManagerPanelView({
                       )}
 
                       <div className="space-y-1">
-                        <span className="text-[11px] text-slate-500">یادداشت برای مشتریان (اختیاری)</span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">یادداشت برای مشتریان (اختیاری)</span>
                         <input
                           type="text"
                           value={overrideNote}

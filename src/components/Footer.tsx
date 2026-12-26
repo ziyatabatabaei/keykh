@@ -193,7 +193,7 @@ export function Footer({
               {theme === 'dark' ? (
                 <Sun className="w-3.5 h-3.5 text-amber-400" />
               ) : (
-                <Moon className="w-3.5 h-3.5 text-slate-700" />
+                <Moon className="w-3.5 h-3.5 text-slate-700 dark:text-slate-200" />
               )}
               <span>{theme === 'dark' ? 'حالت روشن' : 'حالت تیره'}</span>
             </button>

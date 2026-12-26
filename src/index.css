@@ -148,15 +148,6 @@ html.dark {
     outline-color: var(--color-teal-600);
   }
 
-  /* Prevent automatic viewport zoom on iOS Safari when focusing small inputs */
-  @media (max-width: 767px) {
-    input:not([type='checkbox']):not([type='radio']),
-    select,
-    textarea {
-      font-size: 16px;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -166,6 +157,15 @@ html.dark {
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/* Unlayered rule so Tailwind v4 utility classes (text-sm/text-xs) can NEVER shrink inputs < 16px on mobile/touch devices (prevents iOS Safari auto-zoom on focus) */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='hidden']),
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 
@@ -1842,8 +1842,88 @@ html.dark .kk-spotlight-card::before {
   animation: kk-error-shake 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Rotating chromatic border beam for AuthModal popup (Light & Dark tailored, GPU-only transform) */
+@keyframes kk-auth-aura-spin {
+  from {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  }
+}
+
+.kk-auth-aura-frame {
+  position: relative;
+  padding: 2px;
+  border-radius: 1.05rem;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: rgba(15, 23, 42, 0.14);
+  box-shadow:
+    0 24px 56px -18px rgba(15, 23, 42, 0.28),
+    0 0 0 1px rgba(15, 118, 110, 0.16),
+    0 0 28px -8px rgba(14, 165, 233, 0.28);
+}
+
+.kk-auth-aura-frame::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(200%, 1040px);
+  aspect-ratio: 1;
+  background: conic-gradient(
+    from 0deg,
+    #0f766e 0deg,
+    #10b981 55deg,
+    #06b6d4 110deg,
+    #0284c7 165deg,
+    #f59e0b 210deg,
+    #14b8a6 260deg,
+    #0ea5e9 310deg,
+    #0f766e 360deg
+  );
+  transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  animation: kk-auth-aura-spin 7s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+}
+
+html.dark .kk-auth-aura-frame {
+  background-color: rgba(148, 163, 184, 0.2);
+  box-shadow:
+    0 28px 64px -16px rgba(0, 0, 0, 0.84),
+    0 0 0 1px rgba(59, 130, 246, 0.3),
+    0 0 36px -8px rgba(56, 189, 248, 0.36);
+}
+
+html.dark .kk-auth-aura-frame::before {
+  background: conic-gradient(
+    from 0deg,
+    #3b82f6 0deg,
+    #38bdf8 60deg,
+    #2dd4bf 120deg,
+    #818cf8 185deg,
+    #60a5fa 245deg,
+    #22d3ee 305deg,
+    #3b82f6 360deg
+  );
+}
+
+.kk-auth-aura-inner {
+  position: relative;
+  z-index: 1;
+  border-radius: calc(1.05rem - 2px);
+}
+
+.kk-auth-aura-inner.kk-modal-beam::before {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kk-modal-beam::before,
+  .kk-auth-aura-frame::before,
   .kk-step-forward,
   .kk-step-backward,
   .kk-otp-digit-pop,
@@ -1885,4 +1965,83 @@ html.dark .kk-spotlight-card::before {
     transform: translate3d(var(--kk-mag-x, 0px), var(--kk-mag-y, 0px), 0);
   }
 }
+
+/* =====================================================================
+ * Stage 1 — Thermal Receipt Rollout, 3D Flip Pass, Liquid Copy & Hold Halo
+ * ===================================================================== */
+.kk-receipt-serrated {
+  background-image:
+    linear-gradient(-45deg, transparent 50%, var(--kk-surface-light) 50%),
+    linear-gradient(45deg, transparent 50%, var(--kk-surface-light) 50%);
+  background-size: 12px 12px;
+  background-repeat: repeat-x;
+  background-position: 0 -6px;
+  filter: drop-shadow(0 2px 2px rgba(15, 23, 42, 0.08));
+}
+
+html.dark .kk-receipt-serrated {
+  background-image:
+    linear-gradient(-45deg, transparent 50%, var(--kk-surface-dark) 50%),
+    linear-gradient(45deg, transparent 50%, var(--kk-surface-dark) 50%);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
+
+.kk-pass-flip-scene {
+  perspective: 1100px;
+}
+
+.kk-pass-flip-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.kk-pass-flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.kk-pass-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.kk-pass-face-back {
+  transform: rotateY(180deg);
+}
+
+@keyframes kk-liquid-copy-wave {
+  0% {
+    transform: scale3d(0.2, 0.2, 1);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale3d(3.2, 3.2, 1);
+    opacity: 0;
+  }
+}
+
+.kk-liquid-copy-ripple {
+  animation: kk-liquid-copy-wave 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.kk-hold-halo-bar {
+  transform-origin: right center;
+  transition: transform 950ms linear;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-pass-flip-inner {
+    transition: none !important;
+  }
+  .kk-liquid-copy-ripple {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .kk-hold-halo-bar {
+    transition: none !important;
+  }
+}
+
 

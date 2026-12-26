@@ -33,6 +33,8 @@ import {
 } from '@/src/lib/phoneFormat';
 import { AnimatePresence, m, MotionPortalModal } from '@/src/components/MotionPrimitives';
 import { RhythmicPhoneInput } from '@/src/components/RhythmicPhoneInput';
+import { ButtonProgressRing, LockProgressEmblem } from '@/src/components/LockProgressEmblem';
+import { GravityDropError } from '@/src/components/GravityDropError';
 import { KK_EASE_OUT, KK_SPRING_MODAL, KK_SPRING_PILL } from '@/src/lib/motionTokens';
 import { playUiSound } from '@/src/lib/soundEffects';
 
@@ -133,41 +135,56 @@ export function AuthModal({
   const [expectedOtp, setExpectedOtp] = useState('');
   const [otpStatus, setOtpStatus] = useState<'idle' | 'error' | 'success'>('idle');
   const [otpShakeSeq, setOtpShakeSeq] = useState(0);
+  const [pwErrorSeq, setPwErrorSeq] = useState(0);
   const [otpCandidate, setOtpCandidate] = useState<User | null>(null);
   const [registerPhoneVerified, setRegisterPhoneVerified] = useState(false);
   const verifyTimerRef = useRef<number | null>(null);
+  const onCloseRef = useRef(onClose);
+  const wasOpenRef = useRef(false);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!isOpen) return;
-    setMode(initialMode);
-    setLoginMethod('password');
-    setPhone('');
-    setPassword('');
-    setShowPassword(false);
-    setEmail('');
-    setName('');
-    setRole('customer');
-    setBusinessName('');
-    setBusinessSlug('');
-    setRegisterStep(1);
-    setStepDir('fwd');
-    setRegisteredRole(null);
-    setOtpStage('phone');
-    setOtpCode('');
-    setExpectedOtp('');
-    setOtpStatus('idle');
-    setOtpShakeSeq(0);
-    setOtpCandidate(null);
-    setRegisterPhoneVerified(false);
-    setError('');
-    setIsSubmitting(false);
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      return;
+    }
+
+    // Reset fields/mode ONLY on a genuine closed -> open transition so parent
+    // re-renders (e.g., mobile keyboard open / viewport resize) NEVER snap
+    // the user back from Register to Login or wipe typed inputs.
+    if (!wasOpenRef.current) {
+      wasOpenRef.current = true;
+      setMode(initialMode);
+      setLoginMethod('password');
+      setPhone('');
+      setPassword('');
+      setShowPassword(false);
+      setEmail('');
+      setName('');
+      setRole('customer');
+      setBusinessName('');
+      setBusinessSlug('');
+      setRegisterStep(1);
+      setStepDir('fwd');
+      setRegisteredRole(null);
+      setOtpStage('phone');
+      setOtpCode('');
+      setExpectedOtp('');
+      setOtpStatus('idle');
+      setOtpShakeSeq(0);
+      setPwErrorSeq(0);
+      setOtpCandidate(null);
+      setRegisterPhoneVerified(false);
+      setError('');
+      setIsSubmitting(false);
+    }
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         playUiSound('close');
-        onClose();
+        onCloseRef.current();
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -179,7 +196,7 @@ export function AuthModal({
         verifyTimerRef.current = null;
       }
     };
-  }, [isOpen, initialMode, onClose]);
+  }, [isOpen, initialMode]);
 
   // One-time admin claim & role preview switcher are shown ONLY in explicit preview sandbox mode
   // and are strictly excluded in production or WordPress BFF mode.
@@ -254,6 +271,7 @@ export function AuthModal({
     }
     if (isBlockedDefaultIdentifier(normalized) || isWeakOrDefaultPassword(password)) {
       playUiSound('error');
+      setPwErrorSeq((s) => s + 1);
       setError('ورود با نام کاربری یا رمز عبور پیش‌فرض مجاز نیست. با حساب شخصی خود وارد شوید.');
       return;
     }
@@ -267,12 +285,14 @@ export function AuthModal({
       );
       if (!candidate) {
         playUiSound('error');
+        setPwErrorSeq((s) => s + 1);
         setError('شماره موبایل/ایمیل یا رمز عبور صحیح نیست.');
         return;
       }
       const ok = await verifyPassword(password, candidate.passwordHash);
       if (!ok) {
         playUiSound('error');
+        setPwErrorSeq((s) => s + 1);
         setError('شماره موبایل/ایمیل یا رمز عبور صحیح نیست.');
         return;
       }
@@ -594,9 +614,10 @@ export function AuthModal({
       onClose={onClose}
       ariaLabel="ورود و ثبت‌نام در کی خالیه"
       backdropClassName="kk-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-3 sm:p-4"
-      panelClassName="kk-modal-beam kk-surface w-full max-w-3xl rounded-2xl overflow-hidden max-h-[92vh] flex flex-col md:flex-row"
+      panelClassName="kk-auth-aura-frame w-full max-w-[392px] sm:max-w-[440px] md:max-w-3xl max-h-[86dvh] sm:max-h-[90vh] flex flex-col"
+      variant="modal"
     >
-      <>
+      <div className="kk-auth-aura-inner kk-modal-beam flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden bg-white dark:bg-slate-900">
         {/* Architectural Adaptive Showcase Rail (Desktop & Tablet) */}
         <aside className="hidden md:flex md:w-[37%] shrink-0 flex-col justify-between p-6 text-white bg-gradient-to-br from-teal-800 via-teal-700 to-teal-900 dark:from-[#0F172A] dark:via-[#172554] dark:to-[#090F1E] border-l border-white/10">
           <div className="space-y-5">
@@ -643,17 +664,17 @@ export function AuthModal({
         </aside>
 
         {/* Main Interactive Auth Panel */}
-        <div className="flex-1 min-w-0 flex flex-col max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900">
-          {/* Header */}
-          <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden bg-white dark:bg-slate-900">
+          {/* Pinned Header */}
+          <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-blue-950/60 border border-teal-600/25 dark:border-blue-400/30 flex items-center justify-center text-teal-700 dark:text-blue-300 shrink-0">
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-teal-50 dark:bg-blue-950/60 border border-teal-600/25 dark:border-blue-400/30 flex items-center justify-center text-teal-700 dark:text-blue-300 shrink-0">
                 {mode === 'login' ? (
-                  <KeyRound className="w-4 h-4" />
+                  <KeyRound className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 ) : mode === 'claim-admin' ? (
-                  <ShieldCheck className="w-4 h-4" />
+                  <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 ) : (
-                  <CalendarCheck className="w-4 h-4" />
+                  <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 )}
               </span>
               <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 truncate">
@@ -675,9 +696,9 @@ export function AuthModal({
             </button>
           </div>
 
-          <div className="p-5 sm:p-6 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3 sm:p-6 space-y-2.5 sm:space-y-4">
             {contextMessage && (
-              <div className="rounded-xl bg-teal-50/90 dark:bg-blue-950/40 border border-teal-600/25 dark:border-blue-400/30 px-3.5 py-2.5 text-xs leading-6 text-teal-900 dark:text-blue-200">
+              <div className="rounded-xl bg-teal-50/90 dark:bg-blue-950/40 border border-teal-600/25 dark:border-blue-400/30 px-3 py-2 text-[11px] sm:text-xs leading-5 sm:leading-6 text-teal-900 dark:text-blue-200">
                 {contextMessage}
               </div>
             )}
@@ -747,9 +768,9 @@ export function AuthModal({
 
             {/* LOGIN FLOW */}
             {mode === 'login' && (
-              <div className="space-y-4">
+              <div className="space-y-2.5 sm:space-y-4">
                 {/* Method switcher: Password vs Mobile OTP with morphing pill */}
-                <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+                <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 sm:pb-2.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -817,7 +838,7 @@ export function AuthModal({
                     animate="center"
                     exit="exit"
                     onSubmit={handleLoginSubmit}
-                    className="space-y-4"
+                    className="space-y-3 sm:space-y-4"
                   >
                     <RhythmicPhoneInput
                       label="شماره موبایل یا ایمیل"
@@ -851,14 +872,16 @@ export function AuthModal({
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
+                      <GravityDropError triggerSeq={pwErrorSeq} />
                     </div>
 
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="kk-btn-sweep kk-tactile w-full min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 disabled:opacity-60 text-white dark:text-slate-950 py-2.5 text-sm font-extrabold transition-colors cursor-pointer shadow-sm"
+                      className="kk-btn-sweep kk-tactile w-full min-h-[42px] sm:min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 disabled:opacity-60 text-white dark:text-slate-950 py-2 sm:py-2.5 text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
                     >
-                      {isSubmitting ? 'در حال بررسی...' : 'ورود به حساب'}
+                      {isSubmitting && <ButtonProgressRing />}
+                      <span>{isSubmitting ? 'در حال بررسی...' : 'ورود به حساب'}</span>
                     </button>
                   </m.form>
                 ) : otpStage === 'phone' ? (
@@ -938,6 +961,10 @@ export function AuthModal({
                       </div>
                     )}
 
+                    <div className="flex justify-center">
+                      <LockProgressEmblem filledCount={otpCode.length} total={5} status={otpStatus} />
+                    </div>
+
                     <OtpInput
                       length={5}
                       value={otpCode}
@@ -955,6 +982,7 @@ export function AuthModal({
                         if (isPreviewSandbox) issueSandboxOtp();
                       }}
                     />
+                    <GravityDropError triggerSeq={otpShakeSeq} />
 
                     <button
                       type="button"
@@ -970,7 +998,7 @@ export function AuthModal({
 
                 {isPreviewSandbox && (
                   <>
-                    <div className="relative flex py-1 items-center">
+                    <div className="relative flex py-0.5 sm:py-1 items-center">
                       <div className="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
                       <span className="flex-shrink mx-3 text-[11px] text-slate-400">یا</span>
                       <div className="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
@@ -979,7 +1007,7 @@ export function AuthModal({
                     <button
                       type="button"
                       onClick={handleGoogleLogin}
-                      className="kk-press w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                      className="kk-press w-full min-h-[40px] sm:min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                     >
                       <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                         <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
@@ -992,8 +1020,8 @@ export function AuthModal({
                   </>
                 )}
 
-                <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400 text-center">
-                  ورود با نام‌های کاربری یا رمزهای پیش‌فرض غیرفعال است. اگر حساب ندارید از تب «ثبت‌نام سریع» حساب بسازید.
+                <p className="text-[10.5px] sm:text-[11px] leading-4 sm:leading-5 text-slate-500 dark:text-slate-400 text-center">
+                  ورود با رمز پیش‌فرض غیرفعال است؛ اگر حساب ندارید ثبت‌نام کنید.
                 </p>
               </div>
             )}
@@ -1158,6 +1186,10 @@ export function AuthModal({
                         </div>
                       )}
 
+                      <div className="flex justify-center">
+                        <LockProgressEmblem filledCount={otpCode.length} total={5} status={otpStatus} />
+                      </div>
+
                       <OtpInput
                         length={5}
                         value={otpCode}
@@ -1175,6 +1207,7 @@ export function AuthModal({
                           issueSandboxOtp();
                         }}
                       />
+                      <GravityDropError triggerSeq={otpShakeSeq} />
                     </div>
                   )}
 
@@ -1297,17 +1330,20 @@ export function AuthModal({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="kk-btn-sweep kk-tactile flex-1 min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 disabled:opacity-60 text-white dark:text-slate-950 py-2.5 text-sm font-extrabold transition-colors cursor-pointer shadow-sm"
+                    className="kk-btn-sweep kk-tactile flex-1 min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 disabled:opacity-60 text-white dark:text-slate-950 py-2.5 text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
                   >
-                    {isSubmitting
-                      ? 'در حال ثبت...'
-                      : currentRegisterKind === 'otp'
-                        ? 'تایید کد و ادامه'
-                        : registerStep < totalRegisterSteps
-                          ? 'مرحله بعد'
-                          : role === 'manager'
-                            ? 'ثبت‌نام و ساخت صفحه'
-                            : 'تکمیل ثبت‌نام'}
+                    {isSubmitting && <ButtonProgressRing />}
+                    <span>
+                      {isSubmitting
+                        ? 'در حال ثبت...'
+                        : currentRegisterKind === 'otp'
+                          ? 'تایید کد و ادامه'
+                          : registerStep < totalRegisterSteps
+                            ? 'مرحله بعد'
+                            : role === 'manager'
+                              ? 'ثبت‌نام و ساخت صفحه'
+                              : 'تکمیل ثبت‌نام'}
+                    </span>
                   </button>
                 </div>
               </form>
@@ -1380,26 +1416,27 @@ export function AuthModal({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 min-h-[42px] rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 py-2.5 text-sm font-extrabold transition-colors cursor-pointer"
+                    className="flex-1 min-h-[42px] rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 py-2.5 text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
-                    {isSubmitting ? 'در حال ثبت...' : 'فعال‌سازی حساب مدیر اصلی'}
+                    {isSubmitting && <ButtonProgressRing />}
+                    <span>{isSubmitting ? 'در حال ثبت...' : 'فعال‌سازی حساب مدیر اصلی'}</span>
                   </button>
                 </div>
               </form>
             )}
 
-            {/* Preview Sandbox Switcher */}
+            {/* Preview Sandbox Switcher (compact horizontal strip on mobile so login stays compact) */}
             {isPreviewSandbox && previewAccounts.length > 0 && mode === 'login' && (
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                    ورود سریع برای تست (فقط محیط پیش‌نمایش)
+                    ورود سریع برای تست (محیط پیش‌نمایش)
                   </span>
-                  <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                  <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 shrink-0">
                     در نسخه نهایی حذف می‌شود
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pl-0.5">
+                <div className="flex sm:grid sm:grid-cols-2 gap-2 overflow-x-auto sm:overflow-y-auto sm:max-h-36 pb-1 sm:pb-0 kk-scrollbar-none">
                   {previewAccounts.map(({ user: acc, roleLabel }) => (
                     <button
                       key={acc.id}
@@ -1408,7 +1445,7 @@ export function AuthModal({
                         onLogin(acc);
                         onClose();
                       }}
-                      className="kk-press flex flex-col items-start gap-0.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-teal-600 dark:hover:border-blue-400 px-3 py-2 text-right transition-colors cursor-pointer"
+                      className="kk-press flex flex-col items-start gap-0.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-teal-600 dark:hover:border-blue-400 px-3 py-1.5 sm:py-2 text-right transition-colors cursor-pointer shrink-0 min-w-[138px] sm:min-w-0"
                     >
                       <span className="text-xs font-bold text-slate-900 dark:text-slate-50 truncate w-full">
                         {acc.name}
@@ -1440,7 +1477,7 @@ export function AuthModal({
             )}
           </div>
         </div>
-      </>
+      </div>
     </MotionPortalModal>
   );
 }

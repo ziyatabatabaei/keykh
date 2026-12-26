@@ -278,7 +278,7 @@ export function HomeView({
       </section>
     ),
     map_directory: (
-      <ScrollChoreography variant="map-emerge" revealSound="open" pan={0}>
+      <ScrollChoreography variant="map-emerge">
         <ErrorBoundary
           variant="inline"
           boundaryName="NearbyMapSection"
@@ -314,7 +314,7 @@ export function HomeView({
       </ScrollChoreography>
     ),
     animated_board: (
-      <ScrollChoreography variant="board-glide" revealSound="switch" pan={0.22}>
+      <ScrollChoreography variant="board-glide">
         <AnimatedBookingBoard onOpenBusinesses={() => onOpenBusinesses()} />
       </ScrollChoreography>
     ),
@@ -354,7 +354,7 @@ export function HomeView({
       />
     ),
     features_showcase: (
-      <ScrollChoreography variant="spotlight-rise" revealSound="switch" pan={-0.2}>
+      <ScrollChoreography variant="spotlight-rise">
         <FeaturesTabShowcase
           title={homeText.featuresTitle}
           subtitle={homeText.featuresSubtitle}
@@ -362,7 +362,7 @@ export function HomeView({
       </ScrollChoreography>
     ),
     showcase_tenants: (
-      <ScrollChoreography variant="showcase-stage" revealSound="open" pan={0}>
+      <ScrollChoreography variant="showcase-stage">
         <ShowcaseTenantsSection
           db={db}
           title={homeText.showcaseTitle}
@@ -373,7 +373,7 @@ export function HomeView({
       </ScrollChoreography>
     ),
     faq: (
-      <ScrollChoreography variant="faq-unfold" revealSound="accordion" pan={0.16}>
+      <ScrollChoreography variant="faq-unfold">
         <FaqSection
           title={homeText.faqTitle}
           subtitle={homeText.faqSubtitle}
@@ -383,7 +383,7 @@ export function HomeView({
       </ScrollChoreography>
     ),
     guides: (
-      <ScrollChoreography variant="spotlight-rise" revealSound="switch" pan={-0.16}>
+      <ScrollChoreography variant="spotlight-rise">
         <GuidesSection
           articles={db.siteConfig?.articles}
           title={homeText.guidesTitle}
@@ -394,7 +394,7 @@ export function HomeView({
       </ScrollChoreography>
     ),
     final_cta: (
-      <ScrollChoreography variant="cta-lift" revealSound="lock-in" pan={0}>
+      <ScrollChoreography variant="cta-lift">
         <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-6 space-y-6">
           <div className="kk-reveal text-center space-y-1.5 max-w-2xl mx-auto">
             <h2 className="text-xl sm:text-2xl lg:text-[1.75rem] font-black text-slate-900 dark:text-slate-50">

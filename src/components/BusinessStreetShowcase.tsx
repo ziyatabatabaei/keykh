@@ -860,20 +860,6 @@ export function BusinessStreetShowcase({
           if (footstepAccumRef.current >= 46) {
             footstepAccumRef.current %= 46;
             footstepStrideRef.current = (footstepStrideRef.current + 1) % 2;
-            if (
-              audioArmedRef.current &&
-              isStreetVisibleRef.current &&
-              !prefersReducedRef.current &&
-              !(typeof document !== 'undefined' && document.hidden)
-            ) {
-              const viewW = Math.max(1, scroller.clientWidth || 640);
-              const pedNorm = Math.max(0, Math.min(1, nextPedX / viewW));
-              const pedPan = Number(((pedNorm - 0.5) * 1.0).toFixed(2));
-              playUiSound('footstep', {
-                stepIndex: footstepStrideRef.current,
-                pan: pedPan,
-              });
-            }
           }
         }
 
@@ -1500,18 +1486,7 @@ export function BusinessStreetShowcase({
   useEffect(() => {
     if (!litShopId || litShopId === prevLitShopAudioRef.current) return;
     prevLitShopAudioRef.current = litShopId;
-    if (
-      !audioArmedRef.current ||
-      !isStreetVisibleRef.current ||
-      prefersReducedRef.current ||
-      (typeof document !== 'undefined' && document.hidden)
-    ) {
-      return;
-    }
-    const idx = activeCategories.findIndex((c) => c.id === litShopId);
-    const ratio = activeCategories.length > 1 && idx >= 0 ? idx / (activeCategories.length - 1) : 0.5;
-    const pan = Number((0.55 - ratio * 1.1).toFixed(2));
-    playUiSound('lamp', { pan });
+    // Passive scroll/viewport changes stay quiet; sound plays strictly on deliberate shop selection.
   }, [litShopId, activeCategories]);
 
   const activeCategory = useMemo(
@@ -1725,7 +1700,7 @@ export function BusinessStreetShowcase({
                             e.preventDefault();
                             return;
                           }
-                          playUiSound('tap');
+                          playUiSound('lamp');
                           onSelectCategory(cat.id);
                         }}
                         aria-label={`مشاهده ${cat.name}`}
