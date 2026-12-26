@@ -29,6 +29,7 @@ import {
 } from '@/src/types/contracts';
 import { normalizeProfileSectionOrder } from '@/src/lib/profileLayout';
 import { getPublicUseNextBff } from './env';
+import { isProductionMode, resolveAppRuntimeMode } from './runtimeMode';
 import {
   getConfiguredWpBaseUrl,
   mergeWpBootstrapWithFallback,
@@ -65,6 +66,7 @@ export interface ApiClientConfig {
 export function resolveApiDriverConfig(): ApiClientConfig {
   const wpBaseUrl = getConfiguredWpBaseUrl();
   const useNextBff = getPublicUseNextBff();
+  const runtimeMode = resolveAppRuntimeMode({ wpBaseUrl, useNextBff });
 
   if (useNextBff) {
     return {
@@ -74,11 +76,19 @@ export function resolveApiDriverConfig(): ApiClientConfig {
     };
   }
 
-  if (wpBaseUrl) {
+  if (wpBaseUrl && runtimeMode === 'production') {
     return {
       mode: 'wordpress-bff',
       basePath: `${wpBaseUrl}/wp-json/kk/v1`,
       wpBaseUrl,
+    };
+  }
+
+  if (runtimeMode === 'production') {
+    return {
+      mode: 'wordpress-bff',
+      basePath: '/api/kk',
+      wpBaseUrl: '',
     };
   }
 
@@ -90,7 +100,7 @@ export function resolveApiDriverConfig(): ApiClientConfig {
 }
 
 export function isWordPressApiEnabled(): boolean {
-  return resolveApiDriverConfig().mode === 'wordpress-bff';
+  return isProductionMode() || resolveApiDriverConfig().mode === 'wordpress-bff';
 }
 
 async function requestJson<T>(
@@ -209,7 +219,7 @@ export const apiClient = {
       signal,
     });
     return {
-      db: mergeWpBootstrapWithFallback(payload),
+      db: mergeWpBootstrapWithFallback(payload, { allowSeedFallback: false }),
       source: 'wordpress-bff',
     };
   },

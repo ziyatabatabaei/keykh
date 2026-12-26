@@ -8,6 +8,7 @@ import { createSeedDatabase } from '@/src/data/seed';
 import { isSafeImageSrc } from '@/src/components/SafeImage';
 import { sanitizeUrlSlug } from '@/src/lib/routing';
 import { normalizeProfileSectionOrder } from '@/src/lib/profileLayout';
+import { createEmptyProductionDatabase, isProductionMode } from './runtimeMode';
 import { getPublicWpBaseUrl } from './env';
 
 export interface RawWpPostPayload {
@@ -233,10 +234,18 @@ export function sanitizeCustomChannels(raw: unknown): NonNullable<import('@/src/
 }
 
 /**
- * Merges a Headless WordPress `/wp-json/kk/v1/bootstrap` response cleanly onto baseline seed defaults.
+ * Merges a Headless WordPress `/wp-json/kk/v1/bootstrap` response.
+ * - In preview-sandbox tests (`allowSeedFallback: true`), merges onto seed catalog defaults.
+ * - In production (`allowSeedFallback: false` / `isProductionMode()`), never injects demo seed entities.
  */
-export function mergeWpBootstrapWithFallback(payload: WpBootstrapPayload): KeyKhalieDatabase {
-  const fallback = createSeedDatabase();
+export function mergeWpBootstrapWithFallback(
+  payload: WpBootstrapPayload,
+  options?: { allowSeedFallback?: boolean },
+): KeyKhalieDatabase {
+  const allowSeedFallback = options?.allowSeedFallback ?? !isProductionMode();
+  const fallback = allowSeedFallback
+    ? createSeedDatabase()
+    : createEmptyProductionDatabase();
   const defaultSiteConfig = createDefaultSiteConfig();
 
   const mergedSiteConfig = payload.siteConfig
@@ -409,5 +418,5 @@ export async function fetchWpBootstrap(
   }
 
   const data = (await res.json()) as WpBootstrapPayload;
-  return mergeWpBootstrapWithFallback(data);
+  return mergeWpBootstrapWithFallback(data, { allowSeedFallback: false });
 }

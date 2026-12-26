@@ -3,6 +3,7 @@ import { ShieldCheck, X } from 'lucide-react';
 import { User, UserRole } from '@/src/types/contracts';
 import { hashPassword, verifyPassword } from '@/src/lib/crypto';
 import { isWordPressApiEnabled } from '@/src/lib/apiClient';
+import { isPreviewSandboxMode } from '@/src/lib/runtimeMode';
 import {
   isBlockedDefaultIdentifier,
   isWeakOrDefaultPassword,
@@ -14,6 +15,7 @@ interface AuthModalProps {
   isOpen: boolean;
   initialMode?: 'login' | 'register';
   contextMessage?: string;
+  allowPreviewSandbox?: boolean;
   users: User[];
   onClose: () => void;
   onLogin: (user: User) => void;
@@ -39,6 +41,7 @@ export function AuthModal({
   isOpen,
   initialMode = 'login',
   contextMessage,
+  allowPreviewSandbox,
   users,
   onClose,
   onLogin,
@@ -77,9 +80,10 @@ export function AuthModal({
 
   if (!isOpen) return null;
 
-  // One-time admin claim & role preview switcher are shown ONLY in local preview mode
-  // and are automatically excluded when live WordPress API mode is enabled.
-  const isPreviewSandbox = !isWordPressApiEnabled();
+  // One-time admin claim & role preview switcher are shown ONLY in explicit preview sandbox mode
+  // and are strictly excluded in production or WordPress BFF mode.
+  const isPreviewSandbox = !isWordPressApiEnabled()
+    && (allowPreviewSandbox ?? isPreviewSandboxMode());
   const canClaimInitialAdmin =
     isPreviewSandbox &&
     Boolean(onClaimAdmin) &&
@@ -236,7 +240,7 @@ export function AuthModal({
 
   const handleClaimAdminSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!onClaimAdmin || isSubmitting) return;
+    if (!isPreviewSandbox || !onClaimAdmin || isSubmitting) return;
     setError('');
     if (name.trim().length < 2) {
       setError('نام و نام خانوادگی مدیر را کامل وارد کنید.');

@@ -14,6 +14,7 @@ import { CategoryActionIcon } from './CategoryAmbientDecor';
 import { toPersianDigits } from '@/src/lib/booking';
 import { getCategoryTone } from '@/src/lib/topicColors';
 import { StreetPedestrian3D } from './StreetPedestrian3D';
+import { ErrorBoundary } from './ErrorBoundary';
 
 interface BusinessStreetShowcaseProps {
   categories: BusinessCategory[];
@@ -1716,14 +1717,16 @@ export function BusinessStreetShowcase({
           style={{ left: '0px', transform: 'translate3d(0px, 0, 0)' }}
           className="pointer-events-none absolute bottom-[14px] sm:bottom-[18px] lg:bottom-[22px] z-40 w-[104px] h-[130px] sm:w-[120px] sm:h-[150px] lg:w-[144px] lg:h-[176px] will-change-transform"
         >
-          <StreetPedestrian3D
-            isWalking={isPedestrianWalking}
-            walkHeading={walkHeading}
-            isLookingAtShop={Boolean(litShopId) && !isPedestrianWalking}
-            isNight={isNight}
-            gazeYawOffset={gazeYawOffset}
-            walkSpeedPx={walkSpeedPx}
-          />
+          <ErrorBoundary variant="inline" boundaryName="StreetPedestrian3D" fallback={null}>
+            <StreetPedestrian3D
+              isWalking={isPedestrianWalking}
+              walkHeading={walkHeading}
+              isLookingAtShop={Boolean(litShopId) && !isPedestrianWalking}
+              isNight={isNight}
+              gazeYawOffset={gazeYawOffset}
+              walkSpeedPx={walkSpeedPx}
+            />
+          </ErrorBoundary>
         </div>
 
         {/* Desktop Hover Left-Edge Dock (shown when hovering street stage & pedestrian can advance left) */}

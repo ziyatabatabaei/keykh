@@ -3257,3 +3257,612 @@ test('Phase 24: dynamic sticky-chrome scroll offsets, edit jumps, dock quick-boo
   assert.ok(featSrc.includes('shrink-0 pt-2.5 border-t'));
 });
 
+test('T-02 Sandbox Isolation Layer: production mode never falls back to seed, loadDatabase, or resetDatabase', async () => {
+  const {
+    createEmptyProductionDatabase,
+    isPreviewSandboxMode,
+    isProductionMode,
+    resolveAppRuntimeMode,
+  } = await import('../src/lib/runtimeMode');
+  const { resolveApiDriverConfig, isWordPressApiEnabled } = await import('../src/lib/apiClient');
+  const { mergeWpBootstrapWithFallback } = await import('../src/lib/wpRepository');
+  const { loadDatabase, resetDatabase } = await import('../src/lib/repository');
+
+  // 1) Explicit production overrides never degrade to preview-sandbox even without WP URL / BFF flag
+  assert.equal(
+    resolveAppRuntimeMode({
+      configuredRuntimeMode: 'production',
+      wpBaseUrl: '',
+      useNextBff: false,
+    }),
+    'production',
+  );
+  assert.equal(
+    resolveAppRuntimeMode({
+      configuredRuntimeMode: 'preview-sandbox',
+      wpBaseUrl: 'https://kk.keykhalie.ir',
+      nodeEnv: 'production',
+    }),
+    'production',
+  );
+
+  // 2) Empty production baseline stays completely free of seed users/tenants/appointments
+  const emptyDb = createEmptyProductionDatabase();
+  assert.equal(emptyDb.users.length, 0);
+  assert.equal(emptyDb.tenants.length, 0);
+  assert.equal(emptyDb.appointments.length, 0);
+  assert.equal(emptyDb.services.length, 0);
+
+  // 3) mergeWpBootstrapWithFallback with allowSeedFallback: false keeps empty arrays instead of injecting seed fixtures
+  const wpStrictDb = mergeWpBootstrapWithFallback(
+    {
+      version: 1,
+      tenants: [],
+      services: [],
+      reviews: [],
+    },
+    { allowSeedFallback: false },
+  );
+  assert.equal(wpStrictDb.users.length, 0);
+  assert.equal(wpStrictDb.tenants.length, 0);
+  assert.equal(wpStrictDb.services.length, 0);
+  assert.equal((wpStrictDb.reviews ?? []).length, 0);
+
+  // 4) Live env toggle verifies resolveApiDriverConfig, loadDatabase, and resetDatabase fail closed in production
+  const prevRuntimeMode = process.env.NEXT_PUBLIC_RUNTIME_MODE;
+  try {
+    process.env.NEXT_PUBLIC_RUNTIME_MODE = 'production';
+    assert.equal(isProductionMode(), true);
+    assert.equal(isPreviewSandboxMode(), false);
+    assert.equal(isWordPressApiEnabled(), true);
+    assert.equal(resolveApiDriverConfig().mode, 'wordpress-bff');
+    assert.equal(loadDatabase().tenants.length, 0);
+    assert.throws(() => resetDatabase(), /production/);
+  } finally {
+    if (prevRuntimeMode === undefined) {
+      delete process.env.NEXT_PUBLIC_RUNTIME_MODE;
+    } else {
+      process.env.NEXT_PUBLIC_RUNTIME_MODE = prevRuntimeMode;
+    }
+  }
+});
+
+function installNodeDomShim() {
+  const prev = {
+    window: (globalThis as Record<string, unknown>).window,
+    document: (globalThis as Record<string, unknown>).document,
+    HTMLElement: (globalThis as Record<string, unknown>).HTMLElement,
+    HTMLIFrameElement: (globalThis as Record<string, unknown>).HTMLIFrameElement,
+    SVGElement: (globalThis as Record<string, unknown>).SVGElement,
+    Element: (globalThis as Record<string, unknown>).Element,
+    Node: (globalThis as Record<string, unknown>).Node,
+    Event: (globalThis as Record<string, unknown>).Event,
+    CustomEvent: (globalThis as Record<string, unknown>).CustomEvent,
+    IS_REACT_ACT_ENVIRONMENT: (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT,
+  };
+
+  class FakeEvent {
+    type: string;
+    bubbles: boolean;
+    cancelable: boolean;
+    defaultPrevented = false;
+    target: unknown = null;
+    currentTarget: unknown = null;
+    _stop = false;
+    constructor(type: string, opts?: { bubbles?: boolean; cancelable?: boolean }) {
+      this.type = type;
+      this.bubbles = Boolean(opts?.bubbles);
+      this.cancelable = Boolean(opts?.cancelable);
+    }
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+    stopPropagation() {
+      this._stop = true;
+    }
+  }
+
+  class FakeCustomEvent extends FakeEvent {
+    detail: unknown;
+    constructor(type: string, opts?: { bubbles?: boolean; cancelable?: boolean; detail?: unknown }) {
+      super(type, opts);
+      this.detail = opts?.detail;
+    }
+  }
+
+  let doc: FakeNode & Record<string, unknown>;
+  class FakeNode {
+    nodeType: number;
+    childNodes: FakeNode[] = [];
+    parentNode: FakeNode | null = null;
+    ownerDocument: unknown;
+    nodeValue = '';
+    _listeners: Record<string, Array<(ev: FakeEvent) => void>> = {};
+    constructor(nodeType: number) {
+      this.nodeType = nodeType;
+      this.ownerDocument = doc;
+    }
+    appendChild(child: FakeNode) {
+      if (child.nodeType === 11) {
+        while (child.childNodes.length) {
+          this.appendChild(child.removeChild(child.childNodes[0]));
+        }
+        return child;
+      }
+      if (child.parentNode) child.parentNode.removeChild(child);
+      child.parentNode = this;
+      this.childNodes.push(child);
+      return child;
+    }
+    removeChild(child: FakeNode) {
+      this.childNodes = this.childNodes.filter((n) => n !== child);
+      child.parentNode = null;
+      return child;
+    }
+    insertBefore(newNode: FakeNode, refNode: FakeNode | null) {
+      if (newNode.nodeType === 11) {
+        const snapshot = [...newNode.childNodes];
+        for (const item of snapshot) {
+          newNode.removeChild(item);
+          this.insertBefore(item, refNode);
+        }
+        return newNode;
+      }
+      if (newNode.parentNode) newNode.parentNode.removeChild(newNode);
+      const idx = refNode ? this.childNodes.indexOf(refNode) : -1;
+      newNode.parentNode = this;
+      if (idx < 0) this.childNodes.push(newNode);
+      else this.childNodes.splice(idx, 0, newNode);
+      return newNode;
+    }
+    get firstChild() {
+      return this.childNodes[0] ?? null;
+    }
+    get lastChild() {
+      return this.childNodes[this.childNodes.length - 1] ?? null;
+    }
+    get nextSibling(): FakeNode | null {
+      if (!this.parentNode) return null;
+      const arr = this.parentNode.childNodes;
+      return arr[arr.indexOf(this) + 1] ?? null;
+    }
+    addEventListener(type: string, fn: (ev: FakeEvent) => void) {
+      (this._listeners[type] ??= []).push(fn);
+    }
+    removeEventListener(type: string, fn: (ev: FakeEvent) => void) {
+      this._listeners[type] = (this._listeners[type] ?? []).filter((f) => f !== fn);
+    }
+    dispatchEvent(ev: FakeEvent) {
+      ev.target = ev.target ?? this;
+      let cur: FakeNode | null = this;
+      while (cur && !ev._stop) {
+        ev.currentTarget = cur;
+        for (const fn of [...(cur._listeners[ev.type] ?? [])]) {
+          fn.call(cur, ev);
+        }
+        cur = ev.bubbles ? cur.parentNode : null;
+      }
+      return !ev.defaultPrevented;
+    }
+    contains(node: FakeNode | null) {
+      let cur = node;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    }
+    get textContent(): string {
+      if (this.nodeType === 3) return this.nodeValue;
+      return this.childNodes.map((c) => c.textContent).join('');
+    }
+    set textContent(val: string) {
+      if (!val) {
+        this.childNodes = [];
+        return;
+      }
+      const txt = new FakeNode(3);
+      txt.nodeValue = String(val);
+      txt.parentNode = this;
+      this.childNodes = [txt];
+    }
+  }
+
+  class FakeElement extends FakeNode {
+    tagName: string;
+    nodeName: string;
+    namespaceURI: string;
+    style: Record<string, string> = {};
+    attributes: Record<string, string> = {};
+    value = '';
+    checked = false;
+    disabled = false;
+    constructor(tag: string, ns = 'http://www.w3.org/1999/xhtml') {
+      super(1);
+      this.tagName = tag.toUpperCase();
+      this.nodeName = this.tagName;
+      this.namespaceURI = ns;
+    }
+    setAttribute(k: string, v: string) {
+      this.attributes[k] = String(v);
+    }
+    removeAttribute(k: string) {
+      delete this.attributes[k];
+    }
+    getAttribute(k: string) {
+      return this.attributes[k] ?? null;
+    }
+    hasAttribute(k: string) {
+      return k in this.attributes;
+    }
+    get children() {
+      return this.childNodes.filter((c) => c.nodeType === 1) as FakeElement[];
+    }
+    querySelectorAll(tag: string): FakeElement[] {
+      const target = tag.toLowerCase();
+      const matches: FakeElement[] = [];
+      const walk = (n: FakeNode) => {
+        if (n instanceof FakeElement && n.tagName.toLowerCase() === target) {
+          matches.push(n);
+        }
+        for (const c of n.childNodes) walk(c);
+      };
+      walk(this);
+      return matches;
+    }
+    click() {
+      this.dispatchEvent(new FakeEvent('click', { bubbles: true, cancelable: true }));
+    }
+  }
+
+  class FakeIFrameElement extends FakeElement {}
+  class FakeSVGElement extends FakeElement {}
+
+  const docNode = new FakeNode(9) as FakeNode & Record<string, unknown>;
+  doc = Object.assign(docNode, {
+    nodeName: '#document',
+    defaultView: globalThis,
+    createElement: (t: string) => new FakeElement(t),
+    createElementNS: (ns: string, t: string) =>
+      ns.includes('svg') ? new FakeSVGElement(t, ns) : new FakeElement(t, ns),
+    createTextNode: (v: string) => {
+      const n = new FakeNode(3);
+      n.nodeValue = String(v);
+      return n;
+    },
+    createComment: (v: string) => {
+      const n = new FakeNode(8);
+      n.nodeValue = String(v);
+      return n;
+    },
+    createDocumentFragment: () => new FakeNode(11),
+    body: null as unknown as FakeElement,
+    activeElement: null,
+  });
+  const body = new FakeElement('body');
+  body.parentNode = docNode;
+  doc.body = body;
+
+  const g = globalThis as Record<string, unknown>;
+  g.window = globalThis;
+  g.document = doc;
+  g.HTMLElement = FakeElement;
+  g.HTMLIFrameElement = FakeIFrameElement;
+  g.SVGElement = FakeSVGElement;
+  g.Element = FakeElement;
+  g.Node = FakeNode;
+  g.Event = FakeEvent;
+  g.CustomEvent = FakeCustomEvent;
+  g.IS_REACT_ACT_ENVIRONMENT = true;
+
+  return {
+    doc,
+    body,
+    restore() {
+      for (const [key, val] of Object.entries(prev)) {
+        if (val === undefined) {
+          delete g[key];
+        } else {
+          g[key] = val;
+        }
+      }
+    },
+  };
+}
+
+test('T-03 ErrorBoundary: inline boundary isolates crashes from sibling sections, logs to central logger, and remounts child on retry', async () => {
+  const React = await import('react');
+  const { act, useEffect } = React;
+  const { createRoot } = await import('react-dom/client');
+  const { ErrorBoundary } = await import('../src/components/ErrorBoundary');
+  const { clearAppLogs, getRecentAppLogs } = await import('../src/lib/logger');
+
+  clearAppLogs();
+  const dom = installNodeDomShim();
+  const rootEl = (dom.doc.createElement as (t: string) => { textContent: string; querySelectorAll: (s: string) => Array<{ textContent: string; click: () => void }> })('div');
+  dom.body.appendChild(rootEl as never);
+  const root = createRoot(rootEl as unknown as Element);
+
+  // Silence expected React/logger console noise inside this crash test only via try/finally restoration
+  const realConsoleError = console.error;
+  console.error = () => undefined;
+
+  try {
+    let shouldCrash = true;
+    let mountCount = 0;
+    let unmountCount = 0;
+    let onRetryCalls = 0;
+
+    function FlakyWidget() {
+      useEffect(() => {
+        mountCount += 1;
+        return () => {
+          unmountCount += 1;
+        };
+      }, []);
+
+      if (shouldCrash) {
+        throw new Error('Simulated Widget Failure');
+      }
+      return React.createElement('div', null, 'بخش با موفقیت بازیابی شد');
+    }
+
+    await act(async () => {
+      root.render(
+        React.createElement(
+          'div',
+          null,
+          React.createElement(
+            ErrorBoundary,
+            {
+              variant: 'inline',
+              boundaryName: 'MapWidget',
+              onRetry: () => {
+                onRetryCalls += 1;
+              },
+              children: React.createElement(FlakyWidget),
+            },
+          ),
+          React.createElement('section', null, 'بخش مستقل سایت کاملاً سالم است'),
+        ),
+      );
+    });
+
+    // Independent sibling continues rendering normally while inline fallback renders in place of crashed widget
+    assert.equal(rootEl.textContent.includes('بخش مستقل سایت کاملاً سالم است'), true);
+    assert.equal(rootEl.textContent.includes('این بخش با خطای موقت مواجه شد'), true);
+    assert.equal(rootEl.textContent.includes('تلاش مجدد'), true);
+    assert.equal(rootEl.textContent.includes('بارگذاری مجدد صفحه'), false);
+
+    // Central logger received original error with boundaryName
+    const logs = getRecentAppLogs();
+    const boundaryLog = logs.find((entry) => entry.context === 'MapWidget');
+    assert.ok(boundaryLog, 'Central logger must capture caught ErrorBoundary failure');
+    assert.equal(boundaryLog.message, 'Simulated Widget Failure');
+
+    // Recover and click inline retry button -> verifies remount & recovery
+    shouldCrash = false;
+    const retryBtn = rootEl
+      .querySelectorAll('button')
+      .find((b) => b.textContent.includes('تلاش مجدد'));
+    assert.ok(retryBtn, 'Inline fallback must render retry button');
+
+    await act(async () => {
+      retryBtn.click();
+    });
+
+    assert.equal(onRetryCalls, 1);
+    assert.equal(mountCount, 1, 'FlakyWidget mounts freshly after successful recovery');
+    assert.equal(unmountCount, 0);
+    assert.equal(rootEl.textContent.includes('بخش با موفقیت بازیابی شد'), true);
+    assert.equal(rootEl.textContent.includes('بخش مستقل سایت کاملاً سالم است'), true);
+
+    // Verify full unmount + remount cycle when a healthy component throws later (e.g. click/state update) and recovers
+    let crashNow = false;
+    let healthyMountCycles = 0;
+    let healthyUnmountCycles = 0;
+    function RemountProbe() {
+      useEffect(() => {
+        healthyMountCycles += 1;
+        return () => {
+          healthyUnmountCycles += 1;
+        };
+      }, []);
+      if (crashNow) throw new Error('Late Crash');
+      return React.createElement('span', null, 'probe-ok');
+    }
+
+    await act(async () => {
+      root.render(
+        React.createElement(ErrorBoundary, {
+          variant: 'inline',
+          boundaryName: 'RemountProbe',
+          children: React.createElement(RemountProbe),
+        }),
+      );
+    });
+    assert.equal(healthyMountCycles, 1);
+
+    crashNow = true;
+    await act(async () => {
+      root.render(
+        React.createElement(ErrorBoundary, {
+          variant: 'inline',
+          boundaryName: 'RemountProbe',
+          children: React.createElement(RemountProbe),
+        }),
+      );
+    });
+    assert.equal(healthyUnmountCycles, 1);
+    assert.equal(rootEl.textContent.includes('تلاش مجدد'), true);
+
+    crashNow = false;
+    const probeRetryBtn = rootEl
+      .querySelectorAll('button')
+      .find((b) => b.textContent.includes('تلاش مجدد'))!;
+    await act(async () => {
+      probeRetryBtn.click();
+    });
+    assert.equal(healthyMountCycles, 2, 'Retry must increment key and genuinely remount child');
+    assert.equal(rootEl.textContent.includes('probe-ok'), true);
+
+    // Fullscreen variant renders fullscreen alert with reload copy
+    await act(async () => {
+      root.render(
+        React.createElement(ErrorBoundary, {
+          variant: 'fullscreen',
+          boundaryName: 'RootTest',
+          title: 'خطای سراسری تست',
+          children: React.createElement(() => {
+            throw new Error('Fatal Root Crash');
+          }),
+        }),
+      );
+    });
+    assert.equal(rootEl.textContent.includes('خطای سراسری تست'), true);
+    assert.equal(rootEl.textContent.includes('بارگذاری مجدد صفحه'), true);
+  } finally {
+    console.error = realConsoleError;
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
+    clearAppLogs();
+  }
+});
+
+test('T-03 Maps Resilience & NearbyMapSection: removes global console.error monkey-patch, detects quota errors cleanly, and supports local retry', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const mainTsx = fs.readFileSync(path.resolve(process.cwd(), 'src/main.tsx'), 'utf8');
+
+  // 1) No global console.error monkey-patch in src/main.tsx
+  assert.equal(/console\.error\s*=/.test(mainTsx), false);
+  assert.equal(mainTsx.includes('registerGoogleMapsResilienceHandlers'), true);
+
+  const {
+    GMP_QUOTA_EXCEEDED_EVENT,
+    isGoogleMapsQuotaError,
+    registerGoogleMapsResilienceHandlers,
+    reportGoogleMapsError,
+  } = await import('../src/lib/mapsResilience');
+  const { clearAppLogs, getRecentAppLogs } = await import('../src/lib/logger');
+
+  clearAppLogs();
+  const realConsoleError = console.error;
+  console.error = () => undefined;
+
+  try {
+    // Prepare mock Window event bus
+    const listeners: Record<string, Array<(ev: unknown) => void>> = {};
+    const dispatched: string[] = [];
+    const mockWin = {
+      addEventListener(type: string, fn: (ev: unknown) => void) {
+        (listeners[type] ??= []).push(fn);
+      },
+      removeEventListener(type: string, fn: (ev: unknown) => void) {
+        listeners[type] = (listeners[type] ?? []).filter((f) => f !== fn);
+      },
+      dispatchEvent(ev: { type: string }) {
+        dispatched.push(ev.type);
+        for (const fn of listeners[ev.type] ?? []) fn(ev);
+        return true;
+      },
+    } as unknown as Window & { gm_authFailure?: () => void };
+
+    const consoleBefore = console.error;
+    const unregister = registerGoogleMapsResilienceHandlers(mockWin);
+    assert.equal(console.error, consoleBefore, 'registerGoogleMapsResilienceHandlers must not monkey-patch console.error');
+
+    // Temporarily bind window to mockWin to verify dispatchQuotaExceededEvent routing
+    const g = globalThis as Record<string, unknown>;
+    const prevWin = g.window;
+    g.window = mockWin;
+    try {
+      // gm_authFailure triggers quota event
+      assert.equal(typeof mockWin.gm_authFailure, 'function');
+      mockWin.gm_authFailure?.();
+      assert.equal(dispatched.filter((t) => t === GMP_QUOTA_EXCEEDED_EVENT).length, 1);
+
+      // window 'error' with OverQuotaMapError triggers quota event
+      for (const fn of listeners.error ?? []) {
+        fn({ error: new Error('Google Maps JavaScript API error: OverQuotaMapError') });
+      }
+      assert.equal(dispatched.filter((t) => t === GMP_QUOTA_EXCEEDED_EVENT).length, 2);
+
+      // unhandledrejection with QuotaExceededError triggers quota event
+      for (const fn of listeners.unhandledrejection ?? []) {
+        fn({ reason: 'QuotaExceededError: Daily limit exceeded' });
+      }
+      assert.equal(dispatched.filter((t) => t === GMP_QUOTA_EXCEEDED_EVENT).length, 3);
+
+      // Non-quota error logs without triggering quota exceeded banner
+      const netRes = reportGoogleMapsError('NearbyMapSection', new Error('NetworkTimeout'));
+      assert.equal(netRes.isQuota, false);
+      assert.equal(dispatched.filter((t) => t === GMP_QUOTA_EXCEEDED_EVENT).length, 3);
+
+      assert.equal(isGoogleMapsQuotaError('OverQuotaMapError'), true);
+      assert.equal(isGoogleMapsQuotaError(new Error('Normal error')), false);
+      assert.ok(getRecentAppLogs().some((e) => e.context.startsWith('GoogleMaps:')));
+    } finally {
+      unregister();
+      if (prevWin === undefined) delete g.window;
+      else g.window = prevWin;
+    }
+
+    // 2) Render NearbyMapSection in fallback quota-exceeded mode with a configured key and verify local retry button works
+    const React = await import('react');
+    const { act } = React;
+    const { createRoot } = await import('react-dom/client');
+    const { NearbyMapSection } = await import('../src/components/NearbyMapSection');
+    const db = createSeedDatabase();
+
+    const prevMapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY = 'fake-test-maps-key';
+    const dom = installNodeDomShim();
+    const rootEl = (dom.doc.createElement as (t: string) => { textContent: string; querySelectorAll: (s: string) => Array<{ textContent: string; click: () => void }> })('div');
+    dom.body.appendChild(rootEl as never);
+    const root = createRoot(rootEl as unknown as Element);
+
+    try {
+      let mapRetryCount = 0;
+      await act(async () => {
+        root.render(
+          React.createElement(NearbyMapSection, {
+            db,
+            quotaExceeded: true,
+            onOpenTenant: () => undefined,
+            onOpenLocationModal: () => undefined,
+            onClearLocationFilter: () => undefined,
+            onRetryMap: () => {
+              mapRetryCount += 1;
+            },
+          }),
+        );
+      });
+
+      assert.equal(rootEl.textContent.includes('سهمیه نقشه گوگل تکمیل شده است'), true);
+      const retryMapBtn = rootEl
+        .querySelectorAll('button')
+        .find((b) => b.textContent.includes('تلاش مجدد نقشه'));
+      assert.ok(retryMapBtn, 'Fallback map must expose local retry button when quota/error triggered');
+
+      await act(async () => {
+        retryMapBtn.click();
+      });
+      assert.equal(mapRetryCount, 1);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      dom.restore();
+      if (prevMapsKey === undefined) delete process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+      else process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY = prevMapsKey;
+    }
+  } finally {
+    console.error = realConsoleError;
+    clearAppLogs();
+  }
+});
+
+

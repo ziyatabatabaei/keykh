@@ -29,6 +29,8 @@ import {
 import { toPersianDigits } from '@/src/lib/booking';
 import { getTenantRatingSummary } from '@/src/lib/reviews';
 import { getPublicGoogleMapsApiKey } from '@/src/lib/env';
+import { reportGoogleMapsError } from '@/src/lib/mapsResilience';
+import { RotateCcw } from 'lucide-react';
 
 interface NearbyMapSectionProps {
   db: KeyKhalieDatabase;
@@ -39,9 +41,9 @@ interface NearbyMapSectionProps {
   onOpenTenant: (slug: string) => void;
   onOpenLocationModal: () => void;
   onClearLocationFilter: () => void;
+  onRetryMap?: () => void;
 }
 
-const MAPS_API_KEY = getPublicGoogleMapsApiKey();
 const DEFAULT_IRAN_CENTER: GeoPoint = { lat: 33.4, lng: 51.6 };
 
 export function NearbyMapSection({
@@ -53,6 +55,7 @@ export function NearbyMapSection({
   onOpenTenant,
   onOpenLocationModal,
   onClearLocationFilter,
+  onRetryMap,
 }: NearbyMapSectionProps) {
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -63,6 +66,10 @@ export function NearbyMapSection({
   const [userCoords, setUserCoords] = useState<GeoPoint | null>(null);
   const [gpsMessage, setGpsMessage] = useState<string>('');
   const [filterPopupOpen, setFilterPopupOpen] = useState(false);
+  const [mapErrorState, setMapErrorState] = useState<{ isQuota: boolean; message: string } | null>(
+    null,
+  );
+  const [mapAttempt, setMapAttempt] = useState(0);
 
   const activeCategories = useMemo(
     () => db.categories.filter((c) => c.isActive),
@@ -191,7 +198,21 @@ export function NearbyMapSection({
     return 5;
   }, [selectedItem, userCoords, locationFilter, activeCity, items.length]);
 
-  const canUseGoogleMap = Boolean(MAPS_API_KEY) && !quotaExceeded;
+  const mapsApiKey = getPublicGoogleMapsApiKey();
+  const hasMapQuotaIssue = quotaExceeded || Boolean(mapErrorState?.isQuota);
+  const hasMapLoadIssue = Boolean(mapErrorState) || quotaExceeded;
+  const canUseGoogleMap = Boolean(mapsApiKey) && !hasMapLoadIssue;
+
+  const handleGoogleMapError = (error: unknown) => {
+    const result = reportGoogleMapsError('NearbyMapSection', error);
+    setMapErrorState(result);
+  };
+
+  const handleRetryMap = () => {
+    setMapErrorState(null);
+    setMapAttempt((prev) => prev + 1);
+    onRetryMap?.();
+  };
 
   const activeFilterCount =
     (selectedCategory !== 'all' ? 1 : 0) +
@@ -272,12 +293,31 @@ export function NearbyMapSection({
         })}
       </div>
 
-      <div className="relative flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
-        <span className="inline-flex items-center gap-1.5 font-semibold">
-          <Navigation className="w-3.5 h-3.5 text-teal-700 dark:text-teal-300" />
-          <span>روی پین یا کارت کسب‌وکار کلیک کنید</span>
-        </span>
-        <span className="tabular-nums font-bold">{toPersianDigits(list.length)} مورد</span>
+      <div className="relative flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <Navigation className="w-3.5 h-3.5 text-teal-700 dark:text-teal-300 shrink-0" />
+            <span>
+              {hasMapLoadIssue
+                ? (mapErrorState?.message ??
+                  (hasMapQuotaIssue
+                    ? 'سهمیه نقشه گوگل تکمیل شده است؛ نمایش جایگزین فعال شد.'
+                    : 'خطا در بارگذاری نقشه گوگل؛ نمایش جایگزین فعال شد.'))
+                : 'روی پین یا کارت کسب‌وکار کلیک کنید'}
+            </span>
+          </span>
+          {Boolean(mapsApiKey) && hasMapLoadIssue && (
+            <button
+              type="button"
+              onClick={handleRetryMap}
+              className="inline-flex items-center gap-1 rounded-lg border border-teal-700/35 dark:border-teal-400/40 bg-white/95 dark:bg-slate-900/95 px-2.5 py-1 text-[11px] font-bold text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" aria-hidden="true" />
+              <span>تلاش مجدد نقشه</span>
+            </button>
+          )}
+        </div>
+        <span className="tabular-nums font-bold shrink-0">{toPersianDigits(list.length)} مورد</span>
       </div>
     </div>
   );
@@ -394,7 +434,14 @@ export function NearbyMapSection({
           </div>
 
           {canUseGoogleMap ? (
-            <APIProvider apiKey={MAPS_API_KEY} libraries={['marker']} language="fa" region="IR">
+            <APIProvider
+              key={mapAttempt}
+              apiKey={mapsApiKey}
+              libraries={['marker']}
+              language="fa"
+              region="IR"
+              onError={handleGoogleMapError}
+            >
               <GoogleMap
                 mapId="DEMO_MAP_ID"
                 defaultCenter={mapCenter}

@@ -1,24 +1,27 @@
 ---
 name: gsap-motion
-description: Smooth GPU-only GSAP animation standards, React cleanup safety, reduced-motion compliance, and category motion personalities for KeyKhalie.
+description: ScrollTrigger and complex timeline choreography standards in GSAP with strict React cleanup, SSR safety, and category motion presets.
 ---
 
-# GSAP Motion & Micro-Interactions — KeyKhalie
+# GSAP Scroll & Timeline Motion — KeyKhalie
 
-## When to use
-Use when adding, tuning, or debugging GSAP animations, dropdown transitions, card staggers, or category-specific motion presets.
+## Scope & Ownership
+**Owns:** Scroll-driven choreography (`ScrollTrigger`) and sequenced hero/landing timelines in GSAP.
+**Does NOT own (cross-references — strictly non-overlapping):**
+- React mount/unmount/layout transitions (`AnimatePresence`, wizards, modals) → `motion-react`
+- Tactile button feel & Web Audio SFX → `micro-interactions-design`
+- Three.js / WebGL scenes → `webgl-threejs-motion`
+- Global `prefers-reduced-motion` & GPU guardrails → `motion-accessibility-performance`
 
 ## Core Rules
-1. **GPU-Only Properties**: Animate strictly `transform` (`x`, `y`, `scale`, `rotation`) and `opacity`. Avoid animating `height`, `width`, `top`, `left`, or `margin` which trigger layout thrashing and choppy scroll.
-2. **Scoped Context & Cleanup**: Always wrap animations in `gsap.context(..., containerRef)` inside `useEffect` and return `() => ctx.revert()`. Avoid raw global `document.querySelector` selectors.
-3. **Reduced Motion Respect**: Check `window.matchMedia('(prefers-reduced-motion: reduce)').matches` before running any animation.
-4. **Restraint & Speed**:
-   - UI micro-transitions (menus, drawers, tab switches): `180–280ms`, `power3.out` / `power2.out`.
-   - Page/card staggers: `350–550ms`, tight stagger (`0.04–0.07s`), clearing inline props after completion (`clearProps: 'transform,opacity'`).
-   - Never hijack natural scroll unless explicitly requested and rigorously tested on desktop + mobile.
+1. **Never Overlap Motion Engines:** Do not attach GSAP tweens to elements controlled by `motion/react`.
+2. **GPU-Only Properties:** Animate strictly `transform` (`x`, `y`, `scale`, `rotation`) and `opacity`. Never animate layout dimensions (`height`, `width`, `top`, `left`, `margin`).
+3. **Scoped Context & Cleanup:** Wrap animations inside `gsap.context(..., containerRef)` within `useEffect` and return `() => ctx.revert()`. Avoid raw global `document.querySelector` selectors.
+4. **Ban Global Layout Observers & Per-Frame `setState`:** Never attach a `ResizeObserver` to `document.body` to call `ScrollTrigger.refresh()`, and never invoke React `setState` inside high-frequency `onUpdate` callbacks. Scope any refresh strictly to local container transitions or debounced `matchMedia` breakpoints.
+5. **SSR & Reduced Motion Safety:** Dynamically import GSAP/ScrollTrigger on the client when migrating to Next.js, and respect `window.matchMedia('(prefers-reduced-motion: reduce)').matches`.
+6. **Restraint & Speed:** Micro-timelines `180–280ms` (`power3.out`/`power2.out`), staggers `0.04–0.07s` with `clearProps: 'transform,opacity'`, and zero natural scroll hijacking.
 
 ## Category Motion Personalities
-When building per-category Theme Packs, tune easing & feel subtly while keeping the shared skeleton calm:
 - `barber`: crisp architectural snap (`power3.out`)
 - `beauty`: soft graceful glide (`power2.out`, slightly slower)
 - `gamenet`: sharp energetic pop (`back.out(1.2)`)

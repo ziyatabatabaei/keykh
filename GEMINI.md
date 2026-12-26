@@ -1,9 +1,8 @@
 # GEMINI.md — KeyKhalie
 
-This repository follows the mandatory rules, compact handoff workflow, and modular skill index defined in:
-- `AGENTS.md` (master agent instructions)
-- `.antigravity/RULES.md` (6 permanent project rules)
-- `.antigravity/HANDOFF.md` (current project state & module map — read before editing)
-- `.antigravity/skills/` (19 specialized skills routed by `find-skill`)
+This repository uses `AGENTS.md` as the **Single Source of Truth** for all project rules and workflow.
 
-Reply to the user in **Persian (فارسی)**, keep responses concise, and always run `npm test`, `npm run lint`, and `npm run build` before finishing code edits.
+## Directives
+1. **Read First**: Inspect `AGENTS.md` and `.antigravity/HANDOFF.md` before making changes.
+2. **Skill Routing**: Use `.antigravity/skills/find-skill/SKILL.md` to select only the 2–3 relevant skills per task (avoid duplicating overlapping skills).
+3. **Language & Style**: Reply to the user in **Persian (فارسی)**, keep answers concise, and apply proportional verification (`npm test`, `npm run lint`, `npm run build` for source/contract changes) without overclaiming preview-only state as production-ready.

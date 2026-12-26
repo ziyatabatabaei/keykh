@@ -3,6 +3,11 @@ import { createSeedDatabase, DEFAULT_NAV_MENU } from '@/src/data/seed';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
 import { isPasswordHashed } from '@/src/lib/crypto';
 import { sanitizeSafeHref, stripDangerousKeys } from '@/src/lib/security';
+import {
+  assertSandboxAllowed,
+  createEmptyProductionDatabase,
+  isProductionMode,
+} from '@/src/lib/runtimeMode';
 
 const DB_STORAGE_KEY = 'keykhalie_mvp_db_v1';
 const SESSION_STORAGE_KEY = 'keykhalie_session_user_id_v1';
@@ -67,6 +72,9 @@ export function migrateNavMenu(existing?: NavMenuItem[]): { items: NavMenuItem[]
  * When deploying to VPS, swap these functions to call `https://kk.keykhalie.ir/wp-json/kk/v1/*`.
  */
 export function loadDatabase(): KeyKhalieDatabase {
+  if (isProductionMode()) {
+    return createEmptyProductionDatabase();
+  }
   try {
     const raw = localStorage.getItem(DB_STORAGE_KEY);
     if (!raw) {
@@ -375,6 +383,7 @@ export function loadDatabase(): KeyKhalieDatabase {
 }
 
 export function saveDatabase(db: KeyKhalieDatabase): void {
+  if (isProductionMode()) return;
   try {
     localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
   } catch {
@@ -383,6 +392,7 @@ export function saveDatabase(db: KeyKhalieDatabase): void {
 }
 
 export function resetDatabase(): KeyKhalieDatabase {
+  assertSandboxAllowed('resetDatabase');
   const seed = createSeedDatabase();
   saveDatabase(seed);
   return seed;

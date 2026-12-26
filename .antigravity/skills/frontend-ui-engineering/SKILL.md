@@ -5,18 +5,22 @@ description: Modular React component structure, clean state flow, reusable primi
 
 # Frontend UI Engineering — KeyKhalie
 
+## Scope & Ownership
+**Owns:** Modular React component decomposition, `src/types/contracts.ts` discipline, ErrorBoundary isolation, and keeping preview-sandbox helpers cleanly separated from production logic.
+**Does NOT own:** SSR/Next.js boundary rules (`react-next-best-practices`), CSS tokens (`tailwind-design-system`), or motion engines (`gsap-motion` / `motion-react`).
+
 ## When to use
-Use when building new features, splitting large views, adding tabs/panels, or refactoring UI modules.
+Use when building new features, splitting oversized views (`ManagerPanelView`, `AdminPanelView`, `TenantProfileView`, `App.tsx`), or refactoring state/handlers.
 
 ## Standards
 1. **Strict TypeScript Contracts**:
-   - Define and reuse domain models from `src/types/contracts.ts`. Never use `any`.
-   - Separate data adapters (`src/lib/repository.ts`), business rules (`src/lib/access.ts`, `src/lib/booking.ts`), and pure visual components (`src/components/`, `src/pages/`).
-2. **Modular Feature Design**:
-   - Every navigation menu, plan, category, feature key, and tenant section must be data-driven rather than hardcoded in JSX so it maps 1-to-1 to the future WordPress admin dashboard.
-   - Keep components focused and single-responsibility; extract repeating cards, tables, and form sections into clean helpers when reused.
-3. **Predictable State**:
-   - Guard user mutations through centralized handlers (`App.tsx` / repository adapter) with explicit feature/quota checks (`getPlanUsage`, `hasFeature`).
-   - Always handle empty states, validation errors, and rollback cleanly without breaking existing records.
+   - Define and reuse domain models from `src/types/contracts.ts`. Never introduce implicit `any`.
+   - Separate data adapters (`src/lib/apiClient.ts`, `src/lib/repository.ts`), business rules (`src/lib/access.ts`, `src/lib/booking.ts`), and focused visual components (`src/components/`, `src/pages/`).
+2. **Modular Feature & Panel Design**:
+   - Keep components single-responsibility; extract multi-tab panels into domain modules rather than adding thousands of lines to monolithic files.
+   - Keep every configurable menu, plan, category, feature key, and section data-driven rather than hardcoded in JSX.
+3. **Predictable State & Sandbox Isolation**:
+   - Route user mutations through centralized handlers backed by `apiClient` with rollback/error feedback and quota checks (`getPlanUsage`, `hasFeature`).
+   - Isolate preview-sandbox-only data (`seed.ts`, `localStorage`, demo reset) behind explicit adapter boundaries so stripping sandbox mode for production **Node.js + Next.js + WordPress** leaves zero dead leftovers.
 4. **Zero Dead Code**:
-   - Remove unused props, refs, CSS custom properties, and imports immediately when dropping or refactoring a feature.
+   - Remove unused props, refs, CSS variables, and imports immediately when dropping or refactoring a feature.

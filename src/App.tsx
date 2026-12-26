@@ -67,6 +67,10 @@ import { getPlanUsage, hasFeature } from '@/src/lib/access';
 import { validateReviewInput } from '@/src/lib/reviews';
 import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
 import {
+  createEmptyProductionDatabase,
+  isPreviewSandboxMode,
+} from '@/src/lib/runtimeMode';
+import {
   buildPermalinkPath,
   buildStructuredJsonLd,
   parsePathnameToRoute,
@@ -95,6 +99,8 @@ import {
   resolveTenantAccentHex,
 } from '@/src/lib/categoryDecor';
 import { OfflineIndicator } from '@/src/components/OfflineIndicator';
+import { ErrorBoundary } from '@/src/components/ErrorBoundary';
+import { GMP_QUOTA_EXCEEDED_EVENT } from '@/src/lib/mapsResilience';
 import {
   cacheCustomerAppointments,
   clearCachedCustomerAppointments,
@@ -162,7 +168,10 @@ function inferResourceKindForPreset(preset?: string): ResourceKind {
 }
 
 export default function App() {
-  const [db, setDb] = useState<KeyKhalieDatabase>(() => loadDatabase());
+  const isSandboxRuntime = isPreviewSandboxMode() && !isWordPressApiEnabled();
+  const [db, setDb] = useState<KeyKhalieDatabase>(() =>
+    isSandboxRuntime ? loadDatabase() : createEmptyProductionDatabase(),
+  );
   const [theme, setTheme] = useState<ColorMode>(() => loadInitialTheme());
   const [initialRoute] = useState<RouteState>(() => {
     if (typeof window === 'undefined') return { view: 'home' };
@@ -183,7 +192,9 @@ export default function App() {
   const [activeArticleCategory, setActiveArticleCategory] = useState<string | undefined>(
     () => initialRoute.articleCategorySlug,
   );
-  const [currentUserId, setCurrentUserId] = useState<string | null>(() => loadSessionUserId());
+  const [currentUserId, setCurrentUserId] = useState<string | null>(() =>
+    isSandboxRuntime ? loadSessionUserId() : null,
+  );
   const [authModal, setAuthModal] = useState<{
     isOpen: boolean;
     mode: 'login' | 'register';
@@ -268,14 +279,14 @@ export default function App() {
   }, [theme, db.siteConfig?.themePalette]);
 
   useEffect(() => {
-    if (isWordPressApiEnabled()) return;
+    if (!isSandboxRuntime) return;
     saveDatabase(db);
-  }, [db]);
+  }, [db, isSandboxRuntime]);
 
   useEffect(() => {
-    if (isWordPressApiEnabled()) return;
+    if (!isSandboxRuntime) return;
     saveSessionUserId(currentUserId);
-  }, [currentUserId]);
+  }, [currentUserId, isSandboxRuntime]);
 
   // Keep a lightweight offline snapshot of the signed-in customer's latest appointments & tracking codes
   useEffect(() => {
@@ -288,8 +299,8 @@ export default function App() {
 
   useEffect(() => {
     const onQuotaExceeded = () => setQuotaExceeded(true);
-    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
-    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    window.addEventListener(GMP_QUOTA_EXCEEDED_EVENT, onQuotaExceeded);
+    return () => window.removeEventListener(GMP_QUOTA_EXCEEDED_EVENT, onQuotaExceeded);
   }, []);
 
   useEffect(() => {
@@ -711,7 +722,7 @@ export default function App() {
     email?: string;
     passwordHash: string;
   }): { error?: string } => {
-    if (isWordPressApiEnabled()) {
+    if (!isSandboxRuntime) {
       return { error: 'این قابلیت در محیط سرور زنده غیرفعال است.' };
     }
     const alreadyClaimed = db.users.some(
@@ -2973,6 +2984,7 @@ export default function App() {
   };
 
   const handleResetDemo = () => {
+    if (!isSandboxRuntime) return;
     const fresh = resetDatabase();
     setDb(fresh);
     setCurrentUserId(null);
@@ -3131,6 +3143,13 @@ export default function App() {
 
       <main className="flex-1">
         <div key={activeView} className="kk-page-enter">
+        <ErrorBoundary
+          key={`view-eb-${activeView}`}
+          variant="inline"
+          boundaryName={`View:${activeView}`}
+          title="نمایش این بخش موقتاً با خطا مواجه شد"
+          description="منوی ناوبری و سایر بخش‌های سایت فعال هستند. می‌توانید همین صفحه را دوباره بارگذاری کنید."
+        >
         <Suspense
           fallback={
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -3153,6 +3172,7 @@ export default function App() {
             onOpenManagerTicket={handleOpenManagerTickets}
             onOpenArticle={openArticle}
             onViewAllArticles={() => openArticles(undefined)}
+            onRetryMap={() => setQuotaExceeded(false)}
           />
         )}
 
@@ -3370,6 +3390,7 @@ export default function App() {
           />
         )}
         </Suspense>
+        </ErrorBoundary>
         </div>
       </main>
 
@@ -3377,11 +3398,12 @@ export default function App() {
         <Footer
           theme={theme}
           footerConfig={db.siteConfig?.footer}
+          canResetDemo={isSandboxRuntime}
           onToggleTheme={handleToggleTheme}
           onNavigate={navigate}
           onJumpToSection={handleJumpToSection}
           onOpenManagerTicket={handleOpenManagerTickets}
-          onResetDemo={handleResetDemo}
+          onResetDemo={isSandboxRuntime ? handleResetDemo : undefined}
         />
       )}
 
@@ -3389,10 +3411,11 @@ export default function App() {
         isOpen={authModal.isOpen}
         initialMode={authModal.mode}
         contextMessage={authModal.message}
+        allowPreviewSandbox={isSandboxRuntime}
         users={db.users}
         onClose={() => setAuthModal((prev) => ({ ...prev, isOpen: false, message: undefined }))}
         onLogin={handleLogin}
-        onClaimAdmin={handleClaimAdmin}
+        onClaimAdmin={isSandboxRuntime ? handleClaimAdmin : undefined}
         onRegister={handleRegister}
         onEnterPanel={(nextRole) => navigate(nextRole === 'manager' ? 'manager' : 'customer')}
       />
@@ -3406,6 +3429,7 @@ export default function App() {
             quotaExceeded={quotaExceeded}
             onClose={() => setLocationModalOpen(false)}
             onApply={handleApplyLocationFilter}
+            onRetryMap={() => setQuotaExceeded(false)}
           />
         </Suspense>
       )}

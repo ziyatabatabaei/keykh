@@ -10,20 +10,23 @@ import {
 import { AppView, FooterConfigRecord } from '@/src/types/contracts';
 import { ColorMode } from '@/src/lib/themes';
 import { FOOTER_CONTENT, FooterServiceAction } from '@/src/data/landingContent';
+import { isPreviewSandboxMode } from '@/src/lib/runtimeMode';
 
 interface FooterProps {
   theme: ColorMode;
   footerConfig?: FooterConfigRecord;
+  canResetDemo?: boolean;
   onToggleTheme: () => void;
   onNavigate: (view: AppView) => void;
   onJumpToSection: (sectionId: string) => void;
   onOpenManagerTicket: () => void;
-  onResetDemo: () => void;
+  onResetDemo?: () => void;
 }
 
 export function Footer({
   theme,
   footerConfig,
+  canResetDemo,
   onToggleTheme,
   onNavigate,
   onJumpToSection,
@@ -31,6 +34,7 @@ export function Footer({
   onResetDemo,
 }: FooterProps) {
   const content = footerConfig ?? FOOTER_CONTENT;
+  const showResetDemo = (canResetDemo ?? isPreviewSandboxMode()) && Boolean(onResetDemo);
 
   const handleServiceAction = (action: FooterServiceAction) => {
     switch (action) {
@@ -193,14 +197,16 @@ export function Footer({
               )}
               <span>{theme === 'dark' ? 'حالت روشن' : 'حالت تیره'}</span>
             </button>
-            <button
-              type="button"
-              onClick={onResetDemo}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600/60 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400" />
-              <span>بازنشانی نمونه</span>
-            </button>
+            {showResetDemo && (
+              <button
+                type="button"
+                onClick={onResetDemo}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600/60 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400" />
+                <span>بازنشانی نمونه</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -64,3 +64,29 @@ export function getPublicGoogleMapsApiKey(): string {
   }
   return '';
 }
+
+export type ConfiguredRuntimeMode = 'preview-sandbox' | 'production' | 'auto';
+
+export function getPublicRuntimeMode(): ConfiguredRuntimeMode {
+  let raw = '';
+  try {
+    const viteVal = safeTrim(import.meta.env?.VITE_RUNTIME_MODE).toLowerCase();
+    if (viteVal) raw = viteVal;
+  } catch {
+    // ignore outside Vite
+  }
+  if (!raw) {
+    try {
+      if (typeof process !== 'undefined' && process.env) {
+        const nextVal = safeTrim(process.env.NEXT_PUBLIC_RUNTIME_MODE).toLowerCase();
+        if (nextVal) raw = nextVal;
+      }
+    } catch {
+      // ignore outside Node/Next
+    }
+  }
+  if (raw === 'production' || raw === 'preview-sandbox') {
+    return raw;
+  }
+  return 'auto';
+}

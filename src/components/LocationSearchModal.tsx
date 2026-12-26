@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { APIProvider, AdvancedMarker, Map as GoogleMap, Pin } from '@vis.gl/react-google-maps';
-import { LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { LocateFixed, MapPin, RotateCcw, Search, X } from 'lucide-react';
 import { Tenant } from '@/src/types/contracts';
 import {
   GeoPoint,
@@ -10,6 +10,7 @@ import {
 } from '@/src/lib/geo';
 import { toPersianDigits } from '@/src/lib/booking';
 import { getPublicGoogleMapsApiKey } from '@/src/lib/env';
+import { reportGoogleMapsError } from '@/src/lib/mapsResilience';
 
 interface LocationSearchModalProps {
   isOpen: boolean;
@@ -18,6 +19,7 @@ interface LocationSearchModalProps {
   quotaExceeded: boolean;
   onClose: () => void;
   onApply: (filter: LocationFilter) => void;
+  onRetryMap?: () => void;
 }
 
 const MAPS_API_KEY = getPublicGoogleMapsApiKey();
@@ -29,6 +31,7 @@ export function LocationSearchModal({
   quotaExceeded,
   onClose,
   onApply,
+  onRetryMap,
 }: LocationSearchModalProps) {
   const [tab, setTab] = useState<'map' | 'text'>(initialFilter?.source === 'text' ? 'text' : 'map');
   const [province, setProvince] = useState<string>(initialFilter?.province || 'تهران');
@@ -42,6 +45,8 @@ export function LocationSearchModal({
   );
   const [zoom, setZoom] = useState(11);
   const [gpsStatus, setGpsStatus] = useState<string>('');
+  const [mapErrorMsg, setMapErrorMsg] = useState<string | null>(null);
+  const [mapRetryKey, setMapRetryKey] = useState(0);
 
   const provinceNames = useMemo(() => Object.keys(IRAN_PROVINCES), []);
   const cityOptions = useMemo(() => IRAN_PROVINCES[province] ?? [city], [province, city]);
@@ -55,7 +60,8 @@ export function LocationSearchModal({
 
   if (!isOpen) return null;
 
-  const canUseGoogleMap = Boolean(MAPS_API_KEY) && !quotaExceeded;
+  const hasMapError = quotaExceeded || Boolean(mapErrorMsg);
+  const canUseGoogleMap = Boolean(MAPS_API_KEY) && !hasMapError;
 
   const handleUseGps = () => {
     if (!navigator.geolocation) {
@@ -210,7 +216,17 @@ export function LocationSearchModal({
 
               <div className="w-full h-[300px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 relative">
                 {canUseGoogleMap ? (
-                  <APIProvider apiKey={MAPS_API_KEY} libraries={['marker']} language="fa" region="IR">
+                  <APIProvider
+                    key={mapRetryKey}
+                    apiKey={MAPS_API_KEY}
+                    libraries={['marker']}
+                    language="fa"
+                    region="IR"
+                    onError={(err) => {
+                      const res = reportGoogleMapsError('LocationSearchModal', err);
+                      setMapErrorMsg(res.message);
+                    }}
+                  >
                     <GoogleMap
                       mapId="DEMO_MAP_ID"
                       defaultCenter={mapCenter}
@@ -256,8 +272,23 @@ export function LocationSearchModal({
                       انتخاب سریع مرکز شهر
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
-                      برای یافتن نزدیک‌ترین کسب‌وکارها، یکی از شهرهای بالا را انتخاب کنید یا از تب «آدرس، شهر و استان» استفاده نمایید.
+                      {mapErrorMsg ||
+                        'برای یافتن نزدیک‌ترین کسب‌وکارها، یکی از شهرهای بالا را انتخاب کنید یا از تب «آدرس، شهر و استان» استفاده نمایید.'}
                     </p>
+                    {Boolean(MAPS_API_KEY) && hasMapError && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMapErrorMsg(null);
+                          setMapRetryKey((k) => k + 1);
+                          onRetryMap?.();
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-teal-700/35 dark:border-teal-400/40 bg-white dark:bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-teal-700 dark:text-teal-300 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>تلاش مجدد برای نقشه</span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

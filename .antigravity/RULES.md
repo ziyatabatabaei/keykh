@@ -6,13 +6,13 @@
 
 ## ۱. ارجاع به منبع اصلی قوانین
 تمامی ۸ قانون اصلی، جزئیات فنی، سطوح الزام (MUST / SHOULD / RECOMMENDED)، محدودیت‌های محیط توسعه و گردش‌کار اجرایی به صورت مستقل و جامع در **`AGENTS.md`** تعریف شده‌اند و نیازی به تکرار آن‌ها در این سند نیست:
-1. طراحی مینیمال و خوش‌کنتراست (Human-Centered Minimalist Design)
-2. امنیت و اعتبارسنجی (Security First / OWASP)
-3. رمزنگاری و احراز هویت (Cryptography & Authentication)
-4. راستی‌آزمایی متناسب و تست صادقانه (Proportional Verification & Honest Testing)
-5. بهترین ساختار سئو و دسترس‌پذیری در سراسر سایت (Best-in-Class SEO & Accessibility Everywhere)
-6. سرعت، عملکرد و تجربه کاربری همگانی (Speed, Accessibility & Universal Usability)
-7. پایداری معماری، همگام‌سازی هدفمند و قراردادهای بک‌اند (Architecture Stability & Scoped Sync)
+1. طراحی مینیمال، انسانی و خوش‌کنتراست (Human-Crafted Minimalist Design)
+2. امنیت و استانداردهای OWASP (Security First)
+3. رمزنگاری و حفاظت از نشست‌ها (Cryptography)
+4. راستی‌آزمایی متناسب، تست و صداقت وضعیت (Proportional Verification & Honest Readiness)
+5. بهترین ساختار سئو در سراسر سایت (Best-in-Class SEO Everywhere)
+6. سرعت، کارایی و سهولت استفاده همگانی (Speed & Universal Usability)
+7. پایداری معماری، آمادگی Node.js/Next.js و همگام‌سازی هدفمند بک‌اند (Architecture Stability & Scoped Backend Parity)
 8. مسیریابی هوشمند مهارت‌ها و ادغام قوانین (Smart Skill Routing & Rule Merging)
 
 ## ۲. مسیریابی و بارگذاری مهارت‌ها (Skills)

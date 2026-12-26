@@ -5,8 +5,12 @@ description: Speed-first UX engineering targeting Core Web Vitals (LCP, INP, CLS
 
 # Core Web Vitals & Performance — KeyKhalie
 
+## Scope & Ownership
+**Owns:** Loading performance (`LCP`, `INP`, `CLS`), media/asset weight budgets, lazy code-splitting (`dynamic` imports), and Service Worker cache efficiency.
+**Does NOT own:** Semantic HTML/alt/JSON-LD (`seo`) or animation reduced-motion/engine guardrails (`motion-accessibility-performance`).
+
 ## When to use
-Use whenever adding media, animations, third-party libraries, large lists, or multi-step booking interactions.
+Use whenever adding media, heavy views/panels, third-party libraries, large lists, or modifying `public/sw.js` and caching rules.
 
 ## Performance Targets
 - **LCP (<= 2.5s)**: Eager-load only the primary above-the-fold visual; use `loading="lazy"` and `decoding="async"` on below-the-fold discovery and gallery images.

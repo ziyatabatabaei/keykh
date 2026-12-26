@@ -5,15 +5,15 @@ description: Pre-delivery verification workflow covering TypeScript checks, unit
 
 # QA & Testing Suite — KeyKhalie
 
+## Scope & Ownership
+**Owns:** Automated unit & behavioral tests (`tests/core.test.ts`), static type checks (`tsc --noEmit`), production builds (`vite build`), and honest verification reporting.
+**Pairs with:** `e2e-booking-qa` (browser user-journey verification — unit checks never replace real browser QA).
+
 ## When to use
-Run before shipping or handing off any code change—never mark a task done without passing automated checks.
+Run proportionally before finishing code/contract changes—never mark a task done without reporting exact checks run and honest sandbox limits.
 
 ## Required Verification Steps
-1. **Unit Tests**: Run `npm test` (`tsx --test tests/core.test.ts`) verifying:
-   - PBKDF2 password hashing, unique salt, valid match, wrong password rejection.
-   - CSPRNG tracking code format.
-   - Slot generation, overlap prevention, Iran week mapping, and Persian formatting.
-   - Plan feature flags, global kill switch, and quota limits.
+1. **Behavioral & Logic Tests**: Run `npm test` (`tsx --test tests/core.test.ts`). Prefer behavioral assertions on real logic (PBKDF2 hashing, CSPRNG tokens, slot overlap/quota rules, access control, routing, API serialization) over brittle `fs.readFileSync` substring checks.
 2. **Static Type Check**: Run `npm run lint` (`tsc --noEmit`) with zero errors.
-3. **Production Build**: Run `npm run build` cleanly with zero fatal bundling errors.
-4. **Responsive & Functional Spot Check**: Verify mobile (`390px`), tablet (`768px`), and desktop (`1280px`), both Light and Dark themes, keyboard `Escape` / `Enter` flows, and empty/error states.
+3. **Production Build**: Run `npm run build` cleanly when verifying application code changes.
+4. **Honest Reporting**: Clearly distinguish automated Vite checks from unexecuted VPS/WordPress/PHP runtime behavior.

@@ -14,6 +14,7 @@ import { AnimatedBookingBoard } from '@/src/components/AnimatedBookingBoard';
 import { BusinessStreetShowcase } from '@/src/components/BusinessStreetShowcase';
 import { FeaturesTabShowcase } from '@/src/components/FeaturesTabShowcase';
 import { HowItWorksStrip } from '@/src/components/HowItWorksStrip';
+import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 
 const NearbyMapSection = lazy(() =>
   import('@/src/components/NearbyMapSection').then((m) => ({
@@ -42,6 +43,7 @@ interface HomeViewProps {
   onOpenManagerTicket: () => void;
   onOpenArticle?: (slug: string) => void;
   onViewAllArticles?: () => void;
+  onRetryMap?: () => void;
 }
 
 export function HomeView({
@@ -56,6 +58,7 @@ export function HomeView({
   onOpenManagerTicket,
   onOpenArticle,
   onViewAllArticles,
+  onRetryMap,
 }: HomeViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeWhisperIdx, setActiveWhisperIdx] = useState(0);
@@ -249,29 +252,38 @@ export function HomeView({
       </section>
     ),
     map_directory: (
-      <Suspense
-        fallback={
-          <section
-            id="kk-nearby-map"
-            className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
-          >
-            <div className="kk-surface rounded-2xl p-8 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
-              در حال بارگذاری نقشه و کسب‌وکارهای اطراف...
-            </div>
-          </section>
-        }
+      <ErrorBoundary
+        variant="inline"
+        boundaryName="NearbyMapSection"
+        title="نمایش نقشه و فهرست مکانی موقتاً با خطا مواجه شد"
+        description="سایر بخش‌های صفحه بدون مشکل کار می‌کنند. می‌توانید همین بخش را مجدداً بارگذاری کنید."
+        onRetry={onRetryMap}
       >
-        <NearbyMapSection
-          db={db}
-          locationFilter={locationFilter}
-          quotaExceeded={quotaExceeded}
-          title={homeText.mapSectionTitle}
-          subtitle={homeText.mapSectionSubtitle}
-          onOpenTenant={onOpenTenant}
-          onOpenLocationModal={onOpenLocationModal}
-          onClearLocationFilter={onClearLocationFilter}
-        />
-      </Suspense>
+        <Suspense
+          fallback={
+            <section
+              id="kk-nearby-map"
+              className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+            >
+              <div className="kk-surface rounded-2xl p-8 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
+                در حال بارگذاری نقشه و کسب‌وکارهای اطراف...
+              </div>
+            </section>
+          }
+        >
+          <NearbyMapSection
+            db={db}
+            locationFilter={locationFilter}
+            quotaExceeded={quotaExceeded}
+            title={homeText.mapSectionTitle}
+            subtitle={homeText.mapSectionSubtitle}
+            onOpenTenant={onOpenTenant}
+            onOpenLocationModal={onOpenLocationModal}
+            onClearLocationFilter={onClearLocationFilter}
+            onRetryMap={onRetryMap}
+          />
+        </Suspense>
+      </ErrorBoundary>
     ),
     animated_board: (
       <AnimatedBookingBoard onOpenBusinesses={() => onOpenBusinesses()} />

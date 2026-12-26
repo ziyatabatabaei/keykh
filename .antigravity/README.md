@@ -1,36 +1,48 @@
 # تنظیمات، قوانین و اسکیل‌های پروژه کی خالیه (Antigravity Ready)
 
-این پوشه برای استفاده مستقیم در محیط **Google Antigravity** و سایر ابزارهای هوش مصنوعی پس از انتقال پروژه به GitHub آماده شده است.
+این پوشه شامل فایل‌های راهنما، تحویل جلسه (`HANDOFF.md`) و **۳۰ مهارت تخصصی** برای توسعه ساختارمند کی خالیه در مسیر **Vite (فعلی) ← Node.js + Next.js + WordPress (هدف نهایی)** است.
 
 ## قوانین دائمی پروژه
-- `RULES.md` — ارجاع‌دهنده به `AGENTS.md` (منبع واحد و اصلی قوانین ۸گانه پروژه کی خالیه)
+- `AGENTS.md` (در ریشه) — منبع واحد حقیقت (۸ قانون اصلی و گردش‌کار)
+- `RULES.md` — ارجاع‌دهنده سریع به `AGENTS.md`
 
-## اسکیل‌های ثبت‌شده (۲۰ اسکیل)
+## شاخص مهارت‌ها (`skills/`) — انتخاب هدفمند از طریق `find-skill`
 
 ### مدیریت کار و تحویل
-- `skills/git/SKILL.md` — قوانین شاخه‌بندی، کامیت استاندارد، بررسی نبود اطلاعات حساس و تگ انتشار
-- `skills/graph/SKILL.md` — نقشه وابستگی بخش‌ها، موتور دسترسی و کاتالوگ امکانات
-- `skills/handoff/SKILL.md` — خلاصه‌سازی فشرده و کم‌مصرف برای تحویل کار بین Agentها و جلسات مختلف
-- `skills/find-skill/SKILL.md` — پیدا کردن و بارگذاری صرفاً اسکیل‌های مرتبط با هر تسک
+- `find-skill` — جدول تصمیم و مسیریاب انتخاب حداکثر ۲–۳ مهارت مرتبط در هر تسک
+- `handoff` — خلاصه‌سازی فشرده وضعیت برای تحویل بین جلسات
+- `graph` — نقشه وابستگی ماژول‌ها، قراردادها و کنترل دسترسی
+- `git` — قوانین شاخه‌بندی، کامیت، بررسی نبود کلید حساس و تگ انتشار
+- `coderabbit-review` / `coderabbit-autofix` — *[ابزار خارجی CLI / PR گیت‌هاب]* بررسی و اعمال اصلاحات CodeRabbit
 
-### UI / UX، اصالت و طراحی
-- `skills/ui-ux-pro-max/SKILL.md` — چرخه ۴مرحله‌ای هوش طراحی و تولید دیزاین سیستم پیش از کدنویسی
-- `skills/anti-slop-ui/SKILL.md` — طراحی کاملاً انسانی و متون طبیعی فارسی بدون کلیشه‌های هوش مصنوعی
-- `skills/frontend-design/SKILL.md` — کارگردانی بصری، تایپوگرافی، سلسله‌مراتب رنگ و جلوگیری از ظاهر کلیشه‌ای
-- `skills/tailwind-design-system/SKILL.md` — توکن‌های معنادار Tailwind v4، تم روشن/تیره و قالب رنگی اصناف
-- `skills/web-design-guidelines/SKILL.md` — چک‌لیست کنترل کیفیت ریسپانسیو، کنتراست، دسترس‌پذیری و حالات تعاملی
-- `skills/rtl-persian-webapp/SKILL.md` — استانداردهای راست‌به‌چپ فارسی، اعداد/تاریخ شمسی و آمادگی برای وب‌اپ/اپلیکیشن
+### UI / UX، اصالت، رنگ و فارسی‌سازی
+- `ui-ux-pro-max` — معماری جریان کاربری جدید (فقط برای طراحی جریان‌های تازه؛ بدون تکرار توکن و کپی‌رایتینگ)
+- `frontend-design` — ترکیب‌بندی بصری، سلسله‌مراتب باکس (`.kk-surface`)، تایپوگرافی `Vazirmatn` و قاب عکس
+- `tailwind-design-system` — توکن‌های رنگی، Tailwind v4، تم روشن/تیره و رنگ اصناف
+- `anti-slop-ui` — اصالت طراحی غیرکلیشه‌ای و متون طبیعی فارسی بدون اصطلاحات فنی
+- `rtl-persian-webapp` — قواعد RTL، عدد/تاریخ شمسی، ایزوله‌سازی BiDi و لمس موبایل/PWA
+- `web-design-guidelines` — چک‌لیست کنترل کیفیت **پیش از تحویل** (WCAG، سرریز موبایل، استفاده مجدد)
 
-### امنیت، رمزنگاری، تست، سئو و سرعت
-- `skills/owasp-web-security/SKILL.md` — استانداردهای OWASP Top 10، اعتبارسنجی ورودی، جلوگیری از XSS و کنترل دسترسی
-- `skills/cryptographic-failures/SKILL.md` — هش استاندارد رمزها (`PBKDF2` / `Argon2id` / `bcrypt`) با salt تصادفی و CSPRNG
-- `skills/qa-testing-suite/SKILL.md` — تست واحد، بررسی تایپ، بیلد کامل و چک ریسپانسیو قبل از تحویل
-- `skills/seo/SKILL.md` — سئو فنی، ساختار تیترها، OpenGraph، متن alt تصاویر و داده‌های ساختاریافته Schema.org
-- `skills/core-web-vitals-performance/SKILL.md` — بهینه‌سازی سرعت (`LCP`، `INP`، `CLS`) و راحتی کاربر
+### موشن، سه بعدی و تعامل صوتی
+- `gsap-motion` — تایم‌لاین‌های پیچیده و ScrollTrigger با رعایت کامل Cleanup و منع `ResizeObserver` روی `document.body`
+- `motion-react` — انیمیشن‌های وضعیت‌محور React (`motion/react` + `LazyMotion` + `AnimatePresence`) بدون هم‌پوشانی با GSAP
+- `micro-interactions-design` — زمان‌بندی ریزتعامل‌ها، فیدبک لمسی و موتور صوتی اختیاری Web Audio UI SFX
+- `webgl-threejs-motion` — استانداردهای صحنه‌های Three.js، مدیریت VRAM، `webglcontextlost` و تصویر جایگزین در موبایل ضعیف
+- `motion-accessibility-performance` — الزام `prefers-reduced-motion`، انیمیشن فقط روی `transform`/`opacity` و منع reflow
 
-### توسعه، معماری و استقرار سرور
-- `skills/frontend-ui-engineering/SKILL.md` — ساختاردهی ماژولار کامپوننت‌ها و قراردادهای تایپ‌اسکریپت
-- `skills/react-next-best-practices/SKILL.md` — بهینه‌سازی React و آماده‌سازی برای انتقال به Next.js و ساب‌دامین‌های اختصاصی
-- `skills/gsap-motion/SKILL.md` — قواعد انیمیشن نرم و سبک با GSAP و شخصیت حرکتی هر صنف
-- `skills/headless-wordpress-api/SKILL.md` — قراردادهای ماژولار API برای اتصال به پیشخوان وردپرس (`kk.keykhalie.ir`)
-- `skills/vps-deploy-and-sync/SKILL.md` — راه‌اندازی خودکار سرور VPS (Nginx، SSL، وردپرس، Next.js، PM2) و استقرار آپدیت‌های بعدی توسط Antigravity
+### امنیت، تست، سئو و سرعت
+- `owasp-web-security` — OWASP Top 10، اعتبارسنجی ورودی، جلوگیری از XSS/IDOR و کنترل دسترسی (RBAC)
+- `cryptographic-failures` — هش PBKDF2/Argon2id، کوکی `HttpOnly` و تولید توکن CSPRNG
+- `coderabbit-secure` — *[ابزار خارجی MCP]* بررسی آسیب‌پذیری‌های اسکن عمیق CodeRabbit
+- `qa-testing-suite` — تست واحد رفتاری، Typecheck و بیلد
+- `e2e-booking-qa` — کنترل کیفیت سفر کاربر در مرورگر (رزرو، جابجایی ساعت، پنل‌ها، موبایل RTL)
+- `seo` — سئو فنی، ساختار تیتر `H1→H2→H3`، متن `alt`، `robots/sitemap` و `JSON-LD`
+- `core-web-vitals-performance` — بهینه‌سازی `LCP`، `INP`، `CLS`، بارگذاری تنبل و کاهش حجم باندل
+
+### مهندسی فرانت‌اند، Next.js/Node.js و بک‌اند وردپرس
+- `frontend-ui-engineering` — ماژولارکردن کامپوننت‌ها، تایپ‌ها (`contracts.ts`) و تفکیک از محیط آزمایشی (`preview-sandbox`)
+- `react-next-best-practices` — قواعد SSR-Safe برای جداسازی `window`/`localStorage` و هوک‌های کارآمد
+- `nextjs-full-migration` — راهنمای تبدیل به App Router، BFF و ساب‌دامین در `deploy/nextjs-blueprint/`
+- `headless-wordpress-api` — قراردادهای `kk/v1` بین کلاینت، BFF و افزونه وردپرس
+- `iranian-payment-sms-gateway` — قواعد تایید سروری درگاه پرداخت ایرانی و OTP پیامکی
+- `vps-deploy-and-sync` — استقرار روی سرور VPS اوبونتو با Nginx، SSL، WordPress و Node.js/Next.js + PM2

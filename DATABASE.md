@@ -41,4 +41,6 @@
 - کلیدهای Options: `kk_site_config`, `kk_plans`, `kk_categories`, `kk_feature_catalog`, `kk_nav_menu`
 
 ## ۳. همگام‌سازی مدل در فرانت‌اند (`src/types/contracts.ts`)
-قرارداد `KeyKhalieDatabase` شامل `users`, `memberships`, `tenants`, `resources`, `categories`, `plans`, `featureCatalog`, `services`, `gallery`, `appointments`, `reviews`, `waitlist`, `notifications`, `tickets`, `contactMessages`, `mediaAssets`, `navMenu`, `siteConfig` است و نسخه محلی از کلید `keykhalie_platform_db_v3` در `localStorage` برای حالت پیش‌نمایش استفاده می‌کند.
+قرارداد `KeyKhalieDatabase` شامل `users`, `memberships`, `tenants`, `resources`, `categories`, `plans`, `featureCatalog`, `services`, `gallery`, `galleryAlbums`, `appointments`, `reviews`, `waitlist`, `notifications`, `tickets`, `contactMessages`, `mediaAssets`, `navMenu`, `siteConfig` است و نسخه آزمایشی فعلی (Vite preview-sandbox) تا زمان اتصال به سرور واقعی از کلید `keykhalie_mvp_db_v1` در `localStorage` استفاده می‌کند.
+
+> **یادداشت انطباق نسخه `1.1.0` (`class-kk-migrations.php`):** جداول SQL ایجادشده در نسخه فعلی افزونه دقیقاً شامل `kk_resources`، `kk_bookings`، `kk_tenant_memberships` و `kk_audit_logs` هستند (مابقی موجودیت‌ها فعلاً در CPT/PostMeta/Options نگهداری می‌شوند و تفکیک کامل آن‌ها به جداول SQL اختصاصی در فاز توسعه بک‌اند انجام خواهد شد).
