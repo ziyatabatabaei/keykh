@@ -222,7 +222,10 @@ export function TenantProfileView({
   } | null>(null);
   const [promoError, setPromoError] = useState('');
   const [promoErrorSeq, setPromoErrorSeq] = useState(0);
+  const [droppedPromoChars, setDroppedPromoChars] = useState<string[]>([]);
   const [promoExpanded, setPromoExpanded] = useState(false);
+  const promoMobileInputRef = useRef<HTMLInputElement | null>(null);
+  const promoDesktopInputRef = useRef<HTMLInputElement | null>(null);
   const [paymentStep, setPaymentStep] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
@@ -667,8 +670,19 @@ export function TenantProfileView({
       return;
     }
     setAppliedPromo(null);
+    const badChars = promoInput.trim().slice(0, 12).split('');
+    setDroppedPromoChars(badChars);
+    setPromoInput('');
     setPromoErrorSeq((s) => s + 1);
+    playUiSound('error');
     setPromoError(dcRes.error || gfRes.error || 'کد تخفیف یا گیفت‌کارت معتبر نیست.');
+    window.setTimeout(() => {
+      if (promoMobileInputRef.current?.offsetParent) {
+        promoMobileInputRef.current.focus();
+      } else {
+        promoDesktopInputRef.current?.focus();
+      }
+    }, 90);
   };
 
   const ratingSummary = getTenantRatingSummary(db.reviews, tenant.id);
@@ -2084,17 +2098,26 @@ export function TenantProfileView({
                                 {showPrices && effectiveBookingPrice > 0 && (
                                   <div className="space-y-1.5">
                                     <div className="flex items-center gap-1.5">
-                                      <input
-                                        type="text"
-                                        dir="ltr"
-                                        value={promoInput}
-                                        onChange={(e) => {
-                                          setPromoInput(e.target.value);
-                                          setPromoError('');
-                                        }}
-                                        placeholder="کد تخفیف یا کارت هدیه"
-                                        className="flex-1 min-w-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
-                                      />
+                                      <div className="relative flex-1 min-w-0">
+                                        <input
+                                          ref={promoMobileInputRef}
+                                          type="text"
+                                          dir="ltr"
+                                          value={promoInput}
+                                          onChange={(e) => {
+                                            setPromoInput(e.target.value);
+                                            setPromoError('');
+                                          }}
+                                          placeholder="کد تخفیف یا کارت هدیه"
+                                          className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
+                                        />
+                                        <GravityDropError
+                                          triggerSeq={promoErrorSeq}
+                                          variant="input"
+                                          items={droppedPromoChars}
+                                          align="start"
+                                        />
+                                      </div>
                                       <button
                                         type="button"
                                         onClick={handleApplyPromo}
@@ -2106,7 +2129,6 @@ export function TenantProfileView({
                                     {promoError && (
                                       <p className="text-[11px] text-rose-600 dark:text-rose-400">{promoError}</p>
                                     )}
-                                    <GravityDropError triggerSeq={promoErrorSeq} />
                                     {appliedPromo && (
                                       <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
                                         <span>
@@ -3602,17 +3624,26 @@ export function TenantProfileView({
                             )}
                           </div>
                           <div className="flex items-center gap-2">
-                            <input
-                              type="text"
-                              value={promoInput}
-                              onChange={(e) => {
-                                setPromoInput(e.target.value.toUpperCase());
-                                setPromoError('');
-                              }}
-                              placeholder="مثلاً KEYKHALIE15"
-                              dir="ltr"
-                              className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num uppercase text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
-                            />
+                            <div className="relative flex-1 min-w-0">
+                              <input
+                                ref={promoDesktopInputRef}
+                                type="text"
+                                value={promoInput}
+                                onChange={(e) => {
+                                  setPromoInput(e.target.value.toUpperCase());
+                                  setPromoError('');
+                                }}
+                                placeholder="مثلاً KEYKHALIE15"
+                                dir="ltr"
+                                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num uppercase text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
+                              />
+                              <GravityDropError
+                                triggerSeq={promoErrorSeq}
+                                variant="input"
+                                items={droppedPromoChars}
+                                align="start"
+                              />
+                            </div>
                             <button
                               type="button"
                               onClick={handleApplyPromo}
@@ -3624,7 +3655,6 @@ export function TenantProfileView({
                           {promoError && (
                             <p className="text-[11px] text-rose-600 dark:text-rose-400">{promoError}</p>
                           )}
-                          <GravityDropError triggerSeq={promoErrorSeq} />
                           {appliedPromo && (
                             <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
                               <span>

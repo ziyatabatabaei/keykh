@@ -39,6 +39,7 @@ import { hasFeature } from '@/src/lib/access';
 import { downloadAppointmentIcs } from '@/src/lib/calendarExport';
 import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
+import { StackedWalletDeck } from '@/src/components/StackedWalletDeck';
 import { hexToRgba, resolveTenantAccentHex } from '@/src/lib/categoryDecor';
 import { sanitizeSafeHref } from '@/src/lib/security';
 import { uploadMediaFile } from '@/src/lib/mediaStorage';
@@ -939,6 +940,23 @@ export function CustomerPanelView({
           </div>
         ))}
       </div>
+
+      {/* Stacked Wallet Deck for 2+ active/upcoming bookings */}
+      {(() => {
+        const upcomingActive = myAppointments.filter(
+          (a) =>
+            a.status === 'confirmed' ||
+            a.status === 'pending' ||
+            a.status === 'pending_payment',
+        );
+        return upcomingActive.length >= 2 ? (
+          <StackedWalletDeck
+            appointments={upcomingActive}
+            tenants={db.tenants}
+            onOpenDetail={openEditModal}
+          />
+        ) : null;
+      })()}
 
       {/* Filter tabs */}
       <div

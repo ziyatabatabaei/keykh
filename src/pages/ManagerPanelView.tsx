@@ -70,6 +70,8 @@ import { BranchesAndNfcTab } from '@/src/components/BranchesAndNfcTab';
 import { PersianCalendarPicker } from '@/src/components/PersianCalendarPicker';
 import { Time24Select } from '@/src/components/Time24Select';
 import { MobilePanelNav } from '@/src/components/MobilePanelNav';
+import { InkStampBadge } from '@/src/components/InkStampBadge';
+import { SwipeActionRow, type SwipeActionItem } from '@/src/components/SwipeActionRow';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { CATEGORY_THEMES } from '@/src/lib/themes';
 import {
@@ -2223,47 +2225,76 @@ export function ManagerPanelView({
                       {pagedAppts.map((appt) => {
                         const sMeta = getAppointmentStatusMeta(appt.status);
                         const isUnread = unreadApptIds.has(appt.id);
+                        const swipeActions: SwipeActionItem[] = [];
+                        if (appt.status === 'pending' || appt.status === 'pending_payment') {
+                          swipeActions.push({
+                            id: 'confirm',
+                            label: 'تایید',
+                            tone: 'emerald',
+                            onAction: () => onUpdateAppointmentStatus(appt.id, 'confirmed'),
+                          });
+                        }
+                        if (appt.status === 'confirmed' || appt.status === 'pending') {
+                          swipeActions.push({
+                            id: 'complete',
+                            label: 'تکمیل',
+                            tone: 'teal',
+                            onAction: () => onUpdateAppointmentStatus(appt.id, 'completed'),
+                          });
+                        }
+                        if (appt.status !== 'cancelled' && appt.status !== 'completed') {
+                          swipeActions.push({
+                            id: 'cancel',
+                            label: 'لغو',
+                            tone: 'rose',
+                            onAction: () =>
+                              setConfirmDialog({
+                                title: 'تایید لغو نوبت',
+                                message: `نوبت «${appt.trackingCode}» لغو شود؟`,
+                                confirmLabel: 'لغو نوبت',
+                                tone: 'danger',
+                                onConfirm: () => onUpdateAppointmentStatus(appt.id, 'cancelled'),
+                              }),
+                          });
+                        }
                         return (
-                          <button
-                            key={`mob-${appt.id}`}
-                            type="button"
-                            onClick={() => openApptDetailModal(appt)}
-                            className={`w-full text-right px-3.5 py-2.5 min-h-[62px] flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
-                              isUnread
-                                ? 'bg-rose-50/70 dark:bg-rose-950/20 hover:bg-rose-50 dark:hover:bg-rose-950/30'
-                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                            }`}
-                          >
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="flex items-center justify-between gap-2 min-w-0">
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  {isUnread && (
-                                    <span
-                                      aria-label="جدید"
-                                      className="inline-flex items-center rounded-md bg-rose-600 text-white px-1.5 py-0.5 text-[9.5px] font-extrabold shrink-0 kk-badge-pop"
-                                    >
-                                      جدید
+                          <SwipeActionRow key={`mob-${appt.id}`} actions={swipeActions}>
+                            <button
+                              type="button"
+                              onClick={() => openApptDetailModal(appt)}
+                              className={`w-full text-right px-3.5 py-2.5 min-h-[62px] flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                                isUnread
+                                  ? 'bg-rose-50/70 dark:bg-rose-950/20 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+                                  : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                              }`}
+                            >
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <div className="flex items-center justify-between gap-2 min-w-0">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    {isUnread && (
+                                      <span
+                                        aria-label="جدید"
+                                        className="inline-flex items-center rounded-md bg-rose-600 text-white px-1.5 py-0.5 text-[9.5px] font-extrabold shrink-0 kk-badge-pop"
+                                      >
+                                        جدید
+                                      </span>
+                                    )}
+                                    <span className="text-[13px] font-extrabold text-slate-950 dark:text-slate-50 truncate">
+                                      {appt.customerName}
                                     </span>
-                                  )}
-                                  <span className="text-[13px] font-extrabold text-slate-950 dark:text-slate-50 truncate">
-                                    {appt.customerName}
+                                  </div>
+                                  <InkStampBadge status={appt.status} label={sMeta.label} compact />
+                                </div>
+                                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
+                                  <span className="truncate">{appt.serviceName}</span>
+                                  <span className="font-mono-num whitespace-nowrap shrink-0 text-slate-700 dark:text-slate-300 font-semibold">
+                                    {toPersianDigits(appt.startTime)} · {formatJalaliDate(appt.date)}
                                   </span>
                                 </div>
-                                <span
-                                  className={`text-[11px] font-extrabold whitespace-nowrap shrink-0 ${sMeta.className}`}
-                                >
-                                  {sMeta.label}
-                                </span>
                               </div>
-                              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
-                                <span className="truncate">{appt.serviceName}</span>
-                                <span className="font-mono-num whitespace-nowrap shrink-0 text-slate-700 dark:text-slate-300 font-semibold">
-                                  {toPersianDigits(appt.startTime)} · {formatJalaliDate(appt.date)}
-                                </span>
-                              </div>
-                            </div>
-                            <ChevronLeft className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-                          </button>
+                              <ChevronLeft className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                            </button>
+                          </SwipeActionRow>
                         );
                       })}
                     </div>
@@ -2355,8 +2386,8 @@ export function ManagerPanelView({
                                     </div>
                                   )}
                                 </td>
-                                <td className={`py-3 px-4 text-xs font-semibold whitespace-nowrap ${sMeta.className}`}>
-                                  {sMeta.label}
+                                <td className="py-3 px-4 whitespace-nowrap">
+                                  <InkStampBadge status={appt.status} label={sMeta.label} />
                                 </td>
                                 <td className="py-3 px-4 min-w-[200px]">
                                   <div className="flex flex-wrap items-center gap-1.5">

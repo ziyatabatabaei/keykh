@@ -10,12 +10,10 @@ import {
   LayoutGrid,
   Layers,
   Menu,
-  Moon,
   Scissors,
   ShieldCheck,
   Sparkles,
   Stethoscope,
-  Sun,
   User as UserIcon,
   Wrench,
   X,
@@ -26,6 +24,7 @@ import {
   Search,
   Store,
 } from 'lucide-react';
+import { ElasticThemeSwitch } from '@/src/components/ElasticThemeSwitch';
 import {
   AppView,
   CustomPage,
@@ -449,19 +448,7 @@ export function Navbar({
                 <Search className="w-4 h-4" strokeWidth={2} />
               </button>
             )}
-            <button
-              type="button"
-              onClick={(e) => onToggleTheme(e)}
-              aria-label={theme === 'dark' ? 'تغییر به تم روشن' : 'تغییر به تم تیره'}
-              title={theme === 'dark' ? 'تم روشن' : 'تم تیره'}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-teal-600/70 dark:hover:border-teal-400/70 transition-colors cursor-pointer shrink-0"
-            >
-              {theme === 'dark' ? (
-                <Sun className="w-4 h-4 text-amber-400" strokeWidth={2} />
-              ) : (
-                <Moon className="w-4 h-4 text-slate-700 dark:text-slate-200" strokeWidth={2} />
-              )}
-            </button>
+            <ElasticThemeSwitch theme={theme} onToggle={onToggleTheme} />
 
             {onOpenAlertsDrawer &&
               (currentUser?.role === 'manager' || currentUser?.role === 'customer') && (

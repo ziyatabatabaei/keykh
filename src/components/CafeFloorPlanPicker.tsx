@@ -24,6 +24,7 @@ import {
 } from '@/src/lib/booking';
 import { computeResourcePricing } from '@/src/lib/terminology';
 import { MotionPortalModal } from '@/src/components/MotionPrimitives';
+import { TactileStepper } from '@/src/components/TactileStepper';
 import { playUiSound } from '@/src/lib/soundEffects';
 
 interface CafeFloorPlanPickerProps {
@@ -375,6 +376,7 @@ export function CafeFloorPlanPicker({
   const showOutdoor = seatingCfg.hasOutdoor && outdoorTables.length > 0;
 
   const [mobilePopupOpen, setMobilePopupOpen] = useState(false);
+  const [minSeats, setMinSeats] = useState(0);
   const [internalZoneFilter, setInternalZoneFilter] = useState<'all' | SeatingZone>('all');
   const zoneFilter = zoneFilterControlled ?? internalZoneFilter;
   const setZoneFilter = (next: 'all' | SeatingZone) => {
@@ -435,62 +437,103 @@ export function CafeFloorPlanPicker({
         </span>
       </div>
 
-      {/* Zone Filter Tabs when both spaces exist and uncontrolled */}
-      {bothZonesVisible && !zoneFilterControlled && (
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 w-fit text-xs font-bold">
-          {(
-            [
-              { id: 'all', label: `هر دو فضا (${toPersianDigits(indoorTables.length + outdoorTables.length)})` },
-              { id: 'indoor', label: `فضای بسته (${toPersianDigits(indoorTables.length)})` },
-              { id: 'outdoor', label: `فضای باز (${toPersianDigits(outdoorTables.length)})` },
-            ] as const
-          ).map((opt) => {
-            const active = zoneFilter === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setZoneFilter(opt.id)}
-                style={active ? { backgroundColor: accentHex, color: accentTextHex } : undefined}
-                className={`min-h-[34px] px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                  active ? 'shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {/* Zone Filter Tabs + Tactile Seat Capacity Stepper */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        {bothZonesVisible && !zoneFilterControlled ? (
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 w-fit text-xs font-bold">
+            {(
+              [
+                { id: 'all', label: `هر دو فضا (${toPersianDigits(indoorTables.length + outdoorTables.length)})` },
+                { id: 'indoor', label: `فضای بسته (${toPersianDigits(indoorTables.length)})` },
+                { id: 'outdoor', label: `فضای باز (${toPersianDigits(outdoorTables.length)})` },
+              ] as const
+            ).map((opt) => {
+              const active = zoneFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setZoneFilter(opt.id)}
+                  style={active ? { backgroundColor: accentHex, color: accentTextHex } : undefined}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    active ? 'shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div />
+        )}
+
+        <TactileStepper
+          label="ظرفیت میز:"
+          value={minSeats}
+          min={0}
+          max={8}
+          unit="نفر"
+          onChange={setMinSeats}
+        />
+      </div>
 
       {/* Separated 2D Architectural Zones */}
-      <div
-        className={`grid gap-4 ${
-          !insideModal && !embedded && visibleIndoor && visibleOutdoor ? 'grid-cols-1 xl:grid-cols-2' : 'grid-cols-1'
-        }`}
-      >
-        {visibleIndoor && (
-          <ArchitecturalZoneCanvas
-            zone="indoor"
-            tables={indoorTables}
-            selectedResourceId={selectedResourceId}
-            accentHex={accentHex}
-            accentTextHex={accentTextHex}
-            onSelectResource={onSelectResource}
-          />
-        )}
+      {(() => {
+        const filteredIndoor = minSeats > 0 ? indoorTables.filter((t) => t.seats >= minSeats) : indoorTables;
+        const filteredOutdoor = minSeats > 0 ? outdoorTables.filter((t) => t.seats >= minSeats) : outdoorTables;
+        const showFilteredIndoor = visibleIndoor && filteredIndoor.length > 0;
+        const showFilteredOutdoor = visibleOutdoor && filteredOutdoor.length > 0;
 
-        {visibleOutdoor && (
-          <ArchitecturalZoneCanvas
-            zone="outdoor"
-            tables={outdoorTables}
-            selectedResourceId={selectedResourceId}
-            accentHex={accentHex}
-            accentTextHex={accentTextHex}
-            onSelectResource={onSelectResource}
-          />
-        )}
-      </div>
+        if (!showFilteredIndoor && !showFilteredOutdoor) {
+          return (
+            <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 px-4 py-6 text-center space-y-2">
+              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                میزی با حداقل {toPersianDigits(minSeats)} نفر ظرفیت در این فضا ثبت نشده است.
+              </p>
+              <button
+                type="button"
+                onClick={() => setMinSeats(0)}
+                className="text-xs font-extrabold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
+              >
+                نمایش همه میزها
+              </button>
+            </div>
+          );
+        }
+
+        return (
+          <div
+            className={`grid gap-4 ${
+              !insideModal && !embedded && showFilteredIndoor && showFilteredOutdoor
+                ? 'grid-cols-1 xl:grid-cols-2'
+                : 'grid-cols-1'
+            }`}
+          >
+            {showFilteredIndoor && (
+              <ArchitecturalZoneCanvas
+                zone="indoor"
+                tables={filteredIndoor}
+                selectedResourceId={selectedResourceId}
+                accentHex={accentHex}
+                accentTextHex={accentTextHex}
+                onSelectResource={onSelectResource}
+              />
+            )}
+
+            {showFilteredOutdoor && (
+              <ArchitecturalZoneCanvas
+                zone="outdoor"
+                tables={filteredOutdoor}
+                selectedResourceId={selectedResourceId}
+                accentHex={accentHex}
+                accentTextHex={accentTextHex}
+                onSelectResource={onSelectResource}
+              />
+            )}
+          </div>
+        );
+      })()}
 
       {selectedTable && (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">

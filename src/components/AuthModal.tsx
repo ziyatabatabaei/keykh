@@ -135,10 +135,13 @@ export function AuthModal({
   const [expectedOtp, setExpectedOtp] = useState('');
   const [otpStatus, setOtpStatus] = useState<'idle' | 'error' | 'success'>('idle');
   const [otpShakeSeq, setOtpShakeSeq] = useState(0);
+  const [droppedOtpDigits, setDroppedOtpDigits] = useState<string[]>([]);
   const [pwErrorSeq, setPwErrorSeq] = useState(0);
+  const [droppedPwCount, setDroppedPwCount] = useState(6);
   const [otpCandidate, setOtpCandidate] = useState<User | null>(null);
   const [registerPhoneVerified, setRegisterPhoneVerified] = useState(false);
   const verifyTimerRef = useRef<number | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement | null>(null);
   const onCloseRef = useRef(onClose);
   const wasOpenRef = useRef(false);
   onCloseRef.current = onClose;
@@ -172,7 +175,9 @@ export function AuthModal({
       setExpectedOtp('');
       setOtpStatus('idle');
       setOtpShakeSeq(0);
+      setDroppedOtpDigits([]);
       setPwErrorSeq(0);
+      setDroppedPwCount(6);
       setOtpCandidate(null);
       setRegisterPhoneVerified(false);
       setError('');
@@ -251,11 +256,26 @@ export function AuthModal({
     return code;
   };
 
-  const triggerOtpError = (message: string) => {
+  const triggerOtpError = (message: string, wrongCode?: string) => {
+    const raw = (wrongCode ?? otpCode).slice(0, 5);
+    const digits = raw.length > 0 ? toPersianDigits(raw).split('') : [];
     playUiSound('error');
+    setDroppedOtpDigits(digits);
+    setOtpCode('');
     setOtpStatus('error');
     setOtpShakeSeq((s) => s + 1);
     setError(message);
+  };
+
+  const triggerPasswordError = (message: string) => {
+    playUiSound('error');
+    setDroppedPwCount(Math.min(12, Math.max(4, password.length)));
+    setPassword('');
+    setPwErrorSeq((s) => s + 1);
+    setError(message);
+    window.setTimeout(() => {
+      passwordInputRef.current?.focus();
+    }, 90);
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -270,9 +290,7 @@ export function AuthModal({
       return;
     }
     if (isBlockedDefaultIdentifier(normalized) || isWeakOrDefaultPassword(password)) {
-      playUiSound('error');
-      setPwErrorSeq((s) => s + 1);
-      setError('ورود با نام کاربری یا رمز عبور پیش‌فرض مجاز نیست. با حساب شخصی خود وارد شوید.');
+      triggerPasswordError('ورود با نام کاربری یا رمز عبور پیش‌فرض مجاز نیست. با حساب شخصی خود وارد شوید.');
       return;
     }
 
@@ -284,16 +302,12 @@ export function AuthModal({
           (u.email && u.email.toLowerCase() === normalized.toLowerCase()),
       );
       if (!candidate) {
-        playUiSound('error');
-        setPwErrorSeq((s) => s + 1);
-        setError('شماره موبایل/ایمیل یا رمز عبور صحیح نیست.');
+        triggerPasswordError('شماره موبایل/ایمیل یا رمز عبور صحیح نیست.');
         return;
       }
       const ok = await verifyPassword(password, candidate.passwordHash);
       if (!ok) {
-        playUiSound('error');
-        setPwErrorSeq((s) => s + 1);
-        setError('شماره موبایل/ایمیل یا رمز عبور صحیح نیست.');
+        triggerPasswordError('شماره موبایل/ایمیل یا رمز عبور صحیح نیست.');
         return;
       }
       if (candidate.isDisabled) {
@@ -344,11 +358,11 @@ export function AuthModal({
   const verifyOtpLoginCode = (codeToCheck: string) => {
     if (!isPreviewSandbox || !otpCandidate) return;
     if (codeToCheck.length < 5) {
-      triggerOtpError('هر ۵ رقم کد تایید را وارد کنید.');
+      triggerOtpError('هر ۵ رقم کد تایید را وارد کنید.', codeToCheck);
       return;
     }
     if (codeToCheck !== expectedOtp) {
-      triggerOtpError('کد واردشده نادرست است. دوباره بررسی کنید.');
+      triggerOtpError('کد واردشده نادرست است. دوباره بررسی کنید.', codeToCheck);
       return;
     }
     setError('');
@@ -381,11 +395,11 @@ export function AuthModal({
   const verifyRegisterOtpCode = (codeToCheck: string) => {
     if (!isPreviewSandbox) return;
     if (codeToCheck.length < 5) {
-      triggerOtpError('لطفاً هر ۵ رقم کد تایید موبایل را وارد کنید.');
+      triggerOtpError('لطفاً هر ۵ رقم کد تایید موبایل را وارد کنید.', codeToCheck);
       return;
     }
     if (codeToCheck !== expectedOtp) {
-      triggerOtpError('کد تایید مطابقت ندارد. عدد صحیح نمایش‌داده‌شده را وارد کنید.');
+      triggerOtpError('کد تایید مطابقت ندارد. عدد صحیح نمایش‌داده‌شده را وارد کنید.', codeToCheck);
       return;
     }
     setError('');
@@ -855,6 +869,7 @@ export function AuthModal({
                       </label>
                       <div className="relative">
                         <input
+                          ref={passwordInputRef}
                           type={showPassword ? 'text' : 'password'}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
@@ -862,6 +877,13 @@ export function AuthModal({
                           placeholder="رمز عبور خود را وارد کنید"
                           className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-10 pr-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-700 dark:focus:border-blue-400 focus:ring-2 focus:ring-teal-600/15 focus:outline-none transition-all"
                           dir="ltr"
+                        />
+                        <GravityDropError
+                          triggerSeq={pwErrorSeq}
+                          variant="dots"
+                          mask
+                          maskCount={droppedPwCount}
+                          align="start"
                         />
                         <button
                           type="button"
@@ -872,7 +894,6 @@ export function AuthModal({
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
-                      <GravityDropError triggerSeq={pwErrorSeq} />
                     </div>
 
                     <button
@@ -965,24 +986,30 @@ export function AuthModal({
                       <LockProgressEmblem filledCount={otpCode.length} total={5} status={otpStatus} />
                     </div>
 
-                    <OtpInput
-                      length={5}
-                      value={otpCode}
-                      onChange={(code) => {
-                        setOtpCode(code);
-                        if (otpStatus === 'error') {
-                          setOtpStatus('idle');
-                          setError('');
-                        }
-                      }}
-                      onComplete={(code) => verifyOtpLoginCode(code)}
-                      status={otpStatus}
-                      shakeSeq={otpShakeSeq}
-                      onResend={() => {
-                        if (isPreviewSandbox) issueSandboxOtp();
-                      }}
-                    />
-                    <GravityDropError triggerSeq={otpShakeSeq} />
+                    <div className="relative">
+                      <OtpInput
+                        length={5}
+                        value={otpCode}
+                        onChange={(code) => {
+                          setOtpCode(code);
+                          if (otpStatus === 'error') {
+                            setOtpStatus('idle');
+                            setError('');
+                          }
+                        }}
+                        onComplete={(code) => verifyOtpLoginCode(code)}
+                        status={otpStatus}
+                        shakeSeq={otpShakeSeq}
+                        onResend={() => {
+                          if (isPreviewSandbox) issueSandboxOtp();
+                        }}
+                      />
+                      <GravityDropError
+                        triggerSeq={otpShakeSeq}
+                        variant="otp"
+                        items={droppedOtpDigits}
+                      />
+                    </div>
 
                     <button
                       type="button"
@@ -1190,24 +1217,30 @@ export function AuthModal({
                         <LockProgressEmblem filledCount={otpCode.length} total={5} status={otpStatus} />
                       </div>
 
-                      <OtpInput
-                        length={5}
-                        value={otpCode}
-                        onChange={(code) => {
-                          setOtpCode(code);
-                          if (otpStatus === 'error') {
-                            setOtpStatus('idle');
-                            setError('');
-                          }
-                        }}
-                        onComplete={(code) => verifyRegisterOtpCode(code)}
-                        status={otpStatus}
-                        shakeSeq={otpShakeSeq}
-                        onResend={() => {
-                          issueSandboxOtp();
-                        }}
-                      />
-                      <GravityDropError triggerSeq={otpShakeSeq} />
+                      <div className="relative">
+                        <OtpInput
+                          length={5}
+                          value={otpCode}
+                          onChange={(code) => {
+                            setOtpCode(code);
+                            if (otpStatus === 'error') {
+                              setOtpStatus('idle');
+                              setError('');
+                            }
+                          }}
+                          onComplete={(code) => verifyRegisterOtpCode(code)}
+                          status={otpStatus}
+                          shakeSeq={otpShakeSeq}
+                          onResend={() => {
+                            issueSandboxOtp();
+                          }}
+                        />
+                        <GravityDropError
+                          triggerSeq={otpShakeSeq}
+                          variant="otp"
+                          items={droppedOtpDigits}
+                        />
+                      </div>
                     </div>
                   )}
 

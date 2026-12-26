@@ -2044,4 +2044,34 @@ html.dark .kk-receipt-serrated {
   }
 }
 
+/* Stage 3: Sonar Radar Pulse for map location pins (GPU transform/opacity only) */
+@keyframes kk-radar-wave {
+  0% {
+    transform: scale3d(0.45, 0.45, 1);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale3d(2.35, 2.35, 1);
+    opacity: 0;
+  }
+}
+
+.kk-radar-pulse {
+  animation: kk-radar-wave 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.kk-radar-pulse-delay {
+  animation: kk-radar-wave 2.4s cubic-bezier(0.16, 1, 0.3, 1) 1.2s infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-radar-pulse,
+  .kk-radar-pulse-delay {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
 

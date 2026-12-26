@@ -5290,7 +5290,12 @@ test('80. Stage 2 Auth, Trust & Tactile Actions: Lock morph, Gravity Drop, Hold 
   const dropSrc = read('src/components/GravityDropError.tsx');
   assert.ok(dropSrc.includes('export function GravityDropError'));
   assert.ok(dropSrc.includes('prefersReducedMotion'));
+  assert.ok(dropSrc.includes("variant === 'otp'"));
+  assert.ok(dropSrc.includes('maskCount'));
   assert.ok(!dropSrc.includes('dangerouslySetInnerHTML'));
+
+  const otpSrc = read('src/components/OtpInput.tsx');
+  assert.ok(otpSrc.includes('inputRefs.current[0]?.focus()'));
 
   const holdSrc = read('src/components/HoldToDeleteButton.tsx');
   assert.ok(holdSrc.includes('export function HoldToDeleteButton'));
@@ -5310,8 +5315,11 @@ test('80. Stage 2 Auth, Trust & Tactile Actions: Lock morph, Gravity Drop, Hold 
   const authSrc = read('src/components/AuthModal.tsx');
   assert.ok(authSrc.includes('<LockProgressEmblem'));
   assert.ok(authSrc.includes('<ButtonProgressRing'));
-  assert.ok(authSrc.includes('<GravityDropError triggerSeq={pwErrorSeq}'));
-  assert.ok(authSrc.includes('<GravityDropError triggerSeq={otpShakeSeq}'));
+  assert.ok(authSrc.includes('triggerSeq={pwErrorSeq}'));
+  assert.ok(authSrc.includes('maskCount={droppedPwCount}'));
+  assert.ok(authSrc.includes('items={droppedOtpDigits}'));
+  assert.ok(authSrc.includes("setOtpCode('')"));
+  assert.ok(authSrc.includes("setPassword('')"));
   assert.ok(authSrc.includes('wasOpenRef'));
   assert.ok(authSrc.includes('onCloseRef'));
 
@@ -5323,8 +5331,32 @@ test('80. Stage 2 Auth, Trust & Tactile Actions: Lock morph, Gravity Drop, Hold 
   assert.ok(tenantSrc.includes('<ShareBloomButton'));
   assert.ok(tenantSrc.includes('variant="overlay"'));
   assert.ok(tenantSrc.includes('variant="inline"'));
-  assert.ok(tenantSrc.includes('<GravityDropError triggerSeq={promoErrorSeq}'));
+  assert.ok(tenantSrc.includes('triggerSeq={promoErrorSeq}'));
+  assert.ok(tenantSrc.includes('items={droppedPromoChars}'));
+  assert.ok(tenantSrc.includes("setPromoInput('')"));
   assert.ok(tenantSrc.includes('setPromoErrorSeq((s) => s + 1)'));
+});
+
+test('81. Stage 3 Manager Speed, Wallet & Discovery: Ink Stamp, Swipe rows, Wallet Deck, Radar, Live Search, Stepper & Theme Switch', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  assert.ok(read('src/components/InkStampBadge.tsx').includes('export function InkStampBadge'));
+  assert.ok(read('src/components/SwipeActionRow.tsx').includes('touch-pan-y'));
+  assert.ok(read('src/components/StackedWalletDeck.tsx').includes('if (count < 2) return null;'));
+  assert.ok(read('src/components/LiveSearchOrb.tsx').includes('نتیجه'));
+  assert.ok(read('src/components/ElasticThemeSwitch.tsx').includes('AnimatePresence'));
+  assert.ok(read('src/components/TactileStepper.tsx').includes('export function TactileStepper'));
+
+  assert.ok(read('src/index.css').includes('kk-radar-pulse'));
+  assert.ok(read('src/components/NearbyMapSection.tsx').includes('kk-radar-pulse'));
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('<InkStampBadge'));
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('<SwipeActionRow'));
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('<StackedWalletDeck'));
+  assert.ok(read('src/pages/BusinessesDirectoryView.tsx').includes('<LiveSearchOrb'));
+  assert.ok(read('src/components/Navbar.tsx').includes('<ElasticThemeSwitch'));
+  assert.ok(read('src/components/CafeFloorPlanPicker.tsx').includes('<TactileStepper'));
 });
 
 

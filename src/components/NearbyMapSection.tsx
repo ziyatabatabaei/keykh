@@ -453,7 +453,17 @@ export function NearbyMapSection({
               >
                 {userCoords && (
                   <AdvancedMarker position={userCoords} title="موقعیت شما">
-                    <Pin background="#0f766e" borderColor="#ffffff" glyphColor="#ffffff" scale={1.1} />
+                    <div className="relative flex items-center justify-center">
+                      <span
+                        aria-hidden="true"
+                        className="absolute w-11 h-11 rounded-full border-2 border-teal-600/70 bg-teal-500/20 kk-radar-pulse pointer-events-none"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="absolute w-11 h-11 rounded-full border border-teal-500/60 bg-teal-400/15 kk-radar-pulse-delay pointer-events-none"
+                      />
+                      <Pin background="#0f766e" borderColor="#ffffff" glyphColor="#ffffff" scale={1.1} />
+                    </div>
                   </AdvancedMarker>
                 )}
 
@@ -466,12 +476,20 @@ export function NearbyMapSection({
                       title={tenant.name}
                       onClick={() => setSelectedTenantId(tenant.id)}
                     >
-                      <Pin
-                        background={active ? '#0f766e' : '#0f172a'}
-                        borderColor="#ffffff"
-                        glyphColor="#ffffff"
-                        scale={active ? 1.2 : 0.95}
-                      />
+                      <div className="relative flex items-center justify-center">
+                        {active && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute w-12 h-12 rounded-full border-2 border-teal-600/75 bg-teal-500/15 kk-radar-pulse pointer-events-none"
+                          />
+                        )}
+                        <Pin
+                          background={active ? '#0f766e' : '#0f172a'}
+                          borderColor="#ffffff"
+                          glyphColor="#ffffff"
+                          scale={active ? 1.2 : 0.95}
+                        />
+                      </div>
                     </AdvancedMarker>
                   );
                 })}

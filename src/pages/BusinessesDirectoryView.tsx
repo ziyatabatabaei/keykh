@@ -6,12 +6,12 @@ import {
   Clock,
   LayoutGrid,
   MapPin,
-  Search,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { KeyKhalieDatabase, Tenant } from '@/src/types/contracts';
 import { SafeImage } from '@/src/components/SafeImage';
+import { LiveSearchOrb } from '@/src/components/LiveSearchOrb';
 import { toPersianDigits } from '@/src/lib/booking';
 import { getCategoryTone, TOPIC_STYLES } from '@/src/lib/topicColors';
 import {
@@ -278,16 +278,13 @@ export function BusinessesDirectoryView({
       <div className="kk-surface rounded-2xl p-3 sm:p-5 space-y-3 sm:space-y-4">
         {/* Top Row: Search + Mobile Filters Toggle + Desktop Inline Selects */}
         <div className="flex items-center gap-2 md:grid md:grid-cols-12 md:gap-3">
-          <div className="flex-1 min-w-0 md:col-span-5 relative">
-            <Search className="w-4 h-4 text-sky-700 dark:text-sky-300 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="نام مجموعه، خدمت یا محله..."
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 pr-9 pl-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:border-sky-600 dark:focus:border-sky-400 focus:outline-none"
-            />
-          </div>
+          <LiveSearchOrb
+            value={query}
+            onChange={setQuery}
+            resultCount={results.length}
+            placeholder="نام مجموعه، خدمت یا محله..."
+            className="flex-1 min-w-0 md:col-span-5"
+          />
 
           <button
             type="button"

@@ -55,6 +55,14 @@ export function OtpInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (shakeSeq <= 0) return;
+    const timer = window.setTimeout(() => {
+      inputRefs.current[0]?.focus();
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [shakeSeq]);
+
   const commitValue = (chars: string[], playSoundAt?: number) => {
     const joined = chars.join('').slice(0, length);
     onChange(joined);
