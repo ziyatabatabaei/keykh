@@ -7,6 +7,7 @@ import {
   FolderKanban,
   RotateCcw,
 } from 'lucide-react';
+import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import {
   PanelMenuGroupConfig,
   PanelMenuItemConfig,
@@ -153,14 +154,15 @@ export function AdminPanelMenusEditor({
   return (
     <div className="kk-surface rounded-2xl p-4 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
+        <div className="flex items-center gap-2 min-w-0">
           <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50 flex items-center gap-2">
             <FolderKanban className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0" />
             <span>چیدمان، گروه‌بندی و نام بخش‌های پنل مدیر و مشتری</span>
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 leading-5">
-            از اینجا می‌توانید ترتیب گروه‌ها را عوض کنید، هر بخش را به گروه دیگری منتقل کنید، نام نمایشی آن را تغییر دهید یا نمایش آن را روشن و خاموش کنید.
-          </p>
+          <FieldInfoPopover
+            title="چیدمان و گروه‌بندی منوهای پنل"
+            description="از اینجا می‌توانید ترتیب گروه‌ها را عوض کنید، هر بخش را به گروه دیگری منتقل کنید، نام نمایشی آن را تغییر دهید یا نمایش آن را روشن و خاموش کنید."
+          />
         </div>
 
         <button

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { Award, Check, MessageSquare, RotateCcw, Send, Sparkles } from 'lucide-react';
+import { Award, Braces, Check, Eye, MessageSquare, RotateCcw, Send, Sparkles } from 'lucide-react';
+import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import {
   Appointment,
   CustomerCrmRecord,
@@ -47,6 +48,8 @@ export function SmsMarketingTab({
     () => initialLoyalty ?? DEFAULT_LOYALTY_CONFIG,
   );
   const [savedNotice, setSavedNotice] = useState(false);
+  const [openVarsRuleId, setOpenVarsRuleId] = useState<string | null>(null);
+  const [openPreviewRuleId, setOpenPreviewRuleId] = useState<string | null>(null);
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
 
   const defaultTemplatesById = useMemo(() => {
@@ -121,13 +124,14 @@ export function SmsMarketingTab({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
+        <div className="flex items-center gap-2 min-w-0">
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-50">
             اتوماسیون پیامک و باشگاه وفاداری
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            تنظیم یادآورهای هوشمند، بازگشت مشتری، تبریک تولد و سیستم امتیاز وفاداری برای «{tenant.name}».
-          </p>
+          <FieldInfoPopover
+            title="اتوماسیون پیامک و وفاداری"
+            description={`تنظیم یادآورهای هوشمند، بازگشت مشتری، تبریک تولد و سیستم امتیاز وفاداری برای «${tenant.name}».`}
+          />
         </div>
 
         <div className="flex items-center gap-3">
@@ -177,15 +181,20 @@ export function SmsMarketingTab({
       </section>
 
       {/* SMS Automation Rules */}
-      <section className="kk-surface rounded-2xl divide-y divide-slate-200/80 dark:divide-slate-800 overflow-hidden">
-        <div className="px-5 py-4 space-y-1.5 bg-slate-50/60 dark:bg-slate-950/40">
+      <section className="kk-surface rounded-2xl divide-y divide-slate-200/80 dark:divide-slate-800">
+        <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-950/40 rounded-t-2xl">
           <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-50">
             <MessageSquare className="w-4 h-4 text-teal-700 dark:text-blue-400" />
             <span>سناریوهای پیامکی خودکار</span>
+            <FieldInfoPopover
+              title="راهنمای متغیرهای هوشمند"
+              description="کلمات داخل آکولاد هنگام ارسال به اطلاعات واقعی مشتری تبدیل می‌شوند. برای درج سریع، در هر پیامک روی دکمه «متغیرها» بزنید و برای دیدن متن نهایی روی «پیش‌نمایش» کلیک کنید."
+              example="{name} ← سارا · {time} ← ۱۷:۳۰"
+            />
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-5">
-            کلمات داخل آکولاد هنگام ارسال به اطلاعات واقعی مشتری تبدیل می‌شوند. برای درج سریع، روی دکمه‌های زیر هر کادر بزنید.
-          </p>
+          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+            {toPersianDigits(enabledRulesCount)} فعال از {toPersianDigits(rules.length)}
+          </span>
         </div>
 
         {rules.map((rule) => {
@@ -200,16 +209,19 @@ export function SmsMarketingTab({
           const defaultTpl =
             defaultTemplatesById.get(rule.id) ?? defaultTemplatesById.get(rule.trigger) ?? '';
           const isModified = Boolean(defaultTpl) && rule.template !== defaultTpl;
+          const varsOpen = openVarsRuleId === rule.id;
+          const previewOpen = openPreviewRuleId === rule.id;
           return (
-            <div key={rule.id} className="p-4 sm:p-5 space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-0.5 min-w-0">
-                  <div className="text-sm font-bold text-slate-900 dark:text-slate-50">
+            <div key={rule.id} className="p-4 sm:p-5 space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
                     {rule.title}
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {rule.description}
-                  </p>
+                  </span>
+                  <FieldInfoPopover
+                    title={rule.title}
+                    description={rule.description}
+                  />
                 </div>
                 <label className="inline-flex items-center gap-2 cursor-pointer shrink-0 select-none">
                   <input
@@ -225,56 +237,115 @@ export function SmsMarketingTab({
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
+                {/* Slim single-row compact toolbar */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label
                     htmlFor={`tpl-${rule.id}`}
                     className="text-[11px] font-semibold text-slate-600 dark:text-slate-300"
                   >
                     متن پیامک
                   </label>
-                  {defaultTpl && (
+
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => updateRule(rule.id, { template: defaultTpl })}
-                      disabled={!isModified}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 dark:text-blue-400 hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
+                      onClick={() => setOpenVarsRuleId(varsOpen ? null : rule.id)}
+                      aria-expanded={varsOpen}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        varsOpen
+                          ? 'border-teal-700 bg-teal-700 text-white dark:border-blue-500 dark:bg-blue-500 dark:text-slate-950'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-teal-600 dark:hover:border-blue-400'
+                      }`}
                     >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>بازگردانی به متن پیش‌فرض</span>
+                      <Braces className="w-3 h-3" />
+                      <span>متغیرها</span>
                     </button>
-                  )}
+
+                    <button
+                      type="button"
+                      onClick={() => setOpenPreviewRuleId(previewOpen ? null : rule.id)}
+                      aria-expanded={previewOpen}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        previewOpen
+                          ? 'border-teal-700 bg-teal-700 text-white dark:border-blue-500 dark:bg-blue-500 dark:text-slate-950'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-teal-600 dark:hover:border-blue-400'
+                      }`}
+                    >
+                      <Eye className="w-3 h-3" />
+                      <span>پیش‌نمایش</span>
+                    </button>
+
+                    {defaultTpl && (
+                      <button
+                        type="button"
+                        onClick={() => updateRule(rule.id, { template: defaultTpl })}
+                        disabled={!isModified}
+                        aria-label="بازگردانی به متن پیش‌فرض"
+                        title="بازگردانی به متن پیش‌فرض"
+                        className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 inline-flex items-center justify-center text-teal-700 dark:text-blue-400 hover:border-teal-600 dark:hover:border-blue-400 disabled:opacity-35 cursor-pointer disabled:cursor-default transition-colors"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {/* Collapsible variable chips tray — only shown when requested */}
+                {varsOpen && (
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 px-2.5 py-2">
+                    {SMS_VAR_CHIPS.map((chip) => (
+                      <button
+                        key={chip.token}
+                        type="button"
+                        onClick={() => insertToken(rule.id, rule.template, chip.token)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-600 dark:hover:border-blue-400 px-2 py-1 text-[10.5px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
+                      >
+                        <span>+ {chip.label}</span>
+                        <span
+                          dir="ltr"
+                          className="font-mono-num text-[10px] text-teal-700 dark:text-blue-300"
+                        >
+                          {chip.token}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <textarea
                   ref={(el) => {
                     textareaRefs.current[rule.id] = el;
                   }}
                   id={`tpl-${rule.id}`}
-                  rows={2}
+                  rows={3}
+                  dir="rtl"
+                  style={{ unicodeBidi: 'plaintext' }}
                   value={rule.template}
                   onChange={(e) => updateRule(rule.id, { template: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 leading-relaxed"
+                  className="w-full min-h-[84px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 leading-6 resize-y"
                 />
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 ml-0.5">
-                    درج متغیر:
+
+                {/* Toggleable realistic SMS bubble preview */}
+                {previewOpen && (
+                  <div className="rounded-xl bg-slate-100/90 dark:bg-slate-800/70 p-2.5">
+                    <div className="max-w-[92%] rounded-2xl rounded-tr-sm bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 px-3 py-2 text-[11.5px] leading-6 text-slate-800 dark:text-slate-100 shadow-xs text-justify">
+                      {preview}
+                    </div>
+                  </div>
+                )}
+
+                {/* Minimal 1-line counter */}
+                <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                  <span className="text-slate-400 dark:text-slate-500">
+                    {isModified ? 'متن ویرایش‌شده' : 'متن پیش‌فرض'}
                   </span>
-                  {SMS_VAR_CHIPS.map((chip) => (
-                    <button
-                      key={chip.token}
-                      type="button"
-                      onClick={() => insertToken(rule.id, rule.template, chip.token)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:border-teal-600 dark:hover:border-blue-400 px-2 py-0.5 text-[10.5px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
-                    >
-                      <span>+ {chip.label}</span>
-                      <span dir="ltr" className="font-mono-num text-[10px] text-teal-700 dark:text-blue-300">
-                        {chip.token}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                  <span className="min-w-0 flex-1 leading-5">پیش‌نمایش: {preview}</span>
-                  <span className="tabular-nums shrink-0 font-semibold whitespace-nowrap">
+                  <span
+                    className={`tabular-nums shrink-0 font-bold whitespace-nowrap ${
+                      seg.segments <= 1
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-amber-700 dark:text-amber-400'
+                    }`}
+                  >
                     {toPersianDigits(seg.chars)} کاراکتر · {toPersianDigits(seg.segments)} صفحه پیامک
                   </span>
                 </div>
@@ -286,15 +357,16 @@ export function SmsMarketingTab({
 
       {/* Loyalty Club Config */}
       <section className="kk-surface rounded-2xl p-5 sm:p-6 space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-50 flex items-center gap-2">
               <Award className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               <span>باشگاه وفاداری مشتریان</span>
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              به ازای هر خرید، امتیاز وفاداری در پرونده مشتری ثبت و پس از رسیدن به حد نصاب، جایزه فعال می‌شود.
-            </p>
+            <FieldInfoPopover
+              title="باشگاه وفاداری مشتریان"
+              description="به ازای هر خرید، امتیاز وفاداری در پرونده مشتری ثبت و پس از رسیدن به حد نصاب، جایزه فعال می‌شود."
+            />
           </div>
           <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
             <input

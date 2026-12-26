@@ -1519,15 +1519,15 @@ export function BusinessStreetShowcase({
       className="w-full scroll-mt-20 space-y-4 overflow-x-clip"
     >
       {/* Clean Editorial header + touch-friendly fallback controls ONLY on mobile (< lg) */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div className="space-y-1 flex-1 min-w-0">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-3">
+        <div className="space-y-1 w-full">
           <h2
             id="kk-street-heading"
-            className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 leading-tight text-balance"
+            className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 leading-tight"
           >
             هر کسب‌وکاری که بخوای، توی یه خیابون
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 text-pretty">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
             با پیاده‌روی در خیابان، هر مغازه‌ای که جلوی چشم قرار بگیرد روشن می‌شود؛ روی نمای دلخواه بزن و وارد آن صنف شو.
           </p>
         </div>

@@ -14,6 +14,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import {
   Appointment,
   CustomerCrmRecord,
@@ -230,13 +231,14 @@ export function CustomerCrmTab({
     <div className="space-y-6">
       {/* Header without redundant outer wrapper */}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
+        <div className="flex items-center gap-2 min-w-0">
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-50">
             مشتریان و پرونده‌ها (CRM)
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            سوابق مراجعه، ارزش خرید، برچسب‌های رفتاری و یادداشت‌های خصوصی مشتریان «{tenant.name}».
-          </p>
+          <FieldInfoPopover
+            title="مشتریان و پرونده‌ها (CRM)"
+            description={`سوابق مراجعه، ارزش خرید، برچسب‌های رفتاری و یادداشت‌های خصوصی مشتریان «${tenant.name}».`}
+          />
         </div>
 
         <button

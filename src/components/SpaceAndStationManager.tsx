@@ -12,6 +12,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import {
   BookingResource,
   GameDeviceType,
@@ -798,8 +799,8 @@ export function SpaceAndStationManager({
                   <Home className="w-4 h-4 text-teal-700 dark:text-blue-400" />
                 )}
                 <span>{title}</span>
+                <FieldInfoPopover title={title} description={helper} />
               </label>
-              <p className="text-xs text-slate-500 dark:text-slate-400 pr-6">{helper}</p>
             </div>
             <div className="flex items-center gap-3">
               <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
@@ -1018,13 +1019,14 @@ export function SpaceAndStationManager({
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+          <div className="flex items-center gap-2 min-w-0">
             <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
               مدیریت فضا و میزها
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              ابتدا فضاهای فعال مجموعه را مشخص کنید، سپس میزها را با ظرفیت، مبنای قیمت (کل میز یا هر نفر)، تخفیف و توضیحات ثبت نمایید.
-            </p>
+            <FieldInfoPopover
+              title="مدیریت فضا و میزها"
+              description="ابتدا فضاهای فعال مجموعه را مشخص کنید، سپس میزها را با ظرفیت، مبنای قیمت (کل میز یا هر نفر)، تخفیف و توضیحات ثبت نمایید."
+            />
           </div>
         </div>
 
@@ -1100,13 +1102,14 @@ export function SpaceAndStationManager({
 
     return (
       <div className="space-y-6">
-        <div>
+        <div className="flex items-center gap-2 min-w-0">
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
             مدیریت کنسول‌ها، PC و ایستگاه‌های بازی
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            اول مشخص کنید چه کنسول‌هایی یا PC در مجموعه دارید، سپس تعداد، قیمت (کل دستگاه یا هر نفر)، تخفیف و مدت زمان هر کدام را جداگانه تنظیم کنید.
-          </p>
+          <FieldInfoPopover
+            title="مدیریت کنسول‌ها و ایستگاه‌ها"
+            description="اول مشخص کنید چه کنسول‌هایی یا PC در مجموعه دارید، سپس تعداد، قیمت (کل دستگاه یا هر نفر)، تخفیف و مدت زمان هر کدام را جداگانه تنظیم کنید."
+          />
         </div>
 
         {!canUseGameNetPlanner && (
@@ -1392,13 +1395,14 @@ export function SpaceAndStationManager({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
+        <div className="flex items-center gap-2 min-w-0">
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
             {verticalConfig.managerTitle}
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {verticalConfig.managerSubtitle}
-          </p>
+          <FieldInfoPopover
+            title={verticalConfig.managerTitle}
+            description={verticalConfig.managerSubtitle}
+          />
         </div>
 
         {verticalConfig.quickPresets.length > 0 && (

@@ -8,6 +8,7 @@ import {
   Tag,
   Trash2,
 } from 'lucide-react';
+import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import {
   DiscountCode,
   GiftCard,
@@ -169,13 +170,14 @@ export function OffersAndGiftCardsTab({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
+        <div className="flex items-center gap-2 min-w-0">
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-50">
             تخفیف، پکیج و گیفت‌کارت
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            ساخت کد تخفیف قابل اعمال در رزرو آنلاین، بسته‌های چندجلسه‌ای و کارت هدیه اعتباری برای «{tenant.name}».
-          </p>
+          <FieldInfoPopover
+            title="تخفیف، پکیج و گیفت‌کارت"
+            description={`ساخت کد تخفیف قابل اعمال در رزرو آنلاین، بسته‌های چندجلسه‌ای و کارت هدیه اعتباری برای «${tenant.name}».`}
+          />
         </div>
 
         <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-800 p-0.5 bg-white dark:bg-slate-900">

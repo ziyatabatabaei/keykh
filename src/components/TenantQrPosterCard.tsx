@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, Download, FileImage, Lock, Printer, QrCode } from 'lucide-react';
+import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import { Tenant } from '@/src/types/contracts';
 import {
   downloadQrPosterPng,
@@ -108,13 +109,14 @@ export function TenantQrPosterCard({
             >
               <QrCode className="w-5 h-5" />
             </span>
-            <div className="space-y-1">
+            <div className="flex items-center gap-2 min-w-0">
               <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
                 کد QR اختصاصی ویترین و میز پذیرش
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                مشتریان با اسکن این کد مستقیم وارد صفحه رزرو و نصب وب‌اپ «{tenant.name}» می‌شوند.
-              </p>
+              <FieldInfoPopover
+                title="کد QR اختصاصی ویترین"
+                description={`مشتریان با اسکن این کد مستقیم وارد صفحه رزرو و نصب وب‌اپ «${tenant.name}» می‌شوند.`}
+              />
             </div>
           </div>
         </div>

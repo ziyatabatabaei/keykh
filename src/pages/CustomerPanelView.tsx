@@ -522,7 +522,7 @@ export function CustomerPanelView({
       },
       {
         id: 'profile' as const,
-        label: 'پروفایل شخصی',
+        label: 'پروفایل',
         icon: UserRound,
         badge: undefined,
       },
@@ -530,7 +530,8 @@ export function CustomerPanelView({
     const LEGACY_SHORT_LABELS: Record<string, string> = {
       'نوبت‌ها و رزروهای من': 'نوبت‌های من',
       'علاقه‌مندی‌ها و دسترسی سریع': 'محبوب‌ها',
-      'پروفایل شخصی من': 'پروفایل شخصی',
+      'پروفایل شخصی من': 'پروفایل',
+      'پروفایل شخصی': 'پروفایل',
     };
     const cfgItems = db.siteConfig?.panelMenus?.customer?.items;
     if (!cfgItems || cfgItems.length === 0) return base;
@@ -586,14 +587,14 @@ export function CustomerPanelView({
                 role="tab"
                 aria-selected={active}
                 onClick={() => switchCustomerTab(item.id)}
-                className={`flex-1 lg:flex-initial min-w-0 min-h-[40px] px-2.5 sm:px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                className={`flex-auto lg:flex-initial min-h-[40px] px-2.5 sm:px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-xs'
                     : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <span>{item.label}</span>
                 {item.badge !== undefined && (
                   <span className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black font-mono-num inline-flex items-center justify-center kk-badge-pop">
                     {toPersianDigits(item.badge)}

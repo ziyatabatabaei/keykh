@@ -13,4 +13,6 @@
   - Shortened `DEFAULT_PANEL_MENUS.customer.items` (`نوبت‌های من`, `محبوب‌ها`, `پروفایل شخصی`) + `LEGACY_SHORT_LABELS` cache migration & `truncate` pills in `CustomerPanelView`.
   - Isolated `StackedWalletDeck` (`relative z-10 isolate`) and raised opaque sticky nav bars (`MobilePanelNav`, `CustomerPanelView`) to `z-40` to eliminate overlap.
   - Full-width `ConfirmDialog` description (`w-full` below header row) and desktop/mobile-aware `scrollToFocusedAppointments` (`kk-cust-appt-desk-` vs `kk-cust-appt-`) invoked on `closeEditModal()`.
-- **Tests**: Test #86 added in `tests/core.test.ts` (86/86 target).
+- **Phase 29 — Customer Tab Fit, Full-Width Street Header & Compact SMS UI**: Shortened customer profile tab to `پروفایل` + `flex-auto` pills (zero truncation), stacked `<lg` street controls below full-width heading in `BusinessStreetShowcase.tsx`, added reusable `FieldInfoPopover.tsx`, and redesigned `SmsMarketingTab.tsx` with `?` info popovers, toggleable `متغیرها` chips, toggleable SMS bubble `پیش‌نمایش`, `rows={3}`, and color-coded 1-line char/segment counter.
+- **Phase 30 — Centered Help Modal (`FieldInfoPopover`) Across Panels**: Upgraded `FieldInfoPopover.tsx` to a centered `MotionPortalModal` with `.kk-popup-aura` (zero edge clipping) and rolled it out across `SmsMarketingTab`, `OffersAndGiftCardsTab`, `CustomerCrmTab`, `SpaceAndStationManager`, `TenantQrPosterCard`, `AdminPanelMenusEditor`, and `ManagerPanelView`.
+- **Tests**: 86/86 passing (`npm test`).

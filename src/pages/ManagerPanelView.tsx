@@ -37,6 +37,7 @@ import {
   Check,
   X,
 } from 'lucide-react';
+import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import {
   Appointment,
   AppointmentStatus,
@@ -1722,12 +1723,15 @@ export function ManagerPanelView({
                 <div className="p-5 sm:p-6 space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
-                        مصرف سهمیه پلن «{usage.plan?.name}»
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        سقف‌ها مستقیماً از تنظیمات پلن در پنل مدیریت خوانده می‌شوند.
-                      </p>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
+                          مصرف سهمیه پلن «{usage.plan?.name}»
+                        </h2>
+                        <FieldInfoPopover
+                          title="مصرف سهمیه پلن"
+                          description="سقف‌ها مستقیماً از تنظیمات پلن در پنل مدیریت خوانده می‌شوند."
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -2817,14 +2821,15 @@ export function ManagerPanelView({
           {!mergedSpacesAndServices && tab === 'services' && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-0.5">
+                <div className="flex items-center gap-2 min-w-0">
                   <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
                     {servicesTabLabel}
                   </h1>
                   {(terms.isCafeOrRestaurant || terms.isGameNet) && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      برای مدیریت تک‌تک میزها یا کنسول‌ها (قیمت هر نفر یا کل میز و فضاهای باز/بسته) از تب «{spacesTabLabel}» استفاده کنید.
-                    </p>
+                    <FieldInfoPopover
+                      title={servicesTabLabel}
+                      description={`برای مدیریت تک‌تک میزها یا کنسول‌ها (قیمت هر نفر یا کل میز و فضاهای باز/بسته) از تب «${spacesTabLabel}» استفاده کنید.`}
+                    />
                   )}
                 </div>
                 <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -3034,13 +3039,14 @@ export function ManagerPanelView({
             <div className="space-y-6">
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
                 <div className="space-y-4">
-                  <div>
+                  <div className="flex items-center gap-2 min-w-0">
                     <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
                       ساعات کاری، زمان استراحت و تعطیلات
                     </h1>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      ساعت شروع، پایان و استراحت هر روز را ویرایش کنید و در پایان روی دکمه «ذخیره ساعات کاری» بزنید.
-                    </p>
+                    <FieldInfoPopover
+                      title="ساعات کاری و تعطیلات"
+                      description="ساعت شروع، پایان و استراحت هر روز را ویرایش کنید و در پایان روی دکمه «ذخیره ساعات کاری» بزنید."
+                    />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs w-full">
                     <div className="space-y-1">
@@ -3325,13 +3331,14 @@ export function ManagerPanelView({
 
                 {/* Custom per-date schedule overrides for upcoming weeks & next month */}
                 <div className="pt-5 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                  <div>
+                  <div className="flex items-center gap-2 min-w-0">
                     <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                       برنامه روزهای خاص (هفته‌ها و ماه پیش رو)
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      روی هر روز از تقویم شمسی بزنید تا برای همان تاریخ خاص، ساعت کاری متفاوت، استراحت یا تعطیلی موقت تعریف کنید.
-                    </p>
+                    <FieldInfoPopover
+                      title="برنامه روزهای خاص"
+                      description="روی هر روز از تقویم شمسی بزنید تا برای همان تاریخ خاص، ساعت کاری متفاوت، استراحت یا تعطیلی موقت تعریف کنید."
+                    />
                   </div>
 
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -3591,13 +3598,14 @@ export function ManagerPanelView({
           {tab === 'gallery' && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
+                <div className="flex items-center gap-2 min-w-0">
                   <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
                     نمونه‌کارها و گالری تصاویر مجموعه
                   </h1>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    تصاویر نمونه‌کار (خروجی خدمات) و عکس‌های محیط مجموعه در پروفایل عمومی در دو بخش مجزا نمایش داده می‌شوند.
-                  </p>
+                  <FieldInfoPopover
+                    title="نمونه‌کارها و گالری"
+                    description="تصاویر نمونه‌کار (خروجی خدمات) و عکس‌های محیط مجموعه در پروفایل عمومی در دو بخش مجزا نمایش داده می‌شوند."
+                  />
                 </div>
                 <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                   {toPersianDigits(usage.galleryUsed)} از {formatLimitValue(usage.limits.maxGalleryItems)} تصویر
@@ -3614,14 +3622,15 @@ export function ManagerPanelView({
                 return (
                   <div className="kk-surface rounded-2xl p-5 sm:p-6 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
+                      <div className="flex items-center gap-2 min-w-0">
                         <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50 flex items-center gap-2">
                           <Layers className="w-4 h-4 text-teal-700 dark:text-teal-400" />
                           <span>مدیریت آلبوم‌های گالری فضا</span>
                         </h2>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          برای بخش‌های مختلف مجموعه (مثل فضای اصلی، پذیرش یا تجهیزات) آلبوم جداگانه بسازید تا مشتری به‌صورت اسلایدی ببیند.
-                        </p>
+                        <FieldInfoPopover
+                          title="آلبوم‌های گالری فضا"
+                          description="برای بخش‌های مختلف مجموعه (مثل فضای اصلی، پذیرش یا تجهیزات) آلبوم جداگانه بسازید تا مشتری به‌صورت اسلایدی ببیند."
+                        />
                       </div>
                       {!canUseMultiAlbums && (
                         <button
@@ -4583,13 +4592,14 @@ export function ManagerPanelView({
 
           {tab === 'account' && onUpdateUserProfile && (
             <div className="space-y-5 kk-tab-panel-enter">
-              <div className="space-y-1">
+              <div className="flex items-center gap-2 min-w-0">
                 <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-50">
                   پروفایل شخصی من
                 </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  مشخصات فردی مدیر مجموعه به‌صورت مستقل از صفحه و برند کسب‌وکار مدیریت و ذخیره می‌شود.
-                </p>
+                <FieldInfoPopover
+                  title="پروفایل شخصی مدیر"
+                  description="مشخصات فردی مدیر مجموعه به‌صورت مستقل از صفحه و برند کسب‌وکار مدیریت و ذخیره می‌شود."
+                />
               </div>
               <form
                 onSubmit={(e) => {
@@ -4625,16 +4635,15 @@ export function ManagerPanelView({
                         {(mgrNameDraft || currentUser.name).trim().slice(0, 1) || 'م'}
                       </div>
                     )}
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <UserCheck className="w-4 h-4 text-teal-700 dark:text-blue-400" />
-                        <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
-                          پروفایل شخصی مدیر مجموعه
-                        </h2>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        مشخصات فردی، تصویر پرسنلی دایره‌ای و عنوان تخصصی شما به‌صورت مستقل از برند کسب‌وکار ذخیره می‌شود.
-                      </p>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <UserCheck className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0" />
+                      <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
+                        پروفایل شخصی مدیر مجموعه
+                      </h2>
+                      <FieldInfoPopover
+                        title="اطلاعات فردی مدیر"
+                        description="مشخصات فردی، تصویر پرسنلی دایره‌ای و عنوان تخصصی شما به‌صورت مستقل از برند کسب‌وکار ذخیره می‌شود."
+                      />
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -5106,16 +5115,15 @@ export function ManagerPanelView({
 
               {/* Custom Communication Channels (Eitaa, Rubika, WhatsApp, etc.) */}
               <div className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-3">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-teal-700 dark:text-teal-400" />
-                    <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                      پیام‌رسان‌ها و کانال‌های ارتباطی دلخواه
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    ایتا، روبیکا، واتس‌اپ، تلگرام یا هر لینک ارتباطی دیگر را اضافه کنید تا مشتری مستقیماً با مجموعه شما در ارتباط باشد.
-                  </p>
+                <div className="flex items-center gap-2 min-w-0">
+                  <Phone className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+                  <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    پیام‌رسان‌ها و کانال‌های ارتباطی دلخواه
+                  </span>
+                  <FieldInfoPopover
+                    title="پیام‌رسان‌ها و لینک‌های ارتباطی"
+                    description="ایتا، روبیکا، واتس‌اپ، تلگرام یا هر لینک ارتباطی دیگر را اضافه کنید تا مشتری مستقیماً با مجموعه شما در ارتباط باشد."
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -5348,13 +5356,14 @@ export function ManagerPanelView({
               <div className="space-y-3 border-b border-slate-200 dark:border-slate-800 pb-4">
                 <div className="sm:hidden w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" aria-hidden="true" />
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="flex items-center gap-2 min-w-0">
                     <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
                       ثبت نوبت دستی (مرحله {toPersianDigits(manualStep)} از ۴)
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      مشتری حضوری یا تلفنی را گام‌به‌گام روی تقویم ثبت کنید.
-                    </p>
+                    <FieldInfoPopover
+                      title="ثبت نوبت دستی"
+                      description="مشتری حضوری یا تلفنی را گام‌به‌گام روی تقویم ثبت کنید."
+                    />
                   </div>
                   <button
                     type="button"

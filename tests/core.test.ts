@@ -5630,9 +5630,10 @@ test('Phase 28: desktop/mobile overlap fixes, opaque sticky nav vs isolated wall
   const { DEFAULT_PANEL_MENUS } = await import('../src/data/landingContent');
   assert.deepEqual(
     DEFAULT_PANEL_MENUS.customer.items.map((i) => i.label),
-    ['نوبت‌های من', 'محبوب‌ها', 'پروفایل شخصی'],
+    ['نوبت‌های من', 'محبوب‌ها', 'پروفایل'],
   );
   assert.ok(custSrc.includes('LEGACY_SHORT_LABELS'));
+  assert.ok(custSrc.includes('flex-auto lg:flex-initial'));
 
   // 5. ManagerPanelView replaces overlapping -mb-3 dot strip above h1 with mobile-only progress bar
   const mgrSrc = read('src/pages/ManagerPanelView.tsx');
@@ -5645,4 +5646,25 @@ test('Phase 28: desktop/mobile overlap fixes, opaque sticky nav vs isolated wall
   assert.ok(custSrc.includes('kk-cust-appt-${appt.id}'));
   assert.ok(custSrc.includes("window.matchMedia('(min-width: 768px)')"));
   assert.ok(custSrc.includes('kk-focused-tenant-banner'));
+
+  // 7. Phase 29: full-width street header, reusable FieldInfoPopover, and compact SMS toolbar
+  const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(streetSrc.includes('max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-3'));
+  assert.ok(!streetSrc.includes('leading-tight text-balance'));
+  const infoSrc = read('src/components/FieldInfoPopover.tsx');
+  assert.ok(infoSrc.includes('HelpCircle'));
+  assert.ok(infoSrc.includes('MotionPortalModal'));
+  assert.ok(infoSrc.includes('kk-popup-aura'));
+  assert.ok(read('src/components/OffersAndGiftCardsTab.tsx').includes('<FieldInfoPopover'));
+  assert.ok(read('src/components/CustomerCrmTab.tsx').includes('<FieldInfoPopover'));
+  assert.ok(read('src/components/SpaceAndStationManager.tsx').includes('<FieldInfoPopover'));
+  assert.ok(read('src/components/TenantQrPosterCard.tsx').includes('<FieldInfoPopover'));
+  assert.ok(read('src/components/AdminPanelMenusEditor.tsx').includes('<FieldInfoPopover'));
+  assert.ok(mgrSrc.includes('<FieldInfoPopover'));
+  const smsSrc = read('src/components/SmsMarketingTab.tsx');
+  assert.ok(smsSrc.includes('<FieldInfoPopover'));
+  assert.ok(smsSrc.includes('openVarsRuleId'));
+  assert.ok(smsSrc.includes('openPreviewRuleId'));
+  assert.ok(smsSrc.includes('rows={3}'));
 });
+

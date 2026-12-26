@@ -1025,7 +1025,7 @@ export const DEFAULT_PANEL_MENUS: PanelMenusConfig = {
     items: [
       { id: 'appointments', label: 'نوبت‌های من', groupId: 'main', visible: true, order: 0 },
       { id: 'favorites', label: 'محبوب‌ها', groupId: 'main', visible: true, order: 1 },
-      { id: 'profile', label: 'پروفایل شخصی', groupId: 'main', visible: true, order: 2 },
+      { id: 'profile', label: 'پروفایل', groupId: 'main', visible: true, order: 2 },
     ],
   },
 };
