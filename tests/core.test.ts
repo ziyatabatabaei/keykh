@@ -5359,6 +5359,25 @@ test('81. Stage 3 Manager Speed, Wallet & Discovery: Ink Stamp, Swipe rows, Wall
   assert.ok(read('src/components/CafeFloorPlanPicker.tsx').includes('<TactileStepper'));
 });
 
+test('82. UX polish: inline mobile cafe floor plan, centered 3D-flip receipt popup modal & active booking prompt', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const floorSrc = read('src/components/CafeFloorPlanPicker.tsx');
+  assert.ok(!floorSrc.includes("'hidden md:block space-y-4'"));
+  assert.ok(!floorSrc.includes("'hidden lg:block kk-surface rounded-2xl p-5 sm:p-6 space-y-4'"));
+  assert.ok(floorSrc.includes('بزرگ‌نمایی'));
+
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantSrc.includes('isOpen={isReceiptPopupOpen}'));
+  assert.ok(tenantSrc.includes('activeTenantBookings'));
+  assert.ok(tenantSrc.includes('شما در این مجموعه یک رزرو فعال دارید'));
+  assert.ok(tenantSrc.includes('تغییر یا مشاهده نوبت'));
+  assert.ok(tenantSrc.includes('رزرو جدید'));
+  assert.ok(read('src/App.tsx').includes("onOpenCustomerPanel={() => navigate('customer')}"));
+});
+
 
 
 

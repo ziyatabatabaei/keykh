@@ -566,25 +566,34 @@ export function CafeFloorPlanPicker({
 
   return (
     <div id="kk-cafe-seating" className="space-y-3 scroll-mt-24">
-      {/* Desktop Inline 2D Graphical Floor Plan */}
+      {/* Inline 2D Graphical Floor Plan on BOTH mobile and desktop */}
       <div
         className={
           embedded
-            ? 'hidden md:block space-y-4'
-            : 'hidden lg:block kk-surface rounded-2xl p-5 sm:p-6 space-y-4'
+            ? 'space-y-3'
+            : 'kk-surface rounded-2xl p-4 sm:p-6 space-y-4'
         }
       >
-        {!hideHeading && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {!hideHeading ? (
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-50">
                 نقشه دوبعدی میزها (فضای بسته و فضای باز)
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 هر دو فضای مجموعه به‌صورت مجزا نمایش داده می‌شوند؛ روی میز دلخواه خود بزنید.
               </p>
             </div>
-            {selectedTable && (
+          ) : (
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              {selectedTable
+                ? `میز انتخاب‌شده: ${selectedTable.resource.name} (${toPersianDigits(selectedTable.seats)} نفره)`
+                : 'روی هر میز آزاد ضربه بزنید'}
+            </div>
+          )}
+
+          <div className="flex items-center gap-2 shrink-0">
+            {selectedTable && !hideHeading && (
               <span
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold"
                 style={{ backgroundColor: accentHex, color: accentTextHex }}
@@ -595,39 +604,19 @@ export function CafeFloorPlanPicker({
                 </span>
               </span>
             )}
+            <button
+              type="button"
+              onClick={() => setMobilePopupOpen(true)}
+              aria-label="نمایش بزرگ‌تر نقشه میزها"
+              className="lg:hidden inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-teal-600 dark:hover:border-blue-400 cursor-pointer whitespace-nowrap"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>بزرگ‌نمایی</span>
+            </button>
           </div>
-        )}
-        {renderSeparatedZones(false)}
-      </div>
-
-      {/* Mobile Compact Trigger Card -> Opens Full Popup Modal */}
-      <div
-        className={
-          embedded
-            ? 'md:hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3.5 flex items-center justify-between gap-3'
-            : 'lg:hidden kk-surface rounded-2xl p-4 flex items-center justify-between gap-3'
-        }
-      >
-        <div className="min-w-0 space-y-0.5">
-          <div className="text-sm font-bold text-slate-900 dark:text-slate-50">
-            انتخاب گرافیکی میز
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-            {selectedTable
-              ? `${selectedTable.resource.name} · ${selectedTable.zone === 'outdoor' ? 'فضای باز' : 'فضای بسته'} (${toPersianDigits(selectedTable.seats)} نفره)`
-              : `${showIndoor ? `داخلی (${toPersianDigits(indoorTables.length)})` : ''}${bothZonesVisible ? ' · ' : ''}${showOutdoor ? `فضای باز (${toPersianDigits(outdoorTables.length)})` : ''}`}
-          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMobilePopupOpen(true)}
-          style={{ backgroundColor: accentHex, color: accentTextHex }}
-          className="min-h-[42px] shrink-0 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold shadow-xs cursor-pointer whitespace-nowrap"
-        >
-          <Maximize2 className="w-3.5 h-3.5" />
-          <span>{selectedTable ? 'تغییر میز' : 'مشاهده نقشه میزها'}</span>
-        </button>
+        {renderSeparatedZones(false)}
       </div>
 
       {/* Mobile Popup Modal */}

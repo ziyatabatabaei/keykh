@@ -81,6 +81,7 @@ import { PWAInstallButton } from '@/src/components/PWAInstallButton';
 import { TenantQrPosterCard } from '@/src/components/TenantQrPosterCard';
 import { StatefulButton, type StatefulButtonPhase } from '@/src/components/StatefulButton';
 import { ReceiptFlipPass } from '@/src/components/ReceiptFlipPass';
+import { InkStampBadge } from '@/src/components/InkStampBadge';
 import {
   LiveHorizonScrubber,
   classifySlotPeriod,
@@ -155,6 +156,7 @@ interface TenantProfileViewProps {
     comment: string;
   }) => boolean;
   onToggleFavoriteTenant?: (tenantId: string) => void;
+  onOpenCustomerPanel?: (appointmentId?: string) => void;
   onMobileStickyBookingVisibleChange?: (visible: boolean) => void;
 }
 
@@ -168,6 +170,7 @@ export function TenantProfileView({
   onJoinWaitlist,
   onSubmitReview,
   onToggleFavoriteTenant,
+  onOpenCustomerPanel,
   onMobileStickyBookingVisibleChange,
 }: TenantProfileViewProps) {
   const isDarkMode = useIsDarkTheme();
@@ -240,7 +243,39 @@ export function TenantProfileView({
   const [holdExpiresAt, setHoldExpiresAt] = useState<number | null>(null);
   const [holdRemainingMs, setHoldRemainingMs] = useState<number>(0);
   const [horizonPeriod, setHorizonPeriod] = useState<HorizonPeriod>('all');
+  const [dismissedActiveNotice, setDismissedActiveNotice] = useState(false);
   const HOLD_DURATION_MS = 5 * 60 * 1000;
+
+  useEffect(() => {
+    setDismissedActiveNotice(false);
+  }, [tenantSlug, currentUser?.id]);
+
+  const activeTenantBookings = useMemo(() => {
+    if (!currentUser || !tenant) return [];
+    return db.appointments.filter(
+      (a) =>
+        a.tenantId === tenant.id &&
+        a.customerId === currentUser.id &&
+        (a.status === 'confirmed' || a.status === 'pending' || a.status === 'pending_payment'),
+    );
+  }, [currentUser, db.appointments, tenant]);
+
+  const isReceiptPopupOpen = Boolean(
+    confirmedAppointment ||
+      (gatewayCallbackActive &&
+        (receiptState === 'gateway_verifying' || receiptState === 'gateway_failed')),
+  );
+
+  const closeReceiptPopup = () => {
+    setConfirmedAppointment(null);
+    setGatewayCallbackActive(false);
+    setGatewayMeta(undefined);
+    setPaymentError('');
+    setHoldExpiresAt(null);
+    if (receiptState !== 'gateway_failed') {
+      setPaymentStep(false);
+    }
+  };
   const [showQrModal, setShowQrModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showAllServicesMobile, setShowAllServicesMobile] = useState(false);
@@ -1572,9 +1607,59 @@ export function TenantProfileView({
                             ? `ساعت ${toPersianDigits(selectedSlot.startTime)}`
                             : `${toPersianDigits(availableSlots.filter((s) => s.available).length)} خالی`;
 
+                  const latestActiveMob = activeTenantBookings[0];
                   return (
+                    <div key="services" className="space-y-3">
+                      {latestActiveMob && !dismissedActiveNotice && !isReceiptPopupOpen && (
+                        <div className="rounded-2xl border border-teal-600/35 dark:border-blue-400/40 bg-teal-50/85 dark:bg-blue-950/35 p-3.5 space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 space-y-1">
+                              <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50">
+                                {activeTenantBookings.length > 1
+                                  ? `شما ${toPersianDigits(activeTenantBookings.length)} رزرو فعال در این مجموعه دارید`
+                                  : 'شما در این مجموعه یک رزرو فعال دارید'}
+                              </div>
+                              <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-5">
+                                {latestActiveMob.serviceName} · {formatJalaliDate(latestActiveMob.date)} · ساعت{' '}
+                                <span className="font-mono-num">{toPersianDigits(latestActiveMob.startTime)}</span>
+                              </p>
+                            </div>
+                            <InkStampBadge status={latestActiveMob.status} compact />
+                          </div>
+                          <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                            آیا می‌خواهید نوبت فعلی را تغییر دهید یا یک رزرو جدید ثبت کنید؟
+                          </p>
+                          <div className="flex items-center gap-2">
+                            {onOpenCustomerPanel && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenCustomerPanel(latestActiveMob.id)}
+                                style={accentBtnStyle}
+                                className="flex-1 min-h-[38px] rounded-xl px-3 py-2 text-xs font-extrabold cursor-pointer whitespace-nowrap"
+                              >
+                                تغییر یا مشاهده نوبت
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setDismissedActiveNotice(true)}
+                              className="flex-1 min-h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-3 py-2 text-xs font-bold cursor-pointer whitespace-nowrap"
+                            >
+                              رزرو جدید
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      {latestActiveMob && dismissedActiveNotice && !isReceiptPopupOpen && (
+                        <button
+                          type="button"
+                          onClick={() => setDismissedActiveNotice(false)}
+                          className="text-[11px] font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
+                        >
+                          شما یک رزرو فعال در این مجموعه دارید (مشاهده)
+                        </button>
+                      )}
                     <MobileBookingLab
-                      key="services"
                       activeStepKey={mobileStepKey}
                       onStepKeyChange={setMobileStepKey}
                       accentHex={resolvedAccentHex}
@@ -1590,7 +1675,7 @@ export function TenantProfileView({
                       timeDone={Boolean(selectedSlot)}
                       selectionHint={activeStepHint}
                       paymentActive={paymentStep}
-                      confirmed={Boolean(confirmedAppointment || (gatewayCallbackActive && (receiptState === 'gateway_verifying' || receiptState === 'gateway_failed')))}
+                      confirmed={false}
                       onBackFromPayment={() => {
                         setPaymentStep(false);
                         setPaymentError('');
@@ -2180,6 +2265,7 @@ export function TenantProfileView({
                         <div ref={setMobileBookingSlot} id="kk-booking-panel" className="scroll-mt-20" />
                       )}
                     />
+                    </div>
                   );
                 }
 
@@ -3017,62 +3103,59 @@ export function TenantProfileView({
 
           {/* Booking Sticky Panel (desktop sticky aside; portaled into MobileBookingLab on mobile) */}
           {(() => {
+            const latestActiveDesktop = activeTenantBookings[0];
             const bookingPanelInner = (
               <>
-              {confirmedAppointment || (gatewayCallbackActive && (receiptState === 'gateway_verifying' || receiptState === 'gateway_failed')) ? (
-                <div className="py-1 lg:overflow-y-auto kk-scrollbar-none min-h-0">
-                  <ReceiptFlipPass
-                    appointment={confirmedAppointment}
-                    tenant={tenant}
-                    receiptState={receiptState}
-                    gatewayMeta={gatewayMeta}
-                    holdRemainingMs={holdRemainingMs}
-                    accentHex={resolvedAccentHex}
-                    accentBtnStyle={accentBtnStyle}
-                    softThemeBtnStyle={softThemeBtnStyle}
-                    resourceLabel={
-                      terms.isCafeOrRestaurant ? 'میز / فضا' : terms.isGameNet ? 'سیستم / کنسول' : 'متخصص / فضا'
-                    }
-                    confirmedTitle={terms.confirmedTitle}
-                    bookAnotherLabel={terms.bookAnotherLabel}
-                    offlineCalendarEnabled={offlineCalendarEnabled}
-                    smsReminderEnabled={smsReminderEnabled}
-                    onConfirmServerVerify={
-                      !isLiveBackend
-                        ? () => {
-                            if (selectedService && selectedSlot) {
-                              handleSimulatedPayment('success');
-                            } else {
-                              setReceiptState('sandbox_paid');
-                              setHoldExpiresAt(null);
-                              playUiSound('success');
-                            }
-                          }
-                        : undefined
-                    }
-                    onRetryPayment={
-                      selectedService && selectedSlot
-                        ? () => {
-                            setGatewayCallbackActive(false);
-                            setPaymentError('');
-                            setHoldExpiresAt(buildHoldExpiryTimestamp(5));
-                            setPaymentStep(true);
-                          }
-                        : undefined
-                    }
-                    onArchiveOrClose={() => {
-                      setConfirmedAppointment(null);
-                      setGatewayCallbackActive(false);
-                      setGatewayMeta(undefined);
-                      setPaymentError('');
-                      setHoldExpiresAt(null);
-                      if (receiptState !== 'gateway_failed') {
-                        setPaymentStep(false);
-                      }
-                    }}
-                  />
+              {latestActiveDesktop && !dismissedActiveNotice && !isReceiptPopupOpen && !isMobileViewport && (
+                <div className="mb-3 rounded-xl border border-teal-600/35 dark:border-blue-400/40 bg-teal-50/85 dark:bg-blue-950/35 p-3.5 space-y-2.5 shrink-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50">
+                        {activeTenantBookings.length > 1
+                          ? `شما ${toPersianDigits(activeTenantBookings.length)} رزرو فعال در این مجموعه دارید`
+                          : 'شما در این مجموعه یک رزرو فعال دارید'}
+                      </div>
+                      <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-5">
+                        {latestActiveDesktop.serviceName} · {formatJalaliDate(latestActiveDesktop.date)} · ساعت{' '}
+                        <span className="font-mono-num">{toPersianDigits(latestActiveDesktop.startTime)}</span>
+                      </p>
+                    </div>
+                    <InkStampBadge status={latestActiveDesktop.status} compact />
+                  </div>
+                  <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                    آیا می‌خواهید نوبت فعلی را تغییر دهید یا یک رزرو جدید ثبت کنید؟
+                  </p>
+                  <div className="flex items-center gap-2">
+                    {onOpenCustomerPanel && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenCustomerPanel(latestActiveDesktop.id)}
+                        style={accentBtnStyle}
+                        className="flex-1 min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-extrabold cursor-pointer whitespace-nowrap"
+                      >
+                        تغییر یا مشاهده نوبت
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setDismissedActiveNotice(true)}
+                      className="flex-1 min-h-[36px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-3 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      رزرو جدید
+                    </button>
+                  </div>
                 </div>
-              ) : paymentStep && selectedService && selectedSlot ? (
+              )}
+              {latestActiveDesktop && dismissedActiveNotice && !isReceiptPopupOpen && !isMobileViewport && (
+                <button
+                  type="button"
+                  onClick={() => setDismissedActiveNotice(false)}
+                  className="mb-2 text-[11px] font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer text-right shrink-0"
+                >
+                  شما یک رزرو فعال در این مجموعه دارید (مشاهده)
+                </button>
+              )}
+              {paymentStep && selectedService && selectedSlot ? (
                 <div className="relative space-y-4 lg:overflow-y-auto kk-scrollbar-none min-h-0">
                   {/* Subtle Hold Countdown Halo top-edge drain */}
                   {holdExpiresAt !== null && (
@@ -3799,6 +3882,73 @@ export function TenantProfileView({
           fallbackPreset={category?.themePreset}
           isFeatureEnabled={qrPosterEnabled}
           compact
+        />
+      </MotionPortalModal>
+      <MotionPortalModal
+        isOpen={isReceiptPopupOpen}
+        onClose={closeReceiptPopup}
+        ariaLabel={terms.confirmedTitle || 'نتیجه رزرو'}
+        backdropClassName="kk-modal-backdrop fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs"
+        panelClassName="relative w-full max-w-md max-h-[90dvh] overflow-y-auto overflow-x-hidden rounded-3xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-4 sm:p-5 shadow-2xl space-y-2 kk-scrollbar-none"
+      >
+        <div className="flex items-center justify-between gap-2 pb-1">
+          <span className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+            {receiptState === 'gateway_verifying'
+              ? 'استعلام وضعیت پرداخت'
+              : receiptState === 'gateway_failed'
+                ? 'نتیجه تراکنش درگاه'
+                : 'رسید دیجیتال رزرو'}
+          </span>
+          <button
+            type="button"
+            onClick={closeReceiptPopup}
+            aria-label="بستن پنجره رسید"
+            className="w-8 h-8 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <ReceiptFlipPass
+          appointment={confirmedAppointment}
+          tenant={tenant}
+          receiptState={receiptState}
+          gatewayMeta={gatewayMeta}
+          holdRemainingMs={holdRemainingMs}
+          accentHex={resolvedAccentHex}
+          accentBtnStyle={accentBtnStyle}
+          softThemeBtnStyle={softThemeBtnStyle}
+          resourceLabel={
+            terms.isCafeOrRestaurant ? 'میز / فضا' : terms.isGameNet ? 'سیستم / کنسول' : 'متخصص / فضا'
+          }
+          confirmedTitle={terms.confirmedTitle}
+          bookAnotherLabel={terms.bookAnotherLabel}
+          offlineCalendarEnabled={offlineCalendarEnabled}
+          smsReminderEnabled={smsReminderEnabled}
+          onConfirmServerVerify={
+            !isLiveBackend
+              ? () => {
+                  if (selectedService && selectedSlot) {
+                    handleSimulatedPayment('success');
+                  } else {
+                    setReceiptState('sandbox_paid');
+                    setHoldExpiresAt(null);
+                    playUiSound('success');
+                  }
+                }
+              : undefined
+          }
+          onRetryPayment={
+            selectedService && selectedSlot
+              ? () => {
+                  setGatewayCallbackActive(false);
+                  setPaymentError('');
+                  setHoldExpiresAt(buildHoldExpiryTimestamp(5));
+                  setPaymentStep(true);
+                }
+              : undefined
+          }
+          onArchiveOrClose={closeReceiptPopup}
         />
       </MotionPortalModal>
       <TenantShareModal

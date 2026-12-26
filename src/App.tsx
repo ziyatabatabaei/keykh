@@ -3416,6 +3416,7 @@ export default function App() {
             onJoinWaitlist={handleJoinWaitlist}
             onSubmitReview={handleSubmitTenantReview}
             onToggleFavoriteTenant={handleToggleFavoriteTenant}
+            onOpenCustomerPanel={() => navigate('customer')}
             onMobileStickyBookingVisibleChange={setTenantStickyQuickBookVisible}
           />
         )}
