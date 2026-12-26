@@ -5375,8 +5375,12 @@ test('82. UX polish: inline mobile cafe floor plan, centered 3D-flip receipt pop
   assert.ok(tenantSrc.includes('شما در این مجموعه یک رزرو فعال دارید'));
   assert.ok(tenantSrc.includes('تغییر یا مشاهده نوبت'));
   assert.ok(tenantSrc.includes('رزرو جدید'));
-  assert.ok(tenantSrc.includes('if (latestActiveMob && !dismissedActiveNotice && !isReceiptPopupOpen)'));
-  assert.ok(tenantSrc.includes('latestActiveDesktop && !dismissedActiveNotice && !isReceiptPopupOpen && !isMobileViewport ?'));
+  assert.ok(tenantSrc.includes('if (showActiveGateMob)'));
+  assert.ok(tenantSrc.includes('{showActiveGateDesktop ? ('));
+  assert.ok(tenantSrc.includes('recentConfirmedBooking'));
+  assert.ok(tenantSrc.includes('recentGatewayConfirmedMeta'));
+  assert.ok(tenantSrc.includes('setDismissedActiveNotice(false)'));
+  assert.ok(tenantSrc.includes('overscroll-contain'));
   assert.ok(read('src/App.tsx').includes("onOpenCustomerPanel={() => navigate('customer')}"));
 
   const deckSrc = read('src/components/StackedWalletDeck.tsx');
@@ -5394,8 +5398,14 @@ test('82. UX polish: inline mobile cafe floor plan, centered 3D-flip receipt pop
   assert.ok(cssSrc.includes('.kk-receipt-aura-frame.is-verifying'));
   assert.ok(cssSrc.includes('.kk-receipt-aura-frame.is-failed'));
   assert.ok(cssSrc.includes('.kk-receipt-sheen'));
+  assert.ok(cssSrc.includes('kk-scroll-locked'));
   assert.ok(tenantSrc.includes('kk-receipt-aura-frame'));
   assert.ok(tenantSrc.includes('kk-receipt-sheen'));
+
+  const motionSrc = read('src/components/MotionPrimitives.tsx');
+  assert.ok(motionSrc.includes('kk-scroll-locked'));
+  assert.ok(motionSrc.includes('acquirePortalScrollLock'));
+  assert.ok(motionSrc.includes('overscroll-contain'));
 });
 
 

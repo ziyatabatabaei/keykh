@@ -2314,5 +2314,12 @@ html.dark .kk-receipt-sheen::before {
   }
 }
 
+/* Global portal scroll lock (class-based so it never collides with inline body overflow locks) */
+html.kk-scroll-locked,
+body.kk-scroll-locked {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
 
 

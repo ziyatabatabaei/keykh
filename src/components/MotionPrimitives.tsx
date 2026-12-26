@@ -333,6 +333,26 @@ interface MotionPortalModalProps {
   children: ReactNode;
 }
 
+let openPortalScrollLockCount = 0;
+
+function acquirePortalScrollLock(): void {
+  if (typeof document === 'undefined') return;
+  openPortalScrollLockCount += 1;
+  if (openPortalScrollLockCount === 1) {
+    document.documentElement?.classList?.add('kk-scroll-locked');
+    document.body?.classList?.add('kk-scroll-locked');
+  }
+}
+
+function releasePortalScrollLock(): void {
+  if (typeof document === 'undefined') return;
+  openPortalScrollLockCount = Math.max(0, openPortalScrollLockCount - 1);
+  if (openPortalScrollLockCount === 0) {
+    document.documentElement?.classList?.remove('kk-scroll-locked');
+    document.body?.classList?.remove('kk-scroll-locked');
+  }
+}
+
 export function MotionPortalModal({
   isOpen,
   onClose,
@@ -352,6 +372,14 @@ export function MotionPortalModal({
     if (!isOpen) return;
     playUiSound(openSound);
   }, [isOpen, openSound]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    acquirePortalScrollLock();
+    return () => {
+      releasePortalScrollLock();
+    };
+  }, [isOpen]);
 
   if (typeof document === 'undefined') return null;
 
@@ -392,7 +420,7 @@ export function MotionPortalModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: 0.18, ease: KK_EASE_OUT } }}
           exit={{ opacity: 0, transition: { duration: 0.16, ease: KK_EASE_OUT } }}
-          className={`kk-modal-backdrop ${backdropClassName}`}
+          className={`kk-modal-backdrop overscroll-contain touch-none ${backdropClassName}`}
           role={role}
           aria-modal="true"
           aria-label={ariaLabel}
@@ -407,7 +435,7 @@ export function MotionPortalModal({
             exit={panelExit}
             style={panelStyle}
             onClick={(e) => e.stopPropagation()}
-            className={panelClassName}
+            className={`touch-auto ${panelClassName}`}
           >
             {children}
           </m.div>

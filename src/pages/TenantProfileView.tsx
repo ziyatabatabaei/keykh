@@ -244,38 +244,122 @@ export function TenantProfileView({
   const [holdRemainingMs, setHoldRemainingMs] = useState<number>(0);
   const [horizonPeriod, setHorizonPeriod] = useState<HorizonPeriod>('all');
   const [dismissedActiveNotice, setDismissedActiveNotice] = useState(false);
+  const [recentConfirmedBooking, setRecentConfirmedBooking] = useState<Appointment | null>(null);
+  const [recentGatewayConfirmedMeta, setRecentGatewayConfirmedMeta] = useState<{
+    tenantId: string;
+    trackingCode?: string;
+    refId?: string;
+  } | null>(null);
   const HOLD_DURATION_MS = 5 * 60 * 1000;
 
+  const prevTenantUserRef = useRef<{ slug: string; userId?: string }>({
+    slug: tenantSlug,
+    userId: currentUser?.id,
+  });
   useEffect(() => {
-    setDismissedActiveNotice(false);
+    const prev = prevTenantUserRef.current;
+    const tenantChanged = prev.slug !== tenantSlug;
+    const accountSwitchedOrLoggedOut =
+      prev.userId !== undefined && prev.userId !== currentUser?.id;
+    prevTenantUserRef.current = { slug: tenantSlug, userId: currentUser?.id };
+    if (tenantChanged || accountSwitchedOrLoggedOut) {
+      setDismissedActiveNotice(false);
+      setRecentConfirmedBooking(null);
+      setRecentGatewayConfirmedMeta(null);
+    }
   }, [tenantSlug, currentUser?.id]);
 
   const activeTenantBookings = useMemo(() => {
-    if (!currentUser || !tenant) return [];
-    return db.appointments.filter(
-      (a) =>
-        a.tenantId === tenant.id &&
-        a.customerId === currentUser.id &&
-        (a.status === 'confirmed' || a.status === 'pending' || a.status === 'pending_payment'),
+    if (!tenant) return [];
+    const matched = currentUser
+      ? db.appointments.filter(
+          (a) =>
+            a.tenantId === tenant.id &&
+            a.customerId === currentUser.id &&
+            (a.status === 'confirmed' || a.status === 'pending' || a.status === 'pending_payment'),
+        )
+      : [];
+    const sorted = [...matched].sort((a, b) =>
+      (b.createdAt || '').localeCompare(a.createdAt || ''),
     );
-  }, [currentUser, db.appointments, tenant]);
+    if (recentConfirmedBooking && recentConfirmedBooking.tenantId === tenant.id) {
+      const alreadyIncluded = sorted.some(
+        (a) =>
+          a.id === recentConfirmedBooking.id ||
+          (recentConfirmedBooking.trackingCode &&
+            a.trackingCode === recentConfirmedBooking.trackingCode),
+      );
+      if (!alreadyIncluded) {
+        return [recentConfirmedBooking, ...sorted];
+      }
+    }
+    return sorted;
+  }, [currentUser, db.appointments, tenant, recentConfirmedBooking]);
+
+  const gatewayConfirmedStub =
+    tenant &&
+    activeTenantBookings.length === 0 &&
+    recentGatewayConfirmedMeta?.tenantId === tenant.id
+      ? recentGatewayConfirmedMeta
+      : null;
 
   const isReceiptPopupOpen = Boolean(
     confirmedAppointment ||
       (gatewayCallbackActive &&
-        (receiptState === 'gateway_verifying' || receiptState === 'gateway_failed')),
+        (receiptState === 'gateway_verifying' ||
+          receiptState === 'gateway_failed' ||
+          receiptState === 'gateway_verified' ||
+          receiptState === 'sandbox_paid')),
   );
 
+  const isReceiptSuccessLike =
+    receiptState === 'pay_at_venue' ||
+    receiptState === 'sandbox_paid' ||
+    receiptState === 'gateway_verified';
+
   const closeReceiptPopup = () => {
+    if (isReceiptSuccessLike) {
+      if (confirmedAppointment) {
+        setRecentConfirmedBooking(confirmedAppointment);
+      } else if (tenant && gatewayMeta?.trackingCode) {
+        setRecentGatewayConfirmedMeta({
+          tenantId: tenant.id,
+          trackingCode: gatewayMeta.trackingCode,
+          refId: gatewayMeta.refId,
+        });
+      }
+      setDismissedActiveNotice(false);
+      setPaymentStep(false);
+      setSelectedSlot(null);
+      const startStep: BookingStepKey =
+        showCafeZones || showCafeFloorPlanInServices || showGameNetStations ? 'space' : 'service';
+      setMobileStepKey(startStep);
+    } else if (receiptState === 'gateway_verifying') {
+      if (confirmedAppointment) {
+        setRecentConfirmedBooking(confirmedAppointment);
+      }
+      setDismissedActiveNotice(false);
+      setPaymentStep(false);
+    }
     setConfirmedAppointment(null);
     setGatewayCallbackActive(false);
     setGatewayMeta(undefined);
     setPaymentError('');
     setHoldExpiresAt(null);
-    if (receiptState !== 'gateway_failed') {
-      setPaymentStep(false);
-    }
   };
+
+  useEffect(() => {
+    if (!isReceiptPopupOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        playUiSound('close');
+        closeReceiptPopup();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReceiptPopupOpen, receiptState, confirmedAppointment, gatewayMeta, tenant]);
   const [showQrModal, setShowQrModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showAllServicesMobile, setShowAllServicesMobile] = useState(false);
@@ -464,6 +548,21 @@ export function TenantProfileView({
         });
         setConfirmedAppointment(matched ?? null);
         setGatewayCallbackActive(true);
+        if (nextState === 'gateway_verified' || nextState === 'sandbox_paid') {
+          setDismissedActiveNotice(false);
+          if (matched) {
+            setRecentConfirmedBooking(matched);
+          } else if (cb.trackingCode) {
+            setRecentGatewayConfirmedMeta({
+              tenantId: tenant.id,
+              trackingCode: cb.trackingCode,
+              refId: cb.refId,
+            });
+          }
+        } else if (nextState === 'gateway_verifying' && matched) {
+          setDismissedActiveNotice(false);
+          setRecentConfirmedBooking(matched);
+        }
         if (nextState === 'gateway_failed' || nextState === 'gateway_verifying') {
           setHoldExpiresAt(buildHoldExpiryTimestamp(5));
         }
@@ -842,12 +941,17 @@ export function TenantProfileView({
       setGatewayMeta(undefined);
       setGatewayCallbackActive(false);
       setHoldExpiresAt(null);
+      setRecentConfirmedBooking(created);
+      setDismissedActiveNotice(false);
       setConfirmedAppointment(created);
       setSelectedSlot(null);
       setWaitlistSlotTime(null);
       setNote('');
       setAppliedPromo(null);
       setPromoInput('');
+      setMobileStepKey(
+        showCafeZones || showCafeFloorPlanInServices || showGameNetStations ? 'space' : 'service',
+      );
     } else {
       playUiSound('error');
       flashBookingCta('error', 900);
@@ -921,12 +1025,17 @@ export function TenantProfileView({
         refId: isLiveBackend ? undefined : `TEST-${Date.now().toString().slice(-6)}`,
         trackingCode: created.trackingCode,
       });
+      setRecentConfirmedBooking(created);
+      setDismissedActiveNotice(false);
       setConfirmedAppointment(created);
       setSelectedSlot(null);
       setWaitlistSlotTime(null);
       setNote('');
       setAppliedPromo(null);
       setPromoInput('');
+      setMobileStepKey(
+        showCafeZones || showCafeFloorPlanInServices || showGameNetStations ? 'space' : 'service',
+      );
     }
   };
 
@@ -1608,7 +1717,11 @@ export function TenantProfileView({
                             : `${toPersianDigits(availableSlots.filter((s) => s.available).length)} خالی`;
 
                   const latestActiveMob = activeTenantBookings[0];
-                  if (latestActiveMob && !dismissedActiveNotice && !isReceiptPopupOpen) {
+                  const showActiveGateMob =
+                    (Boolean(latestActiveMob) || Boolean(gatewayConfirmedStub)) &&
+                    !dismissedActiveNotice &&
+                    !(isReceiptPopupOpen && receiptState === 'gateway_failed');
+                  if (showActiveGateMob) {
                     return (
                       <div key="services" className="kk-surface rounded-2xl p-4 sm:p-5 space-y-4">
                         <div className="flex items-start justify-between gap-2.5">
@@ -1618,12 +1731,18 @@ export function TenantProfileView({
                                 ? `شما ${toPersianDigits(activeTenantBookings.length)} رزرو فعال در این مجموعه دارید`
                                 : 'شما در این مجموعه یک رزرو فعال دارید'}
                             </div>
-                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-5">
-                              {latestActiveMob.serviceName} · {formatJalaliDate(latestActiveMob.date)} · ساعت{' '}
-                              <span className="font-mono-num font-bold">{toPersianDigits(latestActiveMob.startTime)}</span>
-                            </p>
+                            {latestActiveMob ? (
+                              <p className="text-xs text-slate-600 dark:text-slate-300 leading-5">
+                                {latestActiveMob.serviceName} · {formatJalaliDate(latestActiveMob.date)} · ساعت{' '}
+                                <span className="font-mono-num font-bold">{toPersianDigits(latestActiveMob.startTime)}</span>
+                              </p>
+                            ) : (
+                              <p className="text-xs text-slate-600 dark:text-slate-300 leading-5 font-mono-num">
+                                کد پیگیری: {gatewayConfirmedStub?.trackingCode || 'ثبت شد'}
+                              </p>
+                            )}
                           </div>
-                          <InkStampBadge status={latestActiveMob.status} compact />
+                          <InkStampBadge status={latestActiveMob?.status ?? 'confirmed'} compact />
                         </div>
                         <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-3">
                           <p className="text-xs leading-6 text-slate-700 dark:text-slate-200 font-medium">
@@ -1633,7 +1752,7 @@ export function TenantProfileView({
                             {onOpenCustomerPanel && (
                               <button
                                 type="button"
-                                onClick={() => onOpenCustomerPanel(latestActiveMob.id)}
+                                onClick={() => onOpenCustomerPanel(latestActiveMob?.id)}
                                 style={accentBtnStyle}
                                 className="flex-1 min-h-[42px] rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer whitespace-nowrap"
                               >
@@ -1645,6 +1764,11 @@ export function TenantProfileView({
                               onClick={() => {
                                 playUiSound('switch');
                                 setDismissedActiveNotice(true);
+                                setMobileStepKey(
+                                  showCafeZones || showCafeFloorPlanInServices || showGameNetStations
+                                    ? 'space'
+                                    : 'service',
+                                );
                               }}
                               className="flex-1 min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-4 py-2 text-xs font-bold cursor-pointer whitespace-nowrap"
                             >
@@ -1657,15 +1781,17 @@ export function TenantProfileView({
                   }
                   return (
                     <div key="services" className="space-y-3">
-                      {latestActiveMob && dismissedActiveNotice && !isReceiptPopupOpen && (
-                        <button
-                          type="button"
-                          onClick={() => setDismissedActiveNotice(false)}
-                          className="text-[11px] font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
-                        >
-                          شما یک رزرو فعال در این مجموعه دارید (بازگشت به کارت رزرو فعال)
-                        </button>
-                      )}
+                      {(latestActiveMob || gatewayConfirmedStub) &&
+                        dismissedActiveNotice &&
+                        !isReceiptPopupOpen && (
+                          <button
+                            type="button"
+                            onClick={() => setDismissedActiveNotice(false)}
+                            className="text-[11px] font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
+                          >
+                            شما یک رزرو فعال در این مجموعه دارید (بازگشت به کارت رزرو فعال)
+                          </button>
+                        )}
                     <MobileBookingLab
                       activeStepKey={mobileStepKey}
                       onStepKeyChange={setMobileStepKey}
@@ -3111,9 +3237,14 @@ export function TenantProfileView({
           {/* Booking Sticky Panel (desktop sticky aside; portaled into MobileBookingLab on mobile) */}
           {(() => {
             const latestActiveDesktop = activeTenantBookings[0];
+            const showActiveGateDesktop =
+              (Boolean(latestActiveDesktop) || Boolean(gatewayConfirmedStub)) &&
+              !dismissedActiveNotice &&
+              !(isReceiptPopupOpen && receiptState === 'gateway_failed') &&
+              !isMobileViewport;
             const bookingPanelInner = (
               <>
-              {latestActiveDesktop && !dismissedActiveNotice && !isReceiptPopupOpen && !isMobileViewport ? (
+              {showActiveGateDesktop ? (
                 <div className="py-2 space-y-4">
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0 space-y-1">
@@ -3122,15 +3253,23 @@ export function TenantProfileView({
                           ? `شما ${toPersianDigits(activeTenantBookings.length)} رزرو فعال در این مجموعه دارید`
                           : 'شما در این مجموعه یک رزرو فعال دارید'}
                       </h2>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-5">
-                        {latestActiveDesktop.serviceName} · {formatJalaliDate(latestActiveDesktop.date)} · ساعت{' '}
-                        <span className="font-mono-num font-bold">{toPersianDigits(latestActiveDesktop.startTime)}</span>
-                      </p>
-                      <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400">
-                        کد پیگیری: {latestActiveDesktop.trackingCode}
-                      </p>
+                      {latestActiveDesktop ? (
+                        <>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 leading-5">
+                            {latestActiveDesktop.serviceName} · {formatJalaliDate(latestActiveDesktop.date)} · ساعت{' '}
+                            <span className="font-mono-num font-bold">{toPersianDigits(latestActiveDesktop.startTime)}</span>
+                          </p>
+                          <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400">
+                            کد پیگیری: {latestActiveDesktop.trackingCode}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400">
+                          کد پیگیری: {gatewayConfirmedStub?.trackingCode || 'ثبت شد'}
+                        </p>
+                      )}
                     </div>
-                    <InkStampBadge status={latestActiveDesktop.status} compact />
+                    <InkStampBadge status={latestActiveDesktop?.status ?? 'confirmed'} compact />
                   </div>
                   <div className="border-t border-slate-200 dark:border-slate-800 pt-3.5 space-y-3">
                     <p className="text-xs leading-6 font-medium text-slate-700 dark:text-slate-200">
@@ -3140,7 +3279,7 @@ export function TenantProfileView({
                       {onOpenCustomerPanel && (
                         <button
                           type="button"
-                          onClick={() => onOpenCustomerPanel(latestActiveDesktop.id)}
+                          onClick={() => onOpenCustomerPanel(latestActiveDesktop?.id)}
                           style={accentBtnStyle}
                           className="w-full min-h-[42px] rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer whitespace-nowrap"
                         >
@@ -3893,7 +4032,7 @@ export function TenantProfileView({
         isOpen={isReceiptPopupOpen}
         onClose={closeReceiptPopup}
         ariaLabel={terms.confirmedTitle || 'نتیجه رزرو'}
-        backdropClassName="kk-modal-backdrop fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-4 bg-slate-950/72 backdrop-blur-xs"
+        backdropClassName="kk-modal-backdrop fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-4 bg-slate-950/72 backdrop-blur-xs overscroll-contain touch-none"
         panelClassName={`kk-receipt-aura-frame relative w-full max-w-md max-h-[92dvh] ${
           receiptState === 'gateway_verifying'
             ? 'is-verifying'
@@ -3902,7 +4041,7 @@ export function TenantProfileView({
               : 'is-success'
         }`}
       >
-        <div className="kk-receipt-aura-inner relative w-full max-h-[calc(92dvh-6px)] overflow-y-auto overflow-x-hidden bg-slate-50 dark:bg-slate-950 p-4 sm:p-5 space-y-2 kk-scrollbar-none">
+        <div className="kk-receipt-aura-inner relative w-full max-h-[calc(92dvh-6px)] overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y bg-slate-50 dark:bg-slate-950 p-4 sm:p-5 space-y-2 kk-scrollbar-none">
           <div className="kk-receipt-sheen" aria-hidden="true" />
           <div className="flex items-center justify-between gap-2 pb-1">
             <span className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
