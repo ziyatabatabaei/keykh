@@ -6,6 +6,13 @@ import { isWeakOrDefaultPassword } from '@/src/lib/security';
 import { IRAN_PROVINCES } from '@/src/lib/geo';
 import { toPersianDigits } from '@/src/lib/booking';
 import { RegistrationSuccessScreen } from '@/src/components/RegistrationSuccessScreen';
+import { ValidatedInput } from '@/src/components/ValidatedInputs';
+import {
+  sanitizeSlugValue,
+  validateStrictPhone,
+  validateStrictSlug,
+} from '@/src/lib/formValidation';
+import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
 
 interface RegisterBusinessViewProps {
   categories: BusinessCategory[];
@@ -60,9 +67,13 @@ export function RegisterBusinessView({
       setError('نام و نام خانوادگی مدیر را کامل وارد کنید.');
       return false;
     }
-    if (!/^09\d{9}$/.test(phone.trim())) {
-      setError('شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.');
+    const phoneCheck = validateStrictPhone(phone, { required: true });
+    if (!phoneCheck.valid) {
+      setError(phoneCheck.error ?? 'شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.');
       return false;
+    }
+    if (phoneCheck.normalized !== phone) {
+      setPhone(phoneCheck.normalized);
     }
     if (password.trim().length < 8) {
       setError('رمز عبور باید حداقل ۸ کاراکتر باشد.');
@@ -80,12 +91,13 @@ export function RegisterBusinessView({
       setError('نام کسب‌وکار را وارد کنید.');
       return false;
     }
-    const cleanSlug = businessSlug.trim().toLowerCase();
+    const slugCheck = validateStrictSlug(businessSlug, { required: true, minLength: 3 });
+    const cleanSlug = slugCheck.normalized;
     const reservedSlugs = new Set([
       'www', 'kk', 'api', 'admin', 'mail', 'cdn', 'support', 'login', 'register', 'auth', 'plans', 'about', 'contact', 'business', 'businesses',
     ]);
-    if (!/^[a-z0-9][a-z0-9-]{2,23}$/.test(cleanSlug) || reservedSlugs.has(cleanSlug)) {
-      setError('شناسه انگلیسی باید ۳ تا ۲۴ حرف انگلیسی کوچک، عدد یا خط تیره باشد و جزو نام‌های رزروشده نباشد.');
+    if (!slugCheck.valid || cleanSlug.length > 24 || reservedSlugs.has(cleanSlug)) {
+      setError(slugCheck.error ?? 'شناسه انگلیسی باید ۳ تا ۲۴ حرف انگلیسی کوچک، عدد یا خط تیره باشد و جزو نام‌های رزروشده نباشد.');
       return false;
     }
     return true;
@@ -140,6 +152,13 @@ export function RegisterBusinessView({
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
+      <BreadcrumbTrail
+        items={[
+          { label: 'خانه', href: '/', onClick: onBack },
+          { label: 'ثبت کسب‌وکار جدید' },
+        ]}
+      />
+
       <button
         type="button"
         onClick={onBack}
@@ -250,21 +269,14 @@ export function RegisterBusinessView({
                         className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                        شماره موبایل (الزامی)
-                      </label>
-                      <input
-                        type="tel"
-                        inputMode="tel"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        autoComplete="tel"
-                        placeholder="09123456789"
-                        dir="ltr"
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
-                      />
-                    </div>
+                    <ValidatedInput
+                      kind="phone"
+                      label="شماره موبایل (الزامی)"
+                      required
+                      value={phone}
+                      onChange={setPhone}
+                      placeholder="09123456789"
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -323,7 +335,7 @@ export function RegisterBusinessView({
                       <input
                         type="text"
                         value={businessSlug}
-                        onChange={(e) => setBusinessSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                        onChange={(e) => setBusinessSlug(sanitizeSlugValue(e.target.value))}
                         placeholder="arash-studio"
                         className="flex-1 bg-transparent px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none"
                       />

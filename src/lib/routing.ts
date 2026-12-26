@@ -497,9 +497,62 @@ export function resolveCanonicalUrl(
   return `${canonicalOrigin}${seo.canonicalPath}`;
 }
 
+export interface SchemaBreadcrumbNode {
+  name: string;
+  path: string;
+}
+
+const SCHEMA_DAYS_BY_IRAN_INDEX = [
+  'https://schema.org/Saturday',
+  'https://schema.org/Sunday',
+  'https://schema.org/Monday',
+  'https://schema.org/Tuesday',
+  'https://schema.org/Wednesday',
+  'https://schema.org/Thursday',
+  'https://schema.org/Friday',
+] as const;
+
+export function resolveLocalBusinessSubtype(
+  categorySlug?: string,
+  preset?: string,
+): string {
+  const key = (preset || categorySlug || '').toLowerCase();
+  if (key.includes('barber')) return 'HairSalon';
+  if (key.includes('beauty')) return 'BeautySalon';
+  if (key.includes('cafe') || key.includes('restaurant')) return 'CafeOrCoffeeShop';
+  if (key.includes('mechanic') || key.includes('auto')) return 'AutoRepair';
+  if (key.includes('clinic') || key.includes('medical') || key.includes('dental')) {
+    return 'MedicalClinic';
+  }
+  if (key.includes('gamenet') || key.includes('game')) return 'EntertainmentBusiness';
+  if (key.includes('sport') || key.includes('gym') || key.includes('club')) {
+    return 'SportsActivityLocation';
+  }
+  return 'LocalBusiness';
+}
+
+export function buildBreadcrumbSchema(
+  items: SchemaBreadcrumbNode[],
+  origin = 'https://keykhalie.ir',
+): Record<string, unknown> {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: item.name,
+      item: item.path.startsWith('http')
+        ? item.path
+        : `${cleanOrigin}${item.path.startsWith('/') ? item.path : `/${item.path}`}`,
+    })),
+  };
+}
+
 /**
- * Generates Schema.org JSON-LD graph for the active view (Home WebApplication/FAQPage,
- * Tenant LocalBusiness/OfferCatalog/AggregateRating, Directory CollectionPage, About/Contact/WebPage).
+ * Generates Schema.org JSON-LD graph for the active view (Home WebSite/WebApplication/FAQPage,
+ * Tenant LocalBusiness/additionalType/openingHoursSpecification/OfferCatalog/AggregateRating,
+ * Directory CollectionPage, Article BlogPosting, Plans OfferCatalog, BreadcrumbList).
  */
 export function buildStructuredJsonLd(
   db: KeyKhalieDatabase,
@@ -526,11 +579,36 @@ export function buildStructuredJsonLd(
   if (state.view === 'tenant' && state.tenantSlug) {
     const tenant = db.tenants.find((t) => t.slug === state.tenantSlug);
     if (tenant) {
+      const cat = db.categories.find((c) => c.id === tenant.categoryId);
       const activeServices = db.services.filter((s) => s.tenantId === tenant.id && s.isActive);
       const rating = getTenantRatingSummary(db.reviews, tenant.id);
+      const subtype = resolveLocalBusinessSubtype(cat?.slug, cat?.themePreset);
+      const breadcrumbs: SchemaBreadcrumbNode[] = [
+        { name: 'خانه', path: '/' },
+        { name: 'کسب‌وکارها', path: '/businesses' },
+        ...(cat ? [{ name: cat.name, path: `/businesses/${sanitizeUrlSlug(cat.slug)}` }] : []),
+        { name: tenant.name, path: `/business/${sanitizeUrlSlug(tenant.slug)}` },
+      ];
+      const openingHours = tenant.workingDays
+        .filter((d) => d.isOpen && d.startTime && d.endTime)
+        .map((d) => ({
+          '@type': 'OpeningHoursSpecification',
+          dayOfWeek: SCHEMA_DAYS_BY_IRAN_INDEX[d.dayIndex] ?? 'https://schema.org/Saturday',
+          opens: d.startTime,
+          closes: d.endTime,
+        }));
+      const paidPrices = activeServices.map((s) => s.price).filter((p) => p > 0);
+      const minPrice = paidPrices.length > 0 ? Math.min(...paidPrices) : 0;
+      const maxPrice = paidPrices.length > 0 ? Math.max(...paidPrices) : 0;
+      const instagramHandle = tenant.instagram
+        ?.trim()
+        .replace(/^@/, '')
+        .replace(/[^a-zA-Z0-9._]/g, '');
+
       const schema: Record<string, unknown> = {
         '@context': 'https://schema.org',
         '@type': 'LocalBusiness',
+        additionalType: `https://schema.org/${subtype}`,
         name: tenant.name,
         description: tenant.description || tenant.tagline,
         url: pageUrl,
@@ -547,9 +625,30 @@ export function buildStructuredJsonLd(
           latitude: tenant.lat,
           longitude: tenant.lng,
         },
+        areaServed: {
+          '@type': 'City',
+          name: tenant.city,
+        },
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': pageUrl,
+          breadcrumb: buildBreadcrumbSchema(breadcrumbs, cleanOrigin),
+        },
       };
       if (tenant.phone) {
         schema.telephone = tenant.phone;
+      }
+      if (openingHours.length > 0) {
+        schema.openingHoursSpecification = openingHours;
+      }
+      if (maxPrice > 0) {
+        schema.priceRange =
+          minPrice === maxPrice
+            ? `${minPrice.toLocaleString('en-US')} تومان`
+            : `${minPrice.toLocaleString('en-US')} - ${maxPrice.toLocaleString('en-US')} تومان`;
+      }
+      if (instagramHandle) {
+        schema.sameAs = [`https://instagram.com/${instagramHandle}`];
       }
       if (rating.count > 0) {
         schema.aggregateRating = {
@@ -581,7 +680,17 @@ export function buildStructuredJsonLd(
   }
 
   if (state.view === 'businesses') {
-    const activeTenants = db.tenants.filter((t) => t.isActive).slice(0, 12);
+    const activeCat = state.categorySlug
+      ? db.categories.find((c) => c.slug === state.categorySlug && c.isActive)
+      : undefined;
+    const activeTenants = db.tenants
+      .filter((t) => t.isActive && (!activeCat || t.categoryId === activeCat.id))
+      .slice(0, 12);
+    const breadcrumbs: SchemaBreadcrumbNode[] = [
+      { name: 'خانه', path: '/' },
+      { name: 'کسب‌وکارها', path: '/businesses' },
+      ...(activeCat ? [{ name: activeCat.name, path: `/businesses/${sanitizeUrlSlug(activeCat.slug)}` }] : []),
+    ];
     return {
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
@@ -589,6 +698,7 @@ export function buildStructuredJsonLd(
       description: meta.description,
       url: pageUrl,
       inLanguage: 'fa-IR',
+      breadcrumb: buildBreadcrumbSchema(breadcrumbs, cleanOrigin),
       mainEntity: {
         '@type': 'ItemList',
         itemListElement: activeTenants.map((t, index) => ({
@@ -602,7 +712,20 @@ export function buildStructuredJsonLd(
   }
 
   if (state.view === 'articles') {
-    const published = (db.siteConfig?.articles ?? []).filter((a) => a.enabled).slice(0, 12);
+    const published = (db.siteConfig?.articles ?? [])
+      .filter(
+        (a) =>
+          a.enabled &&
+          (!state.articleCategorySlug || getArticleCategories(a).includes(state.articleCategorySlug)),
+      )
+      .slice(0, 12);
+    const breadcrumbs: SchemaBreadcrumbNode[] = [
+      { name: 'خانه', path: '/' },
+      { name: 'مقالات', path: '/articles' },
+      ...(state.articleCategorySlug
+        ? [{ name: state.articleCategorySlug, path: `/articles/${encodeURIComponent(state.articleCategorySlug)}` }]
+        : []),
+    ];
     return {
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
@@ -610,6 +733,7 @@ export function buildStructuredJsonLd(
       description: meta.description,
       url: pageUrl,
       inLanguage: 'fa-IR',
+      breadcrumb: buildBreadcrumbSchema(breadcrumbs, cleanOrigin),
       mainEntity: {
         '@type': 'ItemList',
         itemListElement: published.map((art, index) => ({
@@ -627,6 +751,11 @@ export function buildStructuredJsonLd(
       (a) => resolveArticleSlug(a) === state.articleSlug,
     );
     if (article) {
+      const breadcrumbs: SchemaBreadcrumbNode[] = [
+        { name: 'خانه', path: '/' },
+        { name: 'مقالات', path: '/articles' },
+        { name: article.title, path: `/article/${resolveArticleSlug(article)}` },
+      ];
       return {
         '@context': 'https://schema.org',
         '@type': 'BlogPosting',
@@ -638,6 +767,11 @@ export function buildStructuredJsonLd(
         articleSection: article.category,
         keywords: (article.tags ?? []).join(', '),
         datePublished: article.publishedAt ?? undefined,
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': pageUrl,
+          breadcrumb: buildBreadcrumbSchema(breadcrumbs, cleanOrigin),
+        },
         author: {
           '@type': 'Person',
           name: article.authorName || 'تحریریه کی خالیه',
@@ -647,11 +781,47 @@ export function buildStructuredJsonLd(
           name: 'کی خالیه',
           logo: {
             '@type': 'ImageObject',
-            url: `${cleanOrigin}/icon.svg`,
+            url: `${cleanOrigin}/pwa-512x512.png`,
           },
         },
       };
     }
+  }
+
+  if (state.view === 'plans') {
+    const activePlans = db.plans
+      .filter((p) => p.isActive)
+      .sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99));
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: meta.title,
+      description: meta.description,
+      url: pageUrl,
+      inLanguage: 'fa-IR',
+      breadcrumb: buildBreadcrumbSchema(
+        [
+          { name: 'خانه', path: '/' },
+          { name: 'پلن‌ها و تعرفه‌ها', path: '/plans' },
+        ],
+        cleanOrigin,
+      ),
+      mainEntity: {
+        '@type': 'ItemList',
+        itemListElement: activePlans.map((plan, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          item: {
+            '@type': 'Offer',
+            name: plan.name,
+            description: plan.audience,
+            price: String(plan.monthlyPrice),
+            priceCurrency: 'IRR',
+            url: pageUrl,
+          },
+        })),
+      },
+    };
   }
 
   if (state.view === 'about') {
@@ -683,23 +853,13 @@ export function buildStructuredJsonLd(
     return {
       '@context': 'https://schema.org',
       '@graph': [
-        {
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            {
-              '@type': 'ListItem',
-              position: 1,
-              name: 'خانه',
-              item: `${cleanOrigin}/`,
-            },
-            {
-              '@type': 'ListItem',
-              position: 2,
-              name: 'درباره کی خالیه',
-              item: pageUrl,
-            },
+        buildBreadcrumbSchema(
+          [
+            { name: 'خانه', path: '/' },
+            { name: 'درباره کی خالیه', path: '/about' },
           ],
-        },
+          cleanOrigin,
+        ),
         {
           '@type': 'AboutPage',
           name: meta.title,
@@ -714,7 +874,7 @@ export function buildStructuredJsonLd(
           name: 'کی خالیه',
           alternateName: 'KeyKhalie',
           url: cleanOrigin,
-          logo: `${cleanOrigin}/icon.svg`,
+          logo: `${cleanOrigin}/pwa-512x512.png`,
           description: meta.description,
           ...(activeCities.length > 0
             ? {
@@ -740,8 +900,14 @@ export function buildStructuredJsonLd(
     };
   }
 
-  if (state.view === 'contact' || state.view === 'custom-page') {
+  if (state.view === 'contact' || state.view === 'custom-page' || state.view === 'register-business') {
     const pageType = state.view === 'contact' ? 'ContactPage' : 'WebPage';
+    const currentLabel =
+      state.view === 'contact'
+        ? 'تماس با ما'
+        : state.view === 'register-business'
+          ? 'ثبت کسب‌وکار'
+          : meta.title.split('|')[0]?.trim() || 'برگه';
     return {
       '@context': 'https://schema.org',
       '@type': pageType,
@@ -749,6 +915,13 @@ export function buildStructuredJsonLd(
       description: meta.description,
       url: pageUrl,
       inLanguage: 'fa-IR',
+      breadcrumb: buildBreadcrumbSchema(
+        [
+          { name: 'خانه', path: '/' },
+          { name: currentLabel, path: meta.canonicalPath },
+        ],
+        cleanOrigin,
+      ),
     };
   }
 
@@ -756,6 +929,18 @@ export function buildStructuredJsonLd(
   return {
     '@context': 'https://schema.org',
     '@graph': [
+      {
+        '@type': 'WebSite',
+        name: 'کی خالیه',
+        alternateName: 'KeyKhalie',
+        url: `${cleanOrigin}/`,
+        inLanguage: 'fa-IR',
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: `${cleanOrigin}/businesses?q={search_term_string}`,
+          'query-input': 'required name=search_term_string',
+        },
+      },
       {
         '@type': 'WebApplication',
         name: 'کی خالیه',
@@ -775,7 +960,7 @@ export function buildStructuredJsonLd(
         '@type': 'Organization',
         name: 'کی خالیه',
         url: cleanOrigin,
-        logo: `${cleanOrigin}/icon.svg`,
+        logo: `${cleanOrigin}/pwa-512x512.png`,
       },
       ...(activeFaqs.length > 0
         ? [
@@ -795,3 +980,61 @@ export function buildStructuredJsonLd(
     ],
   };
 }
+
+/**
+ * Generates dynamic XML Sitemap entries from active categories, tenants, published articles,
+ * and published custom pages for SSR / static generation parity.
+ */
+export function generateSitemapXml(
+  db: KeyKhalieDatabase,
+  origin = 'https://keykhalie.ir',
+): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const urls: { loc: string; changefreq: string; priority: string }[] = [
+    { loc: `${cleanOrigin}/`, changefreq: 'daily', priority: '1.0' },
+    { loc: `${cleanOrigin}/businesses`, changefreq: 'daily', priority: '0.9' },
+    ...db.categories
+      .filter((c) => c.isActive)
+      .map((c) => ({
+        loc: `${cleanOrigin}/businesses/${sanitizeUrlSlug(c.slug)}`,
+        changefreq: 'weekly',
+        priority: '0.8',
+      })),
+    { loc: `${cleanOrigin}/plans`, changefreq: 'weekly', priority: '0.8' },
+    { loc: `${cleanOrigin}/register-business`, changefreq: 'weekly', priority: '0.8' },
+    { loc: `${cleanOrigin}/articles`, changefreq: 'weekly', priority: '0.8' },
+    { loc: `${cleanOrigin}/about`, changefreq: 'monthly', priority: '0.7' },
+    { loc: `${cleanOrigin}/contact`, changefreq: 'monthly', priority: '0.7' },
+    ...(db.siteConfig?.customPages ?? [])
+      .filter((p) => p.isPublished)
+      .map((p) => ({
+        loc: `${cleanOrigin}/page/${sanitizeUrlSlug(p.slug)}`,
+        changefreq: 'monthly',
+        priority: '0.6',
+      })),
+    ...db.tenants
+      .filter((t) => t.isActive)
+      .map((t) => ({
+        loc: `${cleanOrigin}/business/${sanitizeUrlSlug(t.slug)}`,
+        changefreq: 'weekly',
+        priority: '0.8',
+      })),
+    ...(db.siteConfig?.articles ?? [])
+      .filter((a) => a.enabled)
+      .map((a) => ({
+        loc: `${cleanOrigin}/article/${resolveArticleSlug(a)}`,
+        changefreq: 'monthly',
+        priority: '0.7',
+      })),
+  ];
+
+  const itemsXml = urls
+    .map(
+      (u) =>
+        `  <url>\n    <loc>${u.loc}</loc>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`,
+    )
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${itemsXml}\n</urlset>\n`;
+}
+

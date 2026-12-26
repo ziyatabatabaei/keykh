@@ -19,6 +19,7 @@ import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { playUiSound } from '@/src/lib/soundEffects';
 import { RollingNumberTicker } from '@/src/components/DataMotionPrimitives';
 import { useDesktopTilt } from '@/src/components/MotionPrimitives';
+import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
 
 function renderPlanTierIcon(planId: string, isRecommended: boolean, className = 'w-5 h-5') {
   if (planId === 'growth') return <Crown className={className} />;
@@ -157,6 +158,12 @@ export function PlansView({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-12 space-y-6 sm:space-y-8">
+      <BreadcrumbTrail
+        items={[
+          { label: 'خانه', href: '/', onClick: () => onNavigate('home') },
+          { label: 'پلن‌ها و تعرفه‌ها' },
+        ]}
+      />
       <div className="pb-4 sm:pb-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
         <div className="flex items-start gap-3 flex-1 min-w-0">
           <Layers className="w-6 h-6 text-teal-700 dark:text-teal-400 shrink-0 mt-1" aria-hidden="true" />

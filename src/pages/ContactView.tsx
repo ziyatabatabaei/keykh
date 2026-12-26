@@ -15,6 +15,9 @@ import { toPersianDigits } from '@/src/lib/booking';
 import { sanitizeSafeHref } from '@/src/lib/security';
 import { StatefulButton, type StatefulButtonPhase } from '@/src/components/StatefulButton';
 import { playUiSound } from '@/src/lib/soundEffects';
+import { ValidatedInput } from '@/src/components/ValidatedInputs';
+import { validateStrictEmail, validateStrictPhone } from '@/src/lib/formValidation';
+import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
 
 interface ContactViewProps {
   contactConfig?: ContactPageConfig;
@@ -27,6 +30,7 @@ interface ContactViewProps {
     message: string;
   }) => { ok: boolean; error?: string };
   onOpenManagerTicket: () => void;
+  onGoHome?: () => void;
 }
 
 export function ContactView({
@@ -34,6 +38,7 @@ export function ContactView({
   supportChannels,
   onSubmitMessage,
   onOpenManagerTicket,
+  onGoHome,
 }: ContactViewProps) {
   const cfg = contactConfig ?? DEFAULT_CONTACT_PAGE_CONFIG;
   const channels = (supportChannels ?? SUPPORT_CHANNELS).filter((c) => c.enabled);
@@ -93,10 +98,18 @@ export function ContactView({
       setErrorMsg('لطفاً نام و نام خانوادگی خود را وارد کنید.');
       return;
     }
-    if (phone.trim().length < 8) {
+    const phoneCheck = validateStrictPhone(phone, { required: true, allowLandline: true });
+    if (!phoneCheck.valid) {
       playUiSound('error');
       flashSubmitStatus('error', 950);
-      setErrorMsg('لطفاً شماره تماس معتبر وارد کنید.');
+      setErrorMsg(phoneCheck.error ?? 'لطفاً شماره تماس معتبر وارد کنید.');
+      return;
+    }
+    const emailCheck = validateStrictEmail(email, { required: false });
+    if (!emailCheck.valid) {
+      playUiSound('error');
+      flashSubmitStatus('error', 950);
+      setErrorMsg(emailCheck.error ?? 'نشانی ایمیل معتبر نیست.');
       return;
     }
     if (subject.trim().length < 3) {
@@ -114,8 +127,8 @@ export function ContactView({
 
     const res = onSubmitMessage({
       name: name.trim(),
-      phone: phone.trim(),
-      email: email.trim() || undefined,
+      phone: phoneCheck.normalized,
+      email: emailCheck.normalized || undefined,
       subject: subject.trim(),
       message: message.trim(),
     });
@@ -139,6 +152,13 @@ export function ContactView({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
+      <BreadcrumbTrail
+        items={[
+          { label: 'خانه', href: '/', onClick: onGoHome },
+          { label: 'تماس با ما' },
+        ]}
+      />
+
       {/* Open Editorial Header */}
       <section className="pb-6 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div className="space-y-2 flex-1 min-w-0">
@@ -294,40 +314,25 @@ export function ContactView({
                 />
               </label>
 
-              <label className="block space-y-1.5">
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  شماره تماس *
-                </span>
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="09123456789"
-                  dir="ltr"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs sm:text-sm text-left font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-700 dark:focus:border-teal-400"
-                />
-                <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                  برای پاسخ‌گویی سریع تیم پشتیبانی وارد کنید.
-                </span>
-              </label>
+              <ValidatedInput
+                kind="landline"
+                label="شماره تماس *"
+                required
+                value={phone}
+                onChange={setPhone}
+                placeholder="09123456789"
+                helperText="برای پاسخ‌گویی سریع تیم پشتیبانی وارد کنید."
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <label className="block space-y-1.5">
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  ایمیل (اختیاری)
-                </span>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.com"
-                  dir="ltr"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs sm:text-sm text-left text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-700 dark:focus:border-teal-400"
-                />
-              </label>
+              <ValidatedInput
+                kind="email"
+                label="ایمیل (اختیاری)"
+                value={email}
+                onChange={setEmail}
+                placeholder="name@example.com"
+              />
 
               <label className="block space-y-1.5">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200">

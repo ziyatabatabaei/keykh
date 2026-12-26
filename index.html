@@ -18,7 +18,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="کی خالیه" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta property="og:site_name" content="کی خالیه" />
     <meta property="og:locale" content="fa_IR" />
@@ -47,19 +50,41 @@
     <script id="kk-dynamic-jsonld" type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "کی خالیه",
-        "alternateName": "KeyKhalie",
-        "url": "https://keykhalie.ir/",
-        "inLanguage": "fa-IR",
-        "applicationCategory": "BusinessApplication",
-        "operatingSystem": "Web",
-        "description": "پلتفرم آنلاین مشاهده ساعت‌های آزاد و رزرو نوبت برای آرایشگاه مردانه، سالن زیبایی، گیم‌نت، کافه و تعمیرگاه.",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "IRR"
-        }
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "کی خالیه",
+            "alternateName": "KeyKhalie",
+            "url": "https://keykhalie.ir/",
+            "inLanguage": "fa-IR",
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "https://keykhalie.ir/businesses?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "name": "کی خالیه",
+            "alternateName": "KeyKhalie",
+            "url": "https://keykhalie.ir/",
+            "inLanguage": "fa-IR",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web",
+            "description": "پلتفرم آنلاین مشاهده ساعت‌های آزاد و رزرو نوبت برای آرایشگاه مردانه، سالن زیبایی، گیم‌نت، کافه و تعمیرگاه.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "IRR"
+            }
+          },
+          {
+            "@type": "Organization",
+            "name": "کی خالیه",
+            "url": "https://keykhalie.ir",
+            "logo": "https://keykhalie.ir/pwa-512x512.png"
+          }
+        ]
       }
     </script>
     <link rel="preload" href="/fonts/Vazirmatn-400.woff2" as="font" type="font/woff2" crossorigin />

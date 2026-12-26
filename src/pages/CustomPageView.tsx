@@ -1,5 +1,6 @@
 import { ArrowRight, FileText } from 'lucide-react';
 import { CustomPage } from '@/src/types/contracts';
+import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
 
 interface CustomPageViewProps {
   page?: CustomPage;
@@ -40,6 +41,12 @@ export function CustomPageView({
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6">
+      <BreadcrumbTrail
+        items={[
+          { label: 'خانه', href: '/', onClick: onBackHome },
+          { label: page.title },
+        ]}
+      />
       <div className="kk-surface rounded-3xl p-6 sm:p-8 space-y-3">
         <div className="inline-flex items-center gap-2 rounded-xl border border-teal-700/25 dark:border-teal-400/35 bg-teal-50/75 dark:bg-teal-950/40 px-3 py-1 text-[11px] font-bold font-mono-num text-teal-800 dark:text-teal-200">
           <span>/page/{page.slug}</span>

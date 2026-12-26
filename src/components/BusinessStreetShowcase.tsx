@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ChevronLeft,
@@ -7,15 +7,20 @@ import {
   Pause,
 } from 'lucide-react';
 import { BusinessCategory, ThemePresetId } from '@/src/types/contracts';
-import { STREET_ELEVATION_IMAGES, STREET_PROP_IMAGES } from '@/src/data/seed';
+import { STREET_ELEVATION_IMAGES, STREET_PROP_IMAGES } from '@/src/data/defaults';
 import { STREET_SHOWCASE_CONFIG } from '@/src/data/landingContent';
 import { isSafeImageSrc } from './SafeImage';
 import { CategoryActionIcon } from './CategoryAmbientDecor';
 import { toPersianDigits } from '@/src/lib/booking';
 import { getCategoryTone } from '@/src/lib/topicColors';
-import { StreetPedestrian3D } from './StreetPedestrian3D';
 import { ErrorBoundary } from './ErrorBoundary';
 import { playUiSound } from '@/src/lib/soundEffects';
+
+const StreetPedestrian3D = lazy(() =>
+  import('./StreetPedestrian3D').then((m) => ({
+    default: m.StreetPedestrian3D,
+  })),
+);
 
 interface BusinessStreetShowcaseProps {
   categories: BusinessCategory[];
@@ -448,6 +453,7 @@ function StreetPropIllustration({
       <img
         src={withStreetRev(spec.src)}
         alt=""
+        aria-hidden="true"
         draggable={false}
         referrerPolicy="no-referrer"
         style={{ height: `calc(var(--kk-shop-h) * ${spec.heightRatio})` }}
@@ -515,6 +521,7 @@ function StreetLampPost({ isNight }: { isNight: boolean }) {
       <img
         src={withStreetRev(STREET_PROP_IMAGES.lamp)}
         alt=""
+        aria-hidden="true"
         draggable={false}
         referrerPolicy="no-referrer"
         style={{ height: 'calc(var(--kk-shop-h) * 0.84)' }}
@@ -669,6 +676,26 @@ export function BusinessStreetShowcase({
   const [canMoveLeft, setCanMoveLeft] = useState(true);
   const [canMoveRight, setCanMoveRight] = useState(false);
   const [showScrollGuide, setShowScrollGuide] = useState(false);
+  const [stageNearViewport, setStageNearViewport] = useState(false);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setStageNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setStageNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '250px 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const hasShownGuideRef = useRef(false);
   const autoStrollRef = useRef(false);
@@ -1872,16 +1899,20 @@ export function BusinessStreetShowcase({
           style={{ left: '0px', transform: 'translate3d(0px, 0, 0)' }}
           className="pointer-events-none absolute bottom-[14px] sm:bottom-[18px] lg:bottom-[22px] z-40 w-[104px] h-[130px] sm:w-[120px] sm:h-[150px] lg:w-[144px] lg:h-[176px] will-change-transform"
         >
-          <ErrorBoundary variant="inline" boundaryName="StreetPedestrian3D" fallback={null}>
-            <StreetPedestrian3D
-              isWalking={isPedestrianWalking}
-              walkHeading={walkHeading}
-              isLookingAtShop={Boolean(litShopId) && !isPedestrianWalking}
-              isNight={isNight}
-              gazeYawOffset={gazeYawOffset}
-              walkSpeedPx={walkSpeedPx}
-            />
-          </ErrorBoundary>
+          {stageNearViewport && (
+            <ErrorBoundary variant="inline" boundaryName="StreetPedestrian3D" fallback={null}>
+              <Suspense fallback={null}>
+                <StreetPedestrian3D
+                  isWalking={isPedestrianWalking}
+                  walkHeading={walkHeading}
+                  isLookingAtShop={Boolean(litShopId) && !isPedestrianWalking}
+                  isNight={isNight}
+                  gazeYawOffset={gazeYawOffset}
+                  walkSpeedPx={walkSpeedPx}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          )}
         </div>
 
         {/* Desktop Hover Left-Edge Dock (shown when hovering street stage & pedestrian can advance left) */}

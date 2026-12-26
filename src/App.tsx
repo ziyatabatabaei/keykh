@@ -55,7 +55,7 @@ import {
   saveDatabase,
   saveSessionUserId,
 } from '@/src/lib/repository';
-import { DEFAULT_WORKING_DAYS, GENERATED_IMAGES } from '@/src/data/seed';
+import { DEFAULT_WORKING_DAYS, GENERATED_IMAGES } from '@/src/data/defaults';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
 import {
   applyScopedBrandAccent,
@@ -103,10 +103,8 @@ import {
   TenantFloatingChannel,
   TenantFloatingContactContext,
 } from '@/src/components/FloatingQuickAction';
-import { AuthModal } from '@/src/components/AuthModal';
-import { ToastHost, ToastMessage, ToastType } from '@/src/components/ToastHost';
 import { MobileBottomTabBar } from '@/src/components/MobileBottomTabBar';
-import { BookingAlertsDrawer } from '@/src/components/BookingAlertsDrawer';
+import { ToastHost, ToastMessage, ToastType } from '@/src/components/ToastHost';
 import {
   normalizeInstagramHandle,
   resolveTenantAccentHex,
@@ -120,9 +118,24 @@ import {
   clearCachedCustomerAppointments,
 } from '@/src/lib/offlineCache';
 import { HomeView } from '@/src/pages/HomeView';
-import { NotFoundView } from '@/src/pages/NotFoundView';
 import type { ManagerTab } from '@/src/pages/ManagerPanelView';
 import { IRAN_CITY_PRESETS, LocationFilter } from '@/src/lib/geo';
+
+const NotFoundView = lazy(() =>
+  import('@/src/pages/NotFoundView').then((m) => ({
+    default: m.NotFoundView,
+  })),
+);
+const AuthModal = lazy(() =>
+  import('@/src/components/AuthModal').then((m) => ({
+    default: m.AuthModal,
+  })),
+);
+const BookingAlertsDrawer = lazy(() =>
+  import('@/src/components/BookingAlertsDrawer').then((m) => ({
+    default: m.BookingAlertsDrawer,
+  })),
+);
 
 const BusinessesDirectoryView = lazy(() =>
   import('@/src/pages/BusinessesDirectoryView').then((m) => ({
@@ -388,6 +401,8 @@ export default function App() {
 
   const [everLocationOpen, setEverLocationOpen] = useState(false);
   const [everSearchOpen, setEverSearchOpen] = useState(false);
+  const [everAuthOpen, setEverAuthOpen] = useState(false);
+  const [everAlertsOpen, setEverAlertsOpen] = useState(false);
 
   useEffect(() => {
     if (locationModalOpen) setEverLocationOpen(true);
@@ -396,6 +411,14 @@ export default function App() {
   useEffect(() => {
     if (searchModalOpen) setEverSearchOpen(true);
   }, [searchModalOpen]);
+
+  useEffect(() => {
+    if (authModal.isOpen) setEverAuthOpen(true);
+  }, [authModal.isOpen]);
+
+  useEffect(() => {
+    if (alertsDrawerOpen) setEverAlertsOpen(true);
+  }, [alertsDrawerOpen]);
 
   useEffect(() => {
     return installAudioAutoUnlock();
@@ -3450,6 +3473,7 @@ export default function App() {
             initialCategoryId={directoryCategoryId}
             initialQuery={directoryQuery}
             initialLocationFilter={locationFilter}
+            onGoHome={() => navigate('home')}
             onOpenTenant={openTenant}
             onOpenLocationModal={() => setLocationModalOpen(true)}
             onClearLocationFilter={() => setLocationFilter(null)}
@@ -3500,6 +3524,7 @@ export default function App() {
             supportChannels={db.siteConfig?.supportChannels}
             onSubmitMessage={handleSubmitContactMessage}
             onOpenManagerTicket={handleOpenManagerTickets}
+            onGoHome={() => navigate('home')}
           />
         )}
 
@@ -3516,6 +3541,7 @@ export default function App() {
           <ArticlesView
             articles={db.siteConfig?.articles ?? createDefaultSiteConfig().articles}
             initialCategory={activeArticleCategory}
+            onGoHome={() => navigate('home')}
             onOpenArticle={openArticle}
             onSelectCategory={(cat) => {
               setActiveArticleCategory(cat);
@@ -3532,6 +3558,7 @@ export default function App() {
             comments={db.articleComments ?? []}
             currentUser={currentUser}
             onBackToArticles={(cat) => openArticles(cat)}
+            onGoHome={() => navigate('home')}
             onOpenArticle={openArticle}
             onAddComment={handleAddArticleComment}
           />
@@ -3544,6 +3571,8 @@ export default function App() {
             tenantSlug={activeTenantSlug}
             currentUser={currentUser}
             onBack={() => navigate('businesses')}
+            onGoHome={() => navigate('home')}
+            onOpenCategory={(categoryId) => handleOpenBusinesses({ categoryId })}
             onRequireAuth={(msg) => openAuth('login', msg)}
             onCreateAppointment={handleCreateAppointment}
             onJoinWaitlist={handleJoinWaitlist}
@@ -3696,18 +3725,22 @@ export default function App() {
         />
       )}
 
-      <AuthModal
-        isOpen={authModal.isOpen}
-        initialMode={authModal.mode}
-        contextMessage={authModal.message}
-        allowPreviewSandbox={isSandboxRuntime}
-        users={db.users}
-        onClose={() => setAuthModal((prev) => ({ ...prev, isOpen: false, message: undefined }))}
-        onLogin={handleLogin}
-        onClaimAdmin={isSandboxRuntime ? handleClaimAdmin : undefined}
-        onRegister={handleRegister}
-        onEnterPanel={(nextRole) => navigate(nextRole === 'manager' ? 'manager' : 'customer')}
-      />
+      {everAuthOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={authModal.isOpen}
+            initialMode={authModal.mode}
+            contextMessage={authModal.message}
+            allowPreviewSandbox={isSandboxRuntime}
+            users={db.users}
+            onClose={() => setAuthModal((prev) => ({ ...prev, isOpen: false, message: undefined }))}
+            onLogin={handleLogin}
+            onClaimAdmin={isSandboxRuntime ? handleClaimAdmin : undefined}
+            onRegister={handleRegister}
+            onEnterPanel={(nextRole) => navigate(nextRole === 'manager' ? 'manager' : 'customer')}
+          />
+        </Suspense>
+      )}
 
       {everLocationOpen && (
         <Suspense fallback={null}>
@@ -3863,63 +3896,67 @@ export default function App() {
         }}
       />
 
-      {currentUser && (currentUser.role === 'manager' || currentUser.role === 'customer') && (
-        <BookingAlertsDrawer
-          isOpen={alertsDrawerOpen}
-          role={currentUser.role === 'manager' ? 'manager' : 'customer'}
-          alerts={activeUnreadAlerts}
-          appointments={db.appointments}
-          tenants={db.tenants}
-          onClose={() => {
-            setAlertsDrawerOpen(false);
-            if (unreadAlertsSig) setSnoozedAlertSig(unreadAlertsSig);
-          }}
-          onSelectAlert={(alert) => {
-            setAlertsDrawerOpen(false);
-            if (unreadAlertsSig) setSnoozedAlertSig(unreadAlertsSig);
-            if (currentUser.role === 'manager') {
-              setManagerTabRequest({
-                tab: 'appointments',
-                appointmentId: alert.appointmentId,
-                nonce: Date.now(),
-              });
-              navigate('manager');
-            } else {
-              setCustomerSectionRequest({
-                section: 'appointments',
-                appointmentId: alert.appointmentId,
-                nonce: Date.now(),
-              });
-              navigate('customer');
-            }
-          }}
-          onMarkAllRead={() => {
-            if (currentUser.role === 'manager' && currentUser.tenantId) {
-              handleMarkNotificationsRead({ role: 'manager', tenantId: currentUser.tenantId });
-            } else if (currentUser.role === 'customer') {
-              handleMarkNotificationsRead({
-                role: 'customer',
-                userId: currentUser.id,
-                phone: currentUser.phone,
-              });
-            }
-          }}
-          onViewAll={() => {
-            setAlertsDrawerOpen(false);
-            if (unreadAlertsSig) setSnoozedAlertSig(unreadAlertsSig);
-            if (currentUser.role === 'manager') {
-              setManagerTabRequest({
-                tab: 'appointments',
-                nonce: Date.now(),
-              });
-              navigate('manager');
-            } else {
-              setCustomerSectionRequest({ section: 'appointments', nonce: Date.now() });
-              navigate('customer');
-            }
-          }}
-        />
-      )}
+      {everAlertsOpen &&
+        currentUser &&
+        (currentUser.role === 'manager' || currentUser.role === 'customer') && (
+          <Suspense fallback={null}>
+            <BookingAlertsDrawer
+              isOpen={alertsDrawerOpen}
+              role={currentUser.role === 'manager' ? 'manager' : 'customer'}
+              alerts={activeUnreadAlerts}
+              appointments={db.appointments}
+              tenants={db.tenants}
+              onClose={() => {
+                setAlertsDrawerOpen(false);
+                if (unreadAlertsSig) setSnoozedAlertSig(unreadAlertsSig);
+              }}
+              onSelectAlert={(alert) => {
+                setAlertsDrawerOpen(false);
+                if (unreadAlertsSig) setSnoozedAlertSig(unreadAlertsSig);
+                if (currentUser.role === 'manager') {
+                  setManagerTabRequest({
+                    tab: 'appointments',
+                    appointmentId: alert.appointmentId,
+                    nonce: Date.now(),
+                  });
+                  navigate('manager');
+                } else {
+                  setCustomerSectionRequest({
+                    section: 'appointments',
+                    appointmentId: alert.appointmentId,
+                    nonce: Date.now(),
+                  });
+                  navigate('customer');
+                }
+              }}
+              onMarkAllRead={() => {
+                if (currentUser.role === 'manager' && currentUser.tenantId) {
+                  handleMarkNotificationsRead({ role: 'manager', tenantId: currentUser.tenantId });
+                } else if (currentUser.role === 'customer') {
+                  handleMarkNotificationsRead({
+                    role: 'customer',
+                    userId: currentUser.id,
+                    phone: currentUser.phone,
+                  });
+                }
+              }}
+              onViewAll={() => {
+                setAlertsDrawerOpen(false);
+                if (unreadAlertsSig) setSnoozedAlertSig(unreadAlertsSig);
+                if (currentUser.role === 'manager') {
+                  setManagerTabRequest({
+                    tab: 'appointments',
+                    nonce: Date.now(),
+                  });
+                  navigate('manager');
+                } else {
+                  setCustomerSectionRequest({ section: 'appointments', nonce: Date.now() });
+                  navigate('customer');
+                }
+              }}
+            />
+          </Suspense>
+        )}
 
       <OfflineIndicator />
 

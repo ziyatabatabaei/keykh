@@ -20,12 +20,14 @@ import {
   IRAN_PROVINCES,
   LocationFilter,
 } from '@/src/lib/geo';
+import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
 
 interface BusinessesDirectoryViewProps {
   db: KeyKhalieDatabase;
   initialCategoryId?: string;
   initialQuery?: string;
   initialLocationFilter?: LocationFilter | null;
+  onGoHome?: () => void;
   onOpenTenant: (slug: string) => void;
   onOpenLocationModal: () => void;
   onClearLocationFilter: () => void;
@@ -39,6 +41,7 @@ export function BusinessesDirectoryView({
   initialCategoryId = 'all',
   initialQuery = '',
   initialLocationFilter = null,
+  onGoHome,
   onOpenTenant,
   onOpenLocationModal,
   onClearLocationFilter,
@@ -255,6 +258,22 @@ export function BusinessesDirectoryView({
 
   return (
     <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-10 space-y-4 sm:space-y-6">
+      <BreadcrumbTrail
+        items={[
+          { label: 'خانه', href: '/', onClick: onGoHome },
+          ...(selectedCategory
+            ? [
+                {
+                  label: 'کسب‌وکارها',
+                  href: '/businesses',
+                  onClick: () => setSelectedCategoryId('all'),
+                },
+                { label: selectedCategory.name },
+              ]
+            : [{ label: 'کسب‌وکارهای فعال' }]),
+        ]}
+      />
+
       {/* Compact Editorial Header */}
       <div className="pb-4 sm:pb-5 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4">
         <div className="space-y-1 flex-1 min-w-0">
@@ -262,7 +281,7 @@ export function BusinessesDirectoryView({
             دایرکتوری جامع کی خالیه
           </span>
           <h1 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-slate-50">
-            کسب‌وکارهای فعال
+            {selectedCategory ? `مراکز فعال ${selectedCategory.name}` : 'کسب‌وکارهای فعال'}
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 text-pretty">
             بر اساس صنف، شهر یا موقعیت روی نقشه پیدا کن و آنلاین نوبت بگیر.

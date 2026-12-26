@@ -35,6 +35,7 @@ import { DEFAULT_ABOUT_PAGE_CONFIG, PLATFORM_FEATURE_TABS } from '@/src/data/lan
 import { SafeImage } from '@/src/components/SafeImage';
 import { SmoothAutoScroller } from '@/src/components/SmoothAutoScroller';
 import { toPersianDigits } from '@/src/lib/booking';
+import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
 
 function renderFeatureGlyph(index: number, className = 'w-5 h-5') {
   const icons = [
@@ -141,32 +142,15 @@ export function AboutView({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-12 sm:space-y-16">
       {/* Semantic Breadcrumb for SEO & Navigation Clarity */}
-      <nav aria-label="مسیر صفحه" className="text-xs text-slate-600 dark:text-slate-400">
-        <ol className="flex items-center gap-1.5 flex-wrap">
-          <li>
-            {onGoHome ? (
-              <button
-                type="button"
-                onClick={onGoHome}
-                className="font-semibold hover:text-teal-700 dark:hover:text-blue-400 transition-colors cursor-pointer"
-              >
-                خانه
-              </button>
-            ) : (
-              <span className="font-semibold">خانه</span>
-            )}
-          </li>
-          <li aria-hidden="true">
-            <ChevronLeft className="w-3.5 h-3.5 text-slate-400" />
-          </li>
-          <li aria-current="page" className="font-bold text-slate-900 dark:text-slate-100">
-            درباره کی خالیه
-          </li>
-        </ol>
-      </nav>
+      <BreadcrumbTrail
+        items={[
+          { label: 'خانه', href: '/', onClick: onGoHome },
+          { label: 'درباره کی خالیه' },
+        ]}
+      />
 
       {/* 1. Editorial Hero Split (Proposition + Real Photography) */}
-      <header className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
         <div className="lg:col-span-7 flex flex-col justify-center gap-5">
           <p className="text-xs sm:text-[13px] font-bold text-teal-700 dark:text-blue-400">
             {cfg.kicker}
@@ -228,7 +212,7 @@ export function AboutView({
             </p>
           </figcaption>
         </figure>
-      </header>
+      </section>
 
       {/* 2. Full-Width Live Metrics Strip (unboxed, hairline-separated) */}
       <section
@@ -567,7 +551,7 @@ export function AboutView({
                       <div className="flex items-center gap-2 min-w-0">
                         <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-white/80 bg-slate-800 shrink-0 flex items-center justify-center text-xs font-extrabold">
                           {tenant.logoImage ? (
-                            <SafeImage src={tenant.logoImage} alt="" className="w-full h-full object-cover" />
+                            <SafeImage src={tenant.logoImage} alt={`لوگوی ${tenant.name}`} className="w-full h-full object-cover" />
                           ) : (
                             tenant.logoText
                           )}

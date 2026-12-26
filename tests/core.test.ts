@@ -2695,7 +2695,8 @@ test('Phase 10: guest nav label migration, manager مدیریت امروز quick
   assert.ok(managerSrc.includes('href={`tel:${appt.customerPhone}`}'));
 
   const aboutSrc = read('src/pages/AboutView.tsx');
-  assert.ok(aboutSrc.includes('aria-label="مسیر صفحه"'));
+  assert.ok(aboutSrc.includes('<BreadcrumbTrail'));
+  assert.ok(read('src/components/BreadcrumbTrail.tsx').includes('aria-label="مسیر صفحه"'));
   assert.ok(aboutSrc.includes('/images/hero-studio.webp'));
   assert.ok(aboutSrc.includes('پرسش‌های متداول درباره کی خالیه'));
   assert.ok(aboutSrc.includes('<details'));
@@ -5714,5 +5715,112 @@ test('Phase 32: unified popup SmartSelect, SmartMultiSelect & creatable Combobox
     assert.ok(src.includes('SmartSelect'), `${rel} should use SmartSelect`);
   }
 });
+
+test('Phase 33: strict field validation, formatted 3-digit price captions, WebOTP SMS autofill, 14-point technical SEO, single H1 guard & aggressive bundle splitting', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1. Form validation & formatted 3-digit price captions
+  const fv = await import('../src/lib/formValidation');
+  assert.equal(fv.sanitizeNumericInput('۱۲۳abc۴۵'), '12345');
+  assert.equal(fv.formatGroupedNumberDisplay('1500000', true), '۱,۵۰۰,۰۰۰');
+  assert.equal(fv.formatGroupedNumberDisplay('250000', false), '250,000');
+  assert.equal(fv.formatPriceFieldCaption(0), 'رایگان (۰ تومان)');
+  assert.equal(fv.formatPriceFieldCaption(350000), 'معادل ۳۵۰,۰۰۰ تومان');
+  assert.ok(fv.formatPriceFieldCaption(2500000).includes('۲ میلیون و ۵۰۰ هزار تومان'));
+  assert.equal(fv.validateStrictEmail('user@example.com', { required: true }).valid, true);
+  assert.equal(fv.validateStrictEmail('bad..mail@test.com', { required: true }).valid, false);
+  assert.equal(fv.validateStrictEmail('متن الکی', { required: true }).valid, false);
+  assert.equal(fv.validateStrictPhone('۰۹۱۲۳۴۵۶۷۸۹', { required: true }).valid, true);
+  assert.equal(fv.validateStrictPhone('12345', { required: true }).valid, false);
+  assert.equal(fv.validateStrictSlug('Radin Salon!', { minLength: 3 }).normalized, 'radin-salon');
+  assert.equal(fv.validateStrictUrl('javascript:alert(1)').valid, false);
+  assert.ok(read('src/components/ValidatedInputs.tsx').includes('formatPriceFieldCaption'));
+  assert.ok(read('src/components/SpaceAndStationManager.tsx').includes('<FormattedPriceInput'));
+  assert.ok(read('src/components/OffersAndGiftCardsTab.tsx').includes('<FormattedPriceInput'));
+  assert.ok(read('src/pages/AdminPanelView.tsx').includes('<FormattedPriceInput'));
+
+  // 2. WebOTP & SMS one-time-code autocomplete
+  const otpHelpers = await import('../src/lib/otpAutocomplete');
+  assert.equal(otpHelpers.extractOtpDigitsFromText('کد ورود شما: ۴۸۲۹۱\n@keykhalie.ir #48291', 5), '48291');
+  assert.equal(otpHelpers.formatWebOtpSmsFooter('48291', 'https://keykhalie.ir/auth'), '@keykhalie.ir #48291');
+  const otpSrc = read('src/components/OtpInput.tsx');
+  assert.ok(otpSrc.includes('subscribeWebOtpAutofill'));
+  assert.ok(otpSrc.includes('extractOtpDigitsFromText'));
+  assert.ok(otpSrc.includes("autoComplete={idx === 0 ? 'one-time-code' : 'off'}"));
+
+  // 3. SEO assets: favicons, llms.txt, robots.txt, expanded sitemap.xml, BreadcrumbTrail & single H1 guard
+  for (const asset of [
+    'public/favicon.ico',
+    'public/favicon-48x48.png',
+    'public/favicon-32x32.png',
+    'public/llms.txt',
+    'public/robots.txt',
+    'public/sitemap.xml',
+  ]) {
+    assert.ok(fs.existsSync(path.resolve(process.cwd(), asset)), `${asset} must exist`);
+  }
+  const indexHtml = read('index.html');
+  assert.ok(indexHtml.includes('href="/favicon.ico"'));
+  assert.ok(indexHtml.includes('WebSite'));
+  assert.ok(indexHtml.includes('SearchAction'));
+  const llmsTxt = read('public/llms.txt');
+  assert.ok(llmsTxt.includes('https://keykhalie.ir/businesses'));
+  const robotsTxt = read('public/robots.txt');
+  assert.ok(robotsTxt.includes('Disallow: /*?resId='));
+  assert.ok(robotsTxt.includes('Sitemap: https://keykhalie.ir/sitemap.xml'));
+  const sitemapXml = read('public/sitemap.xml');
+  assert.ok(sitemapXml.includes('/business/'));
+  assert.ok(sitemapXml.includes('/articles'));
+
+  const db = createSeedDatabase();
+  const { buildStructuredJsonLd, generateSitemapXml } = await import('../src/lib/routing');
+  const tenantLd = buildStructuredJsonLd(db, { view: 'tenant', tenantSlug: db.tenants[0].slug }, 'https://keykhalie.ir') as Record<string, unknown>;
+  assert.equal(tenantLd['@type'], 'LocalBusiness');
+  assert.ok(typeof tenantLd.additionalType === 'string' && String(tenantLd.additionalType).startsWith('https://schema.org/'));
+  assert.ok(Array.isArray(tenantLd.openingHoursSpecification));
+  assert.ok(typeof tenantLd.priceRange === 'string');
+
+  const homeLd = buildStructuredJsonLd(db, { view: 'home' }, 'https://keykhalie.ir') as { '@graph'?: Array<{ '@type'?: string }> };
+  assert.ok((homeLd['@graph'] ?? []).some((n) => n['@type'] === 'WebSite'));
+
+  const plansLd = buildStructuredJsonLd(db, { view: 'plans' }, 'https://keykhalie.ir') as { breadcrumb?: { '@type'?: string }; mainEntity?: { '@type'?: string } };
+  assert.equal(plansLd.breadcrumb?.['@type'], 'BreadcrumbList');
+  assert.equal(plansLd.mainEntity?.['@type'], 'ItemList');
+
+  const generatedXml = generateSitemapXml(db, 'https://keykhalie.ir');
+  assert.ok(generatedXml.includes(`<loc>https://keykhalie.ir/business/${db.tenants[0].slug}</loc>`));
+
+  for (const viewPath of [
+    'src/pages/TenantProfileView.tsx',
+    'src/pages/BusinessesDirectoryView.tsx',
+    'src/pages/PlansView.tsx',
+    'src/pages/ArticlesView.tsx',
+    'src/pages/ArticleDetailView.tsx',
+    'src/pages/AboutView.tsx',
+    'src/pages/ContactView.tsx',
+    'src/pages/RegisterBusinessView.tsx',
+    'src/pages/CustomPageView.tsx',
+  ]) {
+    assert.ok(read(viewPath).includes('<BreadcrumbTrail'), `${viewPath} must render <BreadcrumbTrail`);
+  }
+  const tenantViewSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(
+    /\{isSmUp \?\s*\(\s*<h1/.test(tenantViewSrc) && /\{!isSmUp \?\s*\(\s*<h1/.test(tenantViewSrc),
+    'TenantProfileView must mount only one responsive <h1> at a time',
+  );
+  assert.ok(read('src/components/BusinessStreetShowcase.tsx').includes('aria-hidden="true"'));
+
+  // 4. Bundle splitting & lazy loading checks
+  assert.ok(fs.existsSync(path.resolve(process.cwd(), 'src/data/defaults.ts')));
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('lazy(() =>') && appSrc.includes('NotFoundView') && appSrc.includes('AuthModal') && appSrc.includes('BookingAlertsDrawer'));
+  const homeSrc = read('src/pages/HomeView.tsx');
+  assert.ok(homeSrc.includes("import('gsap')") && homeSrc.includes('AnimatedBookingBoard'));
+  const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(streetSrc.includes('stageNearViewport') && streetSrc.includes('IntersectionObserver'));
+});
+
 
 

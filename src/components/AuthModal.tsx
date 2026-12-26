@@ -37,6 +37,12 @@ import { ButtonProgressRing, LockProgressEmblem } from '@/src/components/LockPro
 import { GravityDropError } from '@/src/components/GravityDropError';
 import { KK_EASE_OUT, KK_SPRING_MODAL, KK_SPRING_PILL } from '@/src/lib/motionTokens';
 import { playUiSound } from '@/src/lib/soundEffects';
+import { ValidatedInput } from '@/src/components/ValidatedInputs';
+import {
+  sanitizeSlugValue,
+  validateStrictEmail,
+  validateStrictSlug,
+} from '@/src/lib/formValidation';
 
 const authStep3dVariants = {
   enter: (dir: 'fwd' | 'bwd') => ({
@@ -493,13 +499,14 @@ export function AuthModal({
         setError('نام کسب‌وکار را وارد کنید.');
         return;
       }
-      const cleanSlug = businessSlug.trim().toLowerCase();
+      const slugCheck = validateStrictSlug(businessSlug, { required: true, minLength: 3 });
+      const cleanSlug = slugCheck.normalized;
       const reserved = new Set([
         'www', 'kk', 'api', 'admin', 'mail', 'cdn', 'support', 'login', 'register', 'auth', 'plans', 'about', 'contact',
       ]);
-      if (!/^[a-z0-9][a-z0-9-]{2,23}$/.test(cleanSlug) || reserved.has(cleanSlug)) {
+      if (!slugCheck.valid || cleanSlug.length > 24 || reserved.has(cleanSlug)) {
         playUiSound('error');
-        setError('آدرس انگلیسی ساب‌دامین معتبر نیست یا جزو نام‌های رزروشده است.');
+        setError(slugCheck.error ?? 'آدرس انگلیسی ساب‌دامین معتبر نیست یا جزو نام‌های رزروشده است.');
         return;
       }
     }
@@ -542,7 +549,13 @@ export function AuthModal({
       setError('شماره موبایل معتبر (۱۱ رقم با ۰۹) وارد کنید.');
       return;
     }
-    if (isBlockedDefaultIdentifier(email.trim())) {
+    const emailCheck = validateStrictEmail(email, { required: false });
+    if (!emailCheck.valid) {
+      playUiSound('error');
+      setError(emailCheck.error ?? 'نشانی ایمیل معتبر نیست.');
+      return;
+    }
+    if (isBlockedDefaultIdentifier(emailCheck.normalized)) {
       playUiSound('error');
       setError('لطفاً از ایمیل شخصی واقعی استفاده کنید.');
       return;
@@ -558,7 +571,7 @@ export function AuthModal({
       const result = onClaimAdmin({
         name: name.trim(),
         phone: cleanPhone,
-        email: email.trim() || undefined,
+        email: emailCheck.normalized || undefined,
         passwordHash,
       });
       if (result.error) {
@@ -1324,7 +1337,7 @@ export function AuthModal({
                           <input
                             type="text"
                             value={businessSlug}
-                            onChange={(e) => setBusinessSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                            onChange={(e) => setBusinessSlug(sanitizeSlugValue(e.target.value))}
                             placeholder="arman"
                             className="flex-1 bg-transparent px-3 py-2.5 text-sm font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none"
                           />
@@ -1408,19 +1421,13 @@ export function AuthModal({
                   autoComplete="tel"
                   placeholder="09xxxxxxxxx"
                 />
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                    ایمیل (اختیاری)
-                  </label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@domain.ir"
-                    dir="ltr"
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100"
-                  />
-                </div>
+                <ValidatedInput
+                  kind="email"
+                  label="ایمیل (اختیاری)"
+                  value={email}
+                  onChange={setEmail}
+                  placeholder="you@domain.ir"
+                />
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                     رمز عبور قوی (حداقل ۸ کاراکتر)

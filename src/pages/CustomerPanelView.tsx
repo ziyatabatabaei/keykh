@@ -45,6 +45,7 @@ import { sanitizeSafeHref } from '@/src/lib/security';
 import { uploadMediaFile } from '@/src/lib/mediaStorage';
 import { playUiSound } from '@/src/lib/soundEffects';
 import { usePanelSwipe } from '@/src/hooks/usePanelSwipe';
+import { ValidatedInput } from '@/src/components/ValidatedInputs';
 
 function TenantThumb({
   tenant,
@@ -798,41 +799,23 @@ export function CustomerPanelView({
                 روی کارت نوبت و پرونده شما در مجموعه نمایش داده می‌شود.
               </p>
             </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
-                شماره موبایل
-              </label>
-              <input
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={phoneDraft}
-                onChange={(e) => setPhoneDraft(e.target.value)}
-                dir="ltr"
-                placeholder="09120000000"
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
-              />
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                برای ارسال یادآور پیامکی و هماهنگی تغییرات نوبت.
-              </p>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
-                ایمیل (اختیاری)
-              </label>
-              <input
-                type="email"
-                inputMode="email"
-                value={emailDraft}
-                onChange={(e) => setEmailDraft(e.target.value)}
-                dir="ltr"
-                placeholder="you@example.com"
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
-              />
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                برای دریافت رسید و اطلاع‌رسانی تغییر وضعیت رزرو.
-              </p>
-            </div>
+            <ValidatedInput
+              kind="phone"
+              label="شماره موبایل"
+              required
+              value={phoneDraft}
+              onChange={setPhoneDraft}
+              placeholder="09120000000"
+              helperText="برای ارسال یادآور پیامکی و هماهنگی تغییرات نوبت."
+            />
+            <ValidatedInput
+              kind="email"
+              label="ایمیل (اختیاری)"
+              value={emailDraft}
+              onChange={setEmailDraft}
+              placeholder="you@example.com"
+              helperText="برای دریافت رسید و اطلاع‌رسانی تغییر وضعیت رزرو."
+            />
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
                 شهر سکونت (اختیاری)

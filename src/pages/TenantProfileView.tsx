@@ -1,4 +1,4 @@
-import { CSSProperties, Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { CSSProperties, Fragment, lazy, ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowRight,
@@ -61,14 +61,9 @@ import { validateDiscountCode, validateGiftCard } from '@/src/lib/marketingAndOf
 import { isWordPressApiEnabled } from '@/src/lib/apiClient';
 import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { PersianCalendarPicker, type CalendarDayAvailability } from '@/src/components/PersianCalendarPicker';
-import { CafeFloorPlanPicker } from '@/src/components/CafeFloorPlanPicker';
-import { TenantShareModal } from '@/src/components/TenantShareModal';
-import { PortfolioLightbox } from '@/src/components/PortfolioLightbox';
 import { ShareBloomButton } from '@/src/components/ShareBloomButton';
 import { GravityDropError } from '@/src/components/GravityDropError';
-import { GalleryAlbumSlider } from '@/src/components/GalleryAlbumSlider';
 import { WeeklyHoursGraphic } from '@/src/components/WeeklyHoursGraphic';
-import { Vertical2DSelector } from '@/src/components/Vertical2DSelector';
 import {
   MobileBookingLab,
   type BookingStepKey,
@@ -79,8 +74,38 @@ import {
   CategoryBoxCornerDecor,
 } from '@/src/components/CategoryAmbientDecor';
 import { PWAInstallButton } from '@/src/components/PWAInstallButton';
-import { TenantQrPosterCard } from '@/src/components/TenantQrPosterCard';
 import { StatefulButton, type StatefulButtonPhase } from '@/src/components/StatefulButton';
+
+const CafeFloorPlanPicker = lazy(() =>
+  import('@/src/components/CafeFloorPlanPicker').then((m) => ({
+    default: m.CafeFloorPlanPicker,
+  })),
+);
+const TenantShareModal = lazy(() =>
+  import('@/src/components/TenantShareModal').then((m) => ({
+    default: m.TenantShareModal,
+  })),
+);
+const PortfolioLightbox = lazy(() =>
+  import('@/src/components/PortfolioLightbox').then((m) => ({
+    default: m.PortfolioLightbox,
+  })),
+);
+const GalleryAlbumSlider = lazy(() =>
+  import('@/src/components/GalleryAlbumSlider').then((m) => ({
+    default: m.GalleryAlbumSlider,
+  })),
+);
+const Vertical2DSelector = lazy(() =>
+  import('@/src/components/Vertical2DSelector').then((m) => ({
+    default: m.Vertical2DSelector,
+  })),
+);
+const TenantQrPosterCard = lazy(() =>
+  import('@/src/components/TenantQrPosterCard').then((m) => ({
+    default: m.TenantQrPosterCard,
+  })),
+);
 import { ReceiptFlipPass } from '@/src/components/ReceiptFlipPass';
 import { InkStampBadge } from '@/src/components/InkStampBadge';
 import {
@@ -99,6 +124,7 @@ import {
 } from '@/src/lib/paymentReceipt';
 import { MotionPortalModal, useIsDarkTheme } from '@/src/components/MotionPrimitives';
 import { playUiSound } from '@/src/lib/soundEffects';
+import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
 import {
   applyTenantPwaHead,
   buildTenantManifest,
@@ -118,6 +144,8 @@ interface TenantProfileViewProps {
   tenantSlug: string;
   currentUser: User | null;
   onBack: () => void;
+  onGoHome?: () => void;
+  onOpenCategory?: (categoryId: string) => void;
   onRequireAuth: (message: string) => void;
   onCreateAppointment: (payload: {
     tenantId: string;
@@ -166,6 +194,8 @@ export function TenantProfileView({
   tenantSlug,
   currentUser,
   onBack,
+  onGoHome,
+  onOpenCategory,
   onRequireAuth,
   onCreateAppointment,
   onJoinWaitlist,
@@ -175,6 +205,18 @@ export function TenantProfileView({
   onMobileStickyBookingVisibleChange,
 }: TenantProfileViewProps) {
   const isDarkMode = useIsDarkTheme();
+  const [isSmUp, setIsSmUp] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 640px)').matches : true,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 640px)');
+    const sync = () => setIsSmUp(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
   const tenant = useMemo(
     () => db.tenants.find((t) => t.slug === tenantSlug),
     [db.tenants, tenantSlug],
@@ -1082,6 +1124,23 @@ export function TenantProfileView({
       className={`bg-gradient-to-b ${themeTokens.surfaceTint} to-transparent`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-48 lg:pb-10 space-y-8 sm:space-y-10">
+        <BreadcrumbTrail
+          items={[
+            { label: 'خانه', href: '/', onClick: onGoHome },
+            { label: 'کسب‌وکارها', href: '/businesses', onClick: onBack },
+            ...(category
+              ? [
+                  {
+                    label: category.name,
+                    href: `/businesses/${encodeURIComponent(category.slug)}`,
+                    onClick: onOpenCategory ? () => onOpenCategory(category.id) : onBack,
+                  },
+                ]
+              : []),
+            { label: tenant.name },
+          ]}
+        />
+
         {/* Simulated subdomain address bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
           <button
@@ -1218,12 +1277,21 @@ export function TenantProfileView({
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h1
-                      className="text-[17px] font-black text-slate-950 dark:text-slate-50 leading-snug truncate"
-                      style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                    >
-                      {tenant.name}
-                    </h1>
+                    {!isSmUp ? (
+                      <h1
+                        className="text-[17px] font-black text-slate-950 dark:text-slate-50 leading-snug truncate"
+                        style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
+                      >
+                        {tenant.name}
+                      </h1>
+                    ) : (
+                      <p
+                        className="text-[17px] font-black text-slate-950 dark:text-slate-50 leading-snug truncate"
+                        style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
+                      >
+                        {tenant.name}
+                      </p>
+                    )}
                     {ratingSummary.count > 0 && (
                       <span
                         className={`inline-flex items-center gap-0.5 text-xs font-extrabold tabular-nums shrink-0 ${
@@ -1550,12 +1618,21 @@ export function TenantProfileView({
               <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
                 <div className="space-y-2.5 flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <h1
-                      className="text-3xl font-black text-slate-950 dark:text-slate-50 leading-tight"
-                      style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                    >
-                      {tenant.name}
-                    </h1>
+                    {isSmUp ? (
+                      <h1
+                        className="text-3xl font-black text-slate-950 dark:text-slate-50 leading-tight"
+                        style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
+                      >
+                        {tenant.name}
+                      </h1>
+                    ) : (
+                      <p
+                        className="text-3xl font-black text-slate-950 dark:text-slate-50 leading-tight"
+                        style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
+                      >
+                        {tenant.name}
+                      </p>
+                    )}
                     {ratingSummary.count > 0 && (
                       <span
                         className={`inline-flex items-center gap-1 text-sm font-bold tabular-nums ${
@@ -2034,10 +2111,47 @@ export function TenantProfileView({
                                   </button>
                                 </div>
                               )}
-                              <CafeFloorPlanPicker
+                              <Suspense fallback={<div className="h-44 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
+                                <CafeFloorPlanPicker
+                                  tenant={tenant}
+                                  resources={activeCafeTables}
+                                  appointments={db.appointments}
+                                  selectedDate={selectedDate}
+                                  selectedSlot={selectedSlot}
+                                  durationMinutes={effectiveBookingDuration}
+                                  selectedResourceId={selectedResourceId}
+                                  onSelectResource={(id) => {
+                                    setSelectedResourceId(id);
+                                    setSelectedSlot(null);
+                                    setWaitlistSlotTime(null);
+                                    setConfirmedAppointment(null);
+                                    setPaymentStep(false);
+                                  }}
+                                  accentHex={resolvedAccentHex}
+                                  accentTextHex={resolvedAccentTextHex}
+                                  showPrices={showPrices}
+                                  zoneFilterControlled={controlledZoneMobile}
+                                  onZoneFilterChange={(z) => {
+                                    setSelectedSeatingZone(z);
+                                    setSelectedSlot(null);
+                                  }}
+                                  hideHeading
+                                  embedded
+                                />
+                              </Suspense>
+                            </div>
+                          );
+                        }
+                        if (showGameNetStations) {
+                          return (
+                            <Suspense fallback={<div className="h-44 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
+                              <Vertical2DSelector
+                                vertical="gamenet"
+                                presetId={presetId}
                                 tenant={tenant}
-                                resources={activeCafeTables}
+                                resources={activeGameStations}
                                 appointments={db.appointments}
+                                users={db.users}
                                 selectedDate={selectedDate}
                                 selectedSlot={selectedSlot}
                                 durationMinutes={effectiveBookingDuration}
@@ -2052,24 +2166,19 @@ export function TenantProfileView({
                                 accentHex={resolvedAccentHex}
                                 accentTextHex={resolvedAccentTextHex}
                                 showPrices={showPrices}
-                                zoneFilterControlled={controlledZoneMobile}
-                                onZoneFilterChange={(z) => {
-                                  setSelectedSeatingZone(z);
-                                  setSelectedSlot(null);
-                                }}
                                 hideHeading
                                 embedded
                               />
-                            </div>
+                            </Suspense>
                           );
                         }
-                        if (showGameNetStations) {
-                          return (
+                        return (
+                          <Suspense fallback={<div className="h-44 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
                             <Vertical2DSelector
-                              vertical="gamenet"
+                              vertical={terms.vertical}
                               presetId={presetId}
                               tenant={tenant}
-                              resources={activeGameStations}
+                              resources={serviceFilteredResources}
                               appointments={db.appointments}
                               users={db.users}
                               selectedDate={selectedDate}
@@ -2089,33 +2198,7 @@ export function TenantProfileView({
                               hideHeading
                               embedded
                             />
-                          );
-                        }
-                        return (
-                          <Vertical2DSelector
-                            vertical={terms.vertical}
-                            presetId={presetId}
-                            tenant={tenant}
-                            resources={serviceFilteredResources}
-                            appointments={db.appointments}
-                            users={db.users}
-                            selectedDate={selectedDate}
-                            selectedSlot={selectedSlot}
-                            durationMinutes={effectiveBookingDuration}
-                            selectedResourceId={selectedResourceId}
-                            onSelectResource={(id) => {
-                              setSelectedResourceId(id);
-                              setSelectedSlot(null);
-                              setWaitlistSlotTime(null);
-                              setConfirmedAppointment(null);
-                              setPaymentStep(false);
-                            }}
-                            accentHex={resolvedAccentHex}
-                            accentTextHex={resolvedAccentTextHex}
-                            showPrices={showPrices}
-                            hideHeading
-                            embedded
-                          />
+                          </Suspense>
                         );
                       }}
                       renderDateStep={() => (
@@ -2542,10 +2625,50 @@ export function TenantProfileView({
                       )}
 
                       <div className="kk-surface rounded-2xl overflow-hidden p-4 sm:p-5">
-                        <CafeFloorPlanPicker
+                        <Suspense fallback={<div className="h-52 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
+                          <CafeFloorPlanPicker
+                            tenant={tenant}
+                            resources={activeCafeTables}
+                            appointments={db.appointments}
+                            selectedDate={selectedDate}
+                            selectedSlot={selectedSlot}
+                            durationMinutes={effectiveBookingDuration}
+                            selectedResourceId={selectedResourceId}
+                            onSelectResource={(id) => {
+                              setSelectedResourceId(id);
+                              setSelectedSlot(null);
+                              setWaitlistSlotTime(null);
+                              setConfirmedAppointment(null);
+                              setPaymentStep(false);
+                            }}
+                            accentHex={resolvedAccentHex}
+                            accentTextHex={resolvedAccentTextHex}
+                            showPrices={showPrices}
+                            zoneFilterControlled={controlledZone}
+                            onZoneFilterChange={(z) => {
+                              setSelectedSeatingZone(z);
+                              setSelectedSlot(null);
+                            }}
+                            hideHeading
+                            embedded
+                          />
+                        </Suspense>
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (showGameNetStations) {
+                  return (
+                    <div key="services" className="space-y-4">
+                      <Suspense fallback={<div className="h-52 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
+                        <Vertical2DSelector
+                          vertical="gamenet"
+                          presetId={presetId}
                           tenant={tenant}
-                          resources={activeCafeTables}
+                          resources={activeGameStations}
                           appointments={db.appointments}
+                          users={db.users}
                           selectedDate={selectedDate}
                           selectedSlot={selectedSlot}
                           durationMinutes={effectiveBookingDuration}
@@ -2560,44 +2683,8 @@ export function TenantProfileView({
                           accentHex={resolvedAccentHex}
                           accentTextHex={resolvedAccentTextHex}
                           showPrices={showPrices}
-                          zoneFilterControlled={controlledZone}
-                          onZoneFilterChange={(z) => {
-                            setSelectedSeatingZone(z);
-                            setSelectedSlot(null);
-                          }}
-                          hideHeading
-                          embedded
                         />
-                      </div>
-                    </div>
-                  );
-                }
-
-                if (showGameNetStations) {
-                  return (
-                    <div key="services" className="space-y-4">
-                      <Vertical2DSelector
-                        vertical="gamenet"
-                        presetId={presetId}
-                        tenant={tenant}
-                        resources={activeGameStations}
-                        appointments={db.appointments}
-                        users={db.users}
-                        selectedDate={selectedDate}
-                        selectedSlot={selectedSlot}
-                        durationMinutes={effectiveBookingDuration}
-                        selectedResourceId={selectedResourceId}
-                        onSelectResource={(id) => {
-                          setSelectedResourceId(id);
-                          setSelectedSlot(null);
-                          setWaitlistSlotTime(null);
-                          setConfirmedAppointment(null);
-                          setPaymentStep(false);
-                        }}
-                        accentHex={resolvedAccentHex}
-                        accentTextHex={resolvedAccentTextHex}
-                        showPrices={showPrices}
-                      />
+                      </Suspense>
                     </div>
                   );
                 }
@@ -2754,30 +2841,32 @@ export function TenantProfileView({
                           <div className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
                             ۲. انتخاب مستقیم روی نقشه دوبعدی
                           </div>
-                          <Vertical2DSelector
-                            vertical={terms.vertical}
-                            presetId={presetId}
-                            tenant={tenant}
-                            resources={serviceFilteredResources}
-                            appointments={db.appointments}
-                            users={db.users}
-                            selectedDate={selectedDate}
-                            selectedSlot={selectedSlot}
-                            durationMinutes={effectiveBookingDuration}
-                            selectedResourceId={selectedResourceId}
-                            onSelectResource={(id) => {
-                              setSelectedResourceId(id);
-                              setSelectedSlot(null);
-                              setWaitlistSlotTime(null);
-                              setConfirmedAppointment(null);
-                              setPaymentStep(false);
-                            }}
-                            accentHex={resolvedAccentHex}
-                            accentTextHex={resolvedAccentTextHex}
-                            showPrices={showPrices}
-                            hideHeading
-                            embedded
-                          />
+                          <Suspense fallback={<div className="h-44 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
+                            <Vertical2DSelector
+                              vertical={terms.vertical}
+                              presetId={presetId}
+                              tenant={tenant}
+                              resources={serviceFilteredResources}
+                              appointments={db.appointments}
+                              users={db.users}
+                              selectedDate={selectedDate}
+                              selectedSlot={selectedSlot}
+                              durationMinutes={effectiveBookingDuration}
+                              selectedResourceId={selectedResourceId}
+                              onSelectResource={(id) => {
+                                setSelectedResourceId(id);
+                                setSelectedSlot(null);
+                                setWaitlistSlotTime(null);
+                                setConfirmedAppointment(null);
+                                setPaymentStep(false);
+                              }}
+                              accentHex={resolvedAccentHex}
+                              accentTextHex={resolvedAccentTextHex}
+                              showPrices={showPrices}
+                              hideHeading
+                              embedded
+                            />
+                          </Suspense>
                         </div>
                       </div>
                     </div>
@@ -3048,12 +3137,14 @@ export function TenantProfileView({
                     )}
 
                     {envGalleryItems.length > 0 && (
-                      <GalleryAlbumSlider
-                        albums={(db.galleryAlbums ?? []).filter((a) => a.tenantId === tenant.id)}
-                        items={envGalleryItems}
-                        businessName={tenant.name}
-                        heading="گالری فضای مجموعه"
-                      />
+                      <Suspense fallback={<div className="h-52 rounded-2xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
+                        <GalleryAlbumSlider
+                          albums={(db.galleryAlbums ?? []).filter((a) => a.tenantId === tenant.id)}
+                          items={envGalleryItems}
+                          businessName={tenant.name}
+                          heading="گالری فضای مجموعه"
+                        />
+                      </Suspense>
                     )}
                   </div>
                 );
@@ -4117,13 +4208,15 @@ export function TenantProfileView({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <TenantQrPosterCard
-          tenant={tenant}
-          categoryName={category?.name}
-          fallbackPreset={category?.themePreset}
-          isFeatureEnabled={qrPosterEnabled}
-          compact
-        />
+        <Suspense fallback={null}>
+          <TenantQrPosterCard
+            tenant={tenant}
+            categoryName={category?.name}
+            fallbackPreset={category?.themePreset}
+            isFeatureEnabled={qrPosterEnabled}
+            compact
+          />
+        </Suspense>
       </MotionPortalModal>
       <MotionPortalModal
         isOpen={isReceiptPopupOpen}
@@ -4210,35 +4303,39 @@ export function TenantProfileView({
           />
         </div>
       </MotionPortalModal>
-      <TenantShareModal
-        open={showShareModal}
-        onClose={() => setShowShareModal(false)}
-        businessName={tenant.name}
-        tagline={tenant.tagline}
-        slug={tenant.slug}
-        logoImage={tenant.logoImage}
-        logoText={tenant.logoText}
-        cityLabel={[tenant.city, tenant.neighborhood].filter(Boolean).join('، ')}
-      />
-      <PortfolioLightbox
-        items={portfolioItems}
-        activeIndex={portfolioLightboxIndex}
-        businessName={tenant.name}
-        accentHex={resolvedAccentHex}
-        accentBtnStyle={accentBtnStyle}
-        onClose={() => setPortfolioLightboxIndex(null)}
-        onChangeIndex={setPortfolioLightboxIndex}
-        onBookService={(serviceName) => {
-          const matched = services.find((s) => s.name === serviceName);
-          if (matched) {
-            setSelectedServiceId(matched.id);
-          }
-          setDismissedActiveNotice(true);
-          window.setTimeout(() => {
-            handleQuickBookClick();
-          }, 80);
-        }}
-      />
+      <Suspense fallback={null}>
+        <TenantShareModal
+          open={showShareModal}
+          onClose={() => setShowShareModal(false)}
+          businessName={tenant.name}
+          tagline={tenant.tagline}
+          slug={tenant.slug}
+          logoImage={tenant.logoImage}
+          logoText={tenant.logoText}
+          cityLabel={[tenant.city, tenant.neighborhood].filter(Boolean).join('، ')}
+        />
+      </Suspense>
+      <Suspense fallback={null}>
+        <PortfolioLightbox
+          items={portfolioItems}
+          activeIndex={portfolioLightboxIndex}
+          businessName={tenant.name}
+          accentHex={resolvedAccentHex}
+          accentBtnStyle={accentBtnStyle}
+          onClose={() => setPortfolioLightboxIndex(null)}
+          onChangeIndex={setPortfolioLightboxIndex}
+          onBookService={(serviceName) => {
+            const matched = services.find((s) => s.name === serviceName);
+            if (matched) {
+              setSelectedServiceId(matched.id);
+            }
+            setDismissedActiveNotice(true);
+            window.setTimeout(() => {
+              handleQuickBookClick();
+            }, 80);
+          }}
+        />
+      </Suspense>
     </div>
   );
 }

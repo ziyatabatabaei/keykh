@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Bell,
   Building2,
@@ -53,7 +53,7 @@ import {
   getTicketStatusMeta,
   validateTicketReply,
 } from '@/src/lib/tickets';
-import { STREET_IMAGES } from '@/src/data/seed';
+import { STREET_IMAGES } from '@/src/data/defaults';
 import {
   createDefaultSiteConfig,
   DEFAULT_ARTICLE_IMAGE,
@@ -67,12 +67,30 @@ import {
 import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { formatJalaliDate, formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { formatLimitValue } from '@/src/lib/access';
-import { AdminMenusAndRoadmapEditor } from '@/src/components/AdminMenusAndRoadmapEditor';
-import { AdminPanelMenusEditor } from '@/src/components/AdminPanelMenusEditor';
-import { AdminLayoutAndThemeEditor } from '@/src/components/AdminLayoutAndThemeEditor';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
+
+const AdminMenusAndRoadmapEditor = lazy(() =>
+  import('@/src/components/AdminMenusAndRoadmapEditor').then((m) => ({
+    default: m.AdminMenusAndRoadmapEditor,
+  })),
+);
+const AdminPanelMenusEditor = lazy(() =>
+  import('@/src/components/AdminPanelMenusEditor').then((m) => ({
+    default: m.AdminPanelMenusEditor,
+  })),
+);
+const AdminLayoutAndThemeEditor = lazy(() =>
+  import('@/src/components/AdminLayoutAndThemeEditor').then((m) => ({
+    default: m.AdminLayoutAndThemeEditor,
+  })),
+);
 import { MobilePanelNav } from '@/src/components/MobilePanelNav';
 import { SmartSelect } from '@/src/components/SmartSelectField';
+import {
+  FormattedPriceInput,
+  NumericInput,
+  ValidatedInput,
+} from '@/src/components/ValidatedInputs';
 import { playUiSound } from '@/src/lib/soundEffects';
 import {
   AnimatedProgressBar,
@@ -845,23 +863,14 @@ export function AdminPanelView({
                         تیتر اصلی کارت تعرفه برای کاربران و مدیران
                       </span>
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        قیمت ماهانه (تومان)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step={50000}
-                        value={newPlanPrice}
-                        onChange={(e) => setNewPlanPrice(e.target.value)}
-                        placeholder="490000"
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
-                      />
-                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                        برای پلن رایگان عدد ۰ وارد کنید
-                      </span>
-                    </div>
+                    <FormattedPriceInput
+                      label="قیمت ماهانه (تومان)"
+                      min={0}
+                      value={newPlanPrice}
+                      onValueChange={(digits) => setNewPlanPrice(digits)}
+                      placeholder="۴۹۰,۰۰۰"
+                      helperText="برای پلن رایگان عدد ۰ وارد کنید"
+                    />
                     <div className="space-y-1">
                       <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                         مخاطب هدف / زیرعنوان کوتاه
@@ -878,7 +887,6 @@ export function AdminPanelView({
                       </span>
                     </div>
                   </div>
-
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                     <div className="space-y-1">
                       <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -892,55 +900,31 @@ export function AdminPanelView({
                         className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                       />
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        ترتیب نمایش
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        value={newPlanOrder}
-                        onChange={(e) => setNewPlanOrder(e.target.value)}
-                        placeholder={String(db.plans.length + 1)}
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums text-slate-900 dark:text-slate-100"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        سقف خدمات (۱- = نامحدود)
-                      </label>
-                      <input
-                        type="number"
-                        min={-1}
-                        value={newPlanMaxServices}
-                        onChange={(e) => setNewPlanMaxServices(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums text-slate-900 dark:text-slate-100"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        سقف گالری (۱- = نامحدود)
-                      </label>
-                      <input
-                        type="number"
-                        min={-1}
-                        value={newPlanMaxGallery}
-                        onChange={(e) => setNewPlanMaxGallery(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums text-slate-900 dark:text-slate-100"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        سقف نوبت ماهانه
-                      </label>
-                      <input
-                        type="number"
-                        min={-1}
-                        value={newPlanMaxBookings}
-                        onChange={(e) => setNewPlanMaxBookings(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums text-slate-900 dark:text-slate-100"
-                      />
-                    </div>
+                    <NumericInput
+                      label="ترتیب نمایش"
+                      min={1}
+                      value={newPlanOrder}
+                      onValueChange={(next) => setNewPlanOrder(next)}
+                      placeholder={toPersianDigits(db.plans.length + 1)}
+                    />
+                    <NumericInput
+                      label="سقف خدمات (-۱ = نامحدود)"
+                      min={-1}
+                      value={newPlanMaxServices}
+                      onValueChange={(next) => setNewPlanMaxServices(next)}
+                    />
+                    <NumericInput
+                      label="سقف گالری (-۱ = نامحدود)"
+                      min={-1}
+                      value={newPlanMaxGallery}
+                      onValueChange={(next) => setNewPlanMaxGallery(next)}
+                    />
+                    <NumericInput
+                      label="سقف نوبت ماهانه"
+                      min={-1}
+                      value={newPlanMaxBookings}
+                      onValueChange={(next) => setNewPlanMaxBookings(next)}
+                    />
                   </div>
 
                   <div className="space-y-1">
@@ -1094,66 +1078,48 @@ export function AdminPanelView({
                               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 font-bold"
                             />
                           </div>
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                              قیمت ماهانه (تومان)
-                            </label>
-                            <input
-                              type="number"
-                              min={0}
-                              step={50000}
-                              value={plan.monthlyPrice}
-                              onChange={(e) =>
-                                onUpdatePlan({
-                                  ...plan,
-                                  monthlyPrice: Math.max(0, Number(e.target.value) || 0),
-                                })
-                              }
-                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                              سقف خدمات ({formatLimitValue(plan.limits.maxServices)})
-                            </label>
-                            <input
-                              type="number"
-                              min={-1}
-                              value={plan.limits.maxServices}
-                              onChange={(e) =>
-                                onUpdatePlan({
-                                  ...plan,
-                                  limits: {
-                                    ...plan.limits,
-                                    maxServices: parseInt(e.target.value, 10) || -1,
-                                  },
-                                })
-                              }
-                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                              سقف گالری ({formatLimitValue(plan.limits.maxGalleryItems)})
-                            </label>
-                            <input
-                              type="number"
-                              min={-1}
-                              value={plan.limits.maxGalleryItems}
-                              onChange={(e) =>
-                                onUpdatePlan({
-                                  ...plan,
-                                  limits: {
-                                    ...plan.limits,
-                                    maxGalleryItems: parseInt(e.target.value, 10) || -1,
-                                  },
-                                })
-                              }
-                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
-                            />
-                          </div>
+                          <FormattedPriceInput
+                            label="قیمت ماهانه (تومان)"
+                            min={0}
+                            value={plan.monthlyPrice}
+                            onValueChange={(_, num) =>
+                              onUpdatePlan({
+                                ...plan,
+                                monthlyPrice: Math.max(0, num),
+                              })
+                            }
+                          />
+                          <NumericInput
+                            label={`سقف خدمات (${formatLimitValue(plan.limits.maxServices)})`}
+                            min={-1}
+                            value={plan.limits.maxServices}
+                            onValueChange={(str, num) => {
+                              if (str === '-') return;
+                              onUpdatePlan({
+                                ...plan,
+                                limits: {
+                                  ...plan.limits,
+                                  maxServices: str === '' ? -1 : Math.max(-1, num),
+                                },
+                              });
+                            }}
+                          />
+                          <NumericInput
+                            label={`سقف گالری (${formatLimitValue(plan.limits.maxGalleryItems)})`}
+                            min={-1}
+                            value={plan.limits.maxGalleryItems}
+                            onValueChange={(str, num) => {
+                              if (str === '-') return;
+                              onUpdatePlan({
+                                ...plan,
+                                limits: {
+                                  ...plan.limits,
+                                  maxGalleryItems: str === '' ? -1 : Math.max(-1, num),
+                                },
+                              });
+                            }}
+                          />
                         </div>
-
                         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 sm:gap-4 items-end">
                           <div className="space-y-1 sm:col-span-2">
                             <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -1184,48 +1150,35 @@ export function AdminPanelView({
                               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                             />
                           </div>
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                              ترتیب نمایش در صفحه تعرفه‌ها
-                            </label>
-                            <input
-                              type="number"
-                              min={1}
-                              value={plan.displayOrder ?? ''}
-                              onChange={(e) => {
-                                const v = parseInt(e.target.value, 10);
-                                onUpdatePlan({
-                                  ...plan,
-                                  displayOrder: Number.isFinite(v) ? v : undefined,
-                                });
-                              }}
-                              placeholder="۱، ۲، ۳..."
-                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums text-slate-900 dark:text-slate-100"
-                            />
-                          </div>
+                          <NumericInput
+                            label="ترتیب نمایش در صفحه تعرفه‌ها"
+                            min={1}
+                            value={plan.displayOrder ?? ''}
+                            onValueChange={(str, num) =>
+                              onUpdatePlan({
+                                ...plan,
+                                displayOrder: str === '' ? undefined : Math.max(1, num),
+                              })
+                            }
+                            placeholder="۱، ۲، ۳..."
+                          />
                         </div>
-
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 items-center">
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                              سقف نوبت ماهانه ({formatLimitValue(plan.limits.maxMonthlyBookings)})
-                            </label>
-                            <input
-                              type="number"
-                              min={-1}
-                              value={plan.limits.maxMonthlyBookings}
-                              onChange={(e) =>
-                                onUpdatePlan({
-                                  ...plan,
-                                  limits: {
-                                    ...plan.limits,
-                                    maxMonthlyBookings: parseInt(e.target.value, 10) || -1,
-                                  },
-                                })
-                              }
-                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
-                            />
-                          </div>
+                          <NumericInput
+                            label={`سقف نوبت ماهانه (${formatLimitValue(plan.limits.maxMonthlyBookings)})`}
+                            min={-1}
+                            value={plan.limits.maxMonthlyBookings}
+                            onValueChange={(str, num) => {
+                              if (str === '-') return;
+                              onUpdatePlan({
+                                ...plan,
+                                limits: {
+                                  ...plan.limits,
+                                  maxMonthlyBookings: str === '' ? -1 : Math.max(-1, num),
+                                },
+                              });
+                            }}
+                          />
                           <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 sm:mt-4 cursor-pointer">
                             <input
                               type="checkbox"
@@ -1784,15 +1737,17 @@ export function AdminPanelView({
                 })}
               </div>
 
-              <AdminMenusAndRoadmapEditor
-                siteConfig={siteConfig}
-                onUpdateSiteConfig={onUpdateSiteConfig}
-              />
+              <Suspense fallback={<div className="kk-surface rounded-2xl h-40 animate-pulse" />}>
+                <AdminMenusAndRoadmapEditor
+                  siteConfig={siteConfig}
+                  onUpdateSiteConfig={onUpdateSiteConfig}
+                />
 
-              <AdminPanelMenusEditor
-                siteConfig={siteConfig}
-                onUpdateSiteConfig={onUpdateSiteConfig}
-              />
+                <AdminPanelMenusEditor
+                  siteConfig={siteConfig}
+                  onUpdateSiteConfig={onUpdateSiteConfig}
+                />
+              </Suspense>
             </div>
           )}
 
@@ -2145,36 +2100,29 @@ export function AdminPanelView({
                                     ).map((field) => {
                                       const val = t.limitOverrides?.[field.key];
                                       return (
-                                        <div key={field.key} className="space-y-1">
-                                          <label className="text-[11px] font-medium text-slate-600 dark:text-slate-300 block">
-                                            {field.label}
-                                          </label>
-                                          <input
-                                            type="number"
-                                            min={-1}
-                                            value={val !== undefined ? val : ''}
-                                            placeholder="مطابق پلن"
-                                            onChange={(e) => {
-                                              const nextLimits: Partial<PlanLimits> = {
-                                                ...(t.limitOverrides ?? {}),
-                                              };
-                                              if (e.target.value === '') {
-                                                delete nextLimits[field.key];
-                                              } else {
-                                                const parsed = parseInt(e.target.value, 10);
-                                                if (!Number.isNaN(parsed)) {
-                                                  nextLimits[field.key] = Math.max(-1, parsed);
-                                                }
-                                              }
-                                              onUpdateTenantOverrides(
-                                                t.id,
-                                                t.featureOverrides ?? {},
-                                                nextLimits,
-                                              );
-                                            }}
-                                            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-mono-num text-slate-900 dark:text-slate-100"
-                                          />
-                                        </div>
+                                        <NumericInput
+                                          key={field.key}
+                                          label={field.label}
+                                          min={-1}
+                                          value={val !== undefined ? val : ''}
+                                          placeholder="مطابق پلن"
+                                          onValueChange={(str, num) => {
+                                            if (str === '-') return;
+                                            const nextLimits: Partial<PlanLimits> = {
+                                              ...(t.limitOverrides ?? {}),
+                                            };
+                                            if (str === '') {
+                                              delete nextLimits[field.key];
+                                            } else {
+                                              nextLimits[field.key] = Math.max(-1, num);
+                                            }
+                                            onUpdateTenantOverrides(
+                                              t.id,
+                                              t.featureOverrides ?? {},
+                                              nextLimits,
+                                            );
+                                          }}
+                                        />
                                       );
                                     })}
                                   </div>
@@ -2835,10 +2783,12 @@ export function AdminPanelView({
               </div>
 
               {cmsSubTab === 'layout_theme' && (
-                <AdminLayoutAndThemeEditor
-                  siteConfig={siteConfig}
-                  onUpdateSiteConfig={onUpdateSiteConfig}
-                />
+                <Suspense fallback={<div className="kk-surface rounded-2xl h-40 animate-pulse" />}>
+                  <AdminLayoutAndThemeEditor
+                    siteConfig={siteConfig}
+                    onUpdateSiteConfig={onUpdateSiteConfig}
+                  />
+                </Suspense>
               )}
 
               {cmsSubTab === 'header_footer' && (
@@ -3820,20 +3770,15 @@ export function AdminPanelView({
                           className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                         />
                       </div>
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                          زمان مطالعه به دقیقه (عددی)
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={60}
-                          value={newArtReadMinutes}
-                          onChange={(e) => setNewArtReadMinutes(e.target.value)}
-                          placeholder="مثلاً 5"
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs tabular-nums"
-                        />
-                      </div>
+                      <NumericInput
+                        label="زمان مطالعه به دقیقه (عددی)"
+                        min={1}
+                        max={60}
+                        value={newArtReadMinutes}
+                        onValueChange={(next) => setNewArtReadMinutes(next)}
+                        placeholder="مثلاً ۵"
+                        suffix="دقیقه"
+                      />
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="w-24 aspect-[16/10] rounded-lg overflow-hidden border border-slate-300 dark:border-slate-700 shrink-0">
@@ -4806,19 +4751,13 @@ export function AdminPanelView({
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  ایمیل (اختیاری)
-                </label>
-                <input
-                  type="email"
-                  dir="ltr"
-                  value={editUserEmail}
-                  onChange={(e) => setEditUserEmail(e.target.value)}
-                  placeholder="user@example.com"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
+              <ValidatedInput
+                kind="email"
+                label="ایمیل (اختیاری)"
+                value={editUserEmail}
+                onChange={setEditUserEmail}
+                placeholder="user@example.com"
+              />
 
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">

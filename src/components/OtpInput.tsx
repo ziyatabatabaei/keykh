@@ -3,6 +3,10 @@ import { Check, RefreshCw } from 'lucide-react';
 import { toPersianDigits } from '@/src/lib/booking';
 import { normalizeDigitsToEnglish } from '@/src/lib/phoneFormat';
 import { playUiSound } from '@/src/lib/soundEffects';
+import {
+  extractOtpDigitsFromText,
+  subscribeWebOtpAutofill,
+} from '@/src/lib/otpAutocomplete';
 
 interface OtpInputProps {
   length?: number;
@@ -14,6 +18,7 @@ interface OtpInputProps {
   disabled?: boolean;
   resendSeconds?: number;
   onResend?: () => void;
+  enableWebOtp?: boolean;
 }
 
 export function OtpInput({
@@ -26,8 +31,14 @@ export function OtpInput({
   disabled = false,
   resendSeconds = 60,
   onResend,
+  enableWebOtp = true,
 }: OtpInputProps) {
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const onChangeRef = useRef(onChange);
+  const onCompleteRef = useRef(onComplete);
+  onChangeRef.current = onChange;
+  onCompleteRef.current = onComplete;
+
   const [countdown, setCountdown] = useState(resendSeconds);
   const [poppedIndex, setPoppedIndex] = useState<number | null>(null);
 
@@ -56,6 +67,22 @@ export function OtpInput({
   }, []);
 
   useEffect(() => {
+    if (!enableWebOtp || disabled || status === 'success') return;
+    return subscribeWebOtpAutofill({
+      length,
+      onCode: (digits) => {
+        const clean = digits.slice(0, length);
+        if (!clean) return;
+        playUiSound('key', { stepIndex: clean.length - 1 });
+        onChangeRef.current(clean);
+        if (clean.length === length) {
+          onCompleteRef.current?.(clean);
+        }
+      },
+    });
+  }, [disabled, enableWebOtp, length, status]);
+
+  useEffect(() => {
     if (shakeSeq <= 0) return;
     const timer = window.setTimeout(() => {
       inputRefs.current[0]?.focus();
@@ -80,21 +107,23 @@ export function OtpInput({
 
   const handleDigitChange = (idx: number, raw: string) => {
     if (disabled) return;
-    const cleaned = normalizeDigitsToEnglish(raw).replace(/\D/g, '');
+    const cleaned = extractOtpDigitsFromText(raw, length);
 
-    // Multi-digit input (paste or OS autofill)
+    // Multi-digit input (paste or OS SMS autofill)
     if (cleaned.length > 1) {
-      const next = Array.from({ length }, (_, i) => normalizedDigits[i] ?? '');
-      for (let offset = 0; offset < cleaned.length && idx + offset < length; offset += 1) {
-        next[idx + offset] = cleaned[offset];
+      const startAt = cleaned.length >= length ? 0 : idx;
+      const next = Array.from({ length }, (_, i) => (startAt === 0 ? '' : normalizedDigits[i] ?? ''));
+      for (let offset = 0; offset < cleaned.length && startAt + offset < length; offset += 1) {
+        next[startAt + offset] = cleaned[offset];
       }
-      const nextFocus = Math.min(idx + cleaned.length, length - 1);
+      const nextFocus = Math.min(startAt + cleaned.length - 1, length - 1);
       commitValue(next, nextFocus);
       inputRefs.current[nextFocus]?.focus();
       return;
     }
 
-    const digit = cleaned.slice(-1);
+    const singleDigits = normalizeDigitsToEnglish(raw).replace(/\D/g, '');
+    const digit = singleDigits.slice(-1);
     const next = Array.from({ length }, (_, i) => normalizedDigits[i] ?? '');
     next[idx] = digit;
     commitValue(next, digit ? idx : undefined);
@@ -133,11 +162,11 @@ export function OtpInput({
 
   const handlePaste = (idx: number, e: React.ClipboardEvent<HTMLInputElement>) => {
     if (disabled) return;
-    const text = normalizeDigitsToEnglish(e.clipboardData.getData('text')).replace(/\D/g, '');
+    const text = extractOtpDigitsFromText(e.clipboardData.getData('text'), length);
     if (!text) return;
     e.preventDefault();
     const startIdx = text.length >= length ? 0 : idx;
-    const next = Array.from({ length }, (_, i) => normalizedDigits[i] ?? '');
+    const next = Array.from({ length }, (_, i) => (startIdx === 0 ? '' : normalizedDigits[i] ?? ''));
     for (let offset = 0; offset < text.length && startIdx + offset < length; offset += 1) {
       next[startIdx + offset] = text[offset];
     }
@@ -183,7 +212,9 @@ export function OtpInput({
               }}
               type="text"
               inputMode="numeric"
+              pattern="[0-9۰-۹]*"
               autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+              enterKeyHint={idx === length - 1 ? 'done' : 'next'}
               maxLength={length}
               disabled={disabled}
               aria-label={`رقم ${toPersianDigits(idx + 1)} کد تایید`}

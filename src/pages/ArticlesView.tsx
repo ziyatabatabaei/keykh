@@ -22,12 +22,14 @@ import {
 import { formatJalaliDate, toPersianDigits } from '@/src/lib/booking';
 import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
+import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
 
 interface ArticlesViewProps {
   articles: GuideArticleRecord[];
   initialCategory?: string;
   onOpenArticle: (slug: string) => void;
   onSelectCategory?: (category: string | undefined) => void;
+  onGoHome?: () => void;
 }
 
 export function ArticlesView({
@@ -35,6 +37,7 @@ export function ArticlesView({
   initialCategory,
   onOpenArticle,
   onSelectCategory,
+  onGoHome,
 }: ArticlesViewProps) {
   const published = useMemo(() => articles.filter((a) => a.enabled), [articles]);
   const categories = useMemo(() => getAllArticleCategories(published), [published]);
@@ -71,8 +74,20 @@ export function ArticlesView({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-24 space-y-8">
-      {/* Header */}
-      <header className="kk-surface rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+      <BreadcrumbTrail
+        items={[
+          { label: 'خانه', href: '/', onClick: onGoHome },
+          ...(activeCategory !== 'all'
+            ? [
+                { label: 'مقالات', href: '/articles', onClick: () => handleCategoryPick('all') },
+                { label: activeCategory },
+              ]
+            : [{ label: 'مقالات و راهنما' }]),
+        ]}
+      />
+
+      {/* Page Intro */}
+      <section className="kk-surface rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div className="space-y-2.5 flex-1 min-w-0">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-teal-700 dark:text-teal-400">
             <Newspaper className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -110,7 +125,7 @@ export function ArticlesView({
             </button>
           )}
         </div>
-      </header>
+      </section>
 
       {/* Taxonomy Filter Bar: Categories + Tags */}
       <div className="space-y-3">

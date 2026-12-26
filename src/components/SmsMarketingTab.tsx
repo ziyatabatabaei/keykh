@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Award, Braces, Check, Copy, Eye, MessageSquare, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import { MotionPortalModal } from '@/src/components/MotionPrimitives';
+import { NumericInput } from '@/src/components/ValidatedInputs';
 import { playUiSound } from '@/src/lib/soundEffects';
 import {
   Appointment,
@@ -382,68 +383,52 @@ export function SmsMarketingTab({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="space-y-1">
-            <label htmlFor="loy-rate" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-              امتیاز به ازای هر ۱۰ هزار تومان
-            </label>
-            <input
-              id="loy-rate"
-              type="number"
-              min={1}
-              max={50}
-              value={loyalty.pointsPer10kToman}
-              onChange={(e) => {
-                setLoyalty((prev) => ({
-                  ...prev,
-                  pointsPer10kToman: Math.max(1, Number(e.target.value) || 1),
-                }));
-                setSavedNotice(false);
-              }}
-              className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-            />
-          </div>
+          <NumericInput
+            id="loy-rate"
+            label="امتیاز به ازای هر ۱۰ هزار تومان"
+            min={1}
+            max={50}
+            value={loyalty.pointsPer10kToman}
+            onValueChange={(_, num) => {
+              setLoyalty((prev) => ({
+                ...prev,
+                pointsPer10kToman: Math.max(1, Math.min(50, num || 1)),
+              }));
+              setSavedNotice(false);
+            }}
+            suffix="امتیاز"
+          />
 
-          <div className="space-y-1">
-            <label htmlFor="loy-threshold" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-              امتیاز مورد نیاز برای جایزه
-            </label>
-            <input
-              id="loy-threshold"
-              type="number"
-              min={10}
-              step={10}
-              value={loyalty.rewardThresholdPoints}
-              onChange={(e) => {
-                setLoyalty((prev) => ({
-                  ...prev,
-                  rewardThresholdPoints: Math.max(10, Number(e.target.value) || 10),
-                }));
-                setSavedNotice(false);
-              }}
-              className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-            />
-          </div>
+          <NumericInput
+            id="loy-threshold"
+            label="امتیاز مورد نیاز برای جایزه"
+            min={10}
+            value={loyalty.rewardThresholdPoints}
+            onValueChange={(_, num) => {
+              setLoyalty((prev) => ({
+                ...prev,
+                rewardThresholdPoints: Math.max(10, num || 10),
+              }));
+              setSavedNotice(false);
+            }}
+            suffix="امتیاز"
+          />
 
-          <div className="space-y-1">
-            <label htmlFor="loy-disc" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-              درصد تخفیف جایزه (%)
-            </label>
-            <input
-              id="loy-disc"
-              type="number"
-              min={1}
-              max={100}
-              value={loyalty.rewardDiscountPercent}
-              onChange={(e) => {
-                setLoyalty((prev) => ({
-                  ...prev,
-                  rewardDiscountPercent: Math.min(100, Math.max(1, Number(e.target.value) || 1)),
-                }));
-                setSavedNotice(false);
-              }}
-              className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-            />
-          </div>
+          <NumericInput
+            id="loy-disc"
+            label="درصد تخفیف جایزه (%)"
+            min={1}
+            max={100}
+            value={loyalty.rewardDiscountPercent}
+            onValueChange={(_, num) => {
+              setLoyalty((prev) => ({
+                ...prev,
+                rewardDiscountPercent: Math.min(100, Math.max(1, num || 1)),
+              }));
+              setSavedNotice(false);
+            }}
+            suffix="٪"
+          />
 
           <div className="space-y-1">
             <label htmlFor="loy-title" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">

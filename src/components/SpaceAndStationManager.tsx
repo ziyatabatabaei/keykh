@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import { SmartMultiSelect, SmartSelect } from '@/src/components/SmartSelectField';
+import { FormattedPriceInput, NumericInput } from '@/src/components/ValidatedInputs';
 import {
   BookingResource,
   GameDeviceType,
@@ -420,25 +421,20 @@ export function SpaceAndStationManager({
             className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 font-mono-num text-slate-900 dark:text-slate-100"
           />
         </div>
-        <div className="space-y-1">
-          <label className="block font-semibold text-slate-700 dark:text-slate-300">
-            {isCafe ? 'تعداد نفرات میز' : 'تعداد نفر / دسته'}
-          </label>
-          <input
-            type="number"
-            min={1}
-            max={20}
-            value={seats}
-            onChange={(e) => setSeats(e.target.value)}
-            className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 font-bold tabular-nums text-slate-900 dark:text-slate-100"
-          />
-        </div>
+        <NumericInput
+          label={isCafe ? 'تعداد نفرات میز' : 'تعداد نفر / دسته'}
+          min={1}
+          max={20}
+          value={seats}
+          onValueChange={(next) => setSeats(next)}
+          suffix="نفر"
+        />
       </div>
 
       {/* Pricing Basis + Price + Discount + Duration */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="space-y-1">
-          <label className="block font-semibold text-slate-700 dark:text-slate-300">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+        <div className="space-y-1.5">
+          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
             مبنای قیمت‌گذاری
           </label>
           <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
@@ -467,49 +463,32 @@ export function SpaceAndStationManager({
           </div>
         </div>
 
-        <div className="space-y-1">
-          <label className="block font-semibold text-slate-700 dark:text-slate-300">
-            قیمت رزرو ({pricingBasis === 'per_person' ? 'هر نفر / تومان' : isCafe ? 'کل میز / تومان' : 'کل دستگاه / تومان'})
-          </label>
-          <input
-            type="number"
-            min={0}
-            step={5000}
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 font-bold tabular-nums text-slate-900 dark:text-slate-100"
-          />
-        </div>
+        <FormattedPriceInput
+          label={`قیمت رزرو (${pricingBasis === 'per_person' ? 'هر نفر / تومان' : isCafe ? 'کل میز / تومان' : 'کل دستگاه / تومان'})`}
+          value={price}
+          onValueChange={(digits) => setPrice(digits)}
+          min={0}
+          placeholder="مثلاً ۱۵۰,۰۰۰"
+        />
 
-        <div className="space-y-1">
-          <label className="block font-semibold text-slate-700 dark:text-slate-300">
-            تخفیف (درصد)
-          </label>
-          <input
-            type="number"
-            min={0}
-            max={90}
-            value={discountPercent}
-            onChange={(e) => setDiscountPercent(e.target.value)}
-            placeholder="مثلاً ۱۰"
-            className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 font-bold tabular-nums text-slate-900 dark:text-slate-100"
-          />
-        </div>
+        <NumericInput
+          label="تخفیف (درصد)"
+          min={0}
+          max={90}
+          value={discountPercent}
+          onValueChange={(next) => setDiscountPercent(next)}
+          placeholder="مثلاً ۱۰"
+          suffix="٪"
+        />
 
-        <div className="space-y-1">
-          <label className="block font-semibold text-slate-700 dark:text-slate-300">
-            مدت رزرو (دقیقه)
-          </label>
-          <input
-            type="number"
-            min={15}
-            max={720}
-            step={15}
-            value={durationMinutes}
-            onChange={(e) => setDurationMinutes(e.target.value)}
-            className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 font-bold tabular-nums text-slate-900 dark:text-slate-100"
-          />
-        </div>
+        <NumericInput
+          label="مدت رزرو (دقیقه)"
+          min={15}
+          max={720}
+          value={durationMinutes}
+          onValueChange={(next) => setDurationMinutes(next)}
+          suffix="دقیقه"
+        />
       </div>
 
       {/* Live pricing preview line */}
@@ -532,37 +511,26 @@ export function SpaceAndStationManager({
         </span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
         {showMinOrder && (
-          <div className="space-y-1">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300">
-              حداقل سفارش (اختیاری / تومان)
-            </label>
-            <input
-              type="number"
-              min={0}
-              step={10000}
-              value={minOrderAmount}
-              onChange={(e) => setMinOrderAmount(e.target.value)}
-              placeholder="مثلاً ۲۰۰٬۰۰۰"
-              className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 tabular-nums text-slate-900 dark:text-slate-100"
-            />
-          </div>
+          <FormattedPriceInput
+            label="حداقل سفارش (اختیاری / تومان)"
+            value={minOrderAmount}
+            onValueChange={(digits) => setMinOrderAmount(digits)}
+            min={0}
+            allowZeroFreeLabel={false}
+            placeholder="مثلاً ۲۰۰,۰۰۰"
+          />
         )}
         {!isCafe && (
-          <div className="space-y-1">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300">
-              تعداد دستگاه مشابه (ظرفیت همزمان)
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={50}
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 font-bold tabular-nums text-slate-900 dark:text-slate-100"
-            />
-          </div>
+          <NumericInput
+            label="تعداد دستگاه مشابه (ظرفیت همزمان)"
+            min={1}
+            max={50}
+            value={capacity}
+            onValueChange={(next) => setCapacity(next)}
+            suffix="دستگاه"
+          />
         )}
         <div className="space-y-1">
           <label className="block font-semibold text-slate-700 dark:text-slate-300">
@@ -635,59 +603,36 @@ export function SpaceAndStationManager({
           })()}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="space-y-1">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300">
-              درصد بیعانه (٪)
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step={5}
-              value={depositPercent}
-              onChange={(e) => setDepositPercent(e.target.value)}
-              placeholder="مثلاً 30"
-              className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 tabular-nums text-slate-900 dark:text-slate-100"
-            />
-            <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-              ۰ = بدون بیعانه · ۱۰۰ = پرداخت کامل آنلاین
-            </p>
-          </div>
-          <div className="space-y-1">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300">
-              مهلت لغو رایگان (ساعت قبل)
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={168}
-              value={freeCancelHours}
-              onChange={(e) => setFreeCancelHours(e.target.value)}
-              placeholder="مثلاً 12"
-              className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 tabular-nums text-slate-900 dark:text-slate-100"
-            />
-            <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-              مثلاً ۱۲ یعنی تا ۱۲ ساعت قبل بدون جریمه
-            </p>
-          </div>
-          <div className="space-y-1">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300">
-              جریمه لغو دیرهنگام / عدم حضور (٪)
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step={5}
-              value={noShowPenaltyPercent}
-              onChange={(e) => setNoShowPenaltyPercent(e.target.value)}
-              placeholder="مثلاً 50"
-              className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 tabular-nums text-slate-900 dark:text-slate-100"
-            />
-            <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-              درصد کسر از بیعانه یا مبلغ در صورت عدم حضور
-            </p>
-          </div>
+          <NumericInput
+            label="درصد بیعانه (٪)"
+            min={0}
+            max={100}
+            value={depositPercent}
+            onValueChange={(next) => setDepositPercent(next)}
+            placeholder="مثلاً ۳۰"
+            suffix="٪"
+            helperText="۰ = بدون بیعانه · ۱۰۰ = پرداخت کامل آنلاین"
+          />
+          <NumericInput
+            label="مهلت لغو رایگان (ساعت قبل)"
+            min={0}
+            max={168}
+            value={freeCancelHours}
+            onValueChange={(next) => setFreeCancelHours(next)}
+            placeholder="مثلاً ۱۲"
+            suffix="ساعت"
+            helperText="مثلاً ۱۲ یعنی تا ۱۲ ساعت قبل بدون جریمه"
+          />
+          <NumericInput
+            label="جریمه لغو دیرهنگام / عدم حضور (٪)"
+            min={0}
+            max={100}
+            value={noShowPenaltyPercent}
+            onValueChange={(next) => setNoShowPenaltyPercent(next)}
+            placeholder="مثلاً ۵۰"
+            suffix="٪"
+            helperText="درصد کسر از بیعانه یا مبلغ در صورت عدم حضور"
+          />
         </div>
       </div>
 
@@ -777,32 +722,22 @@ export function SpaceAndStationManager({
             <div className="space-y-4">
               {/* Quick batch generator */}
               <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2.5 items-end pb-3 border-b border-slate-200/80 dark:border-slate-800">
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                    ساخت سریع: تعداد میز در {isOutdoor ? 'فضای باز' : 'فضای بسته'}
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={30}
-                    value={countVal}
-                    onChange={(e) => setCount(e.target.value)}
-                    className="w-full min-h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                    ظرفیت پیش‌فرض هر میز (نفر)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={seatsVal}
-                    onChange={(e) => setSeatsGen(e.target.value)}
-                    className="w-full min-h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-xs font-bold tabular-nums text-slate-900 dark:text-slate-100"
-                  />
-                </div>
+                <NumericInput
+                  label={`ساخت سریع: تعداد میز در ${isOutdoor ? 'فضای باز' : 'فضای بسته'}`}
+                  min={0}
+                  max={30}
+                  value={countVal}
+                  onValueChange={(next) => setCount(next)}
+                  suffix="میز"
+                />
+                <NumericInput
+                  label="ظرفیت پیش‌فرض هر میز (نفر)"
+                  min={1}
+                  max={20}
+                  value={seatsVal}
+                  onValueChange={(next) => setSeatsGen(next)}
+                  suffix="نفر"
+                />
                 <button
                   type="button"
                   onClick={() => {
@@ -1146,16 +1081,16 @@ export function SpaceAndStationManager({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="number"
+                    <NumericInput
                       min={1}
                       max={20}
                       value={deviceGenCount[dev.id] ?? '1'}
-                      onChange={(e) =>
-                        setDeviceGenCount((prev) => ({ ...prev, [dev.id]: e.target.value }))
+                      onValueChange={(next) =>
+                        setDeviceGenCount((prev) => ({ ...prev, [dev.id]: next }))
                       }
-                      aria-label={`تعداد ${dev.shortLabel} جدید`}
-                      className="w-16 min-h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 text-center text-xs font-bold tabular-nums"
+                      ariaLabel={`تعداد ${dev.shortLabel} جدید`}
+                      wrapperClassName="w-20"
+                      inputClassName="w-full min-h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 text-center text-xs font-bold font-mono-num tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600"
                     />
                     <button
                       type="button"
@@ -1491,13 +1426,13 @@ export function SpaceAndStationManager({
                 description={verticalConfig.capacityHelper}
               />
             </div>
-            <input
-              type="number"
+            <NumericInput
               min={1}
               max={50}
               value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 font-bold tabular-nums text-slate-900 dark:text-slate-100"
+              onValueChange={(next) => setCapacity(next)}
+              ariaLabel={verticalConfig.capacityLabel}
+              suffix="ظرفیت"
             />
           </div>
           <div className="space-y-1">
@@ -1523,22 +1458,17 @@ export function SpaceAndStationManager({
             <div className="font-bold text-slate-800 dark:text-slate-200">
               قیمت‌گذاری و ظرفیت نفرات فضا (اختیاری)
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+              <NumericInput
+                label={verticalConfig.seatsLabel}
+                min={1}
+                max={20}
+                value={seats}
+                onValueChange={(next) => setSeats(next)}
+                suffix="نفر"
+              />
               <div className="space-y-1">
-                <label className="block font-semibold text-slate-700 dark:text-slate-300">
-                  {verticalConfig.seatsLabel}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={seats}
-                  onChange={(e) => setSeats(e.target.value)}
-                  className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 font-bold tabular-nums text-slate-900 dark:text-slate-100"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                   مبنای قیمت‌گذاری
                 </label>
                 <SmartSelect
@@ -1553,34 +1483,21 @@ export function SpaceAndStationManager({
                   ]}
                 />
               </div>
-              <div className="space-y-1">
-                <label className="block font-semibold text-slate-700 dark:text-slate-300">
-                  تعرفه اختصاصی (تومان)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  step={10000}
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  placeholder="۰ = استفاده از قیمت خدمت"
-                  className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 tabular-nums text-slate-900 dark:text-slate-100"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block font-semibold text-slate-700 dark:text-slate-300">
-                  مدت پیش‌فرض (دقیقه)
-                </label>
-                <input
-                  type="number"
-                  min={15}
-                  max={720}
-                  step={15}
-                  value={durationMinutes}
-                  onChange={(e) => setDurationMinutes(e.target.value)}
-                  className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 tabular-nums text-slate-900 dark:text-slate-100"
-                />
-              </div>
+              <FormattedPriceInput
+                label="تعرفه اختصاصی (تومان)"
+                value={price}
+                onValueChange={(digits) => setPrice(digits)}
+                min={0}
+                placeholder="۰ = قیمت خدمت"
+              />
+              <NumericInput
+                label="مدت پیش‌فرض (دقیقه)"
+                min={15}
+                max={720}
+                value={durationMinutes}
+                onValueChange={(next) => setDurationMinutes(next)}
+                suffix="دقیقه"
+              />
             </div>
           </div>
         )}
@@ -1666,56 +1583,33 @@ export function SpaceAndStationManager({
             قوانین اختصاصی بیعانه، لغو و عدم حضور (اختیاری)
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1">
-              <label className="block font-semibold text-slate-700 dark:text-slate-300">
-                درصد بیعانه (٪)
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                step={5}
-                value={depositPercent}
-                onChange={(e) => setDepositPercent(e.target.value)}
-                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 tabular-nums text-slate-900 dark:text-slate-100"
-              />
-              <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                ۰ یعنی استفاده از تنظیمات خود خدمت.
-              </p>
-            </div>
-            <div className="space-y-1">
-              <label className="block font-semibold text-slate-700 dark:text-slate-300">
-                مهلت لغو رایگان (ساعت قبل)
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={168}
-                value={freeCancelHours}
-                onChange={(e) => setFreeCancelHours(e.target.value)}
-                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 tabular-nums text-slate-900 dark:text-slate-100"
-              />
-              <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                مثلاً ۱۲ ساعت قبل از شروع نوبت.
-              </p>
-            </div>
-            <div className="space-y-1">
-              <label className="block font-semibold text-slate-700 dark:text-slate-300">
-                جریمه عدم حضور (٪)
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                step={5}
-                value={noShowPenaltyPercent}
-                onChange={(e) => setNoShowPenaltyPercent(e.target.value)}
-                className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 tabular-nums text-slate-900 dark:text-slate-100"
-              />
-              <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                درصد کسر در لغو دیرهنگام یا عدم حضور.
-              </p>
-            </div>
+            <NumericInput
+              label="درصد بیعانه (٪)"
+              min={0}
+              max={100}
+              value={depositPercent}
+              onValueChange={(next) => setDepositPercent(next)}
+              suffix="٪"
+              helperText="۰ یعنی استفاده از تنظیمات خود خدمت."
+            />
+            <NumericInput
+              label="مهلت لغو رایگان (ساعت قبل)"
+              min={0}
+              max={168}
+              value={freeCancelHours}
+              onValueChange={(next) => setFreeCancelHours(next)}
+              suffix="ساعت"
+              helperText="مثلاً ۱۲ ساعت قبل از شروع نوبت."
+            />
+            <NumericInput
+              label="جریمه عدم حضور (٪)"
+              min={0}
+              max={100}
+              value={noShowPenaltyPercent}
+              onValueChange={(next) => setNoShowPenaltyPercent(next)}
+              suffix="٪"
+              helperText="درصد کسر در لغو دیرهنگام یا عدم حضور."
+            />
           </div>
         </div>
 

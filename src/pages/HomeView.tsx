@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import gsap from 'gsap';
 import {
   ArrowLeft,
   BellRing,
@@ -10,10 +9,6 @@ import {
 } from 'lucide-react';
 import { AppView, HomeSectionConfig, HomeSectionId, KeyKhalieDatabase } from '@/src/types/contracts';
 import { LiveBookingScene } from '@/src/components/LiveBookingScene';
-import { AnimatedBookingBoard } from '@/src/components/AnimatedBookingBoard';
-import { BusinessStreetShowcase } from '@/src/components/BusinessStreetShowcase';
-import { FeaturesTabShowcase } from '@/src/components/FeaturesTabShowcase';
-import { HowItWorksStrip } from '@/src/components/HowItWorksStrip';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { PageSkeleton } from '@/src/components/PageSkeleton';
 
@@ -22,9 +17,41 @@ const NearbyMapSection = lazy(() =>
     default: m.NearbyMapSection,
   })),
 );
-import { ShowcaseTenantsSection } from '@/src/components/ShowcaseTenantsSection';
-import { GuidesSection } from '@/src/components/GuidesSection';
-import { FaqSection } from '@/src/components/FaqSection';
+const AnimatedBookingBoard = lazy(() =>
+  import('@/src/components/AnimatedBookingBoard').then((m) => ({
+    default: m.AnimatedBookingBoard,
+  })),
+);
+const BusinessStreetShowcase = lazy(() =>
+  import('@/src/components/BusinessStreetShowcase').then((m) => ({
+    default: m.BusinessStreetShowcase,
+  })),
+);
+const FeaturesTabShowcase = lazy(() =>
+  import('@/src/components/FeaturesTabShowcase').then((m) => ({
+    default: m.FeaturesTabShowcase,
+  })),
+);
+const HowItWorksStrip = lazy(() =>
+  import('@/src/components/HowItWorksStrip').then((m) => ({
+    default: m.HowItWorksStrip,
+  })),
+);
+const ShowcaseTenantsSection = lazy(() =>
+  import('@/src/components/ShowcaseTenantsSection').then((m) => ({
+    default: m.ShowcaseTenantsSection,
+  })),
+);
+const GuidesSection = lazy(() =>
+  import('@/src/components/GuidesSection').then((m) => ({
+    default: m.GuidesSection,
+  })),
+);
+const FaqSection = lazy(() =>
+  import('@/src/components/FaqSection').then((m) => ({
+    default: m.FaqSection,
+  })),
+);
 import { LocationFilter } from '@/src/lib/geo';
 import {
   DEFAULT_HOME_LAYOUT,
@@ -103,18 +130,25 @@ export function HomeView({
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced || !containerRef.current) return;
 
-    const ctx = gsap.context(() => {
-      gsap.from('.kk-hero-stagger', {
-        y: 16,
-        opacity: 0,
-        duration: 0.55,
-        stagger: 0.07,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-      });
-    }, containerRef);
+    let cancelled = false;
+    let ctx: { revert: () => void } | null = null;
+    void import('gsap').then(({ default: gsap }) => {
+      if (cancelled || !containerRef.current) return;
+      ctx = gsap.context(() => {
+        gsap.from('.kk-hero-stagger', {
+          y: 12,
+          duration: 0.45,
+          stagger: 0.06,
+          ease: 'power3.out',
+          clearProps: 'transform',
+        });
+      }, containerRef);
+    });
 
-    return () => ctx.revert();
+    return () => {
+      cancelled = true;
+      ctx?.revert();
+    };
   }, []);
 
   useEffect(() => {
@@ -305,82 +339,96 @@ export function HomeView({
     ),
     animated_board: (
       <ScrollChoreography variant="board-glide">
-        <AnimatedBookingBoard onOpenBusinesses={() => onOpenBusinesses()} />
+        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[280px]" aria-hidden="true" />}>
+          <AnimatedBookingBoard onOpenBusinesses={() => onOpenBusinesses()} />
+        </Suspense>
       </ScrollChoreography>
     ),
     street_showcase: (
-      <BusinessStreetShowcase
-        categories={db.categories}
-        businessCountByCategory={businessCountByCategory}
-        onSelectCategory={(categoryId) => onOpenBusinesses({ categoryId })}
-      />
+      <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[320px]" aria-hidden="true" />}>
+        <BusinessStreetShowcase
+          categories={db.categories}
+          businessCountByCategory={businessCountByCategory}
+          onSelectCategory={(categoryId) => onOpenBusinesses({ categoryId })}
+        />
+      </Suspense>
     ),
     how_it_works: (
-      <HowItWorksStrip
-        title={homeText.stepsTitle}
-        subtitle={homeText.stepsSubtitle}
-        roadmap={db.siteConfig?.roadmap}
-        onOutcomeCta={(target) => {
-          if (target === 'businesses') {
+      <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[240px]" aria-hidden="true" />}>
+        <HowItWorksStrip
+          title={homeText.stepsTitle}
+          subtitle={homeText.stepsSubtitle}
+          roadmap={db.siteConfig?.roadmap}
+          onOutcomeCta={(target) => {
+            if (target === 'businesses') {
+              onOpenBusinesses();
+              return;
+            }
+            const validViews: AppView[] = [
+              'home',
+              'register-business',
+              'plans',
+              'about',
+              'contact',
+              'customer',
+              'manager',
+              'admin',
+            ];
+            if (validViews.includes(target as AppView)) {
+              onNavigate(target as AppView);
+              return;
+            }
             onOpenBusinesses();
-            return;
-          }
-          const validViews: AppView[] = [
-            'home',
-            'register-business',
-            'plans',
-            'about',
-            'contact',
-            'customer',
-            'manager',
-            'admin',
-          ];
-          if (validViews.includes(target as AppView)) {
-            onNavigate(target as AppView);
-            return;
-          }
-          onOpenBusinesses();
-        }}
-      />
+          }}
+        />
+      </Suspense>
     ),
     features_showcase: (
       <ScrollChoreography variant="spotlight-rise">
-        <FeaturesTabShowcase
-          title={homeText.featuresTitle}
-          subtitle={homeText.featuresSubtitle}
-        />
+        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[280px]" aria-hidden="true" />}>
+          <FeaturesTabShowcase
+            title={homeText.featuresTitle}
+            subtitle={homeText.featuresSubtitle}
+          />
+        </Suspense>
       </ScrollChoreography>
     ),
     showcase_tenants: (
       <ScrollChoreography variant="showcase-stage">
-        <ShowcaseTenantsSection
-          db={db}
-          title={homeText.showcaseTitle}
-          subtitle={homeText.showcaseSubtitle}
-          onOpenTenant={onOpenTenant}
-          onRegisterBusiness={() => onNavigate('register-business')}
-        />
+        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[260px]" aria-hidden="true" />}>
+          <ShowcaseTenantsSection
+            db={db}
+            title={homeText.showcaseTitle}
+            subtitle={homeText.showcaseSubtitle}
+            onOpenTenant={onOpenTenant}
+            onRegisterBusiness={() => onNavigate('register-business')}
+          />
+        </Suspense>
       </ScrollChoreography>
     ),
     faq: (
       <ScrollChoreography variant="faq-unfold">
-        <FaqSection
-          title={homeText.faqTitle}
-          subtitle={homeText.faqSubtitle}
-          supportChannels={db.siteConfig?.supportChannels}
-          onOpenManagerTicket={onOpenManagerTicket}
-        />
+        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[220px]" aria-hidden="true" />}>
+          <FaqSection
+            title={homeText.faqTitle}
+            subtitle={homeText.faqSubtitle}
+            supportChannels={db.siteConfig?.supportChannels}
+            onOpenManagerTicket={onOpenManagerTicket}
+          />
+        </Suspense>
       </ScrollChoreography>
     ),
     guides: (
       <ScrollChoreography variant="spotlight-rise">
-        <GuidesSection
-          articles={db.siteConfig?.articles}
-          title={homeText.guidesTitle}
-          subtitle={homeText.guidesSubtitle}
-          onOpenArticle={onOpenArticle}
-          onViewAllArticles={onViewAllArticles}
-        />
+        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[220px]" aria-hidden="true" />}>
+          <GuidesSection
+            articles={db.siteConfig?.articles}
+            title={homeText.guidesTitle}
+            subtitle={homeText.guidesSubtitle}
+            onOpenArticle={onOpenArticle}
+            onViewAllArticles={onViewAllArticles}
+          />
+        </Suspense>
       </ScrollChoreography>
     ),
     final_cta: (

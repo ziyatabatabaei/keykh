@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   BarChart3,
@@ -63,13 +63,39 @@ import {
   WorkingDay,
 } from '@/src/types/contracts';
 import { getCategoryTerms, getVerticalResourceConfig } from '@/src/lib/terminology';
-import { SpaceAndStationManager } from '@/src/components/SpaceAndStationManager';
-import { CustomerCrmTab } from '@/src/components/CustomerCrmTab';
-import { AnalyticsReportTab } from '@/src/components/AnalyticsReportTab';
-import { SmsMarketingTab } from '@/src/components/SmsMarketingTab';
-import { OffersAndGiftCardsTab, type OffersSubTab } from '@/src/components/OffersAndGiftCardsTab';
-import { BranchesAndNfcTab } from '@/src/components/BranchesAndNfcTab';
+import type { OffersSubTab } from '@/src/components/OffersAndGiftCardsTab';
 import { PersianCalendarPicker } from '@/src/components/PersianCalendarPicker';
+
+const SpaceAndStationManager = lazy(() =>
+  import('@/src/components/SpaceAndStationManager').then((m) => ({
+    default: m.SpaceAndStationManager,
+  })),
+);
+const CustomerCrmTab = lazy(() =>
+  import('@/src/components/CustomerCrmTab').then((m) => ({
+    default: m.CustomerCrmTab,
+  })),
+);
+const AnalyticsReportTab = lazy(() =>
+  import('@/src/components/AnalyticsReportTab').then((m) => ({
+    default: m.AnalyticsReportTab,
+  })),
+);
+const SmsMarketingTab = lazy(() =>
+  import('@/src/components/SmsMarketingTab').then((m) => ({
+    default: m.SmsMarketingTab,
+  })),
+);
+const OffersAndGiftCardsTab = lazy(() =>
+  import('@/src/components/OffersAndGiftCardsTab').then((m) => ({
+    default: m.OffersAndGiftCardsTab,
+  })),
+);
+const BranchesAndNfcTab = lazy(() =>
+  import('@/src/components/BranchesAndNfcTab').then((m) => ({
+    default: m.BranchesAndNfcTab,
+  })),
+);
 import { Time24Select } from '@/src/components/Time24Select';
 import { MobilePanelNav } from '@/src/components/MobilePanelNav';
 import { InkStampBadge } from '@/src/components/InkStampBadge';
@@ -109,11 +135,20 @@ import {
 } from '@/src/lib/booking';
 import { getAppointmentStatusMeta, getPaymentStatusMeta } from '@/src/lib/statusLabels';
 import { computeDepositBreakdown, formatPolicyShortSummary } from '@/src/lib/bookingPolicy';
-import { GENERATED_IMAGES } from '@/src/data/seed';
+import { GENERATED_IMAGES } from '@/src/data/defaults';
 import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
-import { TenantQrPosterCard } from '@/src/components/TenantQrPosterCard';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
-import { ProfileLayoutBuilder } from '@/src/components/ProfileLayoutBuilder';
+
+const TenantQrPosterCard = lazy(() =>
+  import('@/src/components/TenantQrPosterCard').then((m) => ({
+    default: m.TenantQrPosterCard,
+  })),
+);
+const ProfileLayoutBuilder = lazy(() =>
+  import('@/src/components/ProfileLayoutBuilder').then((m) => ({
+    default: m.ProfileLayoutBuilder,
+  })),
+);
 import { downloadAppointmentIcs } from '@/src/lib/calendarExport';
 import { scrollElementBelowStickyChrome } from '@/src/lib/scroll';
 import { playUiSound } from '@/src/lib/soundEffects';
@@ -121,6 +156,11 @@ import {
   AnimatedProgressBar,
   RollingNumberTicker,
 } from '@/src/components/DataMotionPrimitives';
+import {
+  FormattedPriceInput,
+  NumericInput,
+  ValidatedInput,
+} from '@/src/components/ValidatedInputs';
 
 export type ManagerTab =
   | 'overview'
@@ -827,60 +867,36 @@ export function ManagerPanelView({
           قوانین بیعانه، لغو و عدم حضور (No-Show)
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="space-y-1">
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-              درصد بیعانه (٪)
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step={5}
-              value={svcDepositPercent}
-              onChange={(e) => setSvcDepositPercent(e.target.value)}
-              placeholder="مثلاً ۳۰"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 tabular-nums"
-            />
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              ۰ یعنی بدون بیعانه؛ ۳۰ یعنی ۳۰٪ آنلاین هنگام رزرو.
-            </p>
-          </div>
-          <div className="space-y-1">
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-              مهلت لغو رایگان (ساعت قبل)
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={168}
-              step={1}
-              value={svcFreeCancelHours}
-              onChange={(e) => setSvcFreeCancelHours(e.target.value)}
-              placeholder="مثلاً ۱۲"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 tabular-nums"
-            />
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              تا چند ساعت قبل از نوبت، لغو بدون جریمه است.
-            </p>
-          </div>
-          <div className="space-y-1">
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-              جریمه لغو دیرهنگام / عدم حضور (٪)
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step={5}
-              value={svcNoShowPenaltyPercent}
-              onChange={(e) => setSvcNoShowPenaltyPercent(e.target.value)}
-              placeholder="مثلاً ۵۰"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 tabular-nums"
-            />
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              درصد کسرشده از بیعانه در صورت لغو دیرهنگام یا عدم حضور.
-            </p>
-          </div>
+          <NumericInput
+            label="درصد بیعانه (٪)"
+            min={0}
+            max={100}
+            value={svcDepositPercent}
+            onValueChange={(next) => setSvcDepositPercent(next)}
+            placeholder="مثلاً ۳۰"
+            suffix="٪"
+            helperText="۰ یعنی بدون بیعانه؛ ۳۰ یعنی ۳۰٪ آنلاین هنگام رزرو."
+          />
+          <NumericInput
+            label="مهلت لغو رایگان (ساعت قبل)"
+            min={0}
+            max={168}
+            value={svcFreeCancelHours}
+            onValueChange={(next) => setSvcFreeCancelHours(next)}
+            placeholder="مثلاً ۱۲"
+            suffix="ساعت"
+            helperText="تا چند ساعت قبل از نوبت، لغو بدون جریمه است."
+          />
+          <NumericInput
+            label="جریمه لغو دیرهنگام / عدم حضور (٪)"
+            min={0}
+            max={100}
+            value={svcNoShowPenaltyPercent}
+            onValueChange={(next) => setSvcNoShowPenaltyPercent(next)}
+            placeholder="مثلاً ۵۰"
+            suffix="٪"
+            helperText="درصد کسرشده از بیعانه در صورت لغو دیرهنگام یا عدم حضور."
+          />
         </div>
         {breakdown.hasDeposit && previewPrice > 0 && (
           <p className="text-[11px] font-medium text-teal-800 dark:text-teal-300 tabular-nums">
@@ -1895,29 +1911,31 @@ export function ManagerPanelView({
           {activeTab === 'spaces' && (
             <div className="space-y-6">
               {onSaveResource && (
-                <SpaceAndStationManager
-                  tenant={activeTenant}
-                  resources={tenantResources}
-                  services={tenantServices}
-                  terms={terms}
-                  canUseCafePlanner={canUseCafePlanner}
-                  canUseGameNetPlanner={canUseGameNetPlanner}
-                  onGoToPlans={onGoToPlans}
-                  onUpdateTenantProfile={onUpdateTenantProfile}
-                  onSaveResource={onSaveResource}
-                  onQuickAddService={(svcTitle) =>
-                    onAddService(activeTenant.id, {
-                      name: svcTitle,
-                      description: '',
-                      durationMinutes: 30,
-                      price: 0,
-                      isActive: true,
-                    })
-                  }
-                  onDeleteResource={onDeleteResource}
-                  onReplaceZoneTables={onReplaceZoneTables}
-                  onRequestConfirm={(state) => setConfirmDialog(state)}
-                />
+                <Suspense fallback={<div className="kk-surface rounded-2xl h-44 animate-pulse" />}>
+                  <SpaceAndStationManager
+                    tenant={activeTenant}
+                    resources={tenantResources}
+                    services={tenantServices}
+                    terms={terms}
+                    canUseCafePlanner={canUseCafePlanner}
+                    canUseGameNetPlanner={canUseGameNetPlanner}
+                    onGoToPlans={onGoToPlans}
+                    onUpdateTenantProfile={onUpdateTenantProfile}
+                    onSaveResource={onSaveResource}
+                    onQuickAddService={(svcTitle) =>
+                      onAddService(activeTenant.id, {
+                        name: svcTitle,
+                        description: '',
+                        durationMinutes: 30,
+                        price: 0,
+                        isActive: true,
+                      })
+                    }
+                    onDeleteResource={onDeleteResource}
+                    onReplaceZoneTables={onReplaceZoneTables}
+                    onRequestConfirm={(state) => setConfirmDialog(state)}
+                  />
+                </Suspense>
               )}
 
               {mergedSpacesAndServices && (
@@ -1995,43 +2013,23 @@ export function ManagerPanelView({
                               عنوان نمایش‌داده‌شده به مشتری هنگام انتخاب.
                             </p>
                           </div>
-                          <div className="space-y-1">
-                            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                              مدت زمان (دقیقه)
-                            </label>
-                            <input
-                              type="number"
-                              inputMode="numeric"
-                              min={15}
-                              max={720}
-                              step={15}
-                              value={svcDuration}
-                              onChange={(e) => setSvcDuration(e.target.value)}
-                              placeholder="۴۵"
-                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 tabular-nums"
-                            />
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                              بازه زمانی اشغال‌شده در تقویم نوبت‌دهی.
-                            </p>
-                          </div>
-                          <div className="space-y-1">
-                            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                              قیمت (تومان)
-                            </label>
-                            <input
-                              type="number"
-                              inputMode="numeric"
-                              min={0}
-                              step={10000}
-                              value={svcPrice}
-                              onChange={(e) => setSvcPrice(e.target.value)}
-                              placeholder="۳۵۰۰۰۰"
-                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 tabular-nums"
-                            />
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                              عدد ۰ یعنی بدون پرداخت یا توافقی در محل.
-                            </p>
-                          </div>
+                          <NumericInput
+                            label="مدت زمان (دقیقه)"
+                            min={15}
+                            max={720}
+                            value={svcDuration}
+                            onValueChange={(next) => setSvcDuration(next)}
+                            placeholder="۴۵"
+                            suffix="دقیقه"
+                            helperText="بازه زمانی اشغال‌شده در تقویم نوبت‌دهی."
+                          />
+                          <FormattedPriceInput
+                            label="قیمت (تومان)"
+                            min={0}
+                            value={svcPrice}
+                            onValueChange={(digits) => setSvcPrice(digits)}
+                            placeholder="۳۵۰,۰۰۰"
+                          />
                         </div>
                         <div className="space-y-1">
                           <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
@@ -2751,85 +2749,95 @@ export function ManagerPanelView({
           )}
 
           {activeTab === 'customers' && (
-            <CustomerCrmTab
-              tenant={activeTenant}
-              vertical={terms.vertical}
-              appointments={db.appointments}
-              reviews={db.reviews}
-              crmRecords={db.customerCrm}
-              initialSelectedPhone={crmJumpPhone}
-              onSaveCustomerCrm={onSaveCustomerCrm}
-            />
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-48 animate-pulse" />}>
+              <CustomerCrmTab
+                tenant={activeTenant}
+                vertical={terms.vertical}
+                appointments={db.appointments}
+                reviews={db.reviews}
+                crmRecords={db.customerCrm}
+                initialSelectedPhone={crmJumpPhone}
+                onSaveCustomerCrm={onSaveCustomerCrm}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'analytics' && (
-            <AnalyticsReportTab
-              key={activeTenant.id}
-              tenant={activeTenant}
-              appointments={db.appointments}
-              resources={tenantResources}
-              financeConfig={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.finance}
-              onSaveFinanceConfig={
-                onSaveFinanceConfig
-                  ? (cfg) => onSaveFinanceConfig(activeTenant.id, cfg)
-                  : undefined
-              }
-            />
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-48 animate-pulse" />}>
+              <AnalyticsReportTab
+                key={activeTenant.id}
+                tenant={activeTenant}
+                appointments={db.appointments}
+                resources={tenantResources}
+                financeConfig={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.finance}
+                onSaveFinanceConfig={
+                  onSaveFinanceConfig
+                    ? (cfg) => onSaveFinanceConfig(activeTenant.id, cfg)
+                    : undefined
+                }
+              />
+            </Suspense>
           )}
 
           {activeTab === 'marketing' && (
-            <SmsMarketingTab
-              key={activeTenant.id}
-              tenant={activeTenant}
-              appointments={db.appointments}
-              crmRecords={db.customerCrm}
-              notifications={db.notifications}
-              smsRules={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.smsRules}
-              loyalty={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.loyalty}
-              onSaveSmsAndLoyalty={
-                onSaveSmsAndLoyalty
-                  ? (payload) => onSaveSmsAndLoyalty(activeTenant.id, payload)
-                  : undefined
-              }
-            />
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-48 animate-pulse" />}>
+              <SmsMarketingTab
+                key={activeTenant.id}
+                tenant={activeTenant}
+                appointments={db.appointments}
+                crmRecords={db.customerCrm}
+                notifications={db.notifications}
+                smsRules={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.smsRules}
+                loyalty={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.loyalty}
+                onSaveSmsAndLoyalty={
+                  onSaveSmsAndLoyalty
+                    ? (payload) => onSaveSmsAndLoyalty(activeTenant.id, payload)
+                    : undefined
+                }
+              />
+            </Suspense>
           )}
 
           {activeTab === 'offers' && (
-            <OffersAndGiftCardsTab
-              key={activeTenant.id}
-              tenant={activeTenant}
-              services={tenantServices}
-              discountCodes={db.discountCodes}
-              servicePackages={db.servicePackages}
-              giftCards={db.giftCards}
-              onSaveDiscountCode={onSaveDiscountCode}
-              onDeleteDiscountCode={onDeleteDiscountCode}
-              onSaveServicePackage={onSaveServicePackage}
-              onDeleteServicePackage={onDeleteServicePackage}
-              onSaveGiftCard={onSaveGiftCard}
-              onDeleteGiftCard={onDeleteGiftCard}
-              activeSubTab={offersSubTab}
-              onSubTabChange={setOffersSubTab}
-            />
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-48 animate-pulse" />}>
+              <OffersAndGiftCardsTab
+                key={activeTenant.id}
+                tenant={activeTenant}
+                services={tenantServices}
+                discountCodes={db.discountCodes}
+                servicePackages={db.servicePackages}
+                giftCards={db.giftCards}
+                onSaveDiscountCode={onSaveDiscountCode}
+                onDeleteDiscountCode={onDeleteDiscountCode}
+                onSaveServicePackage={onSaveServicePackage}
+                onDeleteServicePackage={onDeleteServicePackage}
+                onSaveGiftCard={onSaveGiftCard}
+                onDeleteGiftCard={onDeleteGiftCard}
+                activeSubTab={offersSubTab}
+                onSubTabChange={setOffersSubTab}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'branches' && (
-            <BranchesAndNfcTab
-              key={activeTenant.id}
-              tenant={activeTenant}
-              allTenants={db.tenants}
-              appointments={db.appointments}
-              fallbackPreset={activeCategoryObj?.themePreset}
-              nfcStand={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.nfcStand}
-              branchLabel={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.branchLabel}
-              onSaveNfcAndBranch={
-                onSaveNfcAndBranch
-                  ? (payload) => onSaveNfcAndBranch(activeTenant.id, payload)
-                  : undefined
-              }
-              onOpenTenant={onOpenTenant}
-              onCreateBranch={onGoToRegisterBranch}
-            />
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-48 animate-pulse" />}>
+              <BranchesAndNfcTab
+                key={activeTenant.id}
+                tenant={activeTenant}
+                allTenants={db.tenants}
+                appointments={db.appointments}
+                fallbackPreset={activeCategoryObj?.themePreset}
+                nfcStand={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.nfcStand}
+                branchLabel={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.branchLabel}
+                onSaveNfcAndBranch={
+                  onSaveNfcAndBranch
+                    ? (payload) => onSaveNfcAndBranch(activeTenant.id, payload)
+                    : undefined
+                }
+                onOpenTenant={onOpenTenant}
+                onCreateBranch={onGoToRegisterBranch}
+              />
+            </Suspense>
           )}
 
           {!mergedSpacesAndServices && tab === 'services' && (
@@ -2894,44 +2902,23 @@ export function ManagerPanelView({
                       در کارت انتخاب مشتری و فاکتور نوبت نمایش داده می‌شود.
                     </p>
                   </div>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                      مدت زمان انجام (دقیقه)
-                    </label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={15}
-                      max={720}
-                      step={15}
-                      value={svcDuration}
-                      onChange={(e) => setSvcDuration(e.target.value)}
-                      placeholder="۴۵"
-                      title="مدت زمان رزرو بر حسب دقیقه"
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 tabular-nums"
-                    />
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      بین ۱۵ تا ۷۲۰ دقیقه برای رزرو اسلات.
-                    </p>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                      قیمت کل (تومان)
-                    </label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      step={10000}
-                      value={svcPrice}
-                      onChange={(e) => setSvcPrice(e.target.value)}
-                      placeholder="۳۵۰۰۰۰"
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 tabular-nums"
-                    />
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      عدد ۰ به معنی رایگان یا توافقی است.
-                    </p>
-                  </div>
+                  <NumericInput
+                    label="مدت زمان انجام (دقیقه)"
+                    min={15}
+                    max={720}
+                    value={svcDuration}
+                    onValueChange={(next) => setSvcDuration(next)}
+                    placeholder="۴۵"
+                    suffix="دقیقه"
+                    helperText="بین ۱۵ تا ۷۲۰ دقیقه برای رزرو اسلات."
+                  />
+                  <FormattedPriceInput
+                    label="قیمت کل (تومان)"
+                    min={0}
+                    value={svcPrice}
+                    onValueChange={(digits) => setSvcPrice(digits)}
+                    placeholder="۳۵۰,۰۰۰"
+                  />
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
@@ -4592,17 +4579,19 @@ export function ManagerPanelView({
               </div>
 
               {/* Section visibility toggles (gated by custom_branding) */}
-              <ProfileLayoutBuilder
-                order={currentDraft.profileSectionOrder}
-                visibleSections={currentDraft.visibleSections}
-                canCustomize={canCustomBrand}
-                onChangeOrder={(nextOrder) =>
-                  setProfileDraft({ ...currentDraft, profileSectionOrder: nextOrder })
-                }
-                onChangeVisibleSections={(nextSections) =>
-                  setProfileDraft({ ...currentDraft, visibleSections: nextSections })
-                }
-              />
+              <Suspense fallback={<div className="kk-surface rounded-2xl h-32 animate-pulse" />}>
+                <ProfileLayoutBuilder
+                  order={currentDraft.profileSectionOrder}
+                  visibleSections={currentDraft.visibleSections}
+                  canCustomize={canCustomBrand}
+                  onChangeOrder={(nextOrder) =>
+                    setProfileDraft({ ...currentDraft, profileSectionOrder: nextOrder })
+                  }
+                  onChangeVisibleSections={(nextSections) =>
+                    setProfileDraft({ ...currentDraft, visibleSections: nextSections })
+                  }
+                />
+              </Suspense>
 
               <button
                 type="submit"
@@ -4759,20 +4748,13 @@ export function ManagerPanelView({
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                     />
                   </div>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                      ایمیل (اختیاری)
-                    </label>
-                    <input
-                      type="email"
-                      inputMode="email"
-                      dir="ltr"
-                      value={mgrEmailDraft}
-                      onChange={(e) => setMgrEmailDraft(e.target.value)}
-                      placeholder="manager@example.com"
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
-                    />
-                  </div>
+                  <ValidatedInput
+                    kind="email"
+                    label="ایمیل (اختیاری)"
+                    value={mgrEmailDraft}
+                    onChange={setMgrEmailDraft}
+                    placeholder="manager@example.com"
+                  />
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                       شهر (اختیاری)
@@ -5275,13 +5257,15 @@ export function ManagerPanelView({
             </form>
           )}
           {tab === 'qr' && (
-            <TenantQrPosterCard
-              tenant={activeTenant}
-              categoryName={activeCategoryName}
-              fallbackPreset={activeCategoryObj?.themePreset}
-              isFeatureEnabled={canUseQrPoster}
-              onUpgradePlan={onGoToPlans}
-            />
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-44 animate-pulse" />}>
+              <TenantQrPosterCard
+                tenant={activeTenant}
+                categoryName={activeCategoryName}
+                fallbackPreset={activeCategoryObj?.themePreset}
+                isFeatureEnabled={canUseQrPoster}
+                onUpgradePlan={onGoToPlans}
+              />
+            </Suspense>
           )}
         </div>
       </div>

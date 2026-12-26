@@ -25,6 +25,7 @@ import {
 import { formatJalaliDate, toPersianDigits } from '@/src/lib/booking';
 import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
+import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
 
 interface ArticleDetailViewProps {
   articles: GuideArticleRecord[];
@@ -32,6 +33,7 @@ interface ArticleDetailViewProps {
   comments: ArticleComment[];
   currentUser: User | null;
   onBackToArticles: (category?: string) => void;
+  onGoHome?: () => void;
   onOpenArticle: (slug: string) => void;
   onAddComment: (payload: {
     articleId: string;
@@ -46,6 +48,7 @@ export function ArticleDetailView({
   comments,
   currentUser,
   onBackToArticles,
+  onGoHome,
   onOpenArticle,
   onAddComment,
 }: ArticleDetailViewProps) {
@@ -202,6 +205,23 @@ export function ArticleDetailView({
       </div>
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 space-y-10">
+        <BreadcrumbTrail
+          items={[
+            { label: 'خانه', href: '/', onClick: onGoHome },
+            { label: 'مقالات', href: '/articles', onClick: () => onBackToArticles() },
+            ...(artCats[0]
+              ? [
+                  {
+                    label: artCats[0],
+                    href: `/articles/${encodeURIComponent(artCats[0])}`,
+                    onClick: () => onBackToArticles(artCats[0]),
+                  },
+                ]
+              : []),
+            { label: article.title },
+          ]}
+        />
+
         {/* Top Navigation & Progress Meta */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
           <button
@@ -244,7 +264,7 @@ export function ArticleDetailView({
 
         {/* Main Article Container */}
         <article ref={articleRef} className="space-y-8">
-          <header className="space-y-4">
+          <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               {artCats.map((cat) => (
                 <button
@@ -283,7 +303,7 @@ export function ArticleDetailView({
                 <span>{formatReadTime(article)}</span>
               </span>
             </div>
-          </header>
+          </div>
 
           {/* Featured Image */}
           <div className="kk-surface rounded-2xl overflow-hidden aspect-[16/9] bg-slate-200 dark:bg-slate-800">

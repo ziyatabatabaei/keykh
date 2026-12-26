@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import { SmartSelect } from '@/src/components/SmartSelectField';
+import { FormattedPriceInput, NumericInput } from '@/src/components/ValidatedInputs';
 import {
   DiscountCode,
   GiftCard,
@@ -246,50 +247,47 @@ export function OffersAndGiftCardsTab({
                 />
               </div>
 
-              <div className="space-y-1">
-                <label htmlFor="dc-val" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  {codeType === 'percent' ? 'درصد تخفیف' : 'مبلغ تخفیف (تومان)'}
-                </label>
-                <input
+              {codeType === 'percent' ? (
+                <NumericInput
                   id="dc-val"
-                  type="number"
+                  label="درصد تخفیف"
                   min={1}
-                  max={codeType === 'percent' ? 100 : undefined}
+                  max={100}
                   value={codeValue}
-                  onChange={(e) => setCodeValue(e.target.value)}
-                  className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
+                  onValueChange={(next) => setCodeValue(next)}
+                  suffix="٪"
                 />
-              </div>
+              ) : (
+                <FormattedPriceInput
+                  id="dc-val"
+                  label="مبلغ تخفیف (تومان)"
+                  min={1000}
+                  allowZeroFreeLabel={false}
+                  value={codeValue}
+                  onValueChange={(digits) => setCodeValue(digits)}
+                  placeholder="مثلاً ۵۰,۰۰۰"
+                />
+              )}
 
-              <div className="space-y-1">
-                <label htmlFor="dc-max" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  سقف استفاده (تعداد)
-                </label>
-                <input
-                  id="dc-max"
-                  type="number"
-                  min={1}
-                  value={codeMaxUses}
-                  onChange={(e) => setCodeMaxUses(e.target.value)}
-                  placeholder="مثلاً ۵۰"
-                  className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-                />
-              </div>
+              <NumericInput
+                id="dc-max"
+                label="سقف استفاده (تعداد)"
+                min={1}
+                value={codeMaxUses}
+                onValueChange={(next) => setCodeMaxUses(next)}
+                placeholder="مثلاً ۵۰"
+                suffix="بار"
+              />
 
-              <div className="space-y-1">
-                <label htmlFor="dc-min" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  حداقل مبلغ سفارش (تومان)
-                </label>
-                <input
-                  id="dc-min"
-                  type="number"
-                  min={0}
-                  value={codeMinOrder}
-                  onChange={(e) => setCodeMinOrder(e.target.value)}
-                  placeholder="اختیاری"
-                  className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-                />
-              </div>
+              <FormattedPriceInput
+                id="dc-min"
+                label="حداقل مبلغ سفارش (تومان)"
+                min={0}
+                allowZeroFreeLabel={false}
+                value={codeMinOrder}
+                onValueChange={(digits) => setCodeMinOrder(digits)}
+                placeholder="اختیاری"
+              />
 
               <div className="space-y-1">
                 <label htmlFor="dc-exp" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -434,61 +432,39 @@ export function OffersAndGiftCardsTab({
                 />
               </div>
 
-              <div className="space-y-1">
-                <label htmlFor="pkg-sessions" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  تعداد جلسات / نوبت
-                </label>
-                <input
-                  id="pkg-sessions"
-                  type="number"
-                  min={2}
-                  value={pkgSessions}
-                  onChange={(e) => setPkgSessions(e.target.value)}
-                  className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-                />
-              </div>
+              <NumericInput
+                id="pkg-sessions"
+                label="تعداد جلسات / نوبت"
+                min={2}
+                value={pkgSessions}
+                onValueChange={(next) => setPkgSessions(next)}
+                suffix="جلسه"
+              />
 
-              <div className="space-y-1">
-                <label htmlFor="pkg-orig" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  قیمت عادی مجموع (تومان)
-                </label>
-                <input
-                  id="pkg-orig"
-                  type="number"
-                  min={0}
-                  value={pkgOrigPrice}
-                  onChange={(e) => setPkgOrigPrice(e.target.value)}
-                  className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-                />
-              </div>
+              <FormattedPriceInput
+                id="pkg-orig"
+                label="قیمت عادی مجموع (تومان)"
+                min={0}
+                value={pkgOrigPrice}
+                onValueChange={(digits) => setPkgOrigPrice(digits)}
+              />
 
-              <div className="space-y-1">
-                <label htmlFor="pkg-price" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  قیمت فروش پکیج (تومان)
-                </label>
-                <input
-                  id="pkg-price"
-                  type="number"
-                  min={0}
-                  value={pkgPrice}
-                  onChange={(e) => setPkgPrice(e.target.value)}
-                  className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-                />
-              </div>
+              <FormattedPriceInput
+                id="pkg-price"
+                label="قیمت فروش پکیج (تومان)"
+                min={0}
+                value={pkgPrice}
+                onValueChange={(digits) => setPkgPrice(digits)}
+              />
 
-              <div className="space-y-1">
-                <label htmlFor="pkg-days" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  مدت اعتبار (روز)
-                </label>
-                <input
-                  id="pkg-days"
-                  type="number"
-                  min={7}
-                  value={pkgDays}
-                  onChange={(e) => setPkgDays(e.target.value)}
-                  className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-                />
-              </div>
+              <NumericInput
+                id="pkg-days"
+                label="مدت اعتبار (روز)"
+                min={7}
+                value={pkgDays}
+                onValueChange={(next) => setPkgDays(next)}
+                suffix="روز"
+              />
 
               <div className="space-y-1 sm:col-span-2 lg:col-span-3">
                 <label htmlFor="pkg-desc" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -573,21 +549,16 @@ export function OffersAndGiftCardsTab({
               صدور گیفت‌کارت اعتباری جدید
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="space-y-1">
-                <label htmlFor="gf-bal" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  مبلغ اعتبار (تومان)
-                </label>
-                <input
-                  id="gf-bal"
-                  type="number"
-                  min={10000}
-                  step={50000}
-                  required
-                  value={giftBalance}
-                  onChange={(e) => setGiftBalance(e.target.value)}
-                  className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
-                />
-              </div>
+              <FormattedPriceInput
+                id="gf-bal"
+                label="مبلغ اعتبار (تومان)"
+                min={10000}
+                required
+                allowZeroFreeLabel={false}
+                value={giftBalance}
+                onValueChange={(digits) => setGiftBalance(digits)}
+                placeholder="مثلاً ۵۰۰,۰۰۰"
+              />
               <div className="space-y-1">
                 <label htmlFor="gf-rec" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                   نام هدیه‌گیرنده (اختیاری)

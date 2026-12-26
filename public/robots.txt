@@ -3,5 +3,10 @@ Allow: /
 Disallow: /panel/
 Disallow: /api/
 Disallow: /wp-json/
+Disallow: /*?resId=
+Disallow: /*?appt=
+Disallow: /*?paymentStatus=
 
+# Reference files for search engines and AI crawlers
+# LLMs overview: https://keykhalie.ir/llms.txt
 Sitemap: https://keykhalie.ir/sitemap.xml

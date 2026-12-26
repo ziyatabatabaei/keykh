@@ -32,6 +32,7 @@ import {
   AnimatedProgressBar,
   RollingNumberTicker,
 } from '@/src/components/DataMotionPrimitives';
+import { FormattedPriceInput, NumericInput } from '@/src/components/ValidatedInputs';
 
 interface AnalyticsReportTabProps {
   tenant: Tenant;
@@ -406,69 +407,37 @@ export function AnalyticsReportTab({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="space-y-1">
-            <label
-              htmlFor="fin-fixed-cost"
-              className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
-            >
-              هزینه ثابت ماهانه (تومان)
-            </label>
-            <input
-              id="fin-fixed-cost"
-              type="number"
-              min={0}
-              step={100000}
-              value={fixedCost}
-              onChange={(e) => setFixedCost(e.target.value)}
-              placeholder="مثلاً ۲۵۰۰۰۰۰۰"
-              className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 font-mono-num"
-            />
-            <p className="text-[10px] text-slate-500 dark:text-slate-400">
-              اجاره، آب و برق، اینترنت و هزینه‌های ثابت.
-            </p>
-          </div>
+          <FormattedPriceInput
+            id="fin-fixed-cost"
+            label="هزینه ثابت ماهانه (تومان)"
+            min={0}
+            value={fixedCost}
+            onValueChange={(digits) => setFixedCost(digits)}
+            placeholder="مثلاً ۲۵,۰۰۰,۰۰۰"
+            helperText="اجاره، آب و برق، اینترنت و هزینه‌های ثابت."
+          />
 
-          <div className="space-y-1">
-            <label
-              htmlFor="fin-var-pct"
-              className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
-            >
-              درصد مواد و هزینه متغیر (%)
-            </label>
-            <input
-              id="fin-var-pct"
-              type="number"
-              min={0}
-              max={90}
-              value={varPct}
-              onChange={(e) => setVarPct(e.target.value)}
-              className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 font-mono-num"
-            />
-            <p className="text-[10px] text-slate-500 dark:text-slate-400">
-              مثال: ۱۲٪ برای مصرفی، رنگ، قهوه یا قطعات.
-            </p>
-          </div>
+          <NumericInput
+            id="fin-var-pct"
+            label="درصد مواد و هزینه متغیر (%)"
+            min={0}
+            max={90}
+            value={varPct}
+            onValueChange={(next) => setVarPct(next)}
+            suffix="٪"
+            helperText="مثال: ۱۲٪ برای مصرفی، رنگ، قهوه یا قطعات."
+          />
 
-          <div className="space-y-1">
-            <label
-              htmlFor="fin-comm-pct"
-              className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
-            >
-              درصد پورسانت پرسنل (%)
-            </label>
-            <input
-              id="fin-comm-pct"
-              type="number"
-              min={0}
-              max={90}
-              value={commPct}
-              onChange={(e) => setCommPct(e.target.value)}
-              className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 font-mono-num"
-            />
-            <p className="text-[10px] text-slate-500 dark:text-slate-400">
-              سهم میانگین متخصص یا همکار از فروش ناخالص.
-            </p>
-          </div>
+          <NumericInput
+            id="fin-comm-pct"
+            label="درصد پورسانت پرسنل (%)"
+            min={0}
+            max={90}
+            value={commPct}
+            onValueChange={(next) => setCommPct(next)}
+            suffix="٪"
+            helperText="سهم میانگین متخصص یا همکار از فروش ناخالص."
+          />
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
