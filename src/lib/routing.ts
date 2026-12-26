@@ -188,6 +188,48 @@ export function buildPermalinkPath(state: RouteState): string {
   }
 }
 
+export interface CustomerPanelDeepLink {
+  tenantSlug?: string;
+  appointmentRef?: string;
+}
+
+/**
+ * Parses `/panel/customer?tenant=<slug>&appt=<id_or_code>` safely for deep-linking
+ * straight to a business's appointments (works locally via History API and on SSR/SMS links).
+ */
+export function parseCustomerPanelDeepLink(search: string): CustomerPanelDeepLink {
+  if (!search || typeof search !== 'string') return {};
+  try {
+    const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+    const rawTenant = params.get('tenant')?.trim();
+    const rawAppt = params.get('appt')?.trim();
+    const tenantSlug = rawTenant ? sanitizeUrlSlug(rawTenant) || undefined : undefined;
+    const appointmentRef = rawAppt
+      ? rawAppt.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || undefined
+      : undefined;
+    return { tenantSlug, appointmentRef };
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Builds `/panel/customer?tenant=<slug>&appt=<id_or_code>` deep-link URL.
+ */
+export function buildCustomerPanelDeepLink(link?: CustomerPanelDeepLink): string {
+  const params = new URLSearchParams();
+  if (link?.tenantSlug) {
+    const slug = sanitizeUrlSlug(link.tenantSlug);
+    if (slug) params.set('tenant', slug);
+  }
+  if (link?.appointmentRef) {
+    const ref = link.appointmentRef.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+    if (ref) params.set('appt', ref);
+  }
+  const qs = params.toString();
+  return qs ? `/panel/customer?${qs}` : '/panel/customer';
+}
+
 export interface ResolvedSeoMetadata {
   title: string;
   description: string;

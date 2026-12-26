@@ -68,6 +68,7 @@ import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { formatJalaliDate, formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { formatLimitValue } from '@/src/lib/access';
 import { AdminMenusAndRoadmapEditor } from '@/src/components/AdminMenusAndRoadmapEditor';
+import { AdminPanelMenusEditor } from '@/src/components/AdminPanelMenusEditor';
 import { AdminLayoutAndThemeEditor } from '@/src/components/AdminLayoutAndThemeEditor';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
 import { MobilePanelNav } from '@/src/components/MobilePanelNav';
@@ -1781,6 +1782,11 @@ export function AdminPanelView({
               </div>
 
               <AdminMenusAndRoadmapEditor
+                siteConfig={siteConfig}
+                onUpdateSiteConfig={onUpdateSiteConfig}
+              />
+
+              <AdminPanelMenusEditor
                 siteConfig={siteConfig}
                 onUpdateSiteConfig={onUpdateSiteConfig}
               />

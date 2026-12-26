@@ -70,7 +70,11 @@ const BOOKING_STORIES: DemoStory[] = [
   },
 ];
 
-const PIPELINE_STEPS = ['انتخاب زمان آزاد', 'قفل خودکار ظرفیت', 'صدور کد پیگیری'];
+const PIPELINE_STEPS = [
+  { full: 'انتخاب زمان آزاد', short: 'زمان آزاد' },
+  { full: 'قفل خودکار ظرفیت', short: 'قفل ظرفیت' },
+  { full: 'صدور کد پیگیری', short: 'کد پیگیری' },
+];
 
 /**
  * Original KeyKhalie animated booking transformation showcase.
@@ -119,19 +123,19 @@ export function AnimatedBookingBoard({ onOpenBusinesses }: AnimatedBookingBoardP
         <div className="lg:col-span-7 order-2 lg:order-1">
           <div className="kk-box-sub rounded-2xl p-4 sm:p-6 space-y-4 relative overflow-hidden">
             {/* Step Progress Track */}
-            <div className="grid grid-cols-3 gap-2">
-              {PIPELINE_STEPS.map((label, idx) => {
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+              {PIPELINE_STEPS.map((step, idx) => {
                 const isDone = idx < phase;
                 const isCurrent = idx === phase;
                 return (
                   <div
-                    key={label}
-                    className={`rounded-xl border px-2.5 py-2 flex items-center gap-2 transition-all duration-400 ${
+                    key={step.full}
+                    className={`rounded-xl border px-1.5 sm:px-2.5 py-2 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 text-center sm:text-right transition-all duration-400 ${
                       isCurrent
                         ? 'border-teal-700/70 dark:border-blue-400/70 bg-white dark:bg-slate-900 shadow-sm'
                         : isDone
                           ? 'border-emerald-600/45 bg-emerald-50/70 dark:bg-emerald-950/30'
-                          : 'border-slate-300/70 dark:border-slate-700/70 opacity-60'
+                          : 'border-slate-300/70 dark:border-slate-700/70 opacity-65'
                     }`}
                   >
                     <span
@@ -145,8 +149,11 @@ export function AnimatedBookingBoard({ onOpenBusinesses }: AnimatedBookingBoardP
                     >
                       {isDone ? <Check className="w-3 h-3" strokeWidth={3} /> : toPersianDigits(idx + 1)}
                     </span>
-                    <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
-                      {label}
+                    <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 leading-tight whitespace-nowrap sm:hidden">
+                      {step.short}
+                    </span>
+                    <span className="hidden sm:inline text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                      {step.full}
                     </span>
                   </div>
                 );

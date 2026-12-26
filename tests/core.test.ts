@@ -2975,7 +2975,9 @@ test('Phase 17: portal sticky quick-book bar out of transformed page wrapper, si
     tenantSrc.includes("bottom: 'calc(4.8rem + env(safe-area-inset-bottom))', ...tenantCssVars") ||
       tenantSrc.includes("bottom: 'calc(6.7rem + env(safe-area-inset-bottom))', ...tenantCssVars"),
   );
-  assert.ok(tenantSrc.includes('}, [isMobileViewport, tenantSlug, services.length]);'));
+  assert.ok(
+    tenantSrc.includes('}, [isMobileViewport, tenantSlug, services.length, mobileBookingAnchorNode]);'),
+  );
 
   // 3) Cache hardening across sw.js, main.tsx & index.html
   const swSrc = read('public/sw.js');
@@ -5381,7 +5383,7 @@ test('82. UX polish: inline mobile cafe floor plan, centered 3D-flip receipt pop
   assert.ok(tenantSrc.includes('recentGatewayConfirmedMeta'));
   assert.ok(tenantSrc.includes('setDismissedActiveNotice(false)'));
   assert.ok(tenantSrc.includes('overscroll-contain'));
-  assert.ok(read('src/App.tsx').includes("onOpenCustomerPanel={() => navigate('customer')}"));
+  assert.ok(read('src/App.tsx').includes('onOpenCustomerPanel={openCustomerAppointmentDeepLink}'));
 
   const deckSrc = read('src/components/StackedWalletDeck.tsx');
   assert.ok(deckSrc.includes('onPointerMove'));
@@ -5529,3 +5531,75 @@ test('Phase 26: real hardware haptics without sawtooth buzz, exact perimeter aur
   assert.ok(viteSrc.includes('vendor-maps'));
   assert.ok(viteSrc.includes('vendor-gsap'));
 });
+
+test('Phase 27: ref-based quick-book, URL deep-link appointments, portfolio lightbox, scoped brand color, panel swipe, admin panel menus & UI polish', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1. Quick-book uses React ref + CSS scroll-mt-24 + focus pulse (zero JS height math, no stale #kk-mobile-booking-lab)
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(!tenantSrc.includes('kk-mobile-booking-lab'), 'Stale #kk-mobile-booking-lab lookup must be removed');
+  assert.ok(tenantSrc.includes('mobileBookingAnchorNode'));
+  assert.ok(tenantSrc.includes('desktopBookingAnchorRef'));
+  assert.ok(tenantSrc.includes('kk-focus-pulse'));
+  assert.ok(tenantSrc.includes('whitespace-nowrap'));
+
+  // 2. Server-ready URL query deep-link helpers for customer appointment redirection
+  const { buildCustomerPanelDeepLink, parseCustomerPanelDeepLink } = await import('../src/lib/routing');
+  const dlUrl = buildCustomerPanelDeepLink({ tenantSlug: 'Bamdad-Roastery!', appointmentRef: 'KK-4092' });
+  assert.equal(dlUrl, '/panel/customer?tenant=bamdad-roastery&appt=KK-4092');
+  const parsed = parseCustomerPanelDeepLink('?tenant=bamdad-roastery&appt=KK-4092');
+  assert.deepEqual(parsed, { tenantSlug: 'bamdad-roastery', appointmentRef: 'KK-4092' });
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('openCustomerAppointmentDeepLink'));
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('focusTenantObj'));
+
+  // 3. Portfolio Lightbox & scrollable snap carousel for 3+ items
+  assert.ok(tenantSrc.includes('<PortfolioLightbox'));
+  assert.ok(tenantSrc.includes('snap-x snap-mandatory'));
+  assert.ok(read('src/components/PortfolioLightbox.tsx').includes('رزرو این خدمت'));
+
+  // 4. Scoped dynamic business brand color helper & WCAG readability guarantee
+  const { applyScopedBrandAccent, ensureReadableAccentForMode, getContrastRatio } = await import('../src/lib/themes');
+  assert.equal(typeof applyScopedBrandAccent, 'function');
+  const safeLight = ensureReadableAccentForMode('#fef08a', 'light');
+  assert.ok(getContrastRatio(safeLight, '#ffffff') >= 4.5, 'Light brand accent must meet WCAG AA');
+  const safeDark = ensureReadableAccentForMode('#0f172a', 'dark');
+  assert.ok(getContrastRatio(safeDark, '#0f172a') >= 4.5, 'Dark brand accent must meet WCAG AA');
+  assert.ok(appSrc.includes('applyScopedBrandAccent'));
+  const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(mgrSrc.includes('onActiveTenantChange'));
+  assert.ok(!mgrSrc.includes('bg-teal-700 dark:bg-blue-600 text-white'));
+
+  // 5. Instagram-style horizontal swipe navigation with nested sub-tab rollover
+  const swipeSrc = read('src/hooks/usePanelSwipe.ts');
+  assert.ok(swipeSrc.includes('activeSubTabs'));
+  assert.ok(swipeSrc.includes('data-swipe-ignore'));
+  assert.ok(mgrSrc.includes('usePanelSwipe'));
+  assert.ok(mgrSrc.includes('activeSubTab={offersSubTab}'));
+  assert.ok(read('src/components/OffersAndGiftCardsTab.tsx').includes('onSubTabChange'));
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('usePanelSwipe'));
+
+  // 6. Admin-editable panel menus + WordPress kk/v1 parity
+  const { DEFAULT_PANEL_MENUS, cloneDefaultPanelMenus } = await import('../src/data/landingContent');
+  assert.ok(DEFAULT_PANEL_MENUS.manager.groups.length >= 5);
+  assert.ok(DEFAULT_PANEL_MENUS.customer.items.length === 3);
+  const cloned = cloneDefaultPanelMenus();
+  assert.notEqual(cloned.manager.groups, DEFAULT_PANEL_MENUS.manager.groups);
+  assert.ok(read('src/pages/AdminPanelView.tsx').includes('<AdminPanelMenusEditor'));
+  assert.ok(read('src/components/AdminPanelMenusEditor.tsx').includes('بازگردانی پیش‌فرض'));
+  assert.ok(read('src/lib/wpRepository.ts').includes('panelMenus'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php').includes('panelMenus'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php').includes('panelMenus'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-admin-page.php').includes('panelMenusJson'));
+
+  // 7. Stage 1 UI polish checks (Img 2, 3, 5, 6, 7, 13)
+  assert.ok(read('src/components/ConfirmDialog.tsx').includes('kk-popup-aura'));
+  assert.ok(read('src/components/ReceiptFlipPass.tsx').includes('kk-pass-face-front'));
+  assert.ok(read('src/index.css').includes('.kk-pass-face-back'));
+  assert.ok(read('src/components/AnimatedBookingBoard.tsx').includes('زمان آزاد'));
+  assert.ok(read('src/components/SpaceAndStationManager.tsx').includes('grid grid-cols-2'));
+  assert.ok(read('src/components/SmsMarketingTab.tsx').includes('بازگردانی به متن پیش‌فرض'));
+});
+

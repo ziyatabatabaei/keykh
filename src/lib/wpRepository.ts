@@ -309,6 +309,24 @@ export function mergeWpBootstrapWithFallback(
               ...payload.siteConfig.themePalette,
             }
           : defaultSiteConfig.themePalette,
+        panelMenus: payload.siteConfig.panelMenus
+          ? {
+              manager:
+                payload.siteConfig.panelMenus.manager &&
+                Array.isArray(payload.siteConfig.panelMenus.manager.groups) &&
+                payload.siteConfig.panelMenus.manager.groups.length > 0 &&
+                Array.isArray(payload.siteConfig.panelMenus.manager.items)
+                  ? payload.siteConfig.panelMenus.manager
+                  : defaultSiteConfig.panelMenus!.manager,
+              customer:
+                payload.siteConfig.panelMenus.customer &&
+                Array.isArray(payload.siteConfig.panelMenus.customer.groups) &&
+                payload.siteConfig.panelMenus.customer.groups.length > 0 &&
+                Array.isArray(payload.siteConfig.panelMenus.customer.items)
+                  ? payload.siteConfig.panelMenus.customer
+                  : defaultSiteConfig.panelMenus!.customer,
+            }
+          : defaultSiteConfig.panelMenus,
         roadmap: payload.siteConfig.roadmap
           ? {
               ...(defaultSiteConfig.roadmap!),

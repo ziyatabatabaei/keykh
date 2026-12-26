@@ -38,9 +38,11 @@ interface OffersAndGiftCardsTabProps {
   onDeleteServicePackage?: (id: string) => void;
   onSaveGiftCard?: (item: GiftCard) => void;
   onDeleteGiftCard?: (id: string) => void;
+  activeSubTab?: OffersSubTab;
+  onSubTabChange?: (next: OffersSubTab) => void;
 }
 
-type OffersSubTab = 'codes' | 'packages' | 'gifts';
+export type OffersSubTab = 'codes' | 'packages' | 'gifts';
 
 export function OffersAndGiftCardsTab({
   tenant,
@@ -54,8 +56,15 @@ export function OffersAndGiftCardsTab({
   onDeleteServicePackage,
   onSaveGiftCard,
   onDeleteGiftCard,
+  activeSubTab,
+  onSubTabChange,
 }: OffersAndGiftCardsTabProps) {
-  const [subTab, setSubTab] = useState<OffersSubTab>('codes');
+  const [internalSubTab, setInternalSubTab] = useState<OffersSubTab>('codes');
+  const subTab = activeSubTab ?? internalSubTab;
+  const setSubTab = (next: OffersSubTab) => {
+    setInternalSubTab(next);
+    onSubTabChange?.(next);
+  };
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   // Discount code form state

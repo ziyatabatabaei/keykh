@@ -44,6 +44,7 @@ import { hexToRgba, resolveTenantAccentHex } from '@/src/lib/categoryDecor';
 import { sanitizeSafeHref } from '@/src/lib/security';
 import { uploadMediaFile } from '@/src/lib/mediaStorage';
 import { playUiSound } from '@/src/lib/soundEffects';
+import { usePanelSwipe } from '@/src/hooks/usePanelSwipe';
 
 function TenantThumb({
   tenant,
@@ -96,8 +97,10 @@ interface CustomerPanelViewProps {
   requestedSection?: {
     section: 'appointments' | 'favorites' | 'profile';
     appointmentId?: string;
+    tenantSlug?: string;
     nonce: number;
   } | null;
+  onClearFocus?: () => void;
   onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenTenant: (slug: string) => void;
   onCancelAppointment: (appointmentId: string) => void;
@@ -139,6 +142,7 @@ export function CustomerPanelView({
   db,
   currentUser,
   requestedSection,
+  onClearFocus,
   onOpenAuth,
   onOpenTenant,
   onCancelAppointment,
@@ -151,6 +155,8 @@ export function CustomerPanelView({
 }: CustomerPanelViewProps) {
   const [activeTab, setActiveTab] = useState<'appointments' | 'favorites' | 'profile'>('appointments');
   const [filter, setFilter] = useState<'all' | 'active' | 'unread' | 'past'>('all');
+  const [focusTenantSlug, setFocusTenantSlug] = useState<string | null>(null);
+  const [highlightedApptId, setHighlightedApptId] = useState<string | null>(null);
   const [custMessageDraft, setCustMessageDraft] = useState('');
   const [nameDraft, setNameDraft] = useState(currentUser?.name ?? '');
   const [phoneDraft, setPhoneDraft] = useState(currentUser?.phone ?? '');
@@ -194,9 +200,26 @@ export function CustomerPanelView({
   useEffect(() => {
     if (!requestedSection) return;
     setActiveTab(requestedSection.section);
+    if (requestedSection.tenantSlug) {
+      setFocusTenantSlug(requestedSection.tenantSlug);
+      setActiveTab('appointments');
+      setFilter('all');
+    } else if (requestedSection.section !== 'appointments') {
+      setFocusTenantSlug(null);
+    }
     if (requestedSection.appointmentId) {
-      const targetAppt = db.appointments.find((a) => a.id === requestedSection.appointmentId);
+      const needle = requestedSection.appointmentId.trim().toLowerCase();
+      const targetAppt = db.appointments.find(
+        (a) =>
+          a.id.toLowerCase() === needle ||
+          a.trackingCode.toLowerCase() === needle,
+      );
       if (targetAppt) {
+        const targetTenant = db.tenants.find((t) => t.id === targetAppt.tenantId);
+        if (!requestedSection.tenantSlug && targetTenant?.slug) {
+          setFocusTenantSlug(targetTenant.slug);
+        }
+        setHighlightedApptId(targetAppt.id);
         setActiveTab('appointments');
         setFilter('all');
         setEditModalAppt(targetAppt);
@@ -324,14 +347,23 @@ export function CustomerPanelView({
     [customerUnreadAlerts],
   );
 
+  const focusTenantObj = useMemo(
+    () =>
+      focusTenantSlug
+        ? db.tenants.find((t) => t.slug === focusTenantSlug) ?? null
+        : null,
+    [db.tenants, focusTenantSlug],
+  );
+
   const filtered = useMemo(() => {
     return myAppointments.filter((a) => {
+      if (focusTenantObj && a.tenantId !== focusTenantObj.id) return false;
       if (filter === 'active') return a.status === 'confirmed' || a.status === 'pending' || a.status === 'pending_payment';
       if (filter === 'unread') return unreadApptIds.has(a.id);
       if (filter === 'past') return a.status === 'completed' || a.status === 'cancelled';
       return true;
     });
-  }, [myAppointments, filter, unreadApptIds]);
+  }, [myAppointments, filter, unreadApptIds, focusTenantObj]);
 
   const rescheduleTenant = useMemo(
     () =>
@@ -430,8 +462,59 @@ export function CustomerPanelView({
     }
   };
 
+  const customerMenuItems = useMemo(() => {
+    const base = [
+      {
+        id: 'appointments' as const,
+        label: 'نوبت‌های من',
+        icon: CalendarDays,
+        badge: customerUnreadAlerts.length > 0 ? customerUnreadAlerts.length : undefined,
+      },
+      {
+        id: 'favorites' as const,
+        label: 'محبوب‌ها',
+        icon: Heart,
+        badge: undefined,
+      },
+      {
+        id: 'profile' as const,
+        label: 'پروفایل شخصی',
+        icon: UserRound,
+        badge: undefined,
+      },
+    ];
+    const cfgItems = db.siteConfig?.panelMenus?.customer?.items;
+    if (!cfgItems || cfgItems.length === 0) return base;
+    const cfgMap = new Map(cfgItems.map((i) => [i.id, i]));
+    const visible = base
+      .filter((item) => cfgMap.get(item.id)?.visible !== false)
+      .map((item) => {
+        const cfg = cfgMap.get(item.id);
+        return cfg ? { ...item, label: cfg.label || item.label, _order: cfg.order } : { ...item, _order: 99 };
+      })
+      .sort((a, b) => a._order - b._order);
+    return visible.length > 0 ? visible : base;
+  }, [customerUnreadAlerts.length, db.siteConfig?.panelMenus?.customer?.items]);
+
+  const customerTabIds = useMemo(
+    () => customerMenuItems.map((m) => m.id),
+    [customerMenuItems],
+  );
+  const { swipeHandlers, swipeContainerStyle } = usePanelSwipe({
+    parentTabs: customerTabIds,
+    activeParentTab: activeTab,
+    onChangeParentTab: switchCustomerTab,
+    activeSubTabs: activeTab === 'appointments' ? (['all', 'active', 'unread', 'past'] as const) : undefined,
+    activeSubTab: activeTab === 'appointments' ? filter : undefined,
+    onChangeSubTab: activeTab === 'appointments' ? setFilter : undefined,
+    disabled: Boolean(editModalAppt || reviewTarget || confirmDialog),
+  });
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-9 space-y-6">
+    <div
+      className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-9 space-y-6"
+      {...swipeHandlers}
+    >
       {/* Unified sticky mobile / inline desktop tab switcher */}
       <div
         data-sticky-panel-nav="true"
@@ -442,28 +525,7 @@ export function CustomerPanelView({
           aria-label="بخش‌های پنل مشتری"
           className="flex items-center gap-1.5 p-1 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs lg:w-fit"
         >
-          {(
-            [
-              {
-                id: 'appointments' as const,
-                label: 'نوبت‌های من',
-                icon: CalendarDays,
-                badge: customerUnreadAlerts.length > 0 ? customerUnreadAlerts.length : undefined,
-              },
-              {
-                id: 'favorites' as const,
-                label: 'محبوب‌ها',
-                icon: Heart,
-                badge: undefined,
-              },
-              {
-                id: 'profile' as const,
-                label: 'پروفایل شخصی',
-                icon: UserRound,
-                badge: undefined,
-              },
-            ] as const
-          ).map((item) => {
+          {customerMenuItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
@@ -490,7 +552,22 @@ export function CustomerPanelView({
             );
           })}
         </div>
+        {/* Subtle Instagram-style swipe progress dots on mobile/tablet */}
+        <div className="lg:hidden flex items-center justify-center gap-1 pt-1.5" aria-hidden="true">
+          {customerTabIds.map((id) => (
+            <span
+              key={id}
+              className={`h-1 rounded-full transition-all duration-200 ${
+                activeTab === id
+                  ? 'w-4 bg-teal-700 dark:bg-blue-400'
+                  : 'w-1 bg-slate-300 dark:bg-slate-700'
+              }`}
+            />
+          ))}
+        </div>
       </div>
+
+      <div style={swipeContainerStyle} className="space-y-6">
 
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div className="flex items-center gap-3.5 min-w-0">
@@ -992,6 +1069,28 @@ export function CustomerPanelView({
         ))}
       </div>
 
+      {/* Focused tenant deep-link banner */}
+      {focusTenantObj && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-600/35 dark:border-blue-400/35 bg-teal-50/75 dark:bg-blue-950/35 px-3.5 py-2.5 text-xs">
+          <span className="font-bold text-slate-800 dark:text-slate-100">
+            نمایش نوبت‌های <span className="text-teal-800 dark:text-blue-300">{focusTenantObj.name}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              playUiSound('switch');
+              setFocusTenantSlug(null);
+              setHighlightedApptId(null);
+              onClearFocus?.();
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+          >
+            <X className="w-3 h-3" />
+            <span>نمایش همه نوبت‌ها</span>
+          </button>
+        </div>
+      )}
+
       {/* Offline snapshot banner when network is unavailable */}
       {!isOnline && cachedOffline && cachedOffline.items.length > 0 && (
         <div className="rounded-xl border border-amber-500/40 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex items-center gap-2.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
@@ -1030,7 +1129,9 @@ export function CustomerPanelView({
               return (
                 <article
                   key={`mob-${appt.id}`}
-                  className="kk-surface rounded-xl overflow-hidden flex flex-col justify-between text-xs relative"
+                  className={`kk-surface rounded-xl overflow-hidden flex flex-col justify-between text-xs relative ${
+                    highlightedApptId === appt.id ? 'ring-2 ring-teal-600 dark:ring-blue-400' : ''
+                  }`}
                   style={{ borderTopWidth: '3px', borderTopColor: accentHex }}
                 >
                   {hasUnread && (
@@ -1117,7 +1218,9 @@ export function CustomerPanelView({
               return (
                 <article
                   key={appt.id}
-                  className="kk-surface rounded-2xl overflow-hidden flex flex-col justify-between transition-transform hover:-translate-y-0.5"
+                  className={`kk-surface rounded-2xl overflow-hidden flex flex-col justify-between transition-transform hover:-translate-y-0.5 ${
+                    highlightedApptId === appt.id ? 'ring-2 ring-teal-600 dark:ring-blue-400' : ''
+                  }`}
                   style={{ borderRightWidth: '4px', borderRightColor: accentHex }}
                 >
                   <div className="p-4 sm:p-5 flex items-start justify-between gap-4">
@@ -1235,6 +1338,7 @@ export function CustomerPanelView({
       )}
       </div>
       )}
+      </div>
 
       {/* Graphical Appointment Edit / Action Popup Modal */}
       {editModalAppt && typeof document !== 'undefined' && (() => {

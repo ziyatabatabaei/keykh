@@ -44,14 +44,19 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
       isOpen={Boolean(dialog)}
       onClose={onClose}
       role="alertdialog"
+      aura={false}
       tone={isDanger ? 'danger' : 'default'}
       ariaLabelledBy="kk-confirm-title"
       ariaDescribedBy="kk-confirm-desc"
       backdropClassName="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
-      panelClassName="w-full max-w-sm rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-5 space-y-4"
+      panelClassName="w-full max-w-sm rounded-2xl kk-popup-aura"
+      panelStyle={undefined}
     >
       {dialog ? (
-        <>
+        <div
+          data-tone={isDanger ? 'danger' : 'default'}
+          className="kk-popup-aura-inner kk-popup-inner-stagger rounded-[14px] bg-white dark:bg-slate-900 p-5 space-y-4"
+        >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
               <span
@@ -90,7 +95,7 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
                 onClose();
               }}
               aria-label="بستن پنجره"
-              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -119,7 +124,7 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
                 className={`flex-1 min-h-[42px] rounded-xl px-4 py-2 text-xs font-bold transition-colors cursor-pointer ${
                   isDanger
                     ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                    : 'bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950'
+                    : 'bg-teal-700 hover:bg-teal-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white'
                 }`}
               >
                 {dialog.confirmLabel ?? 'تایید و انجام'}
@@ -136,7 +141,7 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
               {dialog.cancelLabel ?? 'انصراف'}
             </button>
           </div>
-        </>
+        </div>
       ) : null}
     </MotionPortalModal>
   );

@@ -273,6 +273,71 @@ html.dark body {
   }
 }
 
+const SCOPED_BRAND_STYLE_TAG_ID = 'kk-scoped-brand-accent';
+
+/**
+ * Ensures a business corporate color stays WCAG AA legible against light (#FFFFFF)
+ * or dark (#0F172A) surfaces before generating a 10-shade tonal scale.
+ */
+export function ensureReadableAccentForMode(rawHex: string, mode: ColorMode): string {
+  const fallback = mode === 'dark' ? '#3b82f6' : '#0f766e';
+  if (!isValidHexColor(rawHex)) return fallback;
+  let candidate = rawHex.trim();
+  const bg = mode === 'dark' ? '#0f172a' : '#ffffff';
+  for (let i = 0; i < 10 && getContrastRatio(candidate, bg) < 4.5; i++) {
+    candidate = mixHex(candidate, mode === 'dark' ? '#ffffff' : '#000000', 0.12);
+  }
+  return candidate;
+}
+
+/**
+ * Dynamically scopes the active business's corporate brand color onto `--color-teal-*`
+ * so header, drawer, mobile bottom bar, floating support, sidebar, tabs, and badges
+ * all reflect that business's identity while inside its public page or Manager Panel.
+ * Passing `null`/`undefined` removes the override immediately and restores KeyKhalie's default palette.
+ */
+export function applyScopedBrandAccent(
+  accentHex?: string | null,
+  mode: ColorMode = 'light',
+): void {
+  if (typeof document === 'undefined') return;
+  const existing = document.getElementById(SCOPED_BRAND_STYLE_TAG_ID);
+  if (!accentHex || !isValidHexColor(accentHex)) {
+    existing?.remove();
+    return;
+  }
+
+  const lightPrimary = ensureReadableAccentForMode(accentHex, 'light');
+  const darkPrimary = ensureReadableAccentForMode(accentHex, 'dark');
+  const lightScale = buildLightScale(lightPrimary);
+  const darkScale = buildDarkScale(darkPrimary);
+
+  const scaleCss = (scale: Record<string, string>) =>
+    Object.entries(scale)
+      .map(([stop, hex]) => `  --color-teal-${stop}: ${hex};`)
+      .join('\n');
+
+  const cssText = `:root {
+${scaleCss(lightScale)}
+}
+html.dark {
+${scaleCss(darkScale)}
+}`;
+
+  const tag =
+    (existing as HTMLStyleElement | null) || document.createElement('style');
+  tag.id = SCOPED_BRAND_STYLE_TAG_ID;
+  tag.textContent = cssText;
+  if (!existing) {
+    document.head.appendChild(tag);
+  }
+
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', mode === 'dark' ? '#0a0f1a' : lightPrimary);
+  }
+}
+
 export function loadInitialTheme(): ColorMode {
   try {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);

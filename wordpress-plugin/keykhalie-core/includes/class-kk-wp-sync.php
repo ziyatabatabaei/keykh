@@ -312,6 +312,20 @@ class KK_WP_Sync {
 		if ( isset( $stored['themePalette'] ) && is_array( $stored['themePalette'] ) ) {
 			$merged['themePalette'] = $stored['themePalette'];
 		}
+		if ( isset( $stored['panelMenus'] ) && is_array( $stored['panelMenus'] ) ) {
+			foreach ( array( 'manager', 'customer' ) as $panel_scope ) {
+				if ( isset( $stored['panelMenus'][ $panel_scope ] ) && is_array( $stored['panelMenus'][ $panel_scope ] ) ) {
+					$merged['panelMenus'][ $panel_scope ] = array(
+						'groups' => isset( $stored['panelMenus'][ $panel_scope ]['groups'] ) && is_array( $stored['panelMenus'][ $panel_scope ]['groups'] )
+							? array_values( $stored['panelMenus'][ $panel_scope ]['groups'] )
+							: array(),
+						'items'  => isset( $stored['panelMenus'][ $panel_scope ]['items'] ) && is_array( $stored['panelMenus'][ $panel_scope ]['items'] )
+							? array_values( $stored['panelMenus'][ $panel_scope ]['items'] )
+							: array(),
+					);
+				}
+			}
+		}
 		if ( isset( $stored['roadmap']['steps'] ) && is_array( $stored['roadmap']['steps'] ) ) {
 			$merged['roadmap']['steps'] = array_values( $stored['roadmap']['steps'] );
 		}

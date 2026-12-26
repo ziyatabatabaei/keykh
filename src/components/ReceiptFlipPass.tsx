@@ -231,7 +231,8 @@ export function ReceiptFlipPass({
               if (target.closest('button, a')) return;
               handleFlipToggle();
             }}
-            className={`kk-pass-face relative rounded-t-md bg-white dark:bg-slate-900 border-x border-t border-slate-200 dark:border-slate-700/80 shadow-sm overflow-hidden ${
+            aria-hidden={flipped && isSuccessLike}
+            className={`kk-pass-face kk-pass-face-front relative rounded-t-md bg-white dark:bg-slate-900 border-x border-t border-slate-200 dark:border-slate-700/80 shadow-sm overflow-hidden ${
               isSuccessLike ? 'cursor-pointer' : ''
             }`}
           >
@@ -489,6 +490,7 @@ export function ReceiptFlipPass({
                 if (target.closest('button, a')) return;
                 handleFlipToggle();
               }}
+              aria-hidden={!flipped}
               className="kk-pass-face kk-pass-face-back absolute inset-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 shadow-sm p-3.5 flex flex-col justify-between overflow-hidden cursor-pointer"
             >
               <div className="text-center space-y-2.5 my-auto">

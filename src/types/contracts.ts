@@ -832,6 +832,30 @@ export interface SiteThemePaletteConfig {
   darkText: string;
 }
 
+export interface PanelMenuItemConfig {
+  id: string;
+  label: string;
+  groupId: string;
+  visible: boolean;
+  order: number;
+}
+
+export interface PanelMenuGroupConfig {
+  id: string;
+  title: string;
+  order: number;
+}
+
+export interface PanelMenuLayoutConfig {
+  groups: PanelMenuGroupConfig[];
+  items: PanelMenuItemConfig[];
+}
+
+export interface PanelMenusConfig {
+  manager: PanelMenuLayoutConfig;
+  customer: PanelMenuLayoutConfig;
+}
+
 export interface SiteConfig {
   header: HeaderConfig;
   home: HomeTextConfig;
@@ -845,6 +869,7 @@ export interface SiteConfig {
   supportChannels: SupportChannelRecord[];
   mobileNav?: MobileNavItem[];
   mobileNavByRole?: MobileNavByRole;
+  panelMenus?: PanelMenusConfig;
   roadmap?: RoadmapConfig;
   pageMeta: Record<
     'home' | 'businesses' | 'plans' | 'register-business' | 'about' | 'contact',

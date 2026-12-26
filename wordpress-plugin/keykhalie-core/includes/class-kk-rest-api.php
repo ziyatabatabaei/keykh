@@ -545,6 +545,20 @@ class KK_REST_API {
 		if ( isset( $clean['themePalette'] ) && is_array( $clean['themePalette'] ) ) {
 			$updated['themePalette'] = $clean['themePalette'];
 		}
+		if ( isset( $clean['panelMenus'] ) && is_array( $clean['panelMenus'] ) ) {
+			foreach ( array( 'manager', 'customer' ) as $panel_scope ) {
+				if ( isset( $clean['panelMenus'][ $panel_scope ] ) && is_array( $clean['panelMenus'][ $panel_scope ] ) ) {
+					$updated['panelMenus'][ $panel_scope ] = array(
+						'groups' => isset( $clean['panelMenus'][ $panel_scope ]['groups'] ) && is_array( $clean['panelMenus'][ $panel_scope ]['groups'] )
+							? array_values( $clean['panelMenus'][ $panel_scope ]['groups'] )
+							: array(),
+						'items'  => isset( $clean['panelMenus'][ $panel_scope ]['items'] ) && is_array( $clean['panelMenus'][ $panel_scope ]['items'] )
+							? array_values( $clean['panelMenus'][ $panel_scope ]['items'] )
+							: array(),
+					);
+				}
+			}
+		}
 		if ( isset( $clean['roadmap']['steps'] ) && is_array( $clean['roadmap']['steps'] ) ) {
 			$updated['roadmap']['steps'] = array_values( $clean['roadmap']['steps'] );
 		}

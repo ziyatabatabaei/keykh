@@ -106,6 +106,12 @@ class KK_Admin_Page {
 					$site_config['themePalette'] = $decoded_palette;
 				}
 			}
+			if ( isset( $_POST['panelMenusJson'] ) ) {
+				$decoded_pmenus = json_decode( (string) wp_unslash( $_POST['panelMenusJson'] ), true );
+				if ( JSON_ERROR_NONE === json_last_error() && is_array( $decoded_pmenus ) ) {
+					$site_config['panelMenus'] = $decoded_pmenus;
+				}
+			}
 			KK_WP_Sync::save_json_option( KK_WP_Sync::OPT_SITE_CONFIG, $site_config );
 		} elseif ( 'pages' === $tab ) {
 			if ( isset( $_POST['aboutPage'] ) && is_array( $_POST['aboutPage'] ) ) {

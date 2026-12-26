@@ -1402,16 +1402,16 @@ export function SpaceAndStationManager({
         </div>
 
         {verticalConfig.quickPresets.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
             {verticalConfig.quickPresets.map((preset) => (
               <button
                 key={preset.label}
                 type="button"
                 onClick={() => applyQuickPreset(preset)}
-                className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-700 dark:hover:border-blue-400 px-3 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer whitespace-nowrap"
+                className="min-h-[38px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-700 dark:hover:border-blue-400 px-2.5 sm:px-3 py-1.5 text-[11.5px] sm:text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer whitespace-nowrap"
               >
-                <Plus className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400" />
-                <span>افزودن سریع {preset.label}</span>
+                <Plus className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400 shrink-0" />
+                <span className="truncate">افزودن {preset.label}</span>
               </button>
             ))}
           </div>

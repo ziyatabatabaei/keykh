@@ -65,7 +65,7 @@ import { SpaceAndStationManager } from '@/src/components/SpaceAndStationManager'
 import { CustomerCrmTab } from '@/src/components/CustomerCrmTab';
 import { AnalyticsReportTab } from '@/src/components/AnalyticsReportTab';
 import { SmsMarketingTab } from '@/src/components/SmsMarketingTab';
-import { OffersAndGiftCardsTab } from '@/src/components/OffersAndGiftCardsTab';
+import { OffersAndGiftCardsTab, type OffersSubTab } from '@/src/components/OffersAndGiftCardsTab';
 import { BranchesAndNfcTab } from '@/src/components/BranchesAndNfcTab';
 import { PersianCalendarPicker } from '@/src/components/PersianCalendarPicker';
 import { Time24Select } from '@/src/components/Time24Select';
@@ -73,6 +73,7 @@ import { MobilePanelNav } from '@/src/components/MobilePanelNav';
 import { InkStampBadge } from '@/src/components/InkStampBadge';
 import { SwipeActionRow, type SwipeActionItem } from '@/src/components/SwipeActionRow';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
+import { usePanelSwipe } from '@/src/hooks/usePanelSwipe';
 import { CATEGORY_THEMES } from '@/src/lib/themes';
 import {
   getSafeHeroPalette,
@@ -272,6 +273,7 @@ interface ManagerPanelViewProps {
     appointmentId?: string;
   }) => void;
   onActiveTabChange?: (tab: ManagerTab) => void;
+  onActiveTenantChange?: (tenantId: string | null) => void;
 }
 
 export function ManagerPanelView({
@@ -318,8 +320,28 @@ export function ManagerPanelView({
   onSendAppointmentMessage,
   onMarkNotificationsRead,
   onActiveTabChange,
+  onActiveTenantChange,
 }: ManagerPanelViewProps) {
   const [tab, setTab] = useState<ManagerTab>(requestedTab?.tab ?? 'overview');
+  const [offersSubTab, setOffersSubTab] = useState<OffersSubTab>('codes');
+  const orderedTabIdsRef = useRef<ManagerTab[]>([
+    'overview',
+    'appointments',
+    'customers',
+    'analytics',
+    'marketing',
+    'offers',
+    'spaces',
+    'services',
+    'hours',
+    'profile',
+    'gallery',
+    'contact',
+    'qr',
+    'branches',
+    'account',
+    'tickets',
+  ]);
   const prevTabRef = useRef<ManagerTab>(tab);
   const serviceFormRef = useRef<HTMLFormElement | null>(null);
   const [serviceFormHighlight, setServiceFormHighlight] = useState(false);
@@ -516,9 +538,35 @@ export function ManagerPanelView({
     return undefined;
   }, [currentUser, db.tenants, adminPreviewTenantId]);
 
+  useEffect(() => {
+    onActiveTenantChange?.(activeTenant?.id ?? null);
+    return () => {
+      onActiveTenantChange?.(null);
+    };
+  }, [activeTenant?.id, onActiveTenantChange]);
+
   const [profileDraft, setProfileDraft] = useState<Tenant | null>(null);
   const [profileImageError, setProfileImageError] = useState<string | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+
+  const OFFERS_SUB_TABS: readonly OffersSubTab[] = ['codes', 'packages', 'gifts'];
+  const {
+    swipeHandlers: managerSwipeHandlers,
+    swipeContainerStyle: managerSwipeStyle,
+  } = usePanelSwipe<ManagerTab, OffersSubTab>({
+    parentTabs: orderedTabIdsRef.current,
+    activeParentTab: tab,
+    onChangeParentTab: (next) => {
+      setTab(next);
+      if (typeof window !== 'undefined' && window.scrollY > 120) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    activeSubTabs: tab === 'offers' ? OFFERS_SUB_TABS : undefined,
+    activeSubTab: tab === 'offers' ? offersSubTab : undefined,
+    onChangeSubTab: tab === 'offers' ? setOffersSubTab : undefined,
+    disabled: Boolean(selectedApptModalId || confirmDialog),
+  });
 
   // Draft working-hours state so managers can edit safely, copy across days, and confirm before saving
   const [hoursDraft, setHoursDraft] = useState<WorkingDay[]>([]);
@@ -960,11 +1008,13 @@ export function ManagerPanelView({
       ? 'پکیج‌های ویژه بازی'
       : terms.serviceLabel;
 
-  const navGroups: {
+  const baseNavGroups: {
+    id: string;
     title: string;
     items: { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number }[];
   }[] = [
     {
+      id: 'daily',
       title: 'عملیات روزانه',
       items: [
         { id: 'overview', label: 'خلاصه و سهمیه', icon: <BarChart3 className="w-4 h-4" /> },
@@ -978,6 +1028,7 @@ export function ManagerPanelView({
       ],
     },
     {
+      id: 'growth',
       title: 'رشد و فروش',
       items: [
         { id: 'analytics', label: 'گزارش سود و درآمد', icon: <TrendingUp className="w-4 h-4" /> },
@@ -986,6 +1037,7 @@ export function ManagerPanelView({
       ],
     },
     {
+      id: 'setup',
       title: 'چیدمان و خدمات',
       items: [
         {
@@ -1000,6 +1052,7 @@ export function ManagerPanelView({
       ],
     },
     {
+      id: 'brand',
       title: 'ویترین و برند',
       items: [
         { id: 'profile', label: 'ظاهر و پروفایل', icon: <Settings className="w-4 h-4" /> },
@@ -1012,6 +1065,7 @@ export function ManagerPanelView({
     ...(onUpdateUserProfile
       ? [
           {
+            id: 'account',
             title: 'حساب کاربری',
             items: [
               { id: 'account' as ManagerTab, label: 'پروفایل شخصی من', icon: <UserCheck className="w-4 h-4" /> },
@@ -1020,6 +1074,7 @@ export function ManagerPanelView({
         ]
       : []),
     {
+      id: 'support',
       title: 'پشتیبانی',
       items: [
         {
@@ -1031,6 +1086,67 @@ export function ManagerPanelView({
       ],
     },
   ];
+
+  // Apply Super Admin's custom menu grouping, order, labels, and visibility (with safe fallback)
+  const navGroups = (() => {
+    const cfg = db.siteConfig?.panelMenus?.manager;
+    if (!cfg || !Array.isArray(cfg.groups) || !Array.isArray(cfg.items) || cfg.groups.length === 0) {
+      return baseNavGroups;
+    }
+    const baseItemMap = new Map<
+      string,
+      { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number }
+    >();
+    const defaultGroupByItem = new Map<string, string>();
+    for (const g of baseNavGroups) {
+      for (const item of g.items) {
+        baseItemMap.set(item.id, item);
+        defaultGroupByItem.set(item.id, g.id);
+      }
+    }
+    const baseGroupMap = new Map(baseNavGroups.map((g) => [g.id, g]));
+    const orderedGroups = cfg.groups.slice().sort((a, b) => a.order - b.order);
+    const groupBuckets = new Map<
+      string,
+      { title: string; items: { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number; _order: number }[] }
+    >();
+    for (const g of orderedGroups) {
+      groupBuckets.set(g.id, { title: g.title || baseGroupMap.get(g.id)?.title || g.id, items: [] });
+    }
+    const cfgItemMap = new Map(cfg.items.map((i) => [i.id, i]));
+    for (const [itemId, baseItem] of baseItemMap.entries()) {
+      const ci = cfgItemMap.get(itemId);
+      if (ci && ci.visible === false) continue;
+      const targetGroupId =
+        ci && groupBuckets.has(ci.groupId)
+          ? ci.groupId
+          : defaultGroupByItem.get(itemId) && groupBuckets.has(defaultGroupByItem.get(itemId)!)
+            ? defaultGroupByItem.get(itemId)!
+            : orderedGroups[0]?.id;
+      if (!targetGroupId) continue;
+      const bucket = groupBuckets.get(targetGroupId);
+      if (!bucket) continue;
+      bucket.items.push({
+        ...baseItem,
+        label: ci?.label?.trim() ? ci.label.trim() : baseItem.label,
+        _order: ci ? ci.order : 99,
+      });
+    }
+    const result = orderedGroups
+      .map((g) => {
+        const b = groupBuckets.get(g.id);
+        if (!b || b.items.length === 0) return null;
+        return {
+          id: g.id,
+          title: b.title,
+          items: b.items.sort((a, b2) => a._order - b2._order).map(({ _order: _o, ...rest }) => rest),
+        };
+      })
+      .filter((x): x is { id: string; title: string; items: { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number }[] } => Boolean(x));
+    return result.length > 0 ? result : baseNavGroups;
+  })();
+
+  orderedTabIdsRef.current = navGroups.flatMap((g) => g.items.map((i) => i.id));
 
   const presetGalleryChoices = [
     { label: 'آرایشگاه', url: GENERATED_IMAGES.barber },
@@ -1128,7 +1244,7 @@ export function ManagerPanelView({
                       onClick={() => setTab(item.id)}
                       className={`min-h-[42px] w-full whitespace-nowrap flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors cursor-pointer ${
                         activeTab === item.id
-                          ? 'bg-teal-700 dark:bg-blue-600 text-white'
+                          ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 shadow-xs'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -1157,8 +1273,25 @@ export function ManagerPanelView({
           </div>
         </aside>
 
-        {/* Main workspace content */}
-        <div className="lg:col-span-9 space-y-6">
+        {/* Main workspace content (supports Instagram-style horizontal swipe across tabs) */}
+        <div
+          className="lg:col-span-9 space-y-6 touch-pan-y"
+          style={managerSwipeStyle}
+          {...managerSwipeHandlers}
+        >
+          {/* Subtle mobile swipe progress dots showing current panel position */}
+          <div className="lg:hidden flex items-center justify-center gap-1 -mb-3" aria-hidden="true">
+            {orderedTabIdsRef.current.map((tid) => (
+              <span
+                key={tid}
+                className={`h-1 rounded-full transition-all duration-200 ${
+                  activeTab === tid
+                    ? 'w-4 bg-teal-700 dark:bg-teal-400'
+                    : 'w-1 bg-slate-300 dark:bg-slate-700'
+                }`}
+              />
+            ))}
+          </div>
           {tab === 'overview' && (
             <div className="space-y-6 kk-tab-panel-enter">
               {/* Header row without extra wrapper box */}
@@ -2196,7 +2329,7 @@ export function ManagerPanelView({
                       }}
                       className={`min-h-[34px] shrink-0 rounded-xl border px-2.5 py-1 text-[11.5px] font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                         active
-                          ? 'bg-teal-700 dark:bg-blue-600 text-white border-transparent'
+                          ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 border-transparent'
                           : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200'
                       }`}
                     >
@@ -2653,6 +2786,8 @@ export function ManagerPanelView({
               onDeleteServicePackage={onDeleteServicePackage}
               onSaveGiftCard={onSaveGiftCard}
               onDeleteGiftCard={onDeleteGiftCard}
+              activeSubTab={offersSubTab}
+              onSubTabChange={setOffersSubTab}
             />
           )}
 

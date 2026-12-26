@@ -57,7 +57,13 @@ import {
 } from '@/src/lib/repository';
 import { DEFAULT_WORKING_DAYS, GENERATED_IMAGES } from '@/src/data/seed';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
-import { applySitePalette, applyTheme, ColorMode, loadInitialTheme } from '@/src/lib/themes';
+import {
+  applyScopedBrandAccent,
+  applySitePalette,
+  applyTheme,
+  ColorMode,
+  loadInitialTheme,
+} from '@/src/lib/themes';
 import {
   formatJalaliDate,
   generateTrackingCode,
@@ -74,8 +80,10 @@ import {
   isPreviewSandboxMode,
 } from '@/src/lib/runtimeMode';
 import {
+  buildCustomerPanelDeepLink,
   buildPermalinkPath,
   buildStructuredJsonLd,
+  parseCustomerPanelDeepLink,
   parsePathnameToRoute,
   resolveCanonicalOrigin,
   resolveCanonicalUrl,
@@ -252,13 +260,25 @@ export default function App() {
     nonce: number;
   } | null>(null);
   const [activeManagerTab, setActiveManagerTab] = useState<string>('overview');
+  const [managerActiveTenantId, setManagerActiveTenantId] = useState<string | null>(null);
   const [activeAdminTab, setActiveAdminTab] = useState<string>('plans');
   const lastRouteKeyRef = useRef<string>('');
   const [customerSectionRequest, setCustomerSectionRequest] = useState<{
     section: 'appointments' | 'favorites' | 'profile';
     appointmentId?: string;
+    tenantSlug?: string;
     nonce: number;
-  } | null>(null);
+  } | null>(() => {
+    if (typeof window === 'undefined' || initialRoute.view !== 'customer') return null;
+    const dl = parseCustomerPanelDeepLink(window.location.search);
+    if (!dl.tenantSlug && !dl.appointmentRef) return null;
+    return {
+      section: 'appointments',
+      tenantSlug: dl.tenantSlug,
+      appointmentId: dl.appointmentRef,
+      nonce: Date.now(),
+    };
+  });
   const [adminTabRequest, setAdminTabRequest] = useState<{
     tab:
       | 'overview'
@@ -307,6 +327,39 @@ export default function App() {
     applyTheme(theme, db.siteConfig?.themePalette);
     applySitePalette(db.siteConfig?.themePalette, theme);
   }, [theme, db.siteConfig?.themePalette]);
+
+  // Dynamically scope the active business's corporate brand color onto ALL chrome
+  // (header, drawer, mobile bottom bar, floating support, sidebar, tabs, badges)
+  // strictly while viewing that business's public page OR its Manager Panel.
+  // Exits cleanly back to KeyKhalie's default Teal/Cobalt palette everywhere else.
+  useEffect(() => {
+    let scopedTenant = null as typeof db.tenants[number] | null;
+    if (activeView === 'tenant' && activeTenantSlug) {
+      scopedTenant = db.tenants.find((t) => t.slug === activeTenantSlug) ?? null;
+    } else if (activeView === 'manager') {
+      const managerUser = db.users.find((u) => u.id === currentUserId);
+      const targetId =
+        managerActiveTenantId ??
+        (managerUser?.role === 'manager' ? managerUser.tenantId : db.tenants[0]?.id);
+      if (targetId) {
+        scopedTenant = db.tenants.find((t) => t.id === targetId) ?? null;
+      }
+    }
+    if (!scopedTenant) {
+      applyScopedBrandAccent(null, theme);
+      return;
+    }
+    const cat = db.categories.find((c) => c.id === scopedTenant!.categoryId);
+    const resolvedAccent = resolveTenantAccentHex(
+      scopedTenant.accentOverride,
+      scopedTenant.themePresetOverride,
+      cat?.themePreset,
+    );
+    applyScopedBrandAccent(resolvedAccent, theme);
+    return () => {
+      applyScopedBrandAccent(null, theme);
+    };
+  }, [activeView, activeTenantSlug, managerActiveTenantId, currentUserId, db.tenants, db.categories, db.users, theme]);
 
   useEffect(() => {
     if (!isSandboxRuntime) return;
@@ -475,6 +528,17 @@ export default function App() {
       } else {
         setUnknownDirectoryCategorySlug(undefined);
       }
+      if (parsed.view === 'customer') {
+        const dl = parseCustomerPanelDeepLink(window.location.search);
+        if (dl.tenantSlug || dl.appointmentRef) {
+          setCustomerSectionRequest({
+            section: 'appointments',
+            tenantSlug: dl.tenantSlug,
+            appointmentId: dl.appointmentRef,
+            nonce: Date.now(),
+          });
+        }
+      }
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
       document.documentElement.scrollTop = 0;
     };
@@ -632,6 +696,36 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'instant' });
     },
     [syncBrowserUrl],
+  );
+
+  const openCustomerAppointmentDeepLink = useCallback(
+    (appointmentId?: string, tenantSlug?: string) => {
+      const nextUrl = buildCustomerPanelDeepLink({
+        tenantSlug,
+        appointmentRef: appointmentId,
+      });
+      setCustomerSectionRequest({
+        section: 'appointments',
+        appointmentId,
+        tenantSlug,
+        nonce: Date.now(),
+      });
+      setActiveView('customer');
+      if (typeof window !== 'undefined') {
+        const currentFull = `${window.location.pathname}${window.location.search}`;
+        if (currentFull !== nextUrl) {
+          const prevIdx =
+            typeof window.history.state?.kkIdx === 'number'
+              ? (window.history.state.kkIdx as number)
+              : 0;
+          const nextIdx = prevIdx + 1;
+          window.history.pushState({ kkIdx: nextIdx }, '', nextUrl);
+          setNavHistoryDepth(nextIdx);
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    },
+    [],
   );
 
   const openCustomPage = useCallback(
@@ -3455,7 +3549,7 @@ export default function App() {
             onJoinWaitlist={handleJoinWaitlist}
             onSubmitReview={handleSubmitTenantReview}
             onToggleFavoriteTenant={handleToggleFavoriteTenant}
-            onOpenCustomerPanel={() => navigate('customer')}
+            onOpenCustomerPanel={openCustomerAppointmentDeepLink}
             onMobileStickyBookingVisibleChange={setTenantStickyQuickBookVisible}
           />
         )}
@@ -3466,6 +3560,15 @@ export default function App() {
             db={db}
             currentUser={currentUser}
             requestedSection={customerSectionRequest}
+            onClearFocus={() => {
+              if (typeof window !== 'undefined' && window.location.search) {
+                window.history.replaceState(
+                  window.history.state,
+                  '',
+                  '/panel/customer',
+                );
+              }
+            }}
             onOpenAuth={(mode) => openAuth(mode)}
             onOpenTenant={openTenant}
             onCancelAppointment={(id) => handleUpdateAppointmentStatus(id, 'cancelled')}
@@ -3524,6 +3627,7 @@ export default function App() {
             onReplyTicket={handleReplyTicket}
             onUpdateTicketStatus={handleUpdateTicketStatus}
             onActiveTabChange={setActiveManagerTab}
+            onActiveTenantChange={setManagerActiveTenantId}
           />
         )}
 

@@ -2061,6 +2061,7 @@ html.dark .kk-popup-aura[data-tone='success'] {
   overflow: hidden;
   pointer-events: none;
   contain: layout paint;
+  transform: translateZ(0);
   z-index: 30;
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
@@ -2085,10 +2086,10 @@ html.dark .kk-popup-aura[data-tone='success'] {
     from 0deg,
     rgba(15, 118, 110, 0.96) 0deg,
     rgba(20, 184, 166, 0.95) 55deg,
-    rgba(6, 182, 212, 0.86) 115deg,
-    rgba(15, 118, 110, 0.14) 175deg,
-    rgba(16, 185, 129, 0.9) 250deg,
-    rgba(2, 132, 199, 0.86) 310deg,
+    rgba(6, 182, 212, 0.88) 115deg,
+    rgba(15, 118, 110, 0.45) 180deg,
+    rgba(16, 185, 129, 0.92) 250deg,
+    rgba(2, 132, 199, 0.88) 310deg,
     rgba(15, 118, 110, 0.96) 360deg
   );
   transform: translate3d(-50%, -50%, 0) rotate(0deg);
@@ -2100,12 +2101,12 @@ html.dark .kk-popup-aura[data-tone='success'] {
 .kk-popup-aura-ring[data-tone='danger']::before {
   background: conic-gradient(
     from 0deg,
-    rgba(225, 29, 72, 0.96) 0deg,
-    rgba(251, 113, 133, 0.92) 60deg,
-    rgba(249, 115, 22, 0.85) 120deg,
-    rgba(225, 29, 72, 0.14) 190deg,
-    rgba(244, 63, 94, 0.92) 275deg,
-    rgba(225, 29, 72, 0.96) 360deg
+    rgba(225, 29, 72, 0.98) 0deg,
+    rgba(251, 113, 133, 0.94) 65deg,
+    rgba(249, 115, 22, 0.86) 125deg,
+    rgba(225, 29, 72, 0.48) 190deg,
+    rgba(244, 63, 94, 0.94) 275deg,
+    rgba(225, 29, 72, 0.98) 360deg
   );
   animation-duration: 5.8s;
 }
@@ -2113,12 +2114,12 @@ html.dark .kk-popup-aura[data-tone='success'] {
 .kk-popup-aura-ring[data-tone='success']::before {
   background: conic-gradient(
     from 0deg,
-    rgba(5, 150, 105, 0.96) 0deg,
-    rgba(52, 211, 153, 0.92) 65deg,
-    rgba(13, 148, 136, 0.85) 130deg,
-    rgba(5, 150, 105, 0.14) 200deg,
-    rgba(45, 212, 191, 0.9) 280deg,
-    rgba(5, 150, 105, 0.96) 360deg
+    rgba(5, 150, 105, 0.98) 0deg,
+    rgba(52, 211, 153, 0.94) 65deg,
+    rgba(13, 148, 136, 0.88) 130deg,
+    rgba(5, 150, 105, 0.46) 200deg,
+    rgba(45, 212, 191, 0.92) 280deg,
+    rgba(5, 150, 105, 0.98) 360deg
   );
   animation-duration: 6.8s;
 }
@@ -2126,37 +2127,37 @@ html.dark .kk-popup-aura[data-tone='success'] {
 html.dark .kk-popup-aura-ring::before {
   background: conic-gradient(
     from 0deg,
-    rgba(59, 130, 246, 0.96) 0deg,
-    rgba(56, 189, 248, 0.94) 60deg,
-    rgba(45, 212, 191, 0.85) 120deg,
-    rgba(59, 130, 246, 0.16) 185deg,
-    rgba(129, 140, 248, 0.92) 260deg,
-    rgba(96, 165, 250, 0.9) 320deg,
-    rgba(59, 130, 246, 0.96) 360deg
+    rgba(59, 130, 246, 0.98) 0deg,
+    rgba(56, 189, 248, 0.95) 60deg,
+    rgba(45, 212, 191, 0.88) 120deg,
+    rgba(59, 130, 246, 0.46) 185deg,
+    rgba(129, 140, 248, 0.94) 260deg,
+    rgba(96, 165, 250, 0.92) 320deg,
+    rgba(59, 130, 246, 0.98) 360deg
   );
 }
 
 html.dark .kk-popup-aura-ring[data-tone='danger']::before {
   background: conic-gradient(
     from 0deg,
-    rgba(244, 63, 94, 0.96) 0deg,
-    rgba(251, 113, 133, 0.92) 65deg,
-    rgba(251, 146, 60, 0.86) 130deg,
-    rgba(244, 63, 94, 0.18) 195deg,
-    rgba(251, 113, 133, 0.92) 285deg,
-    rgba(244, 63, 94, 0.96) 360deg
+    rgba(244, 63, 94, 0.98) 0deg,
+    rgba(251, 113, 133, 0.94) 65deg,
+    rgba(251, 146, 60, 0.88) 130deg,
+    rgba(244, 63, 94, 0.48) 195deg,
+    rgba(251, 113, 133, 0.94) 285deg,
+    rgba(244, 63, 94, 0.98) 360deg
   );
 }
 
 html.dark .kk-popup-aura-ring[data-tone='success']::before {
   background: conic-gradient(
     from 0deg,
-    rgba(16, 185, 129, 0.96) 0deg,
-    rgba(52, 211, 153, 0.92) 65deg,
-    rgba(45, 212, 191, 0.86) 130deg,
-    rgba(16, 185, 129, 0.18) 195deg,
-    rgba(52, 211, 153, 0.92) 285deg,
-    rgba(16, 185, 129, 0.96) 360deg
+    rgba(16, 185, 129, 0.98) 0deg,
+    rgba(52, 211, 153, 0.94) 65deg,
+    rgba(45, 212, 191, 0.88) 130deg,
+    rgba(16, 185, 129, 0.46) 195deg,
+    rgba(52, 211, 153, 0.94) 285deg,
+    rgba(16, 185, 129, 0.98) 360deg
   );
 }
 
@@ -2366,10 +2367,50 @@ html.dark .kk-receipt-serrated {
 .kk-pass-face {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  isolation: isolate;
+}
+
+.kk-pass-face-front {
+  transform: rotateY(0deg) translateZ(1px);
+  visibility: visible;
+  pointer-events: auto;
+  transition: visibility 0s linear 0.18s;
+}
+
+.kk-pass-flip-inner.is-flipped .kk-pass-face-front {
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 0.18s;
 }
 
 .kk-pass-face-back {
-  transform: rotateY(180deg);
+  transform: rotateY(180deg) translateZ(1px);
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 0.18s;
+}
+
+.kk-pass-flip-inner.is-flipped .kk-pass-face-back {
+  visibility: visible;
+  pointer-events: auto;
+  transition: visibility 0s linear 0.18s;
+}
+
+/* Subtle highlight pulse when quick-book ref scrolls to the booking box */
+@keyframes kk-focus-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.42);
+  }
+  55% {
+    box-shadow: 0 0 0 7px rgba(15, 118, 110, 0.14);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(15, 118, 110, 0);
+  }
+}
+
+.kk-focus-pulse {
+  animation: kk-focus-pulse-ring 950ms cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 @keyframes kk-liquid-copy-wave {

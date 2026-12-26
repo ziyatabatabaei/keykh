@@ -9,6 +9,7 @@ import {
   ManagerTestimonial,
   MobileNavByRole,
   MobileNavItem,
+  PanelMenusConfig,
   RoadmapConfig,
   SiteConfig,
   SiteThemePaletteConfig,
@@ -990,6 +991,58 @@ export const DEFAULT_CONTACT_PAGE_CONFIG: ContactPageConfig = {
   workingHoursText: 'شنبه تا پنجشنبه، ساعت ۹ تا ۲۱',
 };
 
+export const DEFAULT_PANEL_MENUS: PanelMenusConfig = {
+  manager: {
+    groups: [
+      { id: 'daily', title: 'عملیات روزانه', order: 0 },
+      { id: 'growth', title: 'رشد و فروش', order: 1 },
+      { id: 'setup', title: 'چیدمان و خدمات', order: 2 },
+      { id: 'brand', title: 'ویترین و برند', order: 3 },
+      { id: 'account', title: 'حساب کاربری', order: 4 },
+      { id: 'support', title: 'پشتیبانی', order: 5 },
+    ],
+    items: [
+      { id: 'overview', label: 'خلاصه و سهمیه', groupId: 'daily', visible: true, order: 0 },
+      { id: 'appointments', label: 'نوبت‌ها و رزروها', groupId: 'daily', visible: true, order: 1 },
+      { id: 'customers', label: 'مشتریان (CRM)', groupId: 'daily', visible: true, order: 2 },
+      { id: 'analytics', label: 'گزارش سود و درآمد', groupId: 'growth', visible: true, order: 0 },
+      { id: 'marketing', label: 'پیامک و وفاداری', groupId: 'growth', visible: true, order: 1 },
+      { id: 'offers', label: 'تخفیف، پکیج و گیفت', groupId: 'growth', visible: true, order: 2 },
+      { id: 'spaces', label: 'متخصص‌ها و فضاها', groupId: 'setup', visible: true, order: 0 },
+      { id: 'services', label: 'خدمات و تعرفه‌ها', groupId: 'setup', visible: true, order: 1 },
+      { id: 'hours', label: 'ساعات کاری و تقویم', groupId: 'setup', visible: true, order: 2 },
+      { id: 'profile', label: 'ظاهر و پروفایل', groupId: 'brand', visible: true, order: 0 },
+      { id: 'gallery', label: 'گالری و نمونه‌کار', groupId: 'brand', visible: true, order: 1 },
+      { id: 'contact', label: 'راه‌های ارتباطی', groupId: 'brand', visible: true, order: 2 },
+      { id: 'qr', label: 'کد QR و پوستر', groupId: 'brand', visible: true, order: 3 },
+      { id: 'branches', label: 'شعب و استند NFC', groupId: 'brand', visible: true, order: 4 },
+      { id: 'account', label: 'پروفایل شخصی من', groupId: 'account', visible: true, order: 0 },
+      { id: 'tickets', label: 'تیکت و پشتیبانی', groupId: 'support', visible: true, order: 0 },
+    ],
+  },
+  customer: {
+    groups: [{ id: 'main', title: 'بخش‌های پنل مشتری', order: 0 }],
+    items: [
+      { id: 'appointments', label: 'نوبت‌ها و رزروهای من', groupId: 'main', visible: true, order: 0 },
+      { id: 'favorites', label: 'علاقه‌مندی‌ها و دسترسی سریع', groupId: 'main', visible: true, order: 1 },
+      { id: 'profile', label: 'پروفایل شخصی من', groupId: 'main', visible: true, order: 2 },
+    ],
+  },
+};
+
+export function cloneDefaultPanelMenus(): PanelMenusConfig {
+  return {
+    manager: {
+      groups: DEFAULT_PANEL_MENUS.manager.groups.map((g) => ({ ...g })),
+      items: DEFAULT_PANEL_MENUS.manager.items.map((i) => ({ ...i })),
+    },
+    customer: {
+      groups: DEFAULT_PANEL_MENUS.customer.groups.map((g) => ({ ...g })),
+      items: DEFAULT_PANEL_MENUS.customer.items.map((i) => ({ ...i })),
+    },
+  };
+}
+
 export function createDefaultSiteConfig(): SiteConfig {
   return {
     header: { ...DEFAULT_HEADER_CONFIG },
@@ -1019,6 +1072,7 @@ export function createDefaultSiteConfig(): SiteConfig {
       manager: DEFAULT_MOBILE_NAV_BY_ROLE.manager.map((item) => ({ ...item })),
       admin: DEFAULT_MOBILE_NAV_BY_ROLE.admin.map((item) => ({ ...item })),
     },
+    panelMenus: cloneDefaultPanelMenus(),
     roadmap: {
       ...DEFAULT_ROADMAP_CONFIG,
       steps: DEFAULT_ROADMAP_CONFIG.steps.map((s) => ({ ...s })),
