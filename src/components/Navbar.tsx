@@ -25,6 +25,8 @@ import {
   LogOut,
   Search,
   Store,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   AppView,
@@ -41,6 +43,12 @@ import { Logotype } from './Logotype';
 import { PWAInstallButton } from './PWAInstallButton';
 import { renderMenuGlyph } from './MobileBottomTabBar';
 import { toPersianDigits } from '@/src/lib/booking';
+import {
+  isSoundEnabled,
+  playUiSound,
+  subscribeSoundPreference,
+  toggleSoundEnabled,
+} from '@/src/lib/soundEffects';
 
 interface NavbarProps {
   activeView: AppView;
@@ -51,7 +59,7 @@ interface NavbarProps {
   customPages?: CustomPage[];
   isScrolled: boolean;
   theme: ColorMode;
-  onToggleTheme: () => void;
+  onToggleTheme: (event?: React.MouseEvent<HTMLElement>) => void;
   onNavigate: (view: AppView) => void;
   onExecuteNavAction: (actionType: NavActionType, target: string) => void;
   onViewBusinesses: () => void;
@@ -126,6 +134,12 @@ export function Navbar({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expandedMobileId, setExpandedMobileId] = useState<string | null>(null);
+  const [soundOn, setSoundOn] = useState<boolean>(true);
+
+  useEffect(() => {
+    setSoundOn(isSoundEnabled());
+    return subscribeSoundPreference((next) => setSoundOn(next));
+  }, []);
 
   const baseVisibleMenus = navMenu.filter((item) => item.isVisible);
   const existingCustomTargets = new Set(
@@ -337,6 +351,7 @@ export function Navbar({
                     type="button"
                     aria-expanded={hasDropdown ? isOpen : undefined}
                     onClick={() => {
+                      playUiSound('tap');
                       if (hasDropdown) {
                         setOpenMenuId(isOpen ? null : item.id);
                       } else {
@@ -434,6 +449,7 @@ export function Navbar({
               <button
                 type="button"
                 onClick={() => {
+                  playUiSound('open');
                   setOpenMenuId(null);
                   setMobileOpen(false);
                   onOpenSearch();
@@ -447,7 +463,24 @@ export function Navbar({
             )}
             <button
               type="button"
-              onClick={onToggleTheme}
+              onClick={() => {
+                const next = toggleSoundEnabled();
+                setSoundOn(next);
+              }}
+              aria-pressed={soundOn}
+              aria-label={soundOn ? 'قطع افکت‌های صدایی' : 'فعال‌سازی افکت‌های صدایی'}
+              title={soundOn ? 'افکت صدایی روشن' : 'افکت صدایی خاموش'}
+              className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-teal-600/70 dark:hover:border-blue-400/70 transition-colors cursor-pointer shrink-0"
+            >
+              {soundOn ? (
+                <Volume2 className="w-4 h-4 text-teal-700 dark:text-blue-400" strokeWidth={2} />
+              ) : (
+                <VolumeX className="w-4 h-4 text-slate-400 dark:text-slate-500" strokeWidth={2} />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={(e) => onToggleTheme(e)}
               aria-label={theme === 'dark' ? 'تغییر به تم روشن' : 'تغییر به تم تیره'}
               title={theme === 'dark' ? 'تم روشن' : 'تم تیره'}
               className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-teal-600/70 dark:hover:border-teal-400/70 transition-colors cursor-pointer shrink-0"
@@ -735,21 +768,39 @@ export function Navbar({
             mobileOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
         >
-          <div className="h-16 px-5 border-b border-slate-300 dark:border-slate-700 flex items-center justify-between">
+          <div className="h-16 px-5 border-b border-slate-300 dark:border-slate-700 flex items-center justify-between gap-2">
             <Logotype
               size="sm"
               brandFirst={headerConfig?.brandFirst}
               brandSecond={headerConfig?.brandSecond}
               logoImageUrl={headerConfig?.brandLogoImage}
             />
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              aria-label="بستن منو"
-              className="w-9 h-9 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = toggleSoundEnabled();
+                  setSoundOn(next);
+                }}
+                aria-pressed={soundOn}
+                aria-label={soundOn ? 'قطع افکت‌های صدایی' : 'فعال‌سازی افکت‌های صدایی'}
+                className="w-9 h-9 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {soundOn ? (
+                  <Volume2 className="w-4 h-4 text-teal-700 dark:text-blue-400" />
+                ) : (
+                  <VolumeX className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                aria-label="بستن منو"
+                className="w-9 h-9 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto px-4 py-3 divide-y divide-slate-200/85 dark:divide-slate-800">

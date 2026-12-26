@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, MapPin, Search, Star, X } from 'lucide-react';
+import { ArrowLeft, Command, MapPin, Search, Star, X } from 'lucide-react';
 import { BusinessCategory, KeyKhalieDatabase } from '@/src/types/contracts';
 import { toPersianDigits } from '@/src/lib/booking';
 import { getTenantRatingSummary } from '@/src/lib/reviews';
 import { SafeImage } from '@/src/components/SafeImage';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -22,26 +23,10 @@ export function GlobalSearchModal({
   onViewAllResults,
 }: GlobalSearchModalProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [query, setQuery] = useState('');
   const [selectedCatId, setSelectedCatId] = useState<string>('all');
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const timer = window.setTimeout(() => {
-      inputRef.current?.focus();
-    }, 40);
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.clearTimeout(timer);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [isOpen, onClose]);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   const activeCategories = useMemo<BusinessCategory[]>(
     () => db.categories.filter((c) => c.isActive),
@@ -75,21 +60,87 @@ export function GlobalSearchModal({
       .slice(0, 8);
   }, [db.categories, db.services, db.tenants, query, selectedCatId]);
 
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query, selectedCatId, isOpen]);
+
+  useEffect(() => {
+    const targetBtn = itemRefs.current[activeIndex];
+    if (targetBtn && typeof targetBtn.scrollIntoView === 'function') {
+      targetBtn.scrollIntoView({ block: 'nearest' });
+    }
+  }, [activeIndex]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const timer = window.setTimeout(() => {
+      inputRef.current?.focus();
+    }, 40);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        playUiSound('close');
+        onClose();
+        return;
+      }
+      if (results.length === 0) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActiveIndex((prev) => {
+          const next = (prev + 1) % results.length;
+          playUiSound('key', { stepIndex: next % 5 });
+          return next;
+        });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveIndex((prev) => {
+          const next = (prev - 1 + results.length) % results.length;
+          playUiSound('key', { stepIndex: next % 5 });
+          return next;
+        });
+      } else if (e.key === 'Enter') {
+        const chosen = results[activeIndex] ?? results[0];
+        if (chosen) {
+          e.preventDefault();
+          playUiSound('tap');
+          onSelectTenant(chosen.slug);
+          onClose();
+        }
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.clearTimeout(timer);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose, onSelectTenant, results, activeIndex]);
+
   if (!isOpen || typeof document === 'undefined') return null;
+
+  const handleCloseModal = () => {
+    playUiSound('close');
+    onClose();
+  };
 
   return createPortal(
     <div
       className="kk-modal-backdrop fixed inset-0 z-[70] flex items-start justify-center bg-slate-950/65 backdrop-blur-xs pt-12 sm:pt-20 px-3 sm:px-4 pb-6"
       role="dialog"
       aria-modal="true"
-      aria-label="جستجوی کسب‌وکارها"
-      onClick={onClose}
+      aria-label="جستجوی کسب‌وکارها و پالت دستورات"
+      onClick={handleCloseModal}
     >
       <div
-        className="kk-modal-pop w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
+        className="kk-modal-pop kk-modal-beam kk-surface relative w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Search Input Row */}
+        {/* Top Command Search Bar */}
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-slate-200 dark:border-slate-800">
           <Search className="w-5 h-5 text-teal-700 dark:text-blue-400 shrink-0" aria-hidden="true" />
           <input
@@ -97,22 +148,32 @@ export function GlobalSearchModal({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="نام کسب‌وکار، صنف، شهر، محله یا خدمت..."
+            placeholder="جستجوی سریع کسب‌وکار، صنف، شهر، محله یا خدمت..."
             aria-label="عبارت جستجو"
             className="flex-1 min-w-0 bg-transparent text-sm sm:text-base font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none py-1.5"
           />
           {query && (
             <button
               type="button"
-              onClick={() => setQuery('')}
+              onClick={() => {
+                playUiSound('tap');
+                setQuery('');
+              }}
               className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 px-2 py-1 cursor-pointer whitespace-nowrap"
             >
               پاک کردن
             </button>
           )}
+          <kbd
+            dir="ltr"
+            className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 px-2 py-1 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300 shrink-0"
+          >
+            <Command className="w-3 h-3" aria-hidden="true" />
+            <span>K</span>
+          </kbd>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleCloseModal}
             aria-label="بستن جستجو"
             className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
           >
@@ -120,11 +181,14 @@ export function GlobalSearchModal({
           </button>
         </div>
 
-        {/* Category Filter Tabs */}
+        {/* Interactive Category Filter Tabs */}
         <div className="flex items-center gap-1.5 px-4 py-2.5 overflow-x-auto kk-scrollbar-none border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/40">
           <button
             type="button"
-            onClick={() => setSelectedCatId('all')}
+            onClick={() => {
+              playUiSound('switch');
+              setSelectedCatId('all');
+            }}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               selectedCatId === 'all'
                 ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
@@ -137,7 +201,10 @@ export function GlobalSearchModal({
             <button
               key={cat.id}
               type="button"
-              onClick={() => setSelectedCatId(cat.id)}
+              onClick={() => {
+                playUiSound('switch');
+                setSelectedCatId(cat.id);
+              }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 selectedCatId === cat.id
                   ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
@@ -149,8 +216,8 @@ export function GlobalSearchModal({
           ))}
         </div>
 
-        {/* Live Search Results */}
-        <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+        {/* Live Keyboard-Navigable Search Results */}
+        <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800" role="listbox">
           {results.length === 0 ? (
             <div className="py-12 px-6 text-center space-y-2">
               <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
@@ -161,18 +228,30 @@ export function GlobalSearchModal({
               </p>
             </div>
           ) : (
-            results.map((tenant) => {
+            results.map((tenant, idx) => {
               const cat = db.categories.find((c) => c.id === tenant.categoryId);
               const rating = getTenantRatingSummary(db.reviews, tenant.id);
+              const isHighlighted = idx === activeIndex;
               return (
                 <button
                   key={tenant.id}
+                  ref={(node) => {
+                    itemRefs.current[idx] = node;
+                  }}
                   type="button"
+                  role="option"
+                  aria-selected={isHighlighted}
+                  onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => {
+                    playUiSound('tap');
                     onSelectTenant(tenant.slug);
                     onClose();
                   }}
-                  className="w-full px-4 py-3 flex items-center gap-3.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer group"
+                  className={`w-full px-4 py-3 flex items-center gap-3.5 text-right transition-colors cursor-pointer group ${
+                    isHighlighted
+                      ? 'bg-teal-50/85 dark:bg-blue-950/45'
+                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                  }`}
                 >
                   <div className="w-14 h-14 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700">
                     <SafeImage
@@ -184,7 +263,13 @@ export function GlobalSearchModal({
                   </div>
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-slate-900 dark:text-slate-50 truncate group-hover:text-teal-700 dark:group-hover:text-blue-400 transition-colors">
+                      <span
+                        className={`text-sm font-bold truncate transition-colors ${
+                          isHighlighted
+                            ? 'text-teal-800 dark:text-blue-300'
+                            : 'text-slate-900 dark:text-slate-50 group-hover:text-teal-700 dark:group-hover:text-blue-400'
+                        }`}
+                      >
                         {tenant.name}
                       </span>
                       {rating.count > 0 && (
@@ -208,21 +293,30 @@ export function GlobalSearchModal({
                       {tenant.tagline}
                     </p>
                   </div>
-                  <ArrowLeft className="w-4 h-4 text-slate-400 group-hover:text-teal-700 dark:group-hover:text-blue-400 shrink-0 transition-transform group-hover:-translate-x-0.5" />
+                  <ArrowLeft
+                    className={`w-4 h-4 shrink-0 transition-transform ${
+                      isHighlighted
+                        ? 'text-teal-700 dark:text-blue-400 -translate-x-1'
+                        : 'text-slate-400 group-hover:text-teal-700 dark:group-hover:text-blue-400 group-hover:-translate-x-0.5'
+                    }`}
+                  />
                 </button>
               );
             })
           )}
         </div>
 
-        {/* Footer Action */}
-        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex items-center justify-between gap-2 text-xs">
-          <span className="text-slate-500 dark:text-slate-400 tabular-nums">
-            {toPersianDigits(results.length)} نتیجه نمایش داده شد
-          </span>
+        {/* Footer with Keyboard Legend + View All Action */}
+        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2.5 text-slate-500 dark:text-slate-400 tabular-nums">
+            <span>{toPersianDigits(results.length)} نتیجه</span>
+            <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+            <span className="hidden sm:inline text-[11px]">↑↓ حرکت · ↵ انتخاب · Esc بستن</span>
+          </div>
           <button
             type="button"
             onClick={() => {
+              playUiSound('tap');
               onViewAllResults(query.trim(), selectedCatId !== 'all' ? selectedCatId : undefined);
               onClose();
             }}

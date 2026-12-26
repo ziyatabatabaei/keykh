@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -13,6 +13,8 @@ import { ContactPageConfig, SupportChannelRecord } from '@/src/types/contracts';
 import { DEFAULT_CONTACT_PAGE_CONFIG, SUPPORT_CHANNELS } from '@/src/data/landingContent';
 import { toPersianDigits } from '@/src/lib/booking';
 import { sanitizeSafeHref } from '@/src/lib/security';
+import { StatefulButton, type StatefulButtonPhase } from '@/src/components/StatefulButton';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface ContactViewProps {
   contactConfig?: ContactPageConfig;
@@ -43,6 +45,27 @@ export function ContactView({
   const [message, setMessage] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [submitBtnStatus, setSubmitBtnStatus] = useState<StatefulButtonPhase>('idle');
+  const statusTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+    };
+  }, []);
+
+  const flashSubmitStatus = (phase: StatefulButtonPhase, delayMs: number) => {
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+    setSubmitBtnStatus(phase);
+    statusTimerRef.current = window.setTimeout(() => {
+      setSubmitBtnStatus('idle');
+      statusTimerRef.current = null;
+    }, delayMs);
+  };
 
   const renderChannelIcon = (type: SupportChannelRecord['type']) => {
     const cls = 'w-4 h-4';
@@ -65,18 +88,26 @@ export function ContactView({
     setSubmitted(false);
 
     if (name.trim().length < 2) {
+      playUiSound('error');
+      flashSubmitStatus('error', 950);
       setErrorMsg('لطفاً نام و نام خانوادگی خود را وارد کنید.');
       return;
     }
     if (phone.trim().length < 8) {
+      playUiSound('error');
+      flashSubmitStatus('error', 950);
       setErrorMsg('لطفاً شماره تماس معتبر وارد کنید.');
       return;
     }
     if (subject.trim().length < 3) {
+      playUiSound('error');
+      flashSubmitStatus('error', 950);
       setErrorMsg('لطفاً موضوع پیام را مشخص کنید.');
       return;
     }
     if (message.trim().length < 10) {
+      playUiSound('error');
+      flashSubmitStatus('error', 950);
       setErrorMsg('متن پیام باید حداقل ۱۰ کاراکتر باشد.');
       return;
     }
@@ -90,10 +121,14 @@ export function ContactView({
     });
 
     if (!res.ok) {
+      playUiSound('error');
+      flashSubmitStatus('error', 950);
       setErrorMsg(res.error ?? 'ثبت پیام با خطا مواجه شد.');
       return;
     }
 
+    playUiSound('success');
+    flashSubmitStatus('success', 1500);
     setName('');
     setPhone('');
     setEmail('');
@@ -328,13 +363,17 @@ export function ContactView({
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
                 پیام‌های ثبت‌شده مستقیماً در صندوق پیام‌های مدیریت قابل پیگیری هستند.
               </span>
-              <button
+              <StatefulButton
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-6 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                status={submitBtnStatus}
+                successLabel="پیام ثبت شد"
+                errorLabel="بررسی اطلاعات"
+                playSound={false}
+                icon={<Send className="w-4 h-4 shrink-0" />}
+                className="rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-6 py-2.5 text-xs sm:text-sm font-bold cursor-pointer"
               >
-                <Send className="w-4 h-4" />
                 <span>ارسال پیام</span>
-              </button>
+              </StatefulButton>
             </div>
           </form>
         </section>

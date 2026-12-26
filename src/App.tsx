@@ -3,7 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { playUiSound } from '@/src/lib/soundEffects';
 import {
   AppView,
   Appointment,
@@ -270,6 +272,9 @@ export default function App() {
   } | null>(null);
 
   const pushToast = useCallback((text: string, type: ToastType = 'success') => {
+    if (type === 'error') {
+      playUiSound('error');
+    }
     const id = generateSecureId('toast');
     setToasts((prev) => [...prev, { id, type, text }]);
     window.setTimeout(() => {
@@ -330,7 +335,10 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setSearchModalOpen((prev) => !prev);
+        setSearchModalOpen((prev) => {
+          playUiSound(prev ? 'close' : 'open');
+          return !prev;
+        });
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -712,6 +720,7 @@ export default function App() {
   );
 
   const openAuth = useCallback((mode: 'login' | 'register' = 'login', message?: string) => {
+    playUiSound('open');
     setAuthModal({ isOpen: true, mode, message });
   }, []);
 
@@ -742,11 +751,62 @@ export default function App() {
     );
   }, [currentUser, navigate, openAuth]);
 
-  const handleToggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const handleToggleTheme = (event?: ReactMouseEvent<HTMLElement>) => {
+    playUiSound('switch');
+    const nextTheme: ColorMode = theme === 'dark' ? 'light' : 'dark';
+    const docWithVt = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+    };
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!docWithVt.startViewTransition || prefersReduced) {
+      setTheme(nextTheme);
+      return;
+    }
+
+    const targetRect = event?.currentTarget?.getBoundingClientRect();
+    const x = targetRect
+      ? targetRect.left + targetRect.width / 2
+      : (event?.clientX ?? window.innerWidth / 2);
+    const y = targetRect
+      ? targetRect.top + targetRect.height / 2
+      : (event?.clientY ?? 36);
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+
+    const transition = docWithVt.startViewTransition(() => {
+      flushSync(() => {
+        setTheme(nextTheme);
+        applyTheme(nextTheme, db.siteConfig?.themePalette);
+        applySitePalette(db.siteConfig?.themePalette, nextTheme);
+      });
+    });
+
+    void transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 460,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          },
+        );
+      })
+      .catch(() => undefined);
   };
 
   const handleLogin = (user: User) => {
+    playUiSound('success');
     setCurrentUserId(user.id);
     setManagerTabRequest(null);
     pushToast(`خوش آمدید، ${user.name}`);
@@ -909,6 +969,7 @@ export default function App() {
         setActiveView('manager');
         syncBrowserUrl({ view: 'manager' });
       }
+      playUiSound('success');
       pushToast(`کسب‌وکار «${newTenant.name}» روی ${slug}.keykhalie.ir ساخته شد.`);
       return {};
     }
@@ -926,6 +987,7 @@ export default function App() {
       users: [...prev.users, newCustomer],
     }));
     setCurrentUserId(userId);
+    playUiSound('success');
     pushToast(`حساب کاربری ${newCustomer.name} ایجاد شد.`);
     return {};
   };
@@ -1177,6 +1239,7 @@ export default function App() {
         .catch(() => undefined);
     }
 
+    playUiSound('success');
     pushToast(`نوبت با کد پیگیری ${appointment.trackingCode} ثبت شد.`);
     return appointment;
   };
@@ -3182,11 +3245,17 @@ export default function App() {
         onViewBusinesses={handleViewBusinesses}
         onOpenAuth={(mode) => openAuth(mode)}
         onLogout={handleLogout}
-        onOpenSearch={() => setSearchModalOpen(true)}
+        onOpenSearch={() => {
+          playUiSound('open');
+          setSearchModalOpen(true);
+        }}
         canGoBack={activeView !== 'home'}
         onGoBack={handleGoBack}
         onJumpToSection={handleJumpToSection}
-        onOpenAlertsDrawer={() => setAlertsDrawerOpen(true)}
+        onOpenAlertsDrawer={() => {
+          playUiSound('open');
+          setAlertsDrawerOpen(true);
+        }}
         unreadAlertsCount={activeUnreadAlerts.length}
       />
 

@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { toPersianDigits } from '@/src/lib/booking';
 
+import { playUiSound } from '@/src/lib/soundEffects';
+
 export type BookingStepKey = 'service' | 'space' | 'date' | 'time';
 
 interface StepMeta {
@@ -77,6 +79,9 @@ export function MobileBookingLab({
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [canScrollUp, setCanScrollUp] = useState(false);
   const [canScrollDown, setCanScrollDown] = useState(false);
+  const [stepDir, setStepDir] = useState<'fwd' | 'bwd'>('fwd');
+  const prevStepPosRef = useRef<number>(0);
+  const prevConfirmedRef = useRef<boolean>(confirmed);
 
   const updateScrollIndicators = useCallback(() => {
     const el = scrollRef.current;
@@ -136,6 +141,21 @@ export function MobileBookingLab({
   const isFirst = currentIdx === 0;
   const isLast = currentIdx === steps.length - 1;
   const progressPct = Math.round(((currentIdx + 1) / steps.length) * 100);
+  const logicalStepPos = confirmed ? steps.length + 1 : paymentActive ? steps.length : currentIdx;
+
+  useEffect(() => {
+    if (logicalStepPos !== prevStepPosRef.current) {
+      setStepDir(logicalStepPos >= prevStepPosRef.current ? 'fwd' : 'bwd');
+      prevStepPosRef.current = logicalStepPos;
+    }
+  }, [logicalStepPos]);
+
+  useEffect(() => {
+    if (confirmed && !prevConfirmedRef.current) {
+      playUiSound('success');
+    }
+    prevConfirmedRef.current = confirmed;
+  }, [confirmed]);
 
   // Reset scroll to top on step change and observe content height changes
   useEffect(() => {
@@ -158,14 +178,24 @@ export function MobileBookingLab({
   }, [currentStep.key, confirmed, paymentActive, updateScrollIndicators]);
 
   const goNext = () => {
-    if (!isLast) onStepKeyChange(steps[currentIdx + 1].key);
+    if (!isLast) {
+      playUiSound('switch');
+      setStepDir('fwd');
+      onStepKeyChange(steps[currentIdx + 1].key);
+    }
   };
   const goPrev = () => {
     if (paymentActive && onBackFromPayment) {
+      playUiSound('switch');
+      setStepDir('bwd');
       onBackFromPayment();
       return;
     }
-    if (!isFirst) onStepKeyChange(steps[currentIdx - 1].key);
+    if (!isFirst) {
+      playUiSound('switch');
+      setStepDir('bwd');
+      onStepKeyChange(steps[currentIdx - 1].key);
+    }
   };
 
   return (
@@ -235,6 +265,8 @@ export function MobileBookingLab({
                   type="button"
                   disabled={confirmed}
                   onClick={() => {
+                    playUiSound('switch');
+                    setStepDir(idx >= currentIdx ? 'fwd' : 'bwd');
                     if (paymentActive && onBackFromPayment) onBackFromPayment();
                     onStepKeyChange(step.key);
                   }}
@@ -289,7 +321,7 @@ export function MobileBookingLab({
             <div
               ref={contentRef}
               key={`${confirmed ? 'confirmed' : paymentActive ? 'payment' : currentStep.key}`}
-              className="kk-tab-panel-enter min-h-full flex flex-col"
+              className={`${stepDir === 'fwd' ? 'kk-step-forward' : 'kk-step-backward'} min-h-full flex flex-col`}
             >
               {confirmed || paymentActive
                 ? renderPaymentOrConfirmed()

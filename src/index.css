@@ -1595,14 +1595,261 @@ html.dark .kk-liquid-pill-body[data-center='true'] {
   .kk-liquid-orb-halo,
   .kk-liquid-ripple,
   .kk-liquid-icon-pop,
+  .kk-hero-blur-line,
+  .kk-btn-beam::after,
   .kk-stagger > *,
   main h1 {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
+    filter: none !important;
   }
   .kk-press:active {
     transform: none !important;
   }
+  .kk-spotlight-card::before {
+    display: none !important;
+  }
 }
+
+/* =====================================================================
+ * Package 1 — 21st.dev-Inspired Visual Signature & Circular Theme Wave
+ * ===================================================================== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+@keyframes kk-blur-word-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.kk-hero-blur-line {
+  animation: kk-blur-word-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Subtle 21st.dev Border-Beam aura strictly for marquee Hero Primary CTA */
+@keyframes kk-beam-sweep {
+  0%, 100% {
+    opacity: 0.45;
+    transform: translate3d(110%, 0, 0);
+  }
+  50% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0.45;
+    transform: translate3d(-110%, 0, 0);
+  }
+}
+
+.kk-btn-beam {
+  position: relative;
+  box-shadow:
+    0 10px 24px -10px rgba(15, 118, 110, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+html.dark .kk-btn-beam {
+  box-shadow:
+    0 10px 26px -10px rgba(59, 130, 246, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.kk-btn-beam::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.72) 50%,
+    transparent 80%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: kk-beam-sweep 4.8s ease-in-out infinite;
+}
+
+/* Pointer-following radial cursor spotlight (single surface, zero nested boxes) */
+.kk-spotlight-card {
+  position: relative;
+}
+
+.kk-spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    320px circle at var(--kk-mx, 50%) var(--kk-my, 50%),
+    rgba(15, 118, 110, 0.12),
+    transparent 70%
+  );
+  transition: opacity 280ms ease;
+  z-index: 0;
+}
+
+html.dark .kk-spotlight-card::before {
+  background: radial-gradient(
+    340px circle at var(--kk-mx, 50%) var(--kk-my, 50%),
+    rgba(96, 165, 250, 0.16),
+    transparent 70%
+  );
+}
+
+@media (hover: hover) {
+  .kk-spotlight-card:hover::before {
+    opacity: 1;
+  }
+}
+
+.kk-spotlight-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* =====================================================================
+ * Package 2 — Auth Modal Border-Beam, Directional Step Slides & OTP Motion
+ * ===================================================================== */
+@keyframes kk-modal-beam-slide {
+  0% {
+    transform: translate3d(100%, 0, 0);
+    opacity: 0;
+  }
+  20%, 80% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+  }
+}
+
+.kk-modal-beam {
+  position: relative;
+}
+
+.kk-modal-beam::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-teal-500) 50%,
+    transparent 100%
+  );
+  animation: kk-modal-beam-slide 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+  z-index: 20;
+}
+
+@keyframes kk-step-in-fwd {
+  from {
+    opacity: 0;
+    transform: translate3d(-20px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kk-step-in-bwd {
+  from {
+    opacity: 0;
+    transform: translate3d(20px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.kk-step-forward {
+  animation: kk-step-in-fwd 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kk-step-backward {
+  animation: kk-step-in-bwd 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes kk-otp-pop {
+  0% {
+    transform: scale3d(0.88, 0.88, 1);
+  }
+  55% {
+    transform: scale3d(1.1, 1.1, 1);
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+.kk-otp-digit-pop {
+  animation: kk-otp-pop 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes kk-error-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-6px, 0, 0);
+  }
+  40% {
+    transform: translate3d(6px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  80% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+
+.kk-shake {
+  animation: kk-error-shake 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-modal-beam::before,
+  .kk-step-forward,
+  .kk-step-backward,
+  .kk-otp-digit-pop,
+  .kk-shake {
+    animation: none !important;
+  }
+}
+
+

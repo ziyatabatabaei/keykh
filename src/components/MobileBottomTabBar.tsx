@@ -36,6 +36,7 @@ import {
   isValidHexColor,
 } from '@/src/lib/categoryDecor';
 import { toPersianDigits } from '@/src/lib/booking';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface MobileBottomTabBarProps {
   items?: MobileNavItem[];
@@ -368,6 +369,7 @@ export function MobileBottomTabBar({
   };
 
   const handleAction = (item: MobileNavItem, idx: number) => {
+    playUiSound('tap');
     const isTransient =
       item.actionType === 'map' ||
       item.actionType === 'scroll_section' ||

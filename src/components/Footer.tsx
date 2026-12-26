@@ -16,7 +16,7 @@ interface FooterProps {
   theme: ColorMode;
   footerConfig?: FooterConfigRecord;
   canResetDemo?: boolean;
-  onToggleTheme: () => void;
+  onToggleTheme: (event?: React.MouseEvent<HTMLElement>) => void;
   onNavigate: (view: AppView) => void;
   onJumpToSection: (sectionId: string) => void;
   onOpenManagerTicket: () => void;
@@ -187,7 +187,7 @@ export function Footer({
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={onToggleTheme}
+              onClick={(e) => onToggleTheme(e)}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-teal-600/60 transition-colors cursor-pointer whitespace-nowrap"
             >
               {theme === 'dark' ? (

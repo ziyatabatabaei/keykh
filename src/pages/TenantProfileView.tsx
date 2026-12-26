@@ -81,6 +81,8 @@ import {
 } from '@/src/components/CategoryAmbientDecor';
 import { PWAInstallButton } from '@/src/components/PWAInstallButton';
 import { TenantQrPosterCard } from '@/src/components/TenantQrPosterCard';
+import { StatefulButton, type StatefulButtonPhase } from '@/src/components/StatefulButton';
+import { playUiSound } from '@/src/lib/soundEffects';
 import { downloadAppointmentIcs } from '@/src/lib/calendarExport';
 import {
   applyTenantPwaHead,
@@ -228,7 +230,17 @@ export function TenantProfileView({
   const [reviewComment, setReviewComment] = useState('');
   const [reviewError, setReviewError] = useState('');
   const [reviewSuccess, setReviewSuccess] = useState(false);
+  const [bookingCtaStatus, setBookingCtaStatus] = useState<StatefulButtonPhase>('idle');
+  const bookingCtaTimerRef = useRef<number | null>(null);
   const dateScrollerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (bookingCtaTimerRef.current !== null) {
+        window.clearTimeout(bookingCtaTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -613,16 +625,31 @@ export function TenantProfileView({
     }
   };
 
+  const flashBookingCta = (phase: StatefulButtonPhase, delayMs: number) => {
+    if (bookingCtaTimerRef.current !== null) {
+      window.clearTimeout(bookingCtaTimerRef.current);
+    }
+    setBookingCtaStatus(phase);
+    bookingCtaTimerRef.current = window.setTimeout(() => {
+      setBookingCtaStatus('idle');
+      bookingCtaTimerRef.current = null;
+    }, delayMs);
+  };
+
   const handleContinueBooking = () => {
     setPaymentError('');
     if (!tenant.isActive || !usage.canAcceptBooking || !selectedService || !selectedSlot) {
+      playUiSound('error');
+      flashBookingCta('error', 850);
       return;
     }
     if (!currentUser) {
+      playUiSound('open');
       onRequireAuth(`برای ثبت نهایی ${terms.noun} لازم است وارد حساب کاربری خود شوید یا ثبت‌نام کنید.`);
       return;
     }
     if (onlinePaymentEnabled && effectiveBookingPrice > 0) {
+      playUiSound('switch');
       setPaymentStep(true);
       return;
     }
@@ -652,12 +679,17 @@ export function TenantProfileView({
       giftCardAmount: appliedPromo?.kind === 'gift' ? appliedPromoDeduction : undefined,
     });
     if (created) {
+      playUiSound('success');
+      flashBookingCta('success', 1200);
       setConfirmedAppointment(created);
       setSelectedSlot(null);
       setWaitlistSlotTime(null);
       setNote('');
       setAppliedPromo(null);
       setPromoInput('');
+    } else {
+      playUiSound('error');
+      flashBookingCta('error', 900);
     }
   };
 
@@ -1942,14 +1974,17 @@ export function TenantProfileView({
                         </div>
                       )}
                       renderFinalFooterAction={() => (
-                        <button
+                        <StatefulButton
                           type="button"
+                          status={bookingCtaStatus}
+                          successLabel="ثبت شد"
+                          playSound={false}
                           disabled={!tenant.isActive || !usage.canAcceptBooking || !selectedService || !selectedSlot}
                           onClick={handleContinueBooking}
                           style={accentBtnStyle}
-                          className="kk-btn-sweep relative w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                          icon={<CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />}
+                          className="kk-btn-sweep relative w-full min-h-[40px] rounded-xl border px-3 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                         >
-                          <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">
                             {!currentUser
                               ? terms.loginSubmitLabel
@@ -1959,7 +1994,7 @@ export function TenantProfileView({
                                   : `ادامه و پرداخت (${formatPersianPrice(effectiveBookingPrice)})`
                                 : terms.submitLabel}
                           </span>
-                        </button>
+                        </StatefulButton>
                       )}
                       renderPaymentOrConfirmed={() => (
                         <div ref={setMobileBookingSlot} id="kk-booking-panel" className="scroll-mt-20" />
@@ -3472,14 +3507,17 @@ export function TenantProfileView({
 
                   {/* Action CTA pinned to viewport bottom */}
                   <div className="shrink-0 space-y-1.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
-                    <button
+                    <StatefulButton
                       type="button"
+                      status={bookingCtaStatus}
+                      successLabel="رزرو ثبت شد"
+                      playSound={false}
                       disabled={!tenant.isActive || !usage.canAcceptBooking || !selectedService || !selectedSlot}
                       onClick={handleContinueBooking}
-                      className="kk-btn-sweep relative w-full inline-flex items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold transition-opacity cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-92"
+                      icon={<CategoryActionIcon presetId={presetId} className="w-4 h-4 shrink-0" />}
+                      className="kk-btn-sweep relative w-full rounded-xl border py-3 text-sm font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-92"
                       style={accentBtnStyle}
                     >
-                      <CategoryActionIcon presetId={presetId} className="w-4 h-4 shrink-0" />
                       <span>
                         {!currentUser
                           ? terms.loginSubmitLabel
@@ -3489,7 +3527,7 @@ export function TenantProfileView({
                               : `ادامه و پرداخت (${formatPersianPrice(effectiveBookingPrice)})`
                             : terms.submitLabel}
                       </span>
-                    </button>
+                    </StatefulButton>
 
                     <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
                       {!currentUser

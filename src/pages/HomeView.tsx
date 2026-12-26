@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import gsap from 'gsap';
 import {
   ArrowLeft,
@@ -30,6 +30,15 @@ import {
   DEFAULT_HOME_TEXT_CONFIG,
 } from '@/src/data/landingContent';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
+import { playUiSound } from '@/src/lib/soundEffects';
+
+function handleSpotlightMove(event: ReactPointerEvent<HTMLElement>) {
+  if (event.pointerType === 'touch') return;
+  const el = event.currentTarget;
+  const rect = el.getBoundingClientRect();
+  el.style.setProperty('--kk-mx', `${Math.round(event.clientX - rect.left)}px`);
+  el.style.setProperty('--kk-my', `${Math.round(event.clientY - rect.top)}px`);
+}
 
 interface HomeViewProps {
   db: KeyKhalieDatabase;
@@ -182,8 +191,11 @@ export function HomeView({
                 className="kk-hero-stagger font-black text-slate-900 dark:text-slate-50 leading-[1.3] tracking-tight text-balance"
                 style={{ fontSize: 'clamp(1.35rem, 2.5vw, 2.75rem)' }}
               >
-                <span className="block sm:whitespace-nowrap">{homeText.heroTitleLine1}</span>
-                <span className="kk-title-accent block sm:whitespace-nowrap text-teal-700 dark:text-teal-400 mt-0.5">
+                <span className="kk-hero-blur-line block sm:whitespace-nowrap">{homeText.heroTitleLine1}</span>
+                <span
+                  className="kk-hero-blur-line kk-title-accent block sm:whitespace-nowrap text-teal-700 dark:text-teal-400 mt-0.5"
+                  style={{ animationDelay: '90ms' }}
+                >
                   {homeText.heroTitleAccent}
                 </span>
               </h1>
@@ -196,8 +208,11 @@ export function HomeView({
             <div className="kk-hero-stagger flex flex-wrap items-center gap-2.5 sm:gap-3">
               <button
                 type="button"
-                onClick={() => onOpenBusinesses()}
-                className="kk-btn-sweep kk-tactile min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-5 sm:px-6 py-2.5 sm:py-3.5 text-sm font-bold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+                onClick={() => {
+                  playUiSound('tap');
+                  onOpenBusinesses();
+                }}
+                className="kk-btn-sweep kk-btn-beam kk-tactile min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-5 sm:px-6 py-2.5 sm:py-3.5 text-sm font-bold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
               >
                 <span>{homeText.heroPrimaryBtn}</span>
                 <ArrowLeft className="w-4 h-4 kk-arrow-glide" />
@@ -205,7 +220,10 @@ export function HomeView({
 
               <button
                 type="button"
-                onClick={() => onNavigate('register-business')}
+                onClick={() => {
+                  playUiSound('tap');
+                  onNavigate('register-business');
+                }}
                 className="kk-btn-sweep kk-tactile min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-teal-700/70 dark:hover:border-teal-400/70 text-slate-900 dark:text-slate-100 px-4 sm:px-5 py-2.5 sm:py-3.5 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
               >
                 {homeText.heroSecondaryBtn}
@@ -369,8 +387,12 @@ export function HomeView({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <button
             type="button"
-            onClick={() => onOpenBusinesses()}
-            className={`kk-card-interactive group rounded-2xl p-6 text-right flex flex-col justify-between gap-5 cursor-pointer ${TOPIC_STYLES.teal.softBox}`}
+            onPointerMove={handleSpotlightMove}
+            onClick={() => {
+              playUiSound('tap');
+              onOpenBusinesses();
+            }}
+            className={`kk-card-interactive kk-spotlight-card group rounded-2xl p-6 text-right flex flex-col justify-between gap-5 cursor-pointer ${TOPIC_STYLES.teal.softBox}`}
           >
             <div className="space-y-2.5">
               <span className={`w-11 h-11 rounded-xl flex items-center justify-center shadow-sm ${TOPIC_STYLES.teal.solidBg}`}>
@@ -391,8 +413,12 @@ export function HomeView({
 
           <button
             type="button"
-            onClick={() => onNavigate('register-business')}
-            className="kk-card-interactive group rounded-2xl p-6 text-right flex flex-col justify-between gap-5 cursor-pointer kk-surface hover:border-slate-500 dark:hover:border-slate-400"
+            onPointerMove={handleSpotlightMove}
+            onClick={() => {
+              playUiSound('tap');
+              onNavigate('register-business');
+            }}
+            className="kk-card-interactive kk-spotlight-card group rounded-2xl p-6 text-right flex flex-col justify-between gap-5 cursor-pointer kk-surface hover:border-slate-500 dark:hover:border-slate-400"
           >
             <div className="space-y-2.5">
               <span className="w-11 h-11 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 flex items-center justify-center shadow-sm">

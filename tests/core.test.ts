@@ -4422,9 +4422,260 @@ test('T-04E Three.js & WebGL: disposes RoomEnvironment and materials, supports r
   }
 });
 
+test('Package 1 UI/UX: Web Audio sound engine safety/mute persistence, Navbar mute toggle, View Transition theme wave, and HomeView blur-beam-spotlight', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
+  // 1) SSR no-op safety in pure Node (without window)
+  const {
+    isSoundEnabled,
+    setSoundEnabled,
+    subscribeSoundPreference,
+    playUiSound,
+  } = await import('../src/lib/soundEffects');
+  assert.doesNotThrow(() => playUiSound('tap'));
+  assert.doesNotThrow(() => playUiSound('success'));
 
+  // 2) Mute state persistence & subscription sync under DOM shim
+  const dom = installNodeDomShim();
+  const winObj = globalThis.window as unknown as {
+    localStorage?: {
+      getItem: (k: string) => string | null;
+      setItem: (k: string, v: string) => void;
+    };
+  };
+  const storageMap = new Map<string, string>();
+  winObj.localStorage = {
+    getItem: (k) => storageMap.get(k) ?? null,
+    setItem: (k, v) => {
+      storageMap.set(k, v);
+    },
+  };
+  try {
+    const events: boolean[] = [];
+    const unsub = subscribeSoundPreference((v) => events.push(v));
+    setSoundEnabled(false);
+    assert.equal(isSoundEnabled(), false);
+    assert.equal(winObj.localStorage.getItem('kk_ui_sound_enabled'), '0');
+    setSoundEnabled(true);
+    assert.equal(isSoundEnabled(), true);
+    assert.equal(winObj.localStorage.getItem('kk_ui_sound_enabled'), '1');
+    assert.deepEqual(events, [false, true]);
+    unsub();
+  } finally {
+    dom.restore();
+  }
 
+  // 3) UI & CSS contract wiring checks
+  const navbarSrc = read('src/components/Navbar.tsx');
+  assert.ok(navbarSrc.includes('toggleSoundEnabled'));
+  assert.ok(navbarSrc.includes('قطع افکت‌های صدایی'));
 
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('startViewTransition'));
+  assert.ok(appSrc.includes('playUiSound'));
 
+  const homeSrc = read('src/pages/HomeView.tsx');
+  assert.ok(homeSrc.includes('kk-hero-blur-line'));
+  assert.ok(homeSrc.includes('kk-btn-beam'));
+  assert.ok(homeSrc.includes('kk-spotlight-card'));
+
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('::view-transition-new(root)'));
+  assert.ok(cssSrc.includes('.kk-hero-blur-line'));
+  assert.ok(cssSrc.includes('.kk-spotlight-card'));
+});
+
+test('Package 2 UI/UX: Iran phone formatting/operator detection, segmented OtpInput, AuthModal split showcase, directional wizard & sandbox OTP gating', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Pure functional checks for phoneFormat helpers
+  const {
+    normalizeDigitsToEnglish,
+    extractNormalizedIranPhoneInput,
+    isValidIranMobile,
+    formatIranMobileDisplay,
+    detectIranOperator,
+  } = await import('../src/lib/phoneFormat');
+
+  assert.equal(normalizeDigitsToEnglish('۰۹۱۲۳۴۵۶۷۸۹'), '09123456789');
+  assert.equal(normalizeDigitsToEnglish('٠٩٣٥١١١٢٢٣٣'), '09351112233');
+  assert.equal(extractNormalizedIranPhoneInput('+98 912 345 6789'), '09123456789');
+  assert.equal(extractNormalizedIranPhoneInput('00989351112233'), '09351112233');
+  assert.equal(extractNormalizedIranPhoneInput('User.Name@Example.com'), 'User.Name@Example.com');
+  assert.equal(isValidIranMobile('۰۹۱۲۳۴۵۶۷۸۹'), true);
+  assert.equal(isValidIranMobile('0912345'), false);
+  assert.equal(formatIranMobileDisplay('09123456789'), '0912 345 6789');
+  assert.equal(formatIranMobileDisplay('09123456789', true), '0912 ••• 6789');
+  assert.equal(detectIranOperator('۰۹۱۲۳۴۵۶۷۸۹')?.name, 'همراه اول');
+  assert.equal(detectIranOperator('09351112233')?.name, 'ایرانسل');
+  assert.equal(detectIranOperator('09211112233')?.name, 'رایتل');
+  assert.equal(detectIranOperator('09981112233')?.name, 'شاتل موبایل');
+  assert.equal(detectIranOperator('091'), null);
+
+  // 2) Render check for OtpInput under Node DOM shim
+  const dom = installNodeDomShim();
+  const React = await import('react');
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { OtpInput } = await import('../src/components/OtpInput');
+
+  const rootEl = (dom.doc.createElement as (t: string) => HTMLElement)('div');
+  dom.body.appendChild(rootEl as never);
+  const root = createRoot(rootEl as unknown as Element);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(OtpInput, {
+          value: '12345',
+          onChange: () => {},
+          status: 'idle',
+          resendSeconds: 60,
+          onResend: () => {},
+        }),
+      );
+    });
+    const inputs = rootEl.querySelectorAll('input');
+    const svgs = rootEl.querySelectorAll('svg');
+    assert.equal(inputs.length, 5);
+    assert.deepEqual(
+      Array.from(inputs).map((inp) => inp.value),
+      ['۱', '۲', '۳', '۴', '۵'],
+    );
+    assert.equal(inputs[0]?.getAttribute('aria-label'), 'رقم ۱ کد تایید');
+    assert.ok((rootEl.textContent ?? '').includes('ارسال مجدد کد تا'));
+    assert.ok(svgs.length >= 1);
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
+  }
+
+  // 3) AuthModal, OtpInput & CSS motion contracts
+  const otpSrc = read('src/components/OtpInput.tsx');
+  assert.ok(otpSrc.includes("autoComplete={idx === 0 ? 'one-time-code' : 'off'}"));
+  assert.ok(otpSrc.includes('kk-otp-digit-pop'));
+  assert.ok(otpSrc.includes('kk-shake'));
+  assert.ok(otpSrc.includes("playUiSound('key'"));
+
+  const authSrc = read('src/components/AuthModal.tsx');
+  assert.ok(!authSrc.includes('quickAccounts'));
+  assert.ok(authSrc.includes('isPreviewSandbox = !isWordPressApiEnabled()'));
+  assert.ok(authSrc.includes('kk-modal-beam'));
+  assert.ok(authSrc.includes('kk-step-forward'));
+  assert.ok(authSrc.includes('kk-step-backward'));
+  assert.ok(authSrc.includes('<OtpInput'));
+  assert.ok(authSrc.includes('<RegistrationSuccessScreen'));
+  assert.ok(authSrc.includes('detectIranOperator'));
+  assert.ok(authSrc.includes('evaluatePasswordStrength'));
+  assert.ok(authSrc.includes("playUiSound('error')"));
+  assert.ok(authSrc.includes("playUiSound('success')"));
+
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('.kk-modal-beam'));
+  assert.ok(cssSrc.includes('.kk-step-forward'));
+  assert.ok(cssSrc.includes('.kk-step-backward'));
+  assert.ok(cssSrc.includes('.kk-otp-digit-pop'));
+  assert.ok(cssSrc.includes('.kk-shake'));
+});
+
+test('Package 3 UI/UX: StatefulButton phase rendering, Command Palette GlobalSearchModal, RTL MobileBookingLab step slides & booking/contact CTA wiring', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) StatefulButton DOM phase rendering (idle -> loading -> success -> error)
+  const dom = installNodeDomShim();
+  const React = await import('react');
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { StatefulButton } = await import('../src/components/StatefulButton');
+
+  const rootEl = (dom.doc.createElement as (t: string) => HTMLElement)('div');
+  dom.body.appendChild(rootEl as never);
+  const root = createRoot(rootEl as unknown as Element);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(StatefulButton, { status: 'idle', children: 'تایید رزرو' }),
+      );
+    });
+    assert.ok((rootEl.textContent ?? '').includes('تایید رزرو'));
+
+    await act(async () => {
+      root.render(
+        React.createElement(StatefulButton, {
+          status: 'loading',
+          loadingLabel: 'در حال ارسال...',
+          children: 'تایید رزرو',
+        }),
+      );
+    });
+    const loadingBtn = rootEl.querySelectorAll('button')[0];
+    assert.equal(loadingBtn?.getAttribute('aria-busy'), 'true');
+    assert.ok((rootEl.textContent ?? '').includes('در حال ارسال...'));
+
+    await act(async () => {
+      root.render(
+        React.createElement(StatefulButton, {
+          status: 'success',
+          successLabel: 'ثبت شد',
+          children: 'تایید رزرو',
+        }),
+      );
+    });
+    assert.ok((rootEl.textContent ?? '').includes('ثبت شد'));
+
+    await act(async () => {
+      root.render(
+        React.createElement(StatefulButton, {
+          status: 'error',
+          errorLabel: 'خطا در ثبت',
+          children: 'تایید رزرو',
+        }),
+      );
+    });
+    assert.ok((rootEl.textContent ?? '').includes('خطا در ثبت'));
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
+  }
+
+  // 2) Command Palette GlobalSearchModal contracts
+  const searchSrc = read('src/components/GlobalSearchModal.tsx');
+  assert.ok(searchSrc.includes('ArrowDown'));
+  assert.ok(searchSrc.includes('ArrowUp'));
+  assert.ok(searchSrc.includes("e.key === 'Enter'"));
+  assert.ok(searchSrc.includes("e.key === 'Escape'"));
+  assert.ok(searchSrc.includes('role="listbox"'));
+  assert.ok(searchSrc.includes('role="option"'));
+  assert.ok(searchSrc.includes('kk-modal-beam'));
+  assert.ok(searchSrc.includes("playUiSound('key'"));
+
+  // 3) MobileBookingLab RTL directional slides & audio feedback
+  const labSrc = read('src/components/MobileBookingLab.tsx');
+  assert.ok(labSrc.includes('h-[296px]'));
+  assert.ok(labSrc.includes('kk-step-forward'));
+  assert.ok(labSrc.includes('kk-step-backward'));
+  assert.ok(labSrc.includes("playUiSound('switch')"));
+  assert.ok(labSrc.includes("playUiSound('success')"));
+
+  // 4) ContactView & TenantProfileView StatefulButton wiring + Ctrl+K audio in App/Navbar
+  const contactSrc = read('src/pages/ContactView.tsx');
+  assert.ok(contactSrc.includes('<StatefulButton'));
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantSrc.includes('<StatefulButton'));
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes("playUiSound(prev ? 'close' : 'open')"));
+  const navSrc = read('src/components/Navbar.tsx');
+  assert.ok(navSrc.includes("playUiSound('open')"));
+});
 

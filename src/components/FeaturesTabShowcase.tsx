@@ -17,6 +17,7 @@ import {
 import { FeatureSceneId, PLATFORM_FEATURE_TABS } from '@/src/data/landingContent';
 import { toPersianDigits } from '@/src/lib/booking';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface FeaturesTabShowcaseProps {
   title?: string;
@@ -745,6 +746,7 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => {
+                  playUiSound('tap');
                   setActiveId(tab.id);
                   setCycleKey((k) => k + 1);
                 }}
