@@ -17,6 +17,7 @@ import {
 import { RoadmapConfig, RoadmapIconName } from '@/src/types/contracts';
 import { DEFAULT_ROADMAP_CONFIG } from '@/src/data/landingContent';
 import { toPersianDigits } from '@/src/lib/booking';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -147,6 +148,48 @@ export function HowItWorksStrip({
   const [outcomeLit, setOutcomeLit] = useState(false);
   const [hoveredIdx, setHoveredIdx] = useState<number | 'outcome' | null>(null);
 
+  const audioArmedRef = useRef(false);
+  const prefersReducedRef = useRef(false);
+  const prevCheckPoppedRef = useRef(false);
+  const prevLitCountRef = useRef(0);
+  const prevOutcomeLitRef = useRef(false);
+
+  useEffect(() => {
+    prefersReducedRef.current =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const armTimer = window.setTimeout(() => {
+      audioArmedRef.current = true;
+    }, 240);
+    return () => {
+      window.clearTimeout(armTimer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (checkPopped && !prevCheckPoppedRef.current && audioArmedRef.current && !prefersReducedRef.current) {
+      playUiSound('scribble-tick', { pan: 0 });
+    }
+    prevCheckPoppedRef.current = checkPopped;
+  }, [checkPopped]);
+
+  useEffect(() => {
+    if (litCount > prevLitCountRef.current && audioArmedRef.current && !prefersReducedRef.current) {
+      const stepIdx = Math.max(0, litCount - 1);
+      const pan = stepIdx % 2 === 0 ? 0.36 : -0.36;
+      playUiSound('pentatonic', { stepIndex: stepIdx, pan });
+    }
+    prevLitCountRef.current = litCount;
+  }, [litCount]);
+
+  useEffect(() => {
+    if (outcomeLit && !prevOutcomeLitRef.current && audioArmedRef.current && !prefersReducedRef.current) {
+      playUiSound('success', { pan: 0 });
+    }
+    prevOutcomeLitRef.current = outcomeLit;
+  }, [outcomeLit]);
+
   // Measure actual roadmap track CSS pixels so SVG coordinates map 1:1 (zero non-scaling-stroke Safari/Chrome distortion)
   useEffect(() => {
     const track = trackRef.current;
@@ -213,6 +256,7 @@ export function HowItWorksStrip({
 
     const prefersReduced =
       typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const scribbleEls = scribbleRefs.current.filter(
@@ -539,7 +583,15 @@ export function HowItWorksStrip({
               return (
                 <article
                   key={step.id}
-                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onMouseEnter={() => {
+                    setHoveredIdx(idx);
+                    if (audioArmedRef.current && !prefersReducedRef.current) {
+                      playUiSound('pentatonic', {
+                        stepIndex: idx,
+                        pan: textOnRight ? 0.36 : -0.36,
+                      });
+                    }
+                  }}
                   onMouseLeave={() => setHoveredIdx(null)}
                   onFocus={() => setHoveredIdx(idx)}
                   onBlur={() => setHoveredIdx(null)}
@@ -646,7 +698,10 @@ export function HowItWorksStrip({
           {onOutcomeCta && (
             <button
               type="button"
-              onClick={() => onOutcomeCta(ctaTarget)}
+              onClick={() => {
+                playUiSound('tap');
+                onOutcomeCta(ctaTarget);
+              }}
               className="mt-1 kk-btn-sweep kk-tactile inline-flex items-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-6 py-3 text-sm font-bold shadow-sm cursor-pointer"
             >
               <span>{ctaLabel}</span>

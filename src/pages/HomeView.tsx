@@ -31,6 +31,8 @@ import {
 } from '@/src/data/landingContent';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { playUiSound } from '@/src/lib/soundEffects';
+import { ScrollChoreography, m, useDesktopTilt, useMagneticPull } from '@/src/components/MotionPrimitives';
+import { KK_EASE_OUT } from '@/src/lib/motionTokens';
 
 function handleSpotlightMove(event: ReactPointerEvent<HTMLElement>) {
   if (event.pointerType === 'touch') return;
@@ -71,6 +73,8 @@ export function HomeView({
 }: HomeViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeWhisperIdx, setActiveWhisperIdx] = useState(0);
+  const magneticCta = useMagneticPull({ strengthPx: 4.5 });
+  const cardTilt = useDesktopTilt({ maxTiltDeg: 3.0 });
 
   const homeText = db.siteConfig?.home ?? DEFAULT_HOME_TEXT_CONFIG;
 
@@ -208,11 +212,13 @@ export function HomeView({
             <div className="kk-hero-stagger flex flex-wrap items-center gap-2.5 sm:gap-3">
               <button
                 type="button"
+                onPointerMove={magneticCta.onPointerMove}
+                onPointerLeave={magneticCta.onPointerLeave}
                 onClick={() => {
                   playUiSound('tap');
                   onOpenBusinesses();
                 }}
-                className="kk-btn-sweep kk-btn-beam kk-tactile min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-5 sm:px-6 py-2.5 sm:py-3.5 text-sm font-bold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+                className="kk-btn-sweep kk-btn-beam kk-tactile kk-magnetic-cta min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-5 sm:px-6 py-2.5 sm:py-3.5 text-sm font-bold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
               >
                 <span>{homeText.heroPrimaryBtn}</span>
                 <ArrowLeft className="w-4 h-4 kk-arrow-glide" />
@@ -220,11 +226,13 @@ export function HomeView({
 
               <button
                 type="button"
+                onPointerMove={magneticCta.onPointerMove}
+                onPointerLeave={magneticCta.onPointerLeave}
                 onClick={() => {
                   playUiSound('tap');
                   onNavigate('register-business');
                 }}
-                className="kk-btn-sweep kk-tactile min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-teal-700/70 dark:hover:border-teal-400/70 text-slate-900 dark:text-slate-100 px-4 sm:px-5 py-2.5 sm:py-3.5 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+                className="kk-btn-sweep kk-tactile kk-magnetic-cta min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-teal-700/70 dark:hover:border-teal-400/70 text-slate-900 dark:text-slate-100 px-4 sm:px-5 py-2.5 sm:py-3.5 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
               >
                 {homeText.heroSecondaryBtn}
               </button>
@@ -270,41 +278,45 @@ export function HomeView({
       </section>
     ),
     map_directory: (
-      <ErrorBoundary
-        variant="inline"
-        boundaryName="NearbyMapSection"
-        title="نمایش نقشه و فهرست مکانی موقتاً با خطا مواجه شد"
-        description="سایر بخش‌های صفحه بدون مشکل کار می‌کنند. می‌توانید همین بخش را مجدداً بارگذاری کنید."
-        onRetry={onRetryMap}
-      >
-        <Suspense
-          fallback={
-            <section
-              id="kk-nearby-map"
-              className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
-            >
-              <div className="kk-surface rounded-2xl p-8 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
-                در حال بارگذاری نقشه و کسب‌وکارهای اطراف...
-              </div>
-            </section>
-          }
+      <ScrollChoreography variant="map-emerge" revealSound="open" pan={0}>
+        <ErrorBoundary
+          variant="inline"
+          boundaryName="NearbyMapSection"
+          title="نمایش نقشه و فهرست مکانی موقتاً با خطا مواجه شد"
+          description="سایر بخش‌های صفحه بدون مشکل کار می‌کنند. می‌توانید همین بخش را مجدداً بارگذاری کنید."
+          onRetry={onRetryMap}
         >
-          <NearbyMapSection
-            db={db}
-            locationFilter={locationFilter}
-            quotaExceeded={quotaExceeded}
-            title={homeText.mapSectionTitle}
-            subtitle={homeText.mapSectionSubtitle}
-            onOpenTenant={onOpenTenant}
-            onOpenLocationModal={onOpenLocationModal}
-            onClearLocationFilter={onClearLocationFilter}
-            onRetryMap={onRetryMap}
-          />
-        </Suspense>
-      </ErrorBoundary>
+          <Suspense
+            fallback={
+              <section
+                id="kk-nearby-map"
+                className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+              >
+                <div className="kk-surface rounded-2xl p-8 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
+                  در حال بارگذاری نقشه و کسب‌وکارهای اطراف...
+                </div>
+              </section>
+            }
+          >
+            <NearbyMapSection
+              db={db}
+              locationFilter={locationFilter}
+              quotaExceeded={quotaExceeded}
+              title={homeText.mapSectionTitle}
+              subtitle={homeText.mapSectionSubtitle}
+              onOpenTenant={onOpenTenant}
+              onOpenLocationModal={onOpenLocationModal}
+              onClearLocationFilter={onClearLocationFilter}
+              onRetryMap={onRetryMap}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      </ScrollChoreography>
     ),
     animated_board: (
-      <AnimatedBookingBoard onOpenBusinesses={() => onOpenBusinesses()} />
+      <ScrollChoreography variant="board-glide" revealSound="switch" pan={0.22}>
+        <AnimatedBookingBoard onOpenBusinesses={() => onOpenBusinesses()} />
+      </ScrollChoreography>
     ),
     street_showcase: (
       <BusinessStreetShowcase
@@ -342,102 +354,128 @@ export function HomeView({
       />
     ),
     features_showcase: (
-      <FeaturesTabShowcase
-        title={homeText.featuresTitle}
-        subtitle={homeText.featuresSubtitle}
-      />
+      <ScrollChoreography variant="spotlight-rise" revealSound="switch" pan={-0.2}>
+        <FeaturesTabShowcase
+          title={homeText.featuresTitle}
+          subtitle={homeText.featuresSubtitle}
+        />
+      </ScrollChoreography>
     ),
     showcase_tenants: (
-      <ShowcaseTenantsSection
-        db={db}
-        title={homeText.showcaseTitle}
-        subtitle={homeText.showcaseSubtitle}
-        onOpenTenant={onOpenTenant}
-        onRegisterBusiness={() => onNavigate('register-business')}
-      />
+      <ScrollChoreography variant="showcase-stage" revealSound="open" pan={0}>
+        <ShowcaseTenantsSection
+          db={db}
+          title={homeText.showcaseTitle}
+          subtitle={homeText.showcaseSubtitle}
+          onOpenTenant={onOpenTenant}
+          onRegisterBusiness={() => onNavigate('register-business')}
+        />
+      </ScrollChoreography>
     ),
     faq: (
-      <FaqSection
-        title={homeText.faqTitle}
-        subtitle={homeText.faqSubtitle}
-        supportChannels={db.siteConfig?.supportChannels}
-        onOpenManagerTicket={onOpenManagerTicket}
-      />
+      <ScrollChoreography variant="faq-unfold" revealSound="accordion" pan={0.16}>
+        <FaqSection
+          title={homeText.faqTitle}
+          subtitle={homeText.faqSubtitle}
+          supportChannels={db.siteConfig?.supportChannels}
+          onOpenManagerTicket={onOpenManagerTicket}
+        />
+      </ScrollChoreography>
     ),
     guides: (
-      <GuidesSection
-        articles={db.siteConfig?.articles}
-        title={homeText.guidesTitle}
-        subtitle={homeText.guidesSubtitle}
-        onOpenArticle={onOpenArticle}
-        onViewAllArticles={onViewAllArticles}
-      />
+      <ScrollChoreography variant="spotlight-rise" revealSound="switch" pan={-0.16}>
+        <GuidesSection
+          articles={db.siteConfig?.articles}
+          title={homeText.guidesTitle}
+          subtitle={homeText.guidesSubtitle}
+          onOpenArticle={onOpenArticle}
+          onViewAllArticles={onViewAllArticles}
+        />
+      </ScrollChoreography>
     ),
     final_cta: (
-      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-6 space-y-6">
-        <div className="kk-reveal text-center space-y-1.5 max-w-2xl mx-auto">
-          <h2 className="text-xl sm:text-2xl lg:text-[1.75rem] font-black text-slate-900 dark:text-slate-50">
-            {homeText.finalCtaTitle}
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-            {homeText.finalCtaSubtitle}
-          </p>
-        </div>
+      <ScrollChoreography variant="cta-lift" revealSound="lock-in" pan={0}>
+        <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-6 space-y-6">
+          <div className="kk-reveal text-center space-y-1.5 max-w-2xl mx-auto">
+            <h2 className="text-xl sm:text-2xl lg:text-[1.75rem] font-black text-slate-900 dark:text-slate-50">
+              {homeText.finalCtaTitle}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+              {homeText.finalCtaSubtitle}
+            </p>
+          </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <button
-            type="button"
-            onPointerMove={handleSpotlightMove}
-            onClick={() => {
-              playUiSound('tap');
-              onOpenBusinesses();
-            }}
-            className={`kk-card-interactive kk-spotlight-card group rounded-2xl p-6 text-right flex flex-col justify-between gap-5 cursor-pointer ${TOPIC_STYLES.teal.softBox}`}
-          >
-            <div className="space-y-2.5">
-              <span className={`w-11 h-11 rounded-xl flex items-center justify-center shadow-sm ${TOPIC_STYLES.teal.solidBg}`}>
-                <CalendarCheck className="w-5 h-5" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <m.button
+              type="button"
+              initial={typeof IntersectionObserver !== 'undefined' ? { opacity: 0, y: 18 } : false}
+              whileInView={typeof IntersectionObserver !== 'undefined' ? { opacity: 1, y: 0 } : undefined}
+              viewport={typeof IntersectionObserver !== 'undefined' ? { once: true, amount: 0.2 } : undefined}
+              transition={{ duration: 0.44, ease: KK_EASE_OUT }}
+              onPointerMove={(e) => {
+                handleSpotlightMove(e);
+                cardTilt.onPointerMove(e);
+              }}
+              onPointerLeave={cardTilt.onPointerLeave}
+              onClick={() => {
+                playUiSound('tap', { pan: 0.25 });
+                onOpenBusinesses();
+              }}
+              className={`kk-card-interactive kk-tilt-card kk-spotlight-card group rounded-2xl p-6 text-right flex flex-col justify-between gap-5 cursor-pointer ${TOPIC_STYLES.teal.softBox}`}
+            >
+              <div className="space-y-2.5">
+                <span className={`w-11 h-11 rounded-xl flex items-center justify-center shadow-sm ${TOPIC_STYLES.teal.solidBg}`}>
+                  <CalendarCheck className="w-5 h-5" />
+                </span>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
+                  می‌خوام نوبت رزرو کنم
+                </h3>
+                <p className="text-xs sm:text-sm leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify">
+                  کسب‌وکارها را ببین، با فیلتر شهر و صنف مقایسه کن و در چند ثانیه ساعت آزاد را رزرو کن.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-sm font-bold text-teal-800 dark:text-teal-300">
+                <span>مشاهده کسب‌وکارها</span>
+                <ArrowLeft className="w-4 h-4 kk-arrow-glide" />
               </span>
-              <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
-                می‌خوام نوبت رزرو کنم
-              </h3>
-              <p className="text-xs sm:text-sm leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify">
-                کسب‌وکارها را ببین، با فیلتر شهر و صنف مقایسه کن و در چند ثانیه ساعت آزاد را رزرو کن.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-teal-800 dark:text-teal-300">
-              <span>مشاهده کسب‌وکارها</span>
-              <ArrowLeft className="w-4 h-4 kk-arrow-glide" />
-            </span>
-          </button>
+            </m.button>
 
-          <button
-            type="button"
-            onPointerMove={handleSpotlightMove}
-            onClick={() => {
-              playUiSound('tap');
-              onNavigate('register-business');
-            }}
-            className="kk-card-interactive kk-spotlight-card group rounded-2xl p-6 text-right flex flex-col justify-between gap-5 cursor-pointer kk-surface hover:border-slate-500 dark:hover:border-slate-400"
-          >
-            <div className="space-y-2.5">
-              <span className="w-11 h-11 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 flex items-center justify-center shadow-sm">
-                <Store className="w-5 h-5" />
+            <m.button
+              type="button"
+              initial={typeof IntersectionObserver !== 'undefined' ? { opacity: 0, y: 18 } : false}
+              whileInView={typeof IntersectionObserver !== 'undefined' ? { opacity: 1, y: 0 } : undefined}
+              viewport={typeof IntersectionObserver !== 'undefined' ? { once: true, amount: 0.2 } : undefined}
+              transition={{ duration: 0.44, delay: 0.08, ease: KK_EASE_OUT }}
+              onPointerMove={(e) => {
+                handleSpotlightMove(e);
+                cardTilt.onPointerMove(e);
+              }}
+              onPointerLeave={cardTilt.onPointerLeave}
+              onClick={() => {
+                playUiSound('tap', { pan: -0.25 });
+                onNavigate('register-business');
+              }}
+              className="kk-card-interactive kk-tilt-card kk-spotlight-card group rounded-2xl p-6 text-right flex flex-col justify-between gap-5 cursor-pointer kk-surface hover:border-slate-500 dark:hover:border-slate-400"
+            >
+              <div className="space-y-2.5">
+                <span className="w-11 h-11 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 flex items-center justify-center shadow-sm">
+                  <Store className="w-5 h-5" />
+                </span>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
+                  می‌خوام کسب‌وکارم رو ثبت کنم
+                </h3>
+                <p className="text-xs sm:text-sm leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify">
+                  صفحه اختصاصی خودت را بساز، تقویم کاری و خدماتت را بچین و هر زمان نیاز بود از پنل مدیریت تیکت پشتیبانی بفرست.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
+                <span>رفتن به صفحه ثبت کسب‌وکار</span>
+                <ArrowLeft className="w-4 h-4 kk-arrow-glide" />
               </span>
-              <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
-                می‌خوام کسب‌وکارم رو ثبت کنم
-              </h3>
-              <p className="text-xs sm:text-sm leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify">
-                صفحه اختصاصی خودت را بساز، تقویم کاری و خدماتت را بچین و هر زمان نیاز بود از پنل مدیریت تیکت پشتیبانی بفرست.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
-              <span>رفتن به صفحه ثبت کسب‌وکار</span>
-              <ArrowLeft className="w-4 h-4 kk-arrow-glide" />
-            </span>
-          </button>
-        </div>
-      </section>
+            </m.button>
+          </div>
+        </section>
+      </ScrollChoreography>
     ),
   };
 

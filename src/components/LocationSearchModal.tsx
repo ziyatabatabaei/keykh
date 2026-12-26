@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { APIProvider, AdvancedMarker, Map as GoogleMap, Pin } from '@vis.gl/react-google-maps';
 import { LocateFixed, MapPin, RotateCcw, Search, X } from 'lucide-react';
 import { Tenant } from '@/src/types/contracts';
@@ -11,6 +11,8 @@ import {
 import { toPersianDigits } from '@/src/lib/booking';
 import { getPublicGoogleMapsApiKey } from '@/src/lib/env';
 import { reportGoogleMapsError } from '@/src/lib/mapsResilience';
+import { MotionPortalModal } from '@/src/components/MotionPrimitives';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface LocationSearchModalProps {
   isOpen: boolean;
@@ -58,7 +60,17 @@ export function LocationSearchModal({
     [tenants],
   );
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        playUiSound('close');
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   const hasMapError = quotaExceeded || Boolean(mapErrorMsg);
   const canUseGoogleMap = Boolean(MAPS_API_KEY) && !hasMapError;
@@ -120,49 +132,51 @@ export function LocationSearchModal({
   };
 
   return (
-    <div
-      className="kk-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4"
-      onClick={onClose}
+    <MotionPortalModal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy="location-modal-title"
+      backdropClassName="kk-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4"
+      panelClassName="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="location-modal-title"
-        className="kk-modal-pop w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-teal-700 dark:text-teal-400" />
-            <h2
-              id="location-modal-title"
-              className="text-base font-bold text-slate-900 dark:text-slate-100"
-            >
-              جستجو روی نقشه یا با آدرس، شهر و استان
-            </h2>
-          </div>
+      <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-2">
+          <MapPin className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+          <h2
+            id="location-modal-title"
+            className="text-base font-bold text-slate-900 dark:text-slate-100"
+          >
+            جستجو روی نقشه یا با آدرس، شهر و استان
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            playUiSound('close');
+            onClose();
+          }}
+          aria-label="بستن پنجره"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Tab switch */}
+      <div className="px-5 sm:px-6 pt-4">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
           <button
             type="button"
-            onClick={onClose}
-            aria-label="بستن پنجره"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            onClick={() => {
+              playUiSound('switch');
+              setTab('map');
+            }}
+            className={`py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+              tab === 'map'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+            }`}
           >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Tab switch */}
-        <div className="px-5 sm:px-6 pt-4">
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
-            <button
-              type="button"
-              onClick={() => setTab('map')}
-              className={`py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                tab === 'map'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-50 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
               انتخاب روی نقشه
             </button>
             <button
@@ -381,7 +395,6 @@ export function LocationSearchModal({
             </form>
           )}
         </div>
-      </div>
-    </div>
+    </MotionPortalModal>
   );
 }

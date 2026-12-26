@@ -27,6 +27,11 @@ import {
   getTodayIso,
   toPersianDigits,
 } from '@/src/lib/booking';
+import { playUiSound } from '@/src/lib/soundEffects';
+import {
+  AnimatedProgressBar,
+  RollingNumberTicker,
+} from '@/src/components/DataMotionPrimitives';
 
 interface AnalyticsReportTabProps {
   tenant: Tenant;
@@ -94,11 +99,13 @@ export function AnalyticsReportTab({
   const handleSaveFinance = () => {
     if (!onSaveFinanceConfig) return;
     onSaveFinanceConfig(effectiveFinance);
+    playUiSound('success');
     setSavedNotice(true);
     window.setTimeout(() => setSavedNotice(false), 2200);
   };
 
   const handleExport = () => {
+    playUiSound('tap');
     const csv = buildAnalyticsCsv(analytics, tenant.name);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -129,7 +136,10 @@ export function AnalyticsReportTab({
               <button
                 key={opt.key}
                 type="button"
-                onClick={() => setRange(opt.key)}
+                onClick={() => {
+                  playUiSound('switch');
+                  setRange(opt.key);
+                }}
                 className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   range === opt.key
                     ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
@@ -160,7 +170,12 @@ export function AnalyticsReportTab({
             <span>درآمد ناخالص</span>
           </div>
           <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-50 tabular-nums">
-            {formatPersianPrice(analytics.grossRevenue)}
+            <RollingNumberTicker
+              value={analytics.grossRevenue}
+              formatter={formatPersianPrice}
+              playAudio
+              soundPan={0.3}
+            />
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
             بیعانه آنلاین: {formatPersianPrice(analytics.onlineDepositsCollected)}
@@ -179,7 +194,11 @@ export function AnalyticsReportTab({
                 : 'text-rose-700 dark:text-rose-400'
             }`}
           >
-            {formatPersianPrice(analytics.netProfit)}
+            <RollingNumberTicker
+              value={analytics.netProfit}
+              formatter={formatPersianPrice}
+              soundPan={0.1}
+            />
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
             حاشیه سود: {toPersianDigits(analytics.profitMarginPercent)}٪
@@ -192,7 +211,11 @@ export function AnalyticsReportTab({
             <span>میانگین فاکتور</span>
           </div>
           <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-50 tabular-nums">
-            {formatPersianPrice(analytics.averageTicketValue)}
+            <RollingNumberTicker
+              value={analytics.averageTicketValue}
+              formatter={formatPersianPrice}
+              soundPan={-0.1}
+            />
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
             نرخ تکمیل: {toPersianDigits(analytics.completionRatePercent)}٪
@@ -205,7 +228,11 @@ export function AnalyticsReportTab({
             <span>زیان عدم حضور و لغو</span>
           </div>
           <div className="text-lg sm:text-xl font-black text-rose-700 dark:text-rose-400 tabular-nums">
-            {formatPersianPrice(analytics.lostNoShowRevenue + analytics.lostCancelledRevenue)}
+            <RollingNumberTicker
+              value={analytics.lostNoShowRevenue + analytics.lostCancelledRevenue}
+              formatter={formatPersianPrice}
+              soundPan={-0.3}
+            />
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
             عدم حضور: {toPersianDigits(analytics.noShowBookings)} · لغو: {toPersianDigits(analytics.cancelledBookings)}
@@ -230,8 +257,10 @@ export function AnalyticsReportTab({
             </p>
           ) : (
             <div className="flex items-end gap-2 h-40 pt-4 overflow-x-auto kk-scrollbar-none">
-              {analytics.dailySeries.map((pt) => {
+              {analytics.dailySeries.map((pt, idx) => {
                 const heightPct = pt.revenue > 0 ? Math.max(8, Math.round((pt.revenue / maxDailyRevenue) * 100)) : 4;
+                const seriesLen = Math.max(1, analytics.dailySeries.length - 1);
+                const pan = Number((0.45 - (idx / seriesLen) * 0.9).toFixed(2));
                 return (
                   <div
                     key={pt.date}
@@ -241,12 +270,14 @@ export function AnalyticsReportTab({
                     <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
                       {pt.revenue > 0 ? `${toPersianDigits(Math.round(pt.revenue / 1000))}هـ` : '۰'}
                     </span>
-                    <div className="w-full max-w-[34px] h-24 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-end overflow-hidden">
-                      <div
-                        className="w-full rounded-t-md bg-teal-700 dark:bg-blue-500 transition-all"
-                        style={{ height: `${heightPct}%` }}
-                      />
-                    </div>
+                    <AnimatedProgressBar
+                      orientation="vertical"
+                      percent={heightPct}
+                      delay={Math.min(0.28, idx * 0.02)}
+                      pan={pan}
+                      trackClassName="w-full max-w-[34px] h-24 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-end overflow-hidden"
+                      barClassName="w-full rounded-t-md bg-teal-700 dark:bg-blue-500"
+                    />
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
                       {formatJalaliDate(pt.date).split(' ').slice(0, 2).join(' ')}
                     </span>
@@ -263,20 +294,22 @@ export function AnalyticsReportTab({
             <span>ساعات اوج مراجعه</span>
           </div>
           <div className="grid grid-cols-7 sm:grid-cols-14 gap-1.5 items-end">
-            {analytics.hourlyLoad.map((b) => {
+            {analytics.hourlyLoad.map((b, idx) => {
               const pct = b.count > 0 ? Math.max(14, Math.round((b.count / maxHourCount) * 100)) : 6;
               return (
                 <div key={b.hour} className="flex flex-col items-center gap-1">
-                  <div className="w-full h-14 rounded-md bg-slate-100 dark:bg-slate-800 flex items-end overflow-hidden">
-                    <div
-                      className={`w-full rounded-t-sm ${
-                        b.count > 0
-                          ? 'bg-emerald-600 dark:bg-emerald-500'
-                          : 'bg-slate-200 dark:bg-slate-700'
-                      }`}
-                      style={{ height: `${pct}%` }}
-                    />
-                  </div>
+                  <AnimatedProgressBar
+                    orientation="vertical"
+                    percent={pct}
+                    delay={Math.min(0.24, idx * 0.015)}
+                    playSoundOnHover={b.count > 0}
+                    trackClassName="w-full h-14 rounded-md bg-slate-100 dark:bg-slate-800 flex items-end overflow-hidden"
+                    barClassName={`w-full rounded-t-sm ${
+                      b.count > 0
+                        ? 'bg-emerald-600 dark:bg-emerald-500'
+                        : 'bg-slate-200 dark:bg-slate-700'
+                    }`}
+                  />
                   <span className="text-[10px] font-mono-num text-slate-500 dark:text-slate-400">
                     {b.hour}
                   </span>
@@ -297,7 +330,7 @@ export function AnalyticsReportTab({
             <p className="text-xs text-slate-500 dark:text-slate-400">داده‌ای موجود نیست.</p>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {analytics.byService.slice(0, 6).map((item) => (
+              {analytics.byService.slice(0, 6).map((item, idx) => (
                 <div key={item.id} className="py-2.5 space-y-1">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
@@ -308,12 +341,13 @@ export function AnalyticsReportTab({
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                      <div
-                        className="h-full bg-teal-700 dark:bg-blue-500"
-                        style={{ width: `${Math.min(100, item.sharePercent)}%` }}
-                      />
-                    </div>
+                    <AnimatedProgressBar
+                      percent={Math.min(100, item.sharePercent)}
+                      delay={idx * 0.04}
+                      pan={0.2}
+                      trackClassName="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+                      barClassName="bg-teal-700 dark:bg-blue-500 rounded-full"
+                    />
                     <span className="text-[10px] text-slate-500 tabular-nums shrink-0">
                       {toPersianDigits(item.sharePercent)}٪ · {toPersianDigits(item.bookingsCount)} رزرو
                     </span>
@@ -332,7 +366,7 @@ export function AnalyticsReportTab({
             <p className="text-xs text-slate-500 dark:text-slate-400">داده‌ای موجود نیست.</p>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {analytics.byResource.slice(0, 6).map((item) => (
+              {analytics.byResource.slice(0, 6).map((item, idx) => (
                 <div key={item.id} className="py-2.5 space-y-1">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
@@ -343,12 +377,13 @@ export function AnalyticsReportTab({
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                      <div
-                        className="h-full bg-emerald-600 dark:bg-emerald-500"
-                        style={{ width: `${Math.min(100, item.sharePercent)}%` }}
-                      />
-                    </div>
+                    <AnimatedProgressBar
+                      percent={Math.min(100, item.sharePercent)}
+                      delay={idx * 0.04}
+                      pan={-0.2}
+                      trackClassName="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+                      barClassName="bg-emerald-600 dark:bg-emerald-500 rounded-full"
+                    />
                     <span className="text-[10px] text-slate-500 tabular-nums shrink-0">
                       {toPersianDigits(item.sharePercent)}٪ · {toPersianDigits(item.bookingsCount)} رزرو
                     </span>

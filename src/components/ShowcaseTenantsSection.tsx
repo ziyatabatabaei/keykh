@@ -5,6 +5,8 @@ import { getTenantRatingSummary } from '@/src/lib/reviews';
 import { toPersianDigits } from '@/src/lib/booking';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { SafeImage } from './SafeImage';
+import { useDesktopTilt } from './MotionPrimitives';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface ShowcaseTenantsSectionProps {
   db: KeyKhalieDatabase;
@@ -38,6 +40,7 @@ export function ShowcaseTenantsSection({
       .map(({ tenant }) => tenant);
   }, [db.tenants]);
 
+  const cardTilt = useDesktopTilt({ maxTiltDeg: 3.1 });
   if (featured.length === 0) return null;
   const style = TOPIC_STYLES.teal;
 
@@ -86,14 +89,20 @@ export function ShowcaseTenantsSection({
               role="button"
               tabIndex={0}
               aria-label={`مشاهده صفحه اختصاصی و رزرو نوبت در ${tenant.name}`}
-              onClick={() => onOpenTenant(tenant.slug)}
+              onPointerMove={cardTilt.onPointerMove}
+              onPointerLeave={cardTilt.onPointerLeave}
+              onClick={() => {
+                playUiSound('tap');
+                onOpenTenant(tenant.slug);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
+                  playUiSound('tap');
                   onOpenTenant(tenant.slug);
                 }
               }}
-              className={`kk-card-interactive kk-photo-card group rounded-2xl overflow-hidden cursor-pointer flex flex-col ${style.cardBorder}`}
+              className={`kk-card-interactive kk-tilt-card kk-spotlight-card kk-photo-card group rounded-2xl overflow-hidden cursor-pointer flex flex-col ${style.cardBorder}`}
             >
               <div className="relative h-40 w-full overflow-hidden bg-slate-200 dark:bg-slate-800 border-b border-slate-300/70 dark:border-slate-700/80">
                 <SafeImage

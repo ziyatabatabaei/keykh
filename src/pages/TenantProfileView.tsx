@@ -8,7 +8,6 @@ import {
   CalendarPlus,
   Camera,
   Check,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -82,6 +81,11 @@ import {
 import { PWAInstallButton } from '@/src/components/PWAInstallButton';
 import { TenantQrPosterCard } from '@/src/components/TenantQrPosterCard';
 import { StatefulButton, type StatefulButtonPhase } from '@/src/components/StatefulButton';
+import {
+  ConfirmationBurstEmblem,
+  PerforatedTicketCard,
+} from '@/src/components/ConfirmationBurstTicket';
+import { MotionPortalModal } from '@/src/components/MotionPrimitives';
 import { playUiSound } from '@/src/lib/soundEffects';
 import { downloadAppointmentIcs } from '@/src/lib/calendarExport';
 import {
@@ -2840,136 +2844,151 @@ export function TenantProfileView({
             const bookingPanelInner = (
               <>
               {confirmedAppointment ? (
-                <div className="space-y-4 text-center py-1 lg:overflow-y-auto kk-scrollbar-none min-h-0">
-                  <CheckCircle2 className="w-12 h-12 text-emerald-600 dark:text-emerald-400 mx-auto" />
-                  <div className="space-y-2">
-                    <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                      {terms.confirmedTitle}
-                    </h2>
-                    <div className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs">
-                      <span className="text-slate-500 dark:text-slate-400">کد پیگیری:</span>
-                      <span className="font-mono-num font-bold text-slate-900 dark:text-slate-100">
-                        {confirmedAppointment.trackingCode}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyTracking(confirmedAppointment.trackingCode)}
-                        aria-label="کپی کد پیگیری"
-                        style={softThemeBtnStyle}
-                        className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer hover:opacity-85"
-                      >
-                        {copiedTracking ? (
-                          <>
-                            <Check className="w-3.5 h-3.5" />
-                            <span>کپی شد</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>کپی</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 text-right space-y-2 text-xs">
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">خدمت</span>
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {confirmedAppointment.serviceName}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">تاریخ</span>
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {formatJalaliDate(confirmedAppointment.date)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">ساعت</span>
-                      <span className="font-semibold text-slate-900 dark:text-slate-100 font-mono-num">
-                        {toPersianDigits(confirmedAppointment.startTime)} – {toPersianDigits(confirmedAppointment.endTime)}
-                      </span>
-                    </div>
-                    {(confirmedAppointment.resourceName || confirmedAppointment.staffName) && (
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">
-                          {terms.isCafeOrRestaurant ? 'میز / فضا' : terms.isGameNet ? 'سیستم / کنسول' : 'متخصص / فضا'}
-                        </span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
-                          {confirmedAppointment.resourceName || confirmedAppointment.staffName}
-                        </span>
+                <div className="py-1 lg:overflow-y-auto kk-scrollbar-none min-h-0">
+                  <PerforatedTicketCard
+                    accentHex={resolvedAccentHex}
+                    header={
+                      <div className="space-y-2.5">
+                        <ConfirmationBurstEmblem accentHex={resolvedAccentHex} size="md" />
+                        <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
+                          {terms.confirmedTitle}
+                        </h2>
+                        <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs">
+                          <span className="text-slate-500 dark:text-slate-400">کد پیگیری:</span>
+                          <span className="font-mono-num font-bold text-slate-900 dark:text-slate-100">
+                            {confirmedAppointment.trackingCode}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyTracking(confirmedAppointment.trackingCode)}
+                            aria-label="کپی کد پیگیری"
+                            style={softThemeBtnStyle}
+                            className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer hover:opacity-85"
+                          >
+                            {copiedTracking ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>کپی شد</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>کپی</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
-                    )}
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">وضعیت پرداخت</span>
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                        {confirmedAppointment.paymentStatus === 'paid'
-                          ? isLiveBackend
-                            ? 'پرداخت آنلاین موفق'
-                            : 'پرداخت آنلاین ثبت‌شده (پیش‌نمایش)'
-                          : 'پرداخت در محل'}
-                      </span>
-                    </div>
-                    {confirmedAppointment.depositAmount !== undefined &&
-                      confirmedAppointment.depositAmount > 0 &&
-                      (confirmedAppointment.remainingAmount ?? 0) > 0 && (
-                        <>
-                          <div className="flex justify-between tabular-nums">
-                            <span className="text-slate-500">بیعانه پرداخت‌شده</span>
-                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                              {formatPersianPrice(confirmedAppointment.depositAmount)}
-                            </span>
-                          </div>
-                          <div className="flex justify-between tabular-nums">
-                            <span className="text-slate-500">باقی‌مانده در محل</span>
+                    }
+                    body={
+                      <div className="space-y-3">
+                        <div className="divide-y divide-slate-200/75 dark:divide-slate-800 text-xs">
+                          <div className="flex justify-between py-1.5">
+                            <span className="text-slate-500">خدمت</span>
                             <span className="font-semibold text-slate-900 dark:text-slate-100">
-                              {formatPersianPrice(confirmedAppointment.remainingAmount ?? 0)}
+                              {confirmedAppointment.serviceName}
                             </span>
                           </div>
-                        </>
-                      )}
-                    {(confirmedAppointment.freeCancelHours ?? 0) > 0 && (
-                      <div className="flex justify-between tabular-nums">
-                        <span className="text-slate-500">لغو رایگان</span>
-                        <span className="font-medium text-slate-700 dark:text-slate-300">
-                          تا {toPersianDigits(confirmedAppointment.freeCancelHours ?? 0)} ساعت قبل
-                        </span>
+                          <div className="flex justify-between py-1.5">
+                            <span className="text-slate-500">تاریخ</span>
+                            <span className="font-semibold text-slate-900 dark:text-slate-100">
+                              {formatJalaliDate(confirmedAppointment.date)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between py-1.5">
+                            <span className="text-slate-500">ساعت</span>
+                            <span className="font-semibold text-slate-900 dark:text-slate-100 font-mono-num">
+                              {toPersianDigits(confirmedAppointment.startTime)} – {toPersianDigits(confirmedAppointment.endTime)}
+                            </span>
+                          </div>
+                          {(confirmedAppointment.resourceName || confirmedAppointment.staffName) && (
+                            <div className="flex justify-between py-1.5">
+                              <span className="text-slate-500">
+                                {terms.isCafeOrRestaurant ? 'میز / فضا' : terms.isGameNet ? 'سیستم / کنسول' : 'متخصص / فضا'}
+                              </span>
+                              <span className="font-semibold text-slate-900 dark:text-slate-100">
+                                {confirmedAppointment.resourceName || confirmedAppointment.staffName}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex justify-between py-1.5">
+                            <span className="text-slate-500">وضعیت پرداخت</span>
+                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                              {confirmedAppointment.paymentStatus === 'paid'
+                                ? isLiveBackend
+                                  ? 'پرداخت آنلاین موفق'
+                                  : 'پرداخت آنلاین ثبت‌شده (پیش‌نمایش)'
+                                : 'پرداخت در محل'}
+                            </span>
+                          </div>
+                          {confirmedAppointment.depositAmount !== undefined &&
+                            confirmedAppointment.depositAmount > 0 &&
+                            (confirmedAppointment.remainingAmount ?? 0) > 0 && (
+                              <>
+                                <div className="flex justify-between py-1.5 tabular-nums">
+                                  <span className="text-slate-500">بیعانه پرداخت‌شده</span>
+                                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                    {formatPersianPrice(confirmedAppointment.depositAmount)}
+                                  </span>
+                                </div>
+                                <div className="flex justify-between py-1.5 tabular-nums">
+                                  <span className="text-slate-500">باقی‌مانده در محل</span>
+                                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                                    {formatPersianPrice(confirmedAppointment.remainingAmount ?? 0)}
+                                  </span>
+                                </div>
+                              </>
+                            )}
+                          {(confirmedAppointment.freeCancelHours ?? 0) > 0 && (
+                            <div className="flex justify-between py-1.5 tabular-nums">
+                              <span className="text-slate-500">لغو رایگان</span>
+                              <span className="font-medium text-slate-700 dark:text-slate-300">
+                                تا {toPersianDigits(confirmedAppointment.freeCancelHours ?? 0)} ساعت قبل
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {smsReminderEnabled && (
+                          <p className="text-center text-[11px] text-slate-500 dark:text-slate-400 leading-5">
+                            پیامک تایید و یادآور ۲۴ ساعت قبل در صف اعلان‌های سیستم ثبت شد.
+                          </p>
+                        )}
                       </div>
-                    )}
-                  </div>
+                    }
+                    footer={
+                      <div className="space-y-2">
+                        {offlineCalendarEnabled && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playUiSound('tap');
+                              downloadAppointmentIcs({
+                                appointment: confirmedAppointment,
+                                tenant,
+                              });
+                            }}
+                            style={accentBtnStyle}
+                            className="w-full inline-flex items-center justify-center gap-2 rounded-lg border py-2.5 text-xs sm:text-sm font-bold transition-opacity hover:opacity-90 cursor-pointer"
+                          >
+                            <CalendarPlus className="w-4 h-4 shrink-0" />
+                            <span>ذخیره آفلاین در تقویم (.ics)</span>
+                          </button>
+                        )}
 
-                  {smsReminderEnabled && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-6">
-                      پیامک تایید و یادآور ۲۴ ساعت قبل در صف اعلان‌های سیستم ثبت شد.
-                    </p>
-                  )}
-
-                  {offlineCalendarEnabled && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        downloadAppointmentIcs({
-                          appointment: confirmedAppointment,
-                          tenant,
-                        })
-                      }
-                      style={accentBtnStyle}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-lg border py-2.5 text-xs sm:text-sm font-bold transition-opacity hover:opacity-90 cursor-pointer"
-                    >
-                      <CalendarPlus className="w-4 h-4 shrink-0" />
-                      <span>ذخیره آفلاین در تقویم (.ics)</span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setConfirmedAppointment(null)}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                  >
-                    {terms.bookAnotherLabel}
-                  </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playUiSound('switch');
+                            setConfirmedAppointment(null);
+                          }}
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        >
+                          {terms.bookAnotherLabel}
+                        </button>
+                      </div>
+                    }
+                  />
                 </div>
               ) : paymentStep && selectedService && selectedSlot ? (
                 <div className="space-y-4 lg:overflow-y-auto kk-scrollbar-none min-h-0">
@@ -3597,42 +3616,35 @@ export function TenantProfileView({
           </div>,
           document.body,
         )}
-      {showQrModal && qrPosterEnabled && (
-        <div
-          className="kk-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
-          onClick={() => setShowQrModal(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`کد QR صفحه ${tenant.name}`}
-        >
-          <div
-            className="kk-modal-pop w-full max-w-lg rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xl space-y-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-slate-50">
-                <QrCode className="w-4 h-4" style={{ color: resolvedAccentHex }} />
-                <span>کد QR صفحه رزرو {tenant.name}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowQrModal(false)}
-                aria-label="بستن"
-                className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <TenantQrPosterCard
-              tenant={tenant}
-              categoryName={category?.name}
-              fallbackPreset={category?.themePreset}
-              isFeatureEnabled={qrPosterEnabled}
-              compact
-            />
+      <MotionPortalModal
+        isOpen={showQrModal && qrPosterEnabled}
+        onClose={() => setShowQrModal(false)}
+        ariaLabel={`کد QR صفحه ${tenant.name}`}
+        backdropClassName="kk-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+        panelClassName="w-full max-w-lg rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xl space-y-3"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-slate-50">
+            <QrCode className="w-4 h-4" style={{ color: resolvedAccentHex }} />
+            <span>کد QR صفحه رزرو {tenant.name}</span>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowQrModal(false)}
+            aria-label="بستن"
+            className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-      )}
+        <TenantQrPosterCard
+          tenant={tenant}
+          categoryName={category?.name}
+          fallbackPreset={category?.themePreset}
+          isFeatureEnabled={qrPosterEnabled}
+          compact
+        />
+      </MotionPortalModal>
       <TenantShareModal
         open={showShareModal}
         onClose={() => setShowShareModal(false)}

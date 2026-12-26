@@ -111,6 +111,11 @@ import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialo
 import { ProfileLayoutBuilder } from '@/src/components/ProfileLayoutBuilder';
 import { downloadAppointmentIcs } from '@/src/lib/calendarExport';
 import { scrollElementBelowStickyChrome } from '@/src/lib/scroll';
+import { playUiSound } from '@/src/lib/soundEffects';
+import {
+  AnimatedProgressBar,
+  RollingNumberTicker,
+} from '@/src/components/DataMotionPrimitives';
 
 export type ManagerTab =
   | 'overview'
@@ -1391,14 +1396,17 @@ export function ManagerPanelView({
               <section className="kk-surface rounded-2xl overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-x-reverse divide-slate-200 dark:divide-slate-800">
                 <button
                   type="button"
-                  onClick={() => setTab('appointments')}
+                  onClick={() => {
+                    playUiSound('tap');
+                    setTab('appointments');
+                  }}
                   className="p-3.5 sm:p-5 text-right hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer space-y-1 border-l lg:border-l-0 border-slate-200 dark:border-slate-800"
                 >
                   <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
                     {terms.nounPlural} امروز
                   </div>
                   <div className="text-xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 tabular-nums">
-                    {toPersianDigits(todayBookingsCount)}
+                    <RollingNumberTicker value={todayBookingsCount} playAudio soundPan={0.3} />
                   </div>
                   <div className="text-[11px] font-semibold text-teal-700 dark:text-blue-400">
                     مشاهده تقویم ←
@@ -1407,14 +1415,17 @@ export function ManagerPanelView({
 
                 <button
                   type="button"
-                  onClick={() => setTab('appointments')}
+                  onClick={() => {
+                    playUiSound('tap');
+                    setTab('appointments');
+                  }}
                   className="p-3.5 sm:p-5 text-right hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer space-y-1"
                 >
                   <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
                     تایید و تکمیل‌شده
                   </div>
                   <div className="text-xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 tabular-nums">
-                    {toPersianDigits(confirmedCount)}
+                    <RollingNumberTicker value={confirmedCount} soundPan={0.1} />
                   </div>
                   <div className="text-[11px] font-semibold text-teal-700 dark:text-blue-400">
                     مدیریت {terms.nounPlural} ←
@@ -1423,14 +1434,20 @@ export function ManagerPanelView({
 
                 <button
                   type="button"
-                  onClick={() => setTab('spaces')}
+                  onClick={() => {
+                    playUiSound('tap');
+                    setTab('spaces');
+                  }}
                   className="p-3.5 sm:p-5 text-right hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer space-y-1 border-l lg:border-l-0 border-slate-200 dark:border-slate-800"
                 >
                   <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
                     {spacesTabLabel}
                   </div>
                   <div className="text-xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 tabular-nums">
-                    {toPersianDigits(tenantResources.filter((r) => r.isActive).length)}
+                    <RollingNumberTicker
+                      value={tenantResources.filter((r) => r.isActive).length}
+                      soundPan={-0.1}
+                    />
                   </div>
                   <div className="text-[11px] font-semibold text-teal-700 dark:text-blue-400">
                     تنظیم ظرفیت و قیمت ←
@@ -1439,7 +1456,11 @@ export function ManagerPanelView({
 
                 <button
                   type="button"
-                  onClick={() => (canSeeAnalytics ? setTab('appointments') : onGoToPlans())}
+                  onClick={() => {
+                    playUiSound('tap');
+                    if (canSeeAnalytics) setTab('appointments');
+                    else onGoToPlans();
+                  }}
                   className="p-3.5 sm:p-5 text-right hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer space-y-1 min-w-0"
                 >
                   <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -1448,9 +1469,12 @@ export function ManagerPanelView({
                   {canSeeAnalytics ? (
                     <>
                       <div className="pt-0.5 flex flex-wrap items-baseline gap-x-1 text-teal-700 dark:text-emerald-400 leading-tight">
-                        <span className="text-base sm:text-xl font-black tabular-nums">
-                          {toPersianDigits(demoRevenue.toLocaleString('en-US'))}
-                        </span>
+                        <RollingNumberTicker
+                          value={demoRevenue}
+                          formatter={(n) => toPersianDigits(Math.round(n).toLocaleString('en-US'))}
+                          soundPan={-0.3}
+                          className="text-base sm:text-xl font-black"
+                        />
                         <span className="text-[10.5px] sm:text-xs font-bold opacity-90">
                           تومان
                         </span>
@@ -1585,7 +1609,7 @@ export function ManagerPanelView({
                         used: usage.monthlyBookingsUsed,
                         max: usage.limits.maxMonthlyBookings,
                       },
-                    ].map((q) => {
+                    ].map((q, idx) => {
                       const pct =
                         q.max === -1
                           ? 18
@@ -1607,14 +1631,17 @@ export function ManagerPanelView({
                               {toPersianDigits(q.used)} از {formatLimitValue(q.max)}
                             </span>
                           </div>
-                          <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                isFull ? 'bg-rose-500' : 'bg-teal-700 dark:bg-blue-500'
-                              }`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
+                          <AnimatedProgressBar
+                            percent={pct}
+                            delay={idx * 0.06}
+                            pan={idx === 0 ? 0.25 : idx === 2 ? -0.25 : 0}
+                            playSoundOnUpdate
+                            playSoundOnHover
+                            trackClassName="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+                            barClassName={`rounded-full ${
+                              isFull ? 'bg-rose-500' : 'bg-teal-700 dark:bg-blue-500'
+                            }`}
+                          />
                         </div>
                       );
                     })}

@@ -71,6 +71,11 @@ import { AdminMenusAndRoadmapEditor } from '@/src/components/AdminMenusAndRoadma
 import { AdminLayoutAndThemeEditor } from '@/src/components/AdminLayoutAndThemeEditor';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
 import { MobilePanelNav } from '@/src/components/MobilePanelNav';
+import { playUiSound } from '@/src/lib/soundEffects';
+import {
+  AnimatedProgressBar,
+  RollingNumberTicker,
+} from '@/src/components/DataMotionPrimitives';
 
 type AdminTab =
   | 'overview'
@@ -604,88 +609,96 @@ export function AdminPanelView({
                 {[
                   {
                     label: 'کل کسب‌وکارها',
-                    value: toPersianDigits(db.tenants.length),
+                    num: db.tenants.length,
                     hint: `${toPersianDigits(db.tenants.filter((t) => t.isActive).length)} فعال`,
                     target: 'tenants' as AdminTab,
                   },
                   {
                     label: 'کل نوبت‌های ثبت‌شده',
-                    value: toPersianDigits(db.appointments.length),
+                    num: db.appointments.length,
                     hint: 'مشاهده وضعیت کسب‌وکارها',
                     target: 'tenants' as AdminTab,
                   },
                   {
                     label: 'تیکت‌های باز مدیران',
-                    value: toPersianDigits(pendingTicketCount),
+                    num: pendingTicketCount,
                     hint: `از مجموع ${toPersianDigits(allTickets.length)} تیکت`,
                     target: 'tickets' as AdminTab,
                   },
                   {
                     label: 'پیام‌های جدید تماس با ما',
-                    value: toPersianDigits(unreadContactCount),
+                    num: unreadContactCount,
                     hint: `از مجموع ${toPersianDigits(contactMessages.length)} پیام`,
                     target: 'cms' as AdminTab,
                   },
                   {
                     label: 'دسته‌بندی‌های شغلی',
-                    value: toPersianDigits(db.categories.length),
+                    num: db.categories.length,
                     hint: `${toPersianDigits(db.categories.filter((c) => c.isActive).length)} صنف فعال`,
                     target: 'categories' as AdminTab,
                   },
                   {
                     label: 'کاربران ثبت‌نام‌شده',
-                    value: toPersianDigits(db.users.length),
+                    num: db.users.length,
                     hint: 'مشتریان، مدیران و ادمین‌ها',
                     target: 'users' as AdminTab,
                   },
                   {
                     label: 'قابلیت‌های کاتالوگ',
-                    value: toPersianDigits(db.featureCatalog.length),
+                    num: db.featureCatalog.length,
                     hint: 'کلیدهای دسترسی پلن‌ها',
                     target: 'catalog' as AdminTab,
                   },
                   {
                     label: 'منوها و نقشه راه',
-                    value: toPersianDigits(db.navMenu.length),
+                    num: db.navMenu.length,
                     hint: `${toPersianDigits((siteConfig.mobileNav ?? []).length)} دکمه موبایل · ${toPersianDigits((siteConfig.roadmap?.steps ?? []).length)} مرحله`,
                     target: 'menus' as AdminTab,
                   },
                   {
                     label: 'برگه‌های سفارشی',
-                    value: toPersianDigits(siteConfig.customPages.length),
+                    num: siteConfig.customPages.length,
                     hint: 'مدیریت متون و صفحات CMS',
                     target: 'cms' as AdminTab,
                   },
                   {
                     label: 'پلن‌های اشتراک',
-                    value: toPersianDigits(db.plans.length),
+                    num: db.plans.length,
                     hint: 'تعرفه‌ها و محدودیت‌ها',
                     target: 'plans' as AdminTab,
                   },
                   {
                     label: 'حجم تراکنش آزمایشی',
-                    value: formatPersianPrice(totalRevenue),
+                    num: totalRevenue,
+                    formatter: formatPersianPrice,
                     hint: 'مجموع نوبت‌های غیرلغوشده',
                     target: 'plans' as AdminTab,
                   },
                   {
                     label: 'نظرات مشتریان',
-                    value: toPersianDigits((db.reviews ?? []).length),
+                    num: (db.reviews ?? []).length,
                     hint: 'ثبت‌شده روی کسب‌وکارها',
                     target: 'cms' as AdminTab,
                   },
-                ].map((card) => (
+                ].map((card, idx) => (
                   <button
                     key={card.label}
                     type="button"
-                    onClick={() => setTab(card.target)}
+                    onClick={() => {
+                      playUiSound('tap');
+                      setTab(card.target);
+                    }}
                     className="kk-surface kk-card-interactive rounded-xl p-4 sm:p-5 text-right space-y-1.5 hover:border-teal-700/60 dark:hover:border-blue-400/60 cursor-pointer"
                   >
                     <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                       {card.label}
                     </div>
                     <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50 tabular-nums">
-                      {card.value}
+                      <RollingNumberTicker
+                        value={card.num}
+                        formatter={card.formatter}
+                        playAudio={idx === 0}
+                      />
                     </div>
                     <div className="text-[11px] text-teal-700 dark:text-blue-400 font-medium">
                       {card.hint} ←
@@ -694,32 +707,45 @@ export function AdminPanelView({
                 ))}
               </div>
 
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+              <div className="kk-surface rounded-2xl p-6 space-y-4">
                 <h3 className="text-base font-bold text-slate-900 dark:text-slate-50">
                   توزیع کسب‌وکارها بر اساس پلن
                 </h3>
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {db.plans.map((plan) => {
+                  {db.plans.map((plan, idx) => {
                     const count = db.tenants.filter((t) => t.planId === plan.id).length;
+                    const pct = db.tenants.length > 0 ? Math.round((count / db.tenants.length) * 100) : 0;
                     return (
                       <button
                         key={plan.id}
                         type="button"
-                        onClick={() => setTab('plans')}
-                        className="w-full py-3 flex items-center justify-between text-sm hover:text-teal-700 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                        onClick={() => {
+                          playUiSound('tap');
+                          setTab('plans');
+                        }}
+                        className="w-full py-3 space-y-2 text-right text-sm hover:text-teal-700 dark:hover:text-blue-400 transition-colors cursor-pointer"
                       >
-                        <div>
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
-                            {plan.name}
-                          </span>
-                          <span className="text-xs text-slate-500 mx-2">·</span>
-                          <span className="text-xs text-slate-500 tabular-nums">
-                            {formatPersianPrice(plan.monthlyPrice)}
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <span className="font-semibold text-slate-900 dark:text-slate-100">
+                              {plan.name}
+                            </span>
+                            <span className="text-xs text-slate-500 mx-2">·</span>
+                            <span className="text-xs text-slate-500 tabular-nums">
+                              {formatPersianPrice(plan.monthlyPrice)}
+                            </span>
+                          </div>
+                          <span className="text-xs font-semibold text-teal-700 dark:text-teal-400 tabular-nums">
+                            {toPersianDigits(count)} کسب‌وکار ({toPersianDigits(pct)}٪)
                           </span>
                         </div>
-                        <span className="text-xs font-semibold text-teal-700 dark:text-teal-400 tabular-nums">
-                          {toPersianDigits(count)} کسب‌وکار
-                        </span>
+                        <AnimatedProgressBar
+                          percent={Math.max(4, pct)}
+                          delay={idx * 0.05}
+                          playSoundOnHover
+                          trackClassName="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
+                          barClassName="bg-teal-700 dark:bg-blue-500 rounded-full"
+                        />
                       </button>
                     );
                   })}

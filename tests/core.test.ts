@@ -1367,7 +1367,7 @@ test('Phase 1 UX fixes: working hours save UX, unified tenant theme accents, Con
   // 1) Shared ConfirmDialog wired across Manager, Customer & Admin panels
   const confirmTsx = read('src/components/ConfirmDialog.tsx');
   assert.ok(confirmTsx.includes('role="alertdialog"'));
-  assert.ok(confirmTsx.includes('createPortal'));
+  assert.ok(confirmTsx.includes('MotionPortalModal') || confirmTsx.includes('createPortal'));
   assert.ok(read('src/pages/ManagerPanelView.tsx').includes('<ConfirmDialog'));
   assert.ok(read('src/pages/CustomerPanelView.tsx').includes('<ConfirmDialog'));
   assert.ok(read('src/pages/AdminPanelView.tsx').includes('<ConfirmDialog'));
@@ -2605,7 +2605,7 @@ test('Phase 8: always-visible mobile bottom bar, mobile header overflow fix, bac
   assert.ok(pwaSrc.includes('iconOnlyOnMobile'));
 
   const mobilePanelNavSrc = read('src/components/MobilePanelNav.tsx');
-  assert.ok(mobilePanelNavSrc.includes('createPortal'));
+  assert.ok(mobilePanelNavSrc.includes('MotionPortalModal') || mobilePanelNavSrc.includes('createPortal'));
   assert.ok(mobilePanelNavSrc.includes('role="dialog"'));
   assert.ok(mobilePanelNavSrc.includes('تغییر بخش'));
 
@@ -3472,7 +3472,18 @@ function installNodeDomShim() {
     tagName: string;
     nodeName: string;
     namespaceURI: string;
-    style: Record<string, string> = {};
+    style: Record<string, unknown> = {
+      setProperty(k: string, v: string) {
+        (this as Record<string, unknown>)[k] = v;
+      },
+      removeProperty(k: string) {
+        delete (this as Record<string, unknown>)[k];
+      },
+      getPropertyValue(k: string) {
+        const val = (this as Record<string, unknown>)[k];
+        return typeof val === 'string' ? val : '';
+      },
+    };
     attributes: Record<string, string> = {};
     value = '';
     checked = false;
@@ -4422,7 +4433,7 @@ test('T-04E Three.js & WebGL: disposes RoomEnvironment and materials, supports r
   }
 });
 
-test('Package 1 UI/UX: Web Audio sound engine safety/mute persistence, Navbar mute toggle, View Transition theme wave, and HomeView blur-beam-spotlight', async () => {
+test('Package 1 UI/UX: Web Audio always-on sound engine safety, Navbar clean header without mute toggle, View Transition theme wave, and HomeView blur-beam-spotlight', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
@@ -4431,37 +4442,24 @@ test('Package 1 UI/UX: Web Audio sound engine safety/mute persistence, Navbar mu
   const {
     isSoundEnabled,
     setSoundEnabled,
+    toggleSoundEnabled,
     subscribeSoundPreference,
     playUiSound,
   } = await import('../src/lib/soundEffects');
   assert.doesNotThrow(() => playUiSound('tap'));
   assert.doesNotThrow(() => playUiSound('success'));
 
-  // 2) Mute state persistence & subscription sync under DOM shim
+  // 2) Always-on audio engine under DOM shim (never mutes)
   const dom = installNodeDomShim();
-  const winObj = globalThis.window as unknown as {
-    localStorage?: {
-      getItem: (k: string) => string | null;
-      setItem: (k: string, v: string) => void;
-    };
-  };
-  const storageMap = new Map<string, string>();
-  winObj.localStorage = {
-    getItem: (k) => storageMap.get(k) ?? null,
-    setItem: (k, v) => {
-      storageMap.set(k, v);
-    },
-  };
   try {
     const events: boolean[] = [];
     const unsub = subscribeSoundPreference((v) => events.push(v));
     setSoundEnabled(false);
-    assert.equal(isSoundEnabled(), false);
-    assert.equal(winObj.localStorage.getItem('kk_ui_sound_enabled'), '0');
+    assert.equal(isSoundEnabled(), true);
+    assert.equal(toggleSoundEnabled(), true);
     setSoundEnabled(true);
     assert.equal(isSoundEnabled(), true);
-    assert.equal(winObj.localStorage.getItem('kk_ui_sound_enabled'), '1');
-    assert.deepEqual(events, [false, true]);
+    assert.deepEqual(events, [true, true]);
     unsub();
   } finally {
     dom.restore();
@@ -4469,8 +4467,8 @@ test('Package 1 UI/UX: Web Audio sound engine safety/mute persistence, Navbar mu
 
   // 3) UI & CSS contract wiring checks
   const navbarSrc = read('src/components/Navbar.tsx');
-  assert.ok(navbarSrc.includes('toggleSoundEnabled'));
-  assert.ok(navbarSrc.includes('قطع افکت‌های صدایی'));
+  assert.ok(!navbarSrc.includes('toggleSoundEnabled'));
+  assert.ok(!navbarSrc.includes('قطع افکت‌های صدایی'));
 
   const appSrc = read('src/App.tsx');
   assert.ok(appSrc.includes('startViewTransition'));
@@ -4567,8 +4565,8 @@ test('Package 2 UI/UX: Iran phone formatting/operator detection, segmented OtpIn
   assert.ok(!authSrc.includes('quickAccounts'));
   assert.ok(authSrc.includes('isPreviewSandbox = !isWordPressApiEnabled()'));
   assert.ok(authSrc.includes('kk-modal-beam'));
-  assert.ok(authSrc.includes('kk-step-forward'));
-  assert.ok(authSrc.includes('kk-step-backward'));
+  assert.ok(authSrc.includes('authStep3dVariants'));
+  assert.ok(authSrc.includes('AnimatePresence'));
   assert.ok(authSrc.includes('<OtpInput'));
   assert.ok(authSrc.includes('<RegistrationSuccessScreen'));
   assert.ok(authSrc.includes('detectIranOperator'));
@@ -4660,12 +4658,12 @@ test('Package 3 UI/UX: StatefulButton phase rendering, Command Palette GlobalSea
   assert.ok(searchSrc.includes('kk-modal-beam'));
   assert.ok(searchSrc.includes("playUiSound('key'"));
 
-  // 3) MobileBookingLab RTL directional slides & audio feedback
+  // 3) MobileBookingLab RTL directional 3D slides & audio feedback
   const labSrc = read('src/components/MobileBookingLab.tsx');
   assert.ok(labSrc.includes('h-[296px]'));
-  assert.ok(labSrc.includes('kk-step-forward'));
-  assert.ok(labSrc.includes('kk-step-backward'));
-  assert.ok(labSrc.includes("playUiSound('switch')"));
+  assert.ok(labSrc.includes('bookingStepVariants'));
+  assert.ok(labSrc.includes('AnimatePresence'));
+  assert.ok(labSrc.includes("playUiSound('progress'"));
   assert.ok(labSrc.includes("playUiSound('success')"));
 
   // 4) ContactView & TenantProfileView StatefulButton wiring + Ctrl+K audio in App/Navbar
@@ -4678,4 +4676,488 @@ test('Package 3 UI/UX: StatefulButton phase rendering, Command Palette GlobalSea
   const navSrc = read('src/components/Navbar.tsx');
   assert.ok(navSrc.includes("playUiSound('open')"));
 });
+
+test('Phase 1 Motion & Spatial Audio: LazyMotion/MotionPortalModal exits, always-on spatial AudioDirector, and portal sound wiring', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) AudioDirector extended sound palette & safety
+  const { installAudioAutoUnlock, playUiSound } = await import('../src/lib/soundEffects');
+  assert.equal(typeof installAudioAutoUnlock, 'function');
+  const effects = [
+    'tap',
+    'switch',
+    'open',
+    'close',
+    'drawer-open',
+    'drawer-close',
+    'accordion',
+    'key',
+    'lock-in',
+    'scribble-tick',
+    'pentatonic',
+    'lamp',
+    'footstep',
+    'progress',
+    'tick-roll',
+    'success',
+    'error',
+  ] as const;
+  for (const fx of effects) {
+    assert.doesNotThrow(() =>
+      playUiSound(fx, { stepIndex: 2, pan: -0.4, progressRatio: 0.65, force: true }),
+    );
+  }
+
+  // 2) Motion tokens & MotionPrimitives contracts
+  const tokens = await import('../src/lib/motionTokens');
+  assert.ok(Array.isArray(tokens.KK_EASE_OUT) && tokens.KK_EASE_OUT.length === 4);
+  assert.equal(tokens.KK_SPRING_MODAL.type, 'spring');
+
+  const motionPrimitivesSrc = read('src/components/MotionPrimitives.tsx');
+  assert.ok(motionPrimitivesSrc.includes('LazyMotion'));
+  assert.ok(motionPrimitivesSrc.includes('domAnimation'));
+  assert.ok(motionPrimitivesSrc.includes('MotionConfig reducedMotion="user"'));
+  assert.ok(motionPrimitivesSrc.includes('AnimatePresence'));
+  assert.ok(motionPrimitivesSrc.includes('data-motion-portal="true"'));
+
+  const soundSrc = read('src/lib/soundEffects.ts');
+  assert.ok(soundSrc.includes('createStereoPanner'));
+  assert.ok(soundSrc.includes('MAX_ACTIVE_VOICES'));
+  assert.ok(soundSrc.includes('installAudioAutoUnlock'));
+
+  // 3) Root wiring, lazy modal retention, and portal upgrades
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('<MotionRoot>'));
+  assert.ok(appSrc.includes('installAudioAutoUnlock'));
+  assert.ok(appSrc.includes('everLocationOpen'));
+  assert.ok(appSrc.includes('everSearchOpen'));
+
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('.kk-modal-backdrop:not([data-motion-portal="true"])'));
+
+  for (const file of [
+    'src/components/ConfirmDialog.tsx',
+    'src/components/BookingAlertsDrawer.tsx',
+    'src/components/TenantShareModal.tsx',
+    'src/components/GlobalSearchModal.tsx',
+    'src/components/LocationSearchModal.tsx',
+    'src/components/CustomerCrmTab.tsx',
+    'src/components/AuthModal.tsx',
+    'src/components/CafeFloorPlanPicker.tsx',
+    'src/components/MobilePanelNav.tsx',
+  ]) {
+    assert.ok(
+      read(file).includes('MotionPortalModal'),
+      `${file} should wrap overlay in MotionPortalModal for real enter/exit animations`,
+    );
+  }
+
+  assert.ok(read('src/components/ToastHost.tsx').includes('AnimatePresence'));
+  assert.ok(read('src/components/FaqSection.tsx').includes("playUiSound('accordion')"));
+  assert.ok(read('src/components/FloatingQuickAction.tsx').includes("playUiSound(v ? 'drawer-close' : 'drawer-open'"));
+  assert.ok(read('src/components/Navbar.tsx').includes("playUiSound('drawer-open')"));
+
+  // 4) Runtime render sanity for MotionRoot + ToastHost in Node DOM shim
+  const dom = installNodeDomShim();
+  const React = await import('react');
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { MotionRoot } = await import('../src/components/MotionPrimitives');
+  const { ToastHost } = await import('../src/components/ToastHost');
+
+  const rootEl = (dom.doc.createElement as (t: string) => HTMLElement)('div');
+  dom.body.appendChild(rootEl as never);
+  const root = createRoot(rootEl as unknown as Element);
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          MotionRoot,
+          null,
+          React.createElement(ToastHost, {
+            toasts: [{ id: 't1', text: 'تایید شد', type: 'success' }],
+            onDismiss: () => {},
+          }),
+        ),
+      );
+    });
+    assert.ok((rootEl.textContent ?? '').includes('تایید شد'));
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
+  }
+});
+
+test('Phase 2 Motion & Audio: RhythmicPhoneInput, morphing layoutId tabs, 3D AnimatePresence steps, and PerforatedTicketCard burst', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Component contract wiring checks
+  const authSrc = read('src/components/AuthModal.tsx');
+  assert.ok(authSrc.includes('<RhythmicPhoneInput'));
+  assert.ok(authSrc.includes('layoutId="kk-auth-mode-pill"'));
+  assert.ok(authSrc.includes('layoutId="kk-auth-method-pill"'));
+  assert.ok(authSrc.includes('perspective: 960'));
+  assert.ok(authSrc.includes('rotateY'));
+
+  const labSrc = read('src/components/MobileBookingLab.tsx');
+  assert.ok(labSrc.includes('perspective: 920'));
+  assert.ok(labSrc.includes('rotateY'));
+  assert.ok(labSrc.includes("playUiSound('progress'"));
+
+  const profileSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(profileSrc.includes('<PerforatedTicketCard'));
+  assert.ok(profileSrc.includes('<ConfirmationBurstEmblem'));
+  assert.ok(profileSrc.includes('<MotionPortalModal'));
+
+  const regSuccessSrc = read('src/components/RegistrationSuccessScreen.tsx');
+  assert.ok(regSuccessSrc.includes('kk-check-path'));
+  assert.ok(regSuccessSrc.includes("playUiSound('lock-in'"));
+
+  // 2) Runtime render checks for RhythmicPhoneInput + PerforatedTicketCard under MotionRoot
+  const dom = installNodeDomShim();
+  const React = await import('react');
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { MotionRoot } = await import('../src/components/MotionPrimitives');
+  const { RhythmicPhoneInput } = await import('../src/components/RhythmicPhoneInput');
+  const {
+    ConfirmationBurstEmblem,
+    PerforatedTicketCard,
+  } = await import('../src/components/ConfirmationBurstTicket');
+
+  const rootEl = (dom.doc.createElement as (t: string) => HTMLElement)('div');
+  dom.body.appendChild(rootEl as never);
+  const root = createRoot(rootEl as unknown as Element);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          MotionRoot,
+          null,
+          React.createElement(RhythmicPhoneInput, {
+            label: 'شماره موبایل',
+            value: '09123456789',
+            onChange: () => {},
+          }),
+        ),
+      );
+    });
+    assert.ok((rootEl.textContent ?? '').includes('همراه اول'));
+    assert.ok((rootEl.textContent ?? '').includes('تکمیل شد'));
+
+    // Email mode with allowEmail never renders the mobile digit matrix
+    const emailEl = (dom.doc.createElement as (t: string) => HTMLElement)('div');
+    dom.body.appendChild(emailEl as never);
+    const emailRoot = createRoot(emailEl as unknown as Element);
+    try {
+      await act(async () => {
+        emailRoot.render(
+          React.createElement(
+            MotionRoot,
+            null,
+            React.createElement(RhythmicPhoneInput, {
+              label: 'شماره موبایل یا ایمیل',
+              value: 'ali@example.com',
+              allowEmail: true,
+              onChange: () => {},
+            }),
+          ),
+        );
+      });
+      assert.ok(!(emailEl.textContent ?? '').includes('تکمیل شد'));
+      assert.ok(!(emailEl.textContent ?? '').includes('همراه اول'));
+    } finally {
+      await act(async () => {
+        emailRoot.unmount();
+      });
+    }
+
+    await act(async () => {
+      root.render(
+        React.createElement(
+          MotionRoot,
+          null,
+          React.createElement(PerforatedTicketCard, {
+            header: React.createElement(ConfirmationBurstEmblem, { size: 'md' }),
+            body: React.createElement('div', null, 'بلیت رزرو تایید شد'),
+          }),
+        ),
+      );
+    });
+    assert.ok((rootEl.textContent ?? '').includes('بلیت رزرو تایید شد'));
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
+  }
+});
+
+test('Phase 3 Motion & Audio: ScrollJourneyBeam, HomeView per-section ScrollChoreography, HowItWorksStrip scribble/pentatonic cues, and BusinessStreetShowcase gated lamp/footsteps', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) MotionPrimitives ScrollJourneyBeam + ScrollChoreography contracts
+  const motionSrc = read('src/components/MotionPrimitives.tsx');
+  assert.ok(motionSrc.includes('ScrollJourneyBeam'));
+  assert.ok(motionSrc.includes('useScroll()'));
+  assert.ok(motionSrc.includes('useSpring(scrollYProgress'));
+  assert.ok(motionSrc.includes('ScrollChoreography'));
+  assert.ok(motionSrc.includes("transformOrigin: 'right center'"));
+
+  const navbarSrc = read('src/components/Navbar.tsx');
+  assert.ok(navbarSrc.includes('<ScrollJourneyBeam'));
+
+  // 2) HomeView keeps hero immediate (LCP) and wraps below-the-fold sections cleanly
+  const homeSrc = read('src/pages/HomeView.tsx');
+  assert.ok(homeSrc.includes('variant="map-emerge"'));
+  assert.ok(homeSrc.includes('variant="board-glide"'));
+  assert.ok(homeSrc.includes('variant="spotlight-rise"'));
+  assert.ok(homeSrc.includes('variant="showcase-stage"'));
+  assert.ok(homeSrc.includes('variant="faq-unfold"'));
+  assert.ok(homeSrc.includes('variant="cta-lift"'));
+  assert.ok(!homeSrc.includes('kk-box-sub'));
+
+  // 3) HowItWorksStrip wires scribble-tick, stereo pentatonic & success while preserving T-04D contracts
+  const howSrc = read('src/components/HowItWorksStrip.tsx');
+  assert.ok(howSrc.includes("playUiSound('scribble-tick'"));
+  assert.ok(howSrc.includes("playUiSound('pentatonic'"));
+  assert.ok(howSrc.includes("playUiSound('success'"));
+  assert.ok(howSrc.includes('audioArmedRef'));
+  assert.ok(!howSrc.includes('observe(document.body)'));
+
+  // 4) BusinessStreetShowcase wires spatial lamp + gated footstep audio strictly behind visibility/reduced-motion/hidden checks
+  const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(streetSrc.includes("playUiSound('lamp'"));
+  assert.ok(streetSrc.includes("playUiSound('footstep'"));
+  assert.ok(streetSrc.includes('isStreetVisibleRef.current'));
+  assert.ok(streetSrc.includes('prefersReducedRef.current'));
+  assert.ok(streetSrc.includes('document.hidden'));
+
+  // 5) Runtime render checks under MotionRoot with ScrollJourneyBeam & ScrollChoreography
+  const React = await import('react');
+  const { act } = React;
+  const { createRoot } = await import('react-dom/client');
+  const {
+    MotionRoot,
+    ScrollJourneyBeam,
+    ScrollChoreography,
+  } = await import('../src/components/MotionPrimitives');
+  const { HowItWorksStrip } = await import('../src/components/HowItWorksStrip');
+  const { BusinessStreetShowcase } = await import('../src/components/BusinessStreetShowcase');
+  const { createSeedDatabase } = await import('../src/data/seed');
+
+  const dom = installNodeDomShim();
+  const winObj = globalThis.window as unknown as {
+    matchMedia?: unknown;
+    addEventListener?: unknown;
+    removeEventListener?: unknown;
+  };
+  const docObj = dom.doc as unknown as {
+    addEventListener?: unknown;
+    removeEventListener?: unknown;
+  };
+  const origMatchMedia = winObj.matchMedia;
+  const origWinAdd = winObj.addEventListener;
+  const origWinRem = winObj.removeEventListener;
+  const origDocAdd = docObj.addEventListener;
+  const origDocRem = docObj.removeEventListener;
+  winObj.matchMedia = () => ({
+    matches: true,
+    media: '(prefers-reduced-motion: reduce)',
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  });
+  winObj.addEventListener = () => undefined;
+  winObj.removeEventListener = () => undefined;
+  docObj.addEventListener = () => undefined;
+  docObj.removeEventListener = () => undefined;
+
+  const rootEl = (dom.doc.createElement as (t: string) => HTMLElement)('div');
+  dom.body.appendChild(rootEl as never);
+  const root = createRoot(rootEl as unknown as Element);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          MotionRoot,
+          null,
+          React.createElement(ScrollJourneyBeam, null),
+          React.createElement(ScrollChoreography, {
+            variant: 'map-emerge',
+            revealSound: 'open',
+            children: React.createElement('div', null, 'بخش تست اسکرول'),
+          }),
+          React.createElement(HowItWorksStrip, null),
+          React.createElement(BusinessStreetShowcase, {
+            categories: createSeedDatabase().categories.slice(0, 3),
+            businessCountByCategory: {},
+            onSelectCategory: () => {},
+          }),
+        ),
+      );
+    });
+    const divs = (rootEl as unknown as {
+      querySelectorAll: (s: string) => Array<{ getAttribute: (k: string) => string | null }>;
+    }).querySelectorAll('div');
+    assert.ok(divs.some((el) => el.getAttribute('data-scroll-journey-beam') === 'true'));
+    assert.ok(divs.some((el) => el.getAttribute('data-scroll-choreography') === 'map-emerge'));
+    assert.ok((rootEl.textContent ?? '').includes('در ۴ قدم ساده'));
+    assert.ok((rootEl.textContent ?? '').includes('بخش تست اسکرول'));
+    assert.ok((rootEl.textContent ?? '').includes('هر کسب‌وکاری که بخوای'));
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    winObj.matchMedia = origMatchMedia;
+    winObj.addEventListener = origWinAdd;
+    winObj.removeEventListener = origWinRem;
+    docObj.addEventListener = origDocAdd;
+    docObj.removeEventListener = origDocRem;
+    dom.restore();
+  }
+});
+
+test('Phase 4 Data Motion & Tactile Polish: RollingNumberTicker, AnimatedProgressBar, desktop 3D tilt & magnetic CTA', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) DataMotionPrimitives contracts: GPU scaleX/scaleY, reduced-motion guard, tick-roll & pitch-scaled progress cues
+  const dataMotionSrc = read('src/components/DataMotionPrimitives.tsx');
+  assert.ok(dataMotionSrc.includes('export function RollingNumberTicker'));
+  assert.ok(dataMotionSrc.includes('export function AnimatedProgressBar'));
+  assert.ok(dataMotionSrc.includes('prefersReducedMotion'));
+  assert.ok(dataMotionSrc.includes("playUiSound('tick-roll'"));
+  assert.ok(dataMotionSrc.includes("playUiSound('progress'"));
+  assert.ok(dataMotionSrc.includes('scaleX'));
+  assert.ok(dataMotionSrc.includes('scaleY'));
+
+  // 2) MotionPrimitives exports desktop-only tilt & magnetic hooks gated on (hover: hover) and (pointer: fine)
+  const motionSrc = read('src/components/MotionPrimitives.tsx');
+  assert.ok(motionSrc.includes('export function useDesktopTilt'));
+  assert.ok(motionSrc.includes('export function useMagneticPull'));
+  assert.ok(motionSrc.includes('(hover: hover) and (pointer: fine)'));
+
+  // 3) index.css defines tilt/magnetic desktop rules and reduced-motion resets
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('.kk-tilt-card'));
+  assert.ok(cssSrc.includes('.kk-magnetic-cta'));
+  assert.ok(cssSrc.includes('prefers-reduced-motion: reduce'));
+
+  // 4) Analytics, Manager, Admin, Plans, Showcase & Home wiring + AGENTS.md zero-nested-box check
+  const analyticsSrc = read('src/components/AnalyticsReportTab.tsx');
+  assert.ok(analyticsSrc.includes('RollingNumberTicker'));
+  assert.ok(analyticsSrc.includes('AnimatedProgressBar'));
+  assert.ok(analyticsSrc.includes("playUiSound('switch'"));
+  assert.ok(analyticsSrc.includes("playUiSound('success'"));
+
+  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(managerSrc.includes('RollingNumberTicker'));
+  assert.ok(managerSrc.includes('AnimatedProgressBar'));
+
+  const adminSrc = read('src/pages/AdminPanelView.tsx');
+  assert.ok(adminSrc.includes('RollingNumberTicker'));
+  assert.ok(adminSrc.includes('AnimatedProgressBar'));
+
+  const plansSrc = read('src/pages/PlansView.tsx');
+  assert.ok(plansSrc.includes('RollingNumberTicker'));
+  assert.ok(plansSrc.includes('useDesktopTilt'));
+  assert.ok(plansSrc.includes('kk-tilt-card'));
+
+  const showcaseSrc = read('src/components/ShowcaseTenantsSection.tsx');
+  assert.ok(showcaseSrc.includes('useDesktopTilt'));
+  assert.ok(showcaseSrc.includes('kk-tilt-card'));
+  const hookIdx = showcaseSrc.indexOf('useDesktopTilt(');
+  const earlyReturnIdx = showcaseSrc.indexOf('if (featured.length === 0) return null;');
+  assert.ok(hookIdx > -1 && earlyReturnIdx > -1 && hookIdx < earlyReturnIdx, 'useDesktopTilt must precede early return');
+
+  const homeSrc = read('src/pages/HomeView.tsx');
+  assert.ok(homeSrc.includes('useMagneticPull'));
+  assert.ok(homeSrc.includes('kk-magnetic-cta'));
+  assert.ok(homeSrc.includes('useDesktopTilt'));
+  assert.ok(homeSrc.includes('kk-tilt-card'));
+  assert.ok(!homeSrc.includes('kk-box-sub'));
+
+  // 5) Runtime render check under MotionRoot + Node DOM shim
+  const React = await import('react');
+  const { act } = React;
+  const { createRoot } = await import('react-dom/client');
+  const { MotionRoot } = await import('../src/components/MotionPrimitives');
+  const { RollingNumberTicker, AnimatedProgressBar } = await import('../src/components/DataMotionPrimitives');
+  const { toPersianDigits } = await import('../src/lib/booking');
+
+  const dom = installNodeDomShim();
+  const winObj = globalThis.window as unknown as {
+    matchMedia?: unknown;
+    addEventListener?: unknown;
+    removeEventListener?: unknown;
+  };
+  const origMatchMedia = winObj.matchMedia;
+  const origWinAdd = winObj.addEventListener;
+  const origWinRem = winObj.removeEventListener;
+  winObj.matchMedia = () => ({
+    matches: true,
+    media: '(prefers-reduced-motion: reduce)',
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  });
+  winObj.addEventListener = () => undefined;
+  winObj.removeEventListener = () => undefined;
+
+  const rootEl = (dom.doc.createElement as (t: string) => HTMLElement)('div');
+  dom.body.appendChild(rootEl as never);
+  const root = createRoot(rootEl as unknown as Element);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          MotionRoot,
+          null,
+          React.createElement(RollingNumberTicker, {
+            value: 1450000,
+            formatter: (v) => `${toPersianDigits(Math.round(v).toLocaleString('en-US'))} تومان`,
+            playAudio: true,
+          }),
+          React.createElement(AnimatedProgressBar, {
+            percent: 72,
+            orientation: 'horizontal',
+            playSoundOnUpdate: true,
+            title: 'میزان تکمیل',
+          }),
+          React.createElement(AnimatedProgressBar, {
+            percent: 55,
+            orientation: 'vertical',
+            title: 'بار ساعتی',
+          }),
+        ),
+      );
+    });
+    assert.ok((rootEl.textContent ?? '').includes('۱,۴۵۰,۰۰۰ تومان'));
+    const divs = (rootEl as unknown as {
+      querySelectorAll: (s: string) => Array<{ getAttribute: (k: string) => string | null }>;
+    }).querySelectorAll('div');
+    assert.ok(divs.some((el) => el.getAttribute('title') === 'میزان تکمیل'));
+    assert.ok(divs.some((el) => el.getAttribute('title') === 'بار ساعتی'));
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    winObj.matchMedia = origMatchMedia;
+    winObj.addEventListener = origWinAdd;
+    winObj.removeEventListener = origWinRem;
+    dom.restore();
+  }
+});
+
 

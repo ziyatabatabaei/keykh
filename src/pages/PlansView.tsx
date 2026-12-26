@@ -16,6 +16,9 @@ import { AppView, FeatureCatalogItem, KeyKhalieDatabase, User } from '@/src/type
 import { formatLimitValue } from '@/src/lib/access';
 import { formatPersianPrice } from '@/src/lib/booking';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
+import { playUiSound } from '@/src/lib/soundEffects';
+import { RollingNumberTicker } from '@/src/components/DataMotionPrimitives';
+import { useDesktopTilt } from '@/src/components/MotionPrimitives';
 
 function renderPlanTierIcon(planId: string, isRecommended: boolean, className = 'w-5 h-5') {
   if (planId === 'growth') return <Crown className={className} />;
@@ -38,7 +41,12 @@ function QuotaRing({ label, raw, pct, accent = false }: QuotaRingProps) {
   const isUnlimited = raw < 0;
 
   return (
-    <div className="flex flex-col items-center gap-1.5 text-center py-1">
+    <div
+      onMouseEnter={() => {
+        playUiSound('progress', { progressRatio: safePct / 100 });
+      }}
+      className="flex flex-col items-center gap-1.5 text-center py-1"
+    >
       <div className="relative w-16 h-16 flex items-center justify-center">
         <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
           <circle
@@ -73,7 +81,7 @@ function QuotaRing({ label, raw, pct, accent = false }: QuotaRingProps) {
             <InfinityIcon className="w-5 h-5 text-emerald-700 dark:text-emerald-400" strokeWidth={2.5} />
           ) : (
             <span className="text-xs font-black tabular-nums text-slate-900 dark:text-slate-50">
-              {formatLimitValue(raw)}
+              <RollingNumberTicker value={raw} formatter={(n) => formatLimitValue(Math.round(n))} />
             </span>
           )}
         </div>
@@ -123,6 +131,7 @@ export function PlansView({
   const [mobileCompareMode, setMobileCompareMode] = useState<'all' | 'pair' | 'single'>('all');
   const [mobileGroupFilter, setMobileGroupFilter] = useState<'all' | FeatureCatalogItem['group']>('all');
   const [expandedFeatureKey, setExpandedFeatureKey] = useState<string | null>(null);
+  const tierTilt = useDesktopTilt({ maxTiltDeg: 2.6 });
 
   const selectedMobilePlan =
     activePlans.find((p) => p.id === mobileMatrixPlanId) ?? activePlans[0];
@@ -242,7 +251,10 @@ export function PlansView({
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setMobileMatrixPlanId(p.id)}
+                      onClick={() => {
+                        playUiSound('switch');
+                        setMobileMatrixPlanId(p.id);
+                      }}
                       className={`min-h-[60px] rounded-xl px-1.5 py-2 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                         active
                           ? 'text-white dark:text-slate-950'
@@ -386,6 +398,7 @@ export function PlansView({
                   type="button"
                   disabled={isCurrent}
                   onClick={() => {
+                    playUiSound('tap');
                     if (currentTenant) {
                       onUpgradeTenantPlan(currentTenant.id, plan.id);
                     } else {
@@ -429,7 +442,9 @@ export function PlansView({
           return (
             <div
               key={plan.id}
-              className={`kk-card-interactive relative overflow-hidden rounded-2xl flex flex-col justify-between transition-all ${
+              onPointerMove={tierTilt.onPointerMove}
+              onPointerLeave={tierTilt.onPointerLeave}
+              className={`kk-card-interactive kk-tilt-card kk-spotlight-card relative overflow-hidden rounded-2xl flex flex-col justify-between transition-all ${
                 isSpecial
                   ? 'border-2 border-teal-700 dark:border-teal-400 bg-gradient-to-b from-teal-50/90 via-white to-white dark:from-teal-950/55 dark:via-slate-900 dark:to-slate-900 shadow-[0_22px_50px_-20px_rgba(15,118,110,0.42)] md:-translate-y-2 md:scale-[1.03] z-10'
                   : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'

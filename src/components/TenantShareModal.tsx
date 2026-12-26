@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   Check,
   Copy,
@@ -14,6 +13,8 @@ import {
 } from 'lucide-react';
 import { SafeImage } from '@/src/components/SafeImage';
 import { downloadQrSvgFile, encodeQrMatrix } from '@/src/lib/qrCode';
+import { MotionPortalModal } from '@/src/components/MotionPrimitives';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface TenantShareModalProps {
   open: boolean;
@@ -65,13 +66,14 @@ export function TenantShareModal({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        playUiSound('close');
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
-
-  if (!open || typeof document === 'undefined') return null;
 
   const canNativeShare =
     typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -88,6 +90,7 @@ export function TenantShareModal({
         document.execCommand('copy');
         input.remove();
       }
+      playUiSound('success');
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -152,35 +155,35 @@ export function TenantShareModal({
     },
   ];
 
-  return createPortal(
-    <div
-      className="kk-modal-backdrop fixed inset-0 z-[92] bg-slate-950/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`اشتراک‌گذاری ${businessName}`}
-      onClick={onClose}
+  return (
+    <MotionPortalModal
+      isOpen={open}
+      onClose={onClose}
+      variant="sheet"
+      ariaLabel={`اشتراک‌گذاری ${businessName}`}
+      backdropClassName="kk-modal-backdrop fixed inset-0 z-[92] bg-slate-950/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      panelClassName="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-slate-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+      panelStyle={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-slate-300/80 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden kk-modal-pop"
-        style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
-      >
-        <div className="pt-2.5 sm:pt-4 pb-3.5 px-5 border-b border-slate-200 dark:border-slate-800 space-y-2">
-          <div className="sm:hidden w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" aria-hidden="true" />
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
-              اشتراک‌گذاری صفحه کسب‌وکار
-            </h3>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="بستن پنجره اشتراک‌گذاری"
-              className="w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+      <div className="pt-2.5 sm:pt-4 pb-3.5 px-5 border-b border-slate-200 dark:border-slate-800 space-y-2">
+        <div className="sm:hidden w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" aria-hidden="true" />
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
+            اشتراک‌گذاری صفحه کسب‌وکار
+          </h3>
+          <button
+            type="button"
+            onClick={() => {
+              playUiSound('close');
+              onClose();
+            }}
+            aria-label="بستن پنجره اشتراک‌گذاری"
+            className="w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
+      </div>
 
         <div className="p-5 space-y-5">
           {/* Business preview header */}
@@ -325,8 +328,6 @@ export function TenantShareModal({
             </div>
           )}
         </div>
-      </div>
-    </div>,
-    document.body,
+    </MotionPortalModal>
   );
 }

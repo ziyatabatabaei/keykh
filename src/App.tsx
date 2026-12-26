@@ -5,7 +5,8 @@
 
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { playUiSound } from '@/src/lib/soundEffects';
+import { installAudioAutoUnlock, playUiSound } from '@/src/lib/soundEffects';
+import { MotionRoot } from '@/src/components/MotionPrimitives';
 import {
   AppView,
   Appointment,
@@ -329,6 +330,21 @@ export default function App() {
     const onQuotaExceeded = () => setQuotaExceeded(true);
     window.addEventListener(GMP_QUOTA_EXCEEDED_EVENT, onQuotaExceeded);
     return () => window.removeEventListener(GMP_QUOTA_EXCEEDED_EVENT, onQuotaExceeded);
+  }, []);
+
+  const [everLocationOpen, setEverLocationOpen] = useState(false);
+  const [everSearchOpen, setEverSearchOpen] = useState(false);
+
+  useEffect(() => {
+    if (locationModalOpen) setEverLocationOpen(true);
+  }, [locationModalOpen]);
+
+  useEffect(() => {
+    if (searchModalOpen) setEverSearchOpen(true);
+  }, [searchModalOpen]);
+
+  useEffect(() => {
+    return installAudioAutoUnlock();
   }, []);
 
   useEffect(() => {
@@ -3212,6 +3228,7 @@ export default function App() {
   );
 
   return (
+    <MotionRoot>
     <div className="min-h-screen flex flex-col overflow-x-clip bg-[#F4F6F9] text-slate-900 dark:bg-[#080C16] dark:text-slate-100 transition-colors duration-200">
       {quotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
@@ -3548,7 +3565,7 @@ export default function App() {
         onEnterPanel={(nextRole) => navigate(nextRole === 'manager' ? 'manager' : 'customer')}
       />
 
-      {locationModalOpen && (
+      {everLocationOpen && (
         <Suspense fallback={null}>
           <LocationSearchModal
             isOpen={locationModalOpen}
@@ -3562,7 +3579,7 @@ export default function App() {
         </Suspense>
       )}
 
-      {searchModalOpen && (
+      {everSearchOpen && (
         <Suspense fallback={null}>
           <GlobalSearchModal
             isOpen={searchModalOpen}
@@ -3764,5 +3781,6 @@ export default function App() {
 
       <ToastHost toasts={toasts} onDismiss={dismissToast} />
     </div>
+    </MotionRoot>
   );
 }

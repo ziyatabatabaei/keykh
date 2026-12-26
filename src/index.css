@@ -874,7 +874,7 @@ html.dark .kk-box-glow:hover {
   }
 }
 
-.kk-modal-backdrop {
+.kk-modal-backdrop:not([data-motion-portal="true"]) {
   animation: kk-backdrop-in 180ms ease-out both;
 }
 
@@ -1847,9 +1847,42 @@ html.dark .kk-spotlight-card::before {
   .kk-step-forward,
   .kk-step-backward,
   .kk-otp-digit-pop,
-  .kk-shake {
+  .kk-shake,
+  .kk-tilt-card,
+  .kk-magnetic-cta {
     animation: none !important;
+    transition: none !important;
+    transform: none !important;
   }
 }
 
+/* =====================================================================
+ * Phase 4 — Desktop Tactile 3D Tilt Cards & Magnetic Primary CTAs
+ * ===================================================================== */
+@media (hover: hover) and (pointer: fine) {
+  .kk-tilt-card {
+    transition:
+      transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 200ms ease;
+    will-change: transform;
+  }
+
+  .kk-tilt-card:hover {
+    transform: perspective(920px) rotateX(var(--kk-rx, 0deg)) rotateY(var(--kk-ry, 0deg))
+      translate3d(0, -2px, 0);
+  }
+
+  .kk-magnetic-cta {
+    transition:
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 180ms ease,
+      border-color 180ms ease,
+      box-shadow 200ms ease;
+  }
+
+  .kk-magnetic-cta:hover {
+    transform: translate3d(var(--kk-mag-x, 0px), var(--kk-mag-y, 0px), 0);
+  }
+}
 

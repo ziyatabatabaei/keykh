@@ -1,8 +1,11 @@
 ## Handoff Summary
-- **Goal completed (`T-04A` -> `T-04E` + Design Packages 1, 2 & 3 — Full UI/UX & Tactile Motion Upgrade)**:
-  - **Package 1 (`soundEffects.ts`, `Navbar.tsx`, `Footer.tsx`, `App.tsx`, `HomeView.tsx`, `index.css`)**: Web Audio tactile sound engine with mute persistence, circular View Transition theme wave, non-LCP hero blur reveal, primary CTA border beam, and spotlight cards.
-  - **Package 2 (`phoneFormat.ts`, `OtpInput.tsx`, `AuthModal.tsx`, `index.css`)**: Split-screen AuthModal with `.kk-modal-beam`, smart Iranian mobile & carrier detection, segmented 5-digit OTP boxes (`one-time-code` + ascending key tones + SVG resend ring), RTL step slides, and preview-only OTP gating.
-  - **Package 3 (`StatefulButton.tsx`, `GlobalSearchModal.tsx`, `MobileBookingLab.tsx`, `ContactView.tsx`, `TenantProfileView.tsx`)**: Stateful multi-phase CTA button wired to Contact & Booking CTAs, keyboard Command Palette (`ArrowUp`/`ArrowDown`/`Enter`/`Escape`, `Ctrl+K` hint, `.kk-modal-beam`), and RTL directional step slides (`kk-step-forward`/`kk-step-backward`) in `MobileBookingLab`.
-  - **`tests/core.test.ts`**: Added Package 1, 2 & 3 tests covering sound engine, phone helpers, `OtpInput`, `StatefulButton`, Command Palette, and RTL step motion contracts.
-- **Next ready step**: All 3 planned UI/UX stages are complete; awaiting user's additional feedback items.
-- **Verification**: Run `npm test && npm run lint && npm run build` + `compile_applet` + `lint_applet`.
+- **Goal completed (All 4 Phases of Tactile Motion & Spatial Audio Upgrade)**:
+  - **Phase 1**: `LazyMotion` (`domAnimation`) + `MotionPortalModal` (`AnimatePresence`), always-on spatial `AudioDirector` (`soundEffects.ts`), mute toggle removal, and modal/drawer/accordion/toast cues.
+  - **Phase 2**: `RhythmicPhoneInput` (4-3-4 digit slots + operator lock-in), `layoutId` pills, RTL 3D `AnimatePresence` steps (`AuthModal`, `MobileBookingLab`), `ConfirmationBurstEmblem` & `PerforatedTicketCard` (`TenantProfileView`, `RegistrationSuccessScreen`).
+  - **Phase 3**: GPU `scaleX` RTL `ScrollJourneyBeam` beneath `<Navbar>`, bespoke per-section `ScrollChoreography` in `HomeView`, `HowItWorksStrip` GSAP scribble + stereo pentatonic step/hover cues (`T-04D` safe), `BusinessStreetShowcase` stereo `lamp` & distance-cadence `footstep` audio.
+  - **Phase 4 (`DataMotionPrimitives.tsx`, `MotionPrimitives.tsx`, `index.css`, `AnalyticsReportTab.tsx`, `ManagerPanelView.tsx`, `AdminPanelView.tsx`, `PlansView.tsx`, `ShowcaseTenantsSection.tsx`, `HomeView.tsx`)**:
+    - Added `RollingNumberTicker` (rAF cubic ease-out Persian counter + `'tick-roll'` cues) and `AnimatedProgressBar` (GPU `scaleX`/`scaleY` + pitch-scaled `'progress'` audio) across Analytics, Manager, Admin, and Plans `QuotaRing`.
+    - Added desktop-only `(hover: hover) and (pointer: fine)` `useDesktopTilt` (`.kk-tilt-card`) and `useMagneticPull` (`.kk-magnetic-cta`) with reduced-motion resets on Plans, Showcase tenants (fixed hook ordering above early return), and Home Hero/Final CTAs.
+  - **`tests/core.test.ts`**: Added Phase 4 test (#77) covering data motion primitives, tilt/magnetic hooks, CSS rules, hook order, panel wiring, and runtime render checks.
+- **Verification**: `npm test` (`77/77` pass target), `npm run lint`, `npm run build`, `compile_applet`, and `lint_applet`.
+- **Architecture note**: Zero nested box-in-box violations introduced; preview-only `localStorage` remains isolated from SSR/production backend parity.

@@ -9,6 +9,7 @@ import {
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { sanitizeSafeHref } from '@/src/lib/security';
 import { toPersianDigits } from '@/src/lib/booking';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface FaqSectionProps {
   title?: string;
@@ -106,6 +107,7 @@ export function FaqSection({
                     role="tab"
                     aria-selected={active}
                     onClick={() => {
+                      playUiSound('switch');
                       setAudience(tab.id);
                       setOpenId('');
                       setIsSectionExpanded(true);
@@ -125,7 +127,10 @@ export function FaqSection({
             <button
               type="button"
               aria-expanded={isSectionExpanded}
-              onClick={() => setIsSectionExpanded((prev) => !prev)}
+              onClick={() => {
+                playUiSound('accordion');
+                setIsSectionExpanded((prev) => !prev);
+              }}
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-teal-700/35 dark:border-blue-400/40 bg-teal-50/70 dark:bg-blue-950/40 hover:bg-teal-100/80 dark:hover:bg-blue-950/70 px-4 py-2 text-xs font-bold text-teal-800 dark:text-blue-300 transition-colors cursor-pointer whitespace-nowrap min-h-[40px]"
             >
               <span>{isSectionExpanded ? 'بستن سوالات' : 'مشاهده سوالات'}</span>
@@ -152,7 +157,10 @@ export function FaqSection({
                     <button
                       type="button"
                       aria-expanded={isOpen}
-                      onClick={() => setOpenId(isOpen ? '__none__' : item.id)}
+                      onClick={() => {
+                        playUiSound('accordion');
+                        setOpenId(isOpen ? '__none__' : item.id);
+                      }}
                       className="w-full flex items-center justify-between gap-4 px-4 sm:px-6 py-3.5 text-right cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 min-w-0 text-right">

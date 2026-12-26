@@ -16,6 +16,7 @@ import {
 import { SUPPORT_CHANNELS, SupportChannel } from '@/src/data/landingContent';
 import { sanitizeSafeHref } from '@/src/lib/security';
 import { getContrastTextForHex, hexToRgba, isValidHexColor } from '@/src/lib/categoryDecor';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 export interface TenantFloatingChannel {
   id: string;
@@ -135,7 +136,10 @@ export function FloatingQuickAction({
       {open && (
         <div
           aria-hidden="true"
-          onClick={() => setOpen(false)}
+          onClick={() => {
+            playUiSound('drawer-close', { pan: -0.65 });
+            setOpen(false);
+          }}
           className="fixed inset-0 z-[40] bg-slate-950/45 backdrop-blur-xs transition-opacity"
         />
       )}
@@ -292,7 +296,12 @@ export function FloatingQuickAction({
         {/* Stationary circular anchor button: Headphones (closed) <-> X (open) with zero position shift */}
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            setOpen((v) => {
+              playUiSound(v ? 'drawer-close' : 'drawer-open', { pan: -0.65 });
+              return !v;
+            });
+          }}
           aria-expanded={open}
           aria-label={open ? `بستن منوی ${launcherTitle}` : `باز کردن منوی ${launcherTitle}`}
           title={open ? 'بستن' : launcherTitle}

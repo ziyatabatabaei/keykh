@@ -23,6 +23,8 @@ import {
   toPersianDigits,
 } from '@/src/lib/booking';
 import { computeResourcePricing } from '@/src/lib/terminology';
+import { MotionPortalModal } from '@/src/components/MotionPrimitives';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface CafeFloorPlanPickerProps {
   tenant: Tenant;
@@ -586,65 +588,64 @@ export function CafeFloorPlanPicker({
       </div>
 
       {/* Mobile Popup Modal */}
-      {mobilePopupOpen && (
-        <div
-          className="kk-modal-backdrop lg:hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="نقشه دوبعدی میزهای کافه و رستوران"
-          onClick={() => setMobilePopupOpen(false)}
-        >
-          <div
-            className="kk-modal-pop w-full sm:max-w-lg max-h-[90vh] rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
-                  نقشه میزهای فضای بسته و باز
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  روی هر میز آزاد ضربه بزنید تا انتخاب شود.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMobilePopupOpen(false)}
-                aria-label="بستن"
-                className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-4 overflow-y-auto flex-1">
-              {renderSeparatedZones(true)}
-            </div>
-
-            <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-slate-50/80 dark:bg-slate-950/70">
-              <div className="text-xs min-w-0">
-                {selectedTable ? (
-                  <span className="font-bold text-slate-900 dark:text-slate-100 truncate block">
-                    {selectedTable.resource.name} ({toPersianDigits(selectedTable.seats)} نفره)
-                  </span>
-                ) : (
-                  <span className="text-slate-500 dark:text-slate-400">
-                    میزی انتخاب نشده (انتخاب خودکار)
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setMobilePopupOpen(false)}
-                style={{ backgroundColor: accentHex, color: accentTextHex }}
-                className="min-h-[42px] px-5 rounded-xl text-xs font-bold cursor-pointer shrink-0"
-              >
-                تایید و ادامه
-              </button>
-            </div>
+      <MotionPortalModal
+        isOpen={mobilePopupOpen}
+        onClose={() => setMobilePopupOpen(false)}
+        variant="sheet"
+        openSound="drawer-open"
+        closeSound="drawer-close"
+        ariaLabel="نقشه دوبعدی میزهای کافه و رستوران"
+        backdropClassName="kk-modal-backdrop lg:hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs p-0 sm:p-4"
+        panelClassName="w-full sm:max-w-lg max-h-[90vh] rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col overflow-hidden"
+      >
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div>
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-50">
+              نقشه میزهای فضای بسته و باز
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              روی هر میز آزاد ضربه بزنید تا انتخاب شود.
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setMobilePopupOpen(false)}
+            aria-label="بستن"
+            className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-      )}
+
+        <div className="p-4 overflow-y-auto flex-1">
+          {renderSeparatedZones(true)}
+        </div>
+
+        <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-slate-50/80 dark:bg-slate-950/70">
+          <div className="text-xs min-w-0">
+            {selectedTable ? (
+              <span className="font-bold text-slate-900 dark:text-slate-100 truncate block">
+                {selectedTable.resource.name} ({toPersianDigits(selectedTable.seats)} نفره)
+              </span>
+            ) : (
+              <span className="text-slate-500 dark:text-slate-400">
+                میزی انتخاب نشده (انتخاب خودکار)
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playUiSound('tap');
+              setMobilePopupOpen(false);
+            }}
+            style={{ backgroundColor: accentHex, color: accentTextHex }}
+            className="min-h-[42px] px-5 rounded-xl text-xs font-bold cursor-pointer shrink-0"
+          >
+            تایید و ادامه
+          </button>
+        </div>
+      </MotionPortalModal>
     </div>
   );
 }

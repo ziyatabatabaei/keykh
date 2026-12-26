@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Calendar,
@@ -43,6 +42,8 @@ import {
 } from '@/src/lib/booking';
 import { getAppointmentStatusMeta } from '@/src/lib/statusLabels';
 import { ResourceVertical } from '@/src/lib/terminology';
+import { MotionPortalModal } from '@/src/components/MotionPrimitives';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface CustomerCrmTabProps {
   tenant: Tenant;
@@ -497,23 +498,21 @@ export function CustomerCrmTab({
       </section>
 
       {/* Customer Profile Drawer Portal */}
-      {selectedCustomer &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="kk-modal-backdrop fixed inset-0 z-[80] flex justify-start bg-slate-950/50 backdrop-blur-[2px]"
-            role="presentation"
-            onClick={() => setSelectedPhone(null)}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label={`پرونده مشتری ${selectedCustomer.name}`}
-              onClick={(e) => e.stopPropagation()}
-              className="kk-drawer-in-left w-full max-w-lg h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden"
-            >
-              {/* Drawer Header */}
-              <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0">
+      <MotionPortalModal
+        isOpen={Boolean(selectedCustomer)}
+        onClose={() => setSelectedPhone(null)}
+        role="dialog"
+        variant="drawer-left"
+        openSound="drawer-open"
+        closeSound="drawer-close"
+        ariaLabel={selectedCustomer ? `پرونده مشتری ${selectedCustomer.name}` : 'پرونده مشتری'}
+        backdropClassName="kk-modal-backdrop fixed inset-0 z-[80] flex justify-start bg-slate-950/50 backdrop-blur-[2px]"
+        panelClassName="w-full max-w-lg h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden"
+      >
+        {selectedCustomer ? (
+          <>
+            {/* Drawer Header */}
+            <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-full bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 font-black text-base flex items-center justify-center shrink-0">
                     {selectedCustomer.name.slice(0, 1)}
@@ -553,7 +552,10 @@ export function CustomerCrmTab({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSelectedPhone(null)}
+                  onClick={() => {
+                    playUiSound('drawer-close');
+                    setSelectedPhone(null);
+                  }}
                   aria-label="بستن پرونده مشتری"
                   className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
@@ -812,10 +814,9 @@ export function CustomerCrmTab({
                   </div>
                 )}
               </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+          </>
+        ) : null}
+      </MotionPortalModal>
     </div>
   );
 }

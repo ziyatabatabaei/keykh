@@ -25,8 +25,6 @@ import {
   LogOut,
   Search,
   Store,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import {
   AppView,
@@ -43,12 +41,8 @@ import { Logotype } from './Logotype';
 import { PWAInstallButton } from './PWAInstallButton';
 import { renderMenuGlyph } from './MobileBottomTabBar';
 import { toPersianDigits } from '@/src/lib/booking';
-import {
-  isSoundEnabled,
-  playUiSound,
-  subscribeSoundPreference,
-  toggleSoundEnabled,
-} from '@/src/lib/soundEffects';
+import { playUiSound } from '@/src/lib/soundEffects';
+import { ScrollJourneyBeam } from './MotionPrimitives';
 
 interface NavbarProps {
   activeView: AppView;
@@ -134,12 +128,6 @@ export function Navbar({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expandedMobileId, setExpandedMobileId] = useState<string | null>(null);
-  const [soundOn, setSoundOn] = useState<boolean>(true);
-
-  useEffect(() => {
-    setSoundOn(isSoundEnabled());
-    return subscribeSoundPreference((next) => setSoundOn(next));
-  }, []);
 
   const baseVisibleMenus = navMenu.filter((item) => item.isVisible);
   const existingCustomTargets = new Set(
@@ -463,23 +451,6 @@ export function Navbar({
             )}
             <button
               type="button"
-              onClick={() => {
-                const next = toggleSoundEnabled();
-                setSoundOn(next);
-              }}
-              aria-pressed={soundOn}
-              aria-label={soundOn ? 'قطع افکت‌های صدایی' : 'فعال‌سازی افکت‌های صدایی'}
-              title={soundOn ? 'افکت صدایی روشن' : 'افکت صدایی خاموش'}
-              className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-teal-600/70 dark:hover:border-blue-400/70 transition-colors cursor-pointer shrink-0"
-            >
-              {soundOn ? (
-                <Volume2 className="w-4 h-4 text-teal-700 dark:text-blue-400" strokeWidth={2} />
-              ) : (
-                <VolumeX className="w-4 h-4 text-slate-400 dark:text-slate-500" strokeWidth={2} />
-              )}
-            </button>
-            <button
-              type="button"
               onClick={(e) => onToggleTheme(e)}
               aria-label={theme === 'dark' ? 'تغییر به تم روشن' : 'تغییر به تم تیره'}
               title={theme === 'dark' ? 'تم روشن' : 'تم تیره'}
@@ -742,7 +713,10 @@ export function Navbar({
 
             <button
               type="button"
-              onClick={() => setMobileOpen(true)}
+              onClick={() => {
+                playUiSound('drawer-open');
+                setMobileOpen(true);
+              }}
               aria-label="باز کردن منو"
               className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             >
@@ -750,6 +724,7 @@ export function Navbar({
             </button>
           </div>
         </div>
+        <ScrollJourneyBeam />
       </header>
 
       {/* Mobile & Tablet Off-Canvas Drawer */}
@@ -761,7 +736,10 @@ export function Navbar({
       >
         <div
           className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"
-          onClick={() => setMobileOpen(false)}
+          onClick={() => {
+            playUiSound('drawer-close');
+            setMobileOpen(false);
+          }}
         />
         <aside
           className={`absolute top-0 right-0 h-full w-[min(86vw,340px)] bg-white dark:bg-[#0A0F1A] border-l border-slate-300 dark:border-slate-700 flex flex-col transition-transform duration-300 ease-out ${
@@ -779,22 +757,9 @@ export function Navbar({
               <button
                 type="button"
                 onClick={() => {
-                  const next = toggleSoundEnabled();
-                  setSoundOn(next);
+                  playUiSound('drawer-close');
+                  setMobileOpen(false);
                 }}
-                aria-pressed={soundOn}
-                aria-label={soundOn ? 'قطع افکت‌های صدایی' : 'فعال‌سازی افکت‌های صدایی'}
-                className="w-9 h-9 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                {soundOn ? (
-                  <Volume2 className="w-4 h-4 text-teal-700 dark:text-blue-400" />
-                ) : (
-                  <VolumeX className="w-4 h-4 text-slate-400 dark:text-slate-500" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
                 aria-label="بستن منو"
                 className="w-9 h-9 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
@@ -815,8 +780,10 @@ export function Navbar({
                     type="button"
                     onClick={() => {
                       if (hasSubs) {
+                        playUiSound('accordion');
                         setExpandedMobileId(expanded ? null : item.id);
                       } else {
+                        playUiSound('switch');
                         setMobileOpen(false);
                         onExecuteNavAction(item.actionType, item.target);
                       }

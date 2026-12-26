@@ -15,6 +15,7 @@ import { toPersianDigits } from '@/src/lib/booking';
 import { getCategoryTone } from '@/src/lib/topicColors';
 import { StreetPedestrian3D } from './StreetPedestrian3D';
 import { ErrorBoundary } from './ErrorBoundary';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface BusinessStreetShowcaseProps {
   categories: BusinessCategory[];
@@ -656,7 +657,8 @@ export function BusinessStreetShowcase({
   const [isDragging, setIsDragging] = useState(false);
   const [isStageHovered, setIsStageHovered] = useState(false);
   const [isNight, setIsNight] = useState<boolean>(() =>
-    typeof document !== 'undefined' && document.documentElement.classList.contains('dark'),
+    typeof document !== 'undefined' &&
+    Boolean(document.documentElement?.classList?.contains('dark')),
   );
   const [autoStroll, setAutoStroll] = useState(false);
   const [autoStrollDir, setAutoStrollDir] = useState<-1 | 1>(-1);
@@ -704,6 +706,17 @@ export function BusinessStreetShowcase({
   const idleTimerRef = useRef<number | null>(null);
   const holdDelayTimerRef = useRef<number | null>(null);
   const holdActivatedRef = useRef(false);
+  const audioArmedRef = useRef(false);
+  const prevLitShopAudioRef = useRef<string | null>(activeCategories[0]?.id ?? null);
+  const footstepAccumRef = useRef(0);
+  const footstepStrideRef = useRef(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      audioArmedRef.current = true;
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const metricsRef = useRef<StreetMetrics>({
     shopWorldW: [],
@@ -727,9 +740,15 @@ export function BusinessStreetShowcase({
 
   // Sync Day/Night mode automatically with site light/dark theme
   useEffect(() => {
-    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    if (
+      typeof document === 'undefined' ||
+      !document.documentElement ||
+      typeof MutationObserver === 'undefined'
+    ) {
+      return;
+    }
     const syncTheme = () => {
-      setIsNight(document.documentElement.classList.contains('dark'));
+      setIsNight(Boolean(document.documentElement?.classList?.contains('dark')));
     };
     syncTheme();
     const observer = new MutationObserver(syncTheme);
@@ -769,6 +788,7 @@ export function BusinessStreetShowcase({
       const m = metricsRef.current;
       if (!scroller) return;
 
+      const prevWalk = currentWalkRef.current;
       currentWalkRef.current = nextWalk;
       scrollPosRef.current = nextScroll;
       virtualScrollLeftRef.current = -nextScroll;
@@ -834,6 +854,29 @@ export function BusinessStreetShowcase({
       }
 
       if (emitWalkPulse) {
+        const movedDist = Math.abs(nextWalk - prevWalk);
+        if (movedDist > 0.25) {
+          footstepAccumRef.current += movedDist;
+          if (footstepAccumRef.current >= 46) {
+            footstepAccumRef.current %= 46;
+            footstepStrideRef.current = (footstepStrideRef.current + 1) % 2;
+            if (
+              audioArmedRef.current &&
+              isStreetVisibleRef.current &&
+              !prefersReducedRef.current &&
+              !(typeof document !== 'undefined' && document.hidden)
+            ) {
+              const viewW = Math.max(1, scroller.clientWidth || 640);
+              const pedNorm = Math.max(0, Math.min(1, nextPedX / viewW));
+              const pedPan = Number(((pedNorm - 0.5) * 1.0).toFixed(2));
+              playUiSound('footstep', {
+                stepIndex: footstepStrideRef.current,
+                pan: pedPan,
+              });
+            }
+          }
+        }
+
         if (!isWalkingRef.current) {
           isWalkingRef.current = true;
           setIsPedestrianWalking(true);
@@ -880,7 +923,13 @@ export function BusinessStreetShowcase({
   const measureWalkMetrics = useCallback(() => {
     const scroller = scrollContainerRef.current;
     const trackInner = trackInnerRef.current;
-    if (!scroller || activeCategories.length === 0) return;
+    if (
+      !scroller ||
+      typeof scroller.getBoundingClientRect !== 'function' ||
+      activeCategories.length === 0
+    ) {
+      return;
+    }
 
     const prevTransform = trackInner ? trackInner.style.transform : '';
     if (trackInner) trackInner.style.transform = 'translate3d(0, 0, 0)';
@@ -1272,6 +1321,7 @@ export function BusinessStreetShowcase({
   // Brisk controlled step walk ONCE to the next ('next' = leftward) or previous ('prev' = rightward) shop center
   const stepSingleShop = useCallback(
     (direction: 'prev' | 'next') => {
+      audioArmedRef.current = true;
       const m = metricsRef.current;
       if (m.shopWorldW.length === 0 || m.totalSpan <= 2) return;
       setShowScrollGuide(false);
@@ -1311,6 +1361,7 @@ export function BusinessStreetShowcase({
 
   // Start lively auto-stroll explicitly in the requested travel direction (-1 = left, +1 = right)
   const triggerAutoStrollInDir = useCallback((dir: -1 | 1) => {
+    audioArmedRef.current = true;
     setShowScrollGuide(false);
     setHoldScrollDir(null);
     singleStepTargetRef.current = null;
@@ -1394,6 +1445,7 @@ export function BusinessStreetShowcase({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    audioArmedRef.current = true;
     hideCursorHint();
     singleStepTargetRef.current = null;
     setShowScrollGuide(false);
@@ -1444,6 +1496,23 @@ export function BusinessStreetShowcase({
   };
 
   const litShopId = activeScrollShopId ?? activeCategories[0]?.id ?? null;
+
+  useEffect(() => {
+    if (!litShopId || litShopId === prevLitShopAudioRef.current) return;
+    prevLitShopAudioRef.current = litShopId;
+    if (
+      !audioArmedRef.current ||
+      !isStreetVisibleRef.current ||
+      prefersReducedRef.current ||
+      (typeof document !== 'undefined' && document.hidden)
+    ) {
+      return;
+    }
+    const idx = activeCategories.findIndex((c) => c.id === litShopId);
+    const ratio = activeCategories.length > 1 && idx >= 0 ? idx / (activeCategories.length - 1) : 0.5;
+    const pan = Number((0.55 - ratio * 1.1).toFixed(2));
+    playUiSound('lamp', { pan });
+  }, [litShopId, activeCategories]);
 
   const activeCategory = useMemo(
     () =>
@@ -1656,6 +1725,7 @@ export function BusinessStreetShowcase({
                             e.preventDefault();
                             return;
                           }
+                          playUiSound('tap');
                           onSelectCategory(cat.id);
                         }}
                         aria-label={`مشاهده ${cat.name}`}

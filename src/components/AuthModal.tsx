@@ -3,7 +3,6 @@ import {
   ArrowRight,
   CalendarCheck,
   Check,
-  CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
@@ -32,7 +31,33 @@ import {
   formatIranMobileDisplay,
   isValidIranMobile,
 } from '@/src/lib/phoneFormat';
+import { AnimatePresence, m, MotionPortalModal } from '@/src/components/MotionPrimitives';
+import { RhythmicPhoneInput } from '@/src/components/RhythmicPhoneInput';
+import { KK_EASE_OUT, KK_SPRING_MODAL, KK_SPRING_PILL } from '@/src/lib/motionTokens';
 import { playUiSound } from '@/src/lib/soundEffects';
+
+const authStep3dVariants = {
+  enter: (dir: 'fwd' | 'bwd') => ({
+    opacity: 0,
+    x: dir === 'fwd' ? -36 : 36,
+    rotateY: dir === 'fwd' ? 8 : -8,
+    scale: 0.965,
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    rotateY: 0,
+    scale: 1,
+    transition: KK_SPRING_MODAL,
+  },
+  exit: (dir: 'fwd' | 'bwd') => ({
+    opacity: 0,
+    x: dir === 'fwd' ? 28 : -28,
+    rotateY: dir === 'fwd' ? -6 : 6,
+    scale: 0.975,
+    transition: { duration: 0.15, ease: KK_EASE_OUT },
+  }),
+};
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -177,10 +202,7 @@ export function AuthModal({
     registerStepsList[Math.min(registerStep - 1, registerStepsList.length - 1)] ?? 'profile';
 
   const operatorBadge = useMemo(() => detectIranOperator(phone), [phone]);
-  const phoneValid = useMemo(() => isValidIranMobile(phone), [phone]);
   const pwStrength = useMemo(() => evaluatePasswordStrength(password), [password]);
-
-  if (!isOpen) return null;
 
   const canClaimInitialAdmin =
     isPreviewSandbox &&
@@ -294,7 +316,7 @@ export function AuthModal({
     setPhone(cleanPhone);
     setOtpCandidate(candidate);
     issueSandboxOtp();
-    playUiSound('switch');
+    playUiSound('switch', { pan: -0.25 });
     setStepDir('fwd');
     setOtpStage('code');
   };
@@ -352,7 +374,11 @@ export function AuthModal({
     playUiSound('success');
     verifyTimerRef.current = window.setTimeout(() => {
       setStepDir('fwd');
-      setRegisterStep((prev) => Math.min(totalRegisterSteps, prev + 1));
+      setRegisterStep((prev) => {
+        const next = Math.min(totalRegisterSteps, prev + 1);
+        playUiSound('progress', { progressRatio: next / totalRegisterSteps, pan: -0.22 });
+        return next;
+      });
     }, 380);
   };
 
@@ -374,9 +400,12 @@ export function AuthModal({
       if (isPreviewSandbox && !registerPhoneVerified) {
         issueSandboxOtp();
       }
-      playUiSound('tap');
       setStepDir('fwd');
-      setRegisterStep((s) => Math.min(totalRegisterSteps, s + 1));
+      setRegisterStep((s) => {
+        const next = Math.min(totalRegisterSteps, s + 1);
+        playUiSound('progress', { progressRatio: next / totalRegisterSteps, pan: -0.22 });
+        return next;
+      });
       return;
     }
 
@@ -396,9 +425,12 @@ export function AuthModal({
         setError('این رمز عبور بیش از حد ساده یا پیش‌فرض است. یک رمز قوی‌تر انتخاب کنید.');
         return;
       }
-      playUiSound('tap');
       setStepDir('fwd');
-      setRegisterStep((s) => Math.min(totalRegisterSteps, s + 1));
+      setRegisterStep((s) => {
+        const next = Math.min(totalRegisterSteps, s + 1);
+        playUiSound('progress', { progressRatio: next / totalRegisterSteps, pan: -0.22 });
+        return next;
+      });
     }
   };
 
@@ -556,20 +588,15 @@ export function AuthModal({
               ],
             };
 
-  const stepMotionClass = stepDir === 'fwd' ? 'kk-step-forward' : 'kk-step-backward';
-
   return (
-    <div
-      className="kk-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-3 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="ورود و ثبت‌نام در کی خالیه"
-      onClick={handleCloseModal}
+    <MotionPortalModal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="ورود و ثبت‌نام در کی خالیه"
+      backdropClassName="kk-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-3 sm:p-4"
+      panelClassName="kk-modal-beam kk-surface w-full max-w-3xl rounded-2xl overflow-hidden max-h-[92vh] flex flex-col md:flex-row"
     >
-      <div
-        className="kk-modal-pop kk-modal-beam kk-surface w-full max-w-3xl rounded-2xl overflow-hidden max-h-[92vh] flex flex-col md:flex-row"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <>
         {/* Architectural Adaptive Showcase Rail (Desktop & Tablet) */}
         <aside className="hidden md:flex md:w-[37%] shrink-0 flex-col justify-between p-6 text-white bg-gradient-to-br from-teal-800 via-teal-700 to-teal-900 dark:from-[#0F172A] dark:via-[#172554] dark:to-[#090F1E] border-l border-white/10">
           <div className="space-y-5">
@@ -578,14 +605,22 @@ export function AuthModal({
               <span>{showcaseConfig.eyebrow}</span>
             </div>
 
-            <div key={`${mode}-${role}`} className="kk-tab-panel-enter space-y-2">
-              <h3 className="text-xl font-black leading-snug text-white">
-                {showcaseConfig.heading}
-              </h3>
-              <p className="text-xs leading-6 text-teal-100/90 dark:text-slate-300">
-                پلتفرم هوشمند مدیریت نوبت، زمان‌بندی ظرفیت و صفحه اختصاصی کسب‌وکارها
-              </p>
-            </div>
+            <AnimatePresence mode="wait">
+              <m.div
+                key={`${mode}-${role}`}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0, transition: KK_SPRING_MODAL }}
+                exit={{ opacity: 0, y: -8, transition: { duration: 0.14, ease: KK_EASE_OUT } }}
+                className="space-y-2"
+              >
+                <h3 className="text-xl font-black leading-snug text-white">
+                  {showcaseConfig.heading}
+                </h3>
+                <p className="text-xs leading-6 text-teal-100/90 dark:text-slate-300">
+                  پلتفرم هوشمند مدیریت نوبت، زمان‌بندی ظرفیت و صفحه اختصاصی کسب‌وکارها
+                </p>
+              </m.div>
+            </AnimatePresence>
 
             <ul className="space-y-3 pt-2 border-t border-white/15">
               {showcaseConfig.bullets.map((line) => (
@@ -600,7 +635,9 @@ export function AuthModal({
           </div>
 
           <div className="pt-5 border-t border-white/15 flex items-center justify-between text-[11px] text-teal-100/85 dark:text-slate-400">
-            <span className="font-bold">پلتفرم کی خالیه</span>
+            <span className="font-bold">
+              {operatorBadge ? `اپراتور: ${operatorBadge.name}` : 'پلتفرم کی خالیه'}
+            </span>
             <span className="font-mono-num" dir="ltr">keykhalie.ir</span>
           </div>
         </aside>
@@ -645,40 +682,56 @@ export function AuthModal({
               </div>
             )}
 
-            {/* Top Mode Switcher */}
+            {/* Top Mode Switcher with morphing pill */}
             {mode !== 'claim-admin' && !registeredRole && (
               <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80">
                 <button
                   type="button"
                   onClick={() => {
-                    playUiSound('tap');
+                    playUiSound('switch', { pan: 0.15 });
                     setMode('login');
                     setOtpStage('phone');
                     setError('');
                   }}
-                  className={`py-2 text-xs font-extrabold rounded-lg transition-all cursor-pointer ${
+                  className={`relative py-2 text-xs font-extrabold rounded-lg transition-colors cursor-pointer ${
                     mode === 'login'
-                      ? 'bg-white dark:bg-slate-900 text-teal-800 dark:text-blue-300 shadow-xs'
+                      ? 'text-teal-800 dark:text-blue-300'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-100'
                   }`}
                 >
-                  ورود به حساب
+                  {mode === 'login' && (
+                    <m.span
+                      layoutId="kk-auth-mode-pill"
+                      transition={KK_SPRING_PILL}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">ورود به حساب</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    playUiSound('tap');
+                    playUiSound('switch', { pan: -0.15 });
                     setMode('register');
                     setRegisterStep(1);
                     setError('');
                   }}
-                  className={`py-2 text-xs font-extrabold rounded-lg transition-all cursor-pointer ${
+                  className={`relative py-2 text-xs font-extrabold rounded-lg transition-colors cursor-pointer ${
                     mode === 'register'
-                      ? 'bg-white dark:bg-slate-900 text-teal-800 dark:text-blue-300 shadow-xs'
+                      ? 'text-teal-800 dark:text-blue-300'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-100'
                   }`}
                 >
-                  ثبت‌نام سریع
+                  {mode === 'register' && (
+                    <m.span
+                      layoutId="kk-auth-mode-pill"
+                      transition={KK_SPRING_PILL}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">ثبت‌نام سریع</span>
                 </button>
               </div>
             )}
@@ -695,77 +748,85 @@ export function AuthModal({
             {/* LOGIN FLOW */}
             {mode === 'login' && (
               <div className="space-y-4">
-                {/* Method switcher: Password vs Mobile OTP */}
+                {/* Method switcher: Password vs Mobile OTP with morphing pill */}
                 <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
                   <button
                     type="button"
                     onClick={() => {
-                      playUiSound('tap');
+                      playUiSound('switch', { pan: 0.15 });
                       setLoginMethod('password');
                       setOtpStage('phone');
+                      setStepDir('bwd');
                       setError('');
                     }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                       loginMethod === 'password'
-                        ? 'bg-teal-50 dark:bg-blue-950/50 text-teal-800 dark:text-blue-300 border border-teal-600/30 dark:border-blue-400/35'
+                        ? 'text-teal-800 dark:text-blue-300'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    <span>با رمز عبور</span>
+                    {loginMethod === 'password' && (
+                      <m.span
+                        layoutId="kk-auth-method-pill"
+                        transition={KK_SPRING_PILL}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-lg bg-teal-50 dark:bg-blue-950/50 border border-teal-600/30 dark:border-blue-400/35"
+                      />
+                    )}
+                    <KeyRound className="relative z-10 w-3.5 h-3.5" />
+                    <span className="relative z-10">با رمز عبور</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      playUiSound('tap');
+                      playUiSound('switch', { pan: -0.15 });
                       setLoginMethod('otp');
                       setOtpStage('phone');
+                      setStepDir('fwd');
                       setOtpStatus('idle');
                       setOtpCode('');
                       setError('');
                     }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                       loginMethod === 'otp'
-                        ? 'bg-teal-50 dark:bg-blue-950/50 text-teal-800 dark:text-blue-300 border border-teal-600/30 dark:border-blue-400/35'
+                        ? 'text-teal-800 dark:text-blue-300'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <MessageSquareCode className="w-3.5 h-3.5" />
-                    <span>کد پیامکی (OTP)</span>
+                    {loginMethod === 'otp' && (
+                      <m.span
+                        layoutId="kk-auth-method-pill"
+                        transition={KK_SPRING_PILL}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-lg bg-teal-50 dark:bg-blue-950/50 border border-teal-600/30 dark:border-blue-400/35"
+                      />
+                    )}
+                    <MessageSquareCode className="relative z-10 w-3.5 h-3.5" />
+                    <span className="relative z-10">کد پیامکی (OTP)</span>
                   </button>
                 </div>
 
+                <div style={{ perspective: 960 }}>
+                  <AnimatePresence mode="wait" custom={stepDir} initial={false}>
                 {loginMethod === 'password' ? (
-                  <form key="login-pw" onSubmit={handleLoginSubmit} className="kk-step-forward space-y-4">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                          شماره موبایل یا ایمیل
-                        </label>
-                        {operatorBadge && (
-                          <span className="text-[10.5px] font-extrabold text-teal-700 dark:text-blue-300">
-                            {operatorBadge.name}
-                          </span>
-                        )}
-                      </div>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          value={phone}
-                          onChange={(e) => setPhone(extractNormalizedIranPhoneInput(e.target.value))}
-                          autoComplete="username"
-                          placeholder="09123456789"
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-9 pr-3.5 py-2.5 text-sm font-medium font-mono-num text-slate-900 dark:text-slate-100 focus:border-teal-700 dark:focus:border-blue-400 focus:ring-2 focus:ring-teal-600/15 focus:outline-none transition-all"
-                          dir="ltr"
-                        />
-                        {phoneValid && (
-                          <CheckCircle2
-                            className="w-4 h-4 text-emerald-600 dark:text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </div>
-                    </div>
+                  <m.form
+                    key="login-pw"
+                    custom={stepDir}
+                    variants={authStep3dVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    onSubmit={handleLoginSubmit}
+                    className="space-y-4"
+                  >
+                    <RhythmicPhoneInput
+                      label="شماره موبایل یا ایمیل"
+                      value={phone}
+                      onChange={setPhone}
+                      autoComplete="username"
+                      allowEmail
+                      placeholder="09123456789"
+                    />
 
                     <div className="space-y-1.5">
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -799,44 +860,25 @@ export function AuthModal({
                     >
                       {isSubmitting ? 'در حال بررسی...' : 'ورود به حساب'}
                     </button>
-                  </form>
+                  </m.form>
                 ) : otpStage === 'phone' ? (
-                  <form key="login-otp-phone" onSubmit={handleStartOtpLogin} className={`${stepMotionClass} space-y-4`}>
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                          شماره موبایل ثبت‌شده
-                        </label>
-                        {operatorBadge && (
-                          <span className="text-[10.5px] font-extrabold text-teal-700 dark:text-blue-300">
-                            {operatorBadge.name}
-                          </span>
-                        )}
-                      </div>
-                      <div className="relative">
-                        <input
-                          type="tel"
-                          inputMode="tel"
-                          autoComplete="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(extractNormalizedIranPhoneInput(e.target.value))}
-                          placeholder="09123456789"
-                          dir="ltr"
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-9 pr-3.5 py-2.5 text-sm font-bold font-mono-num tracking-wider text-slate-900 dark:text-slate-100 focus:border-teal-700 dark:focus:border-blue-400 focus:ring-2 focus:ring-teal-600/15 focus:outline-none transition-all"
-                        />
-                        {phoneValid && (
-                          <CheckCircle2
-                            className="w-4 h-4 text-emerald-600 dark:text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </div>
-                      {phoneValid && (
-                        <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 font-mono-num text-left" dir="ltr">
-                          {toPersianDigits(formatIranMobileDisplay(phone))}
-                        </div>
-                      )}
-                    </div>
+                  <m.form
+                    key="login-otp-phone"
+                    custom={stepDir}
+                    variants={authStep3dVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    onSubmit={handleStartOtpLogin}
+                    className="space-y-4"
+                  >
+                    <RhythmicPhoneInput
+                      label="شماره موبایل ثبت‌شده"
+                      value={phone}
+                      onChange={setPhone}
+                      autoComplete="tel"
+                      placeholder="09123456789"
+                    />
 
                     <button
                       type="submit"
@@ -845,9 +887,17 @@ export function AuthModal({
                       <Smartphone className="w-4 h-4" />
                       <span>ارسال کد تایید پیامکی</span>
                     </button>
-                  </form>
+                  </m.form>
                 ) : (
-                  <div key="login-otp-code" className={`${stepMotionClass} space-y-4`}>
+                  <m.div
+                    key="login-otp-code"
+                    custom={stepDir}
+                    variants={authStep3dVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    className="space-y-4"
+                  >
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="text-slate-600 dark:text-slate-300">
                         کد ۵ رقمی به شماره{' '}
@@ -859,7 +909,7 @@ export function AuthModal({
                       <button
                         type="button"
                         onClick={() => {
-                          playUiSound('tap');
+                          playUiSound('switch', { pan: 0.25 });
                           setStepDir('bwd');
                           setOtpStage('phone');
                           setError('');
@@ -913,8 +963,10 @@ export function AuthModal({
                     >
                       تایید و ورود سریع
                     </button>
-                  </div>
+                  </m.div>
                 )}
+                  </AnimatePresence>
+                </div>
 
                 {isPreviewSandbox && (
                   <>
@@ -997,15 +1049,25 @@ export function AuthModal({
                   </div>
                 </div>
 
-                {/* Animated Step Body */}
-                <div key={`reg-step-${currentRegisterKind}`} className={`${stepMotionClass} space-y-4`}>
+                {/* Animated 3D Step Body */}
+                <div style={{ perspective: 960 }}>
+                  <AnimatePresence mode="wait" custom={stepDir} initial={false}>
+                <m.div
+                  key={`reg-step-${currentRegisterKind}`}
+                  custom={stepDir}
+                  variants={authStep3dVariants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  className="space-y-4"
+                >
                   {currentRegisterKind === 'profile' && (
                     <>
                       <div className="grid grid-cols-2 gap-2.5">
                         <button
                           type="button"
                           onClick={() => {
-                            playUiSound('tap');
+                            playUiSound('switch', { pan: 0.15 });
                             setRole('customer');
                           }}
                           className={`kk-press rounded-xl border p-3 text-right transition-all cursor-pointer flex items-center gap-2.5 ${
@@ -1024,7 +1086,7 @@ export function AuthModal({
                         <button
                           type="button"
                           onClick={() => {
-                            playUiSound('tap');
+                            playUiSound('switch', { pan: -0.15 });
                             setRole('manager');
                           }}
                           className={`kk-press rounded-xl border p-3 text-right transition-all cursor-pointer flex items-center gap-2.5 ${
@@ -1054,44 +1116,16 @@ export function AuthModal({
                         />
                       </div>
 
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                            شماره موبایل (الزامی)
-                          </label>
-                          {operatorBadge && (
-                            <span className="text-[10.5px] font-extrabold text-teal-700 dark:text-blue-300">
-                              {operatorBadge.name}
-                            </span>
-                          )}
-                        </div>
-                        <div className="relative">
-                          <input
-                            type="tel"
-                            inputMode="tel"
-                            autoComplete="tel"
-                            value={phone}
-                            onChange={(e) => {
-                              setRegisterPhoneVerified(false);
-                              setPhone(extractNormalizedIranPhoneInput(e.target.value));
-                            }}
-                            placeholder="09123456789"
-                            dir="ltr"
-                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-9 pr-3.5 py-2.5 text-sm font-bold font-mono-num tracking-wider text-slate-900 dark:text-slate-100 focus:border-teal-700 dark:focus:border-blue-400 focus:ring-2 focus:ring-teal-600/15 focus:outline-none"
-                          />
-                          {phoneValid && (
-                            <CheckCircle2
-                              className="w-4 h-4 text-emerald-600 dark:text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2"
-                              aria-hidden="true"
-                            />
-                          )}
-                        </div>
-                        {phoneValid && (
-                          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 font-mono-num text-left" dir="ltr">
-                            {toPersianDigits(formatIranMobileDisplay(phone))}
-                          </div>
-                        )}
-                      </div>
+                      <RhythmicPhoneInput
+                        label="شماره موبایل (الزامی)"
+                        value={phone}
+                        onChange={(nextPhone) => {
+                          setRegisterPhoneVerified(false);
+                          setPhone(nextPhone);
+                        }}
+                        autoComplete="tel"
+                        placeholder="09123456789"
+                      />
                     </>
                   )}
 
@@ -1234,6 +1268,8 @@ export function AuthModal({
                       </div>
                     </>
                   )}
+                </m.div>
+                  </AnimatePresence>
                 </div>
 
                 <div className="flex items-center gap-2 pt-1">
@@ -1241,10 +1277,16 @@ export function AuthModal({
                     <button
                       type="button"
                       onClick={() => {
-                        playUiSound('tap');
                         setError('');
                         setStepDir('bwd');
-                        setRegisterStep((s) => Math.max(1, s - 1));
+                        setRegisterStep((s) => {
+                          const prev = Math.max(1, s - 1);
+                          playUiSound('progress', {
+                            progressRatio: prev / totalRegisterSteps,
+                            pan: 0.22,
+                          });
+                          return prev;
+                        });
                       }}
                       className="min-h-[44px] inline-flex items-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                     >
@@ -1289,20 +1331,13 @@ export function AuthModal({
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100"
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                    شماره موبایل مدیر
-                  </label>
-                  <input
-                    type="tel"
-                    inputMode="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(extractNormalizedIranPhoneInput(e.target.value))}
-                    placeholder="09xxxxxxxxx"
-                    dir="ltr"
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-mono-num text-slate-900 dark:text-slate-100"
-                  />
-                </div>
+                <RhythmicPhoneInput
+                  label="شماره موبایل مدیر"
+                  value={phone}
+                  onChange={setPhone}
+                  autoComplete="tel"
+                  placeholder="09xxxxxxxxx"
+                />
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                     ایمیل (اختیاری)
@@ -1405,7 +1440,7 @@ export function AuthModal({
             )}
           </div>
         </div>
-      </div>
-    </div>
+      </>
+    </MotionPortalModal>
   );
 }

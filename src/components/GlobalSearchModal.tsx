@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { ArrowLeft, Command, MapPin, Search, Star, X } from 'lucide-react';
 import { BusinessCategory, KeyKhalieDatabase } from '@/src/types/contracts';
 import { toPersianDigits } from '@/src/lib/booking';
 import { getTenantRatingSummary } from '@/src/lib/reviews';
 import { SafeImage } from '@/src/components/SafeImage';
+import { MotionPortalModal } from '@/src/components/MotionPrimitives';
 import { playUiSound } from '@/src/lib/soundEffects';
 
 interface GlobalSearchModalProps {
@@ -121,25 +121,19 @@ export function GlobalSearchModal({
     };
   }, [isOpen, onClose, onSelectTenant, results, activeIndex]);
 
-  if (!isOpen || typeof document === 'undefined') return null;
-
   const handleCloseModal = () => {
     playUiSound('close');
     onClose();
   };
 
-  return createPortal(
-    <div
-      className="kk-modal-backdrop fixed inset-0 z-[70] flex items-start justify-center bg-slate-950/65 backdrop-blur-xs pt-12 sm:pt-20 px-3 sm:px-4 pb-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="جستجوی کسب‌وکارها و پالت دستورات"
-      onClick={handleCloseModal}
+  return (
+    <MotionPortalModal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="جستجوی کسب‌وکارها و پالت دستورات"
+      backdropClassName="kk-modal-backdrop fixed inset-0 z-[70] flex items-start justify-center bg-slate-950/65 backdrop-blur-xs pt-12 sm:pt-20 px-3 sm:px-4 pb-6"
+      panelClassName="kk-modal-beam kk-surface relative w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
     >
-      <div
-        className="kk-modal-pop kk-modal-beam kk-surface relative w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Top Command Search Bar */}
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-slate-200 dark:border-slate-800">
           <Search className="w-5 h-5 text-teal-700 dark:text-blue-400 shrink-0" aria-hidden="true" />
@@ -326,8 +320,6 @@ export function GlobalSearchModal({
             <ArrowLeft className="w-3.5 h-3.5" />
           </button>
         </div>
-      </div>
-    </div>,
-    document.body,
+    </MotionPortalModal>
   );
 }

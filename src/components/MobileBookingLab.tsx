@@ -10,8 +10,32 @@ import {
   MapPin,
 } from 'lucide-react';
 import { toPersianDigits } from '@/src/lib/booking';
-
+import { AnimatePresence, m } from '@/src/components/MotionPrimitives';
+import { KK_EASE_OUT, KK_SPRING_MODAL } from '@/src/lib/motionTokens';
 import { playUiSound } from '@/src/lib/soundEffects';
+
+const bookingStepVariants = {
+  enter: (dir: 'fwd' | 'bwd') => ({
+    opacity: 0,
+    x: dir === 'fwd' ? -32 : 32,
+    rotateY: dir === 'fwd' ? 7 : -7,
+    scale: 0.965,
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    rotateY: 0,
+    scale: 1,
+    transition: KK_SPRING_MODAL,
+  },
+  exit: (dir: 'fwd' | 'bwd') => ({
+    opacity: 0,
+    x: dir === 'fwd' ? 24 : -24,
+    rotateY: dir === 'fwd' ? -5 : 5,
+    scale: 0.975,
+    transition: { duration: 0.14, ease: KK_EASE_OUT },
+  }),
+};
 
 export type BookingStepKey = 'service' | 'space' | 'date' | 'time';
 
@@ -179,22 +203,30 @@ export function MobileBookingLab({
 
   const goNext = () => {
     if (!isLast) {
-      playUiSound('switch');
+      const nextIdx = currentIdx + 1;
+      playUiSound('progress', {
+        progressRatio: (nextIdx + 1) / steps.length,
+        pan: -0.22,
+      });
       setStepDir('fwd');
-      onStepKeyChange(steps[currentIdx + 1].key);
+      onStepKeyChange(steps[nextIdx].key);
     }
   };
   const goPrev = () => {
     if (paymentActive && onBackFromPayment) {
-      playUiSound('switch');
+      playUiSound('switch', { pan: 0.25 });
       setStepDir('bwd');
       onBackFromPayment();
       return;
     }
     if (!isFirst) {
-      playUiSound('switch');
+      const prevIdx = currentIdx - 1;
+      playUiSound('progress', {
+        progressRatio: (prevIdx + 1) / steps.length,
+        pan: 0.22,
+      });
       setStepDir('bwd');
-      onStepKeyChange(steps[currentIdx - 1].key);
+      onStepKeyChange(steps[prevIdx].key);
     }
   };
 
@@ -265,7 +297,10 @@ export function MobileBookingLab({
                   type="button"
                   disabled={confirmed}
                   onClick={() => {
-                    playUiSound('switch');
+                    playUiSound('progress', {
+                      progressRatio: (idx + 1) / steps.length,
+                      pan: idx >= currentIdx ? -0.2 : 0.2,
+                    });
                     setStepDir(idx >= currentIdx ? 'fwd' : 'bwd');
                     if (paymentActive && onBackFromPayment) onBackFromPayment();
                     onStepKeyChange(step.key);
@@ -318,20 +353,28 @@ export function MobileBookingLab({
               canScrollDown ? 'pb-9' : ''
             }`}
           >
-            <div
-              ref={contentRef}
-              key={`${confirmed ? 'confirmed' : paymentActive ? 'payment' : currentStep.key}`}
-              className={`${stepDir === 'fwd' ? 'kk-step-forward' : 'kk-step-backward'} min-h-full flex flex-col`}
-            >
-              {confirmed || paymentActive
-                ? renderPaymentOrConfirmed()
-                : currentStep.key === 'service'
-                  ? renderServices()
-                  : currentStep.key === 'space'
-                    ? renderSpaceMap()
-                    : currentStep.key === 'date'
-                      ? renderDateStep()
-                      : renderTimeStep()}
+            <div ref={contentRef} style={{ perspective: 920 }} className="min-h-full">
+              <AnimatePresence mode="wait" custom={stepDir} initial={false}>
+                <m.div
+                  key={`${confirmed ? 'confirmed' : paymentActive ? 'payment' : currentStep.key}`}
+                  custom={stepDir}
+                  variants={bookingStepVariants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  className="min-h-full flex flex-col"
+                >
+                  {confirmed || paymentActive
+                    ? renderPaymentOrConfirmed()
+                    : currentStep.key === 'service'
+                      ? renderServices()
+                      : currentStep.key === 'space'
+                        ? renderSpaceMap()
+                        : currentStep.key === 'date'
+                          ? renderDateStep()
+                          : renderTimeStep()}
+                </m.div>
+              </AnimatePresence>
             </div>
           </div>
 

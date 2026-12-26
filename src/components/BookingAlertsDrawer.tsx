@@ -1,4 +1,3 @@
-import { createPortal } from 'react-dom';
 import {
   Bell,
   CalendarCheck,
@@ -10,6 +9,8 @@ import {
 } from 'lucide-react';
 import { Appointment, NotificationLog, Tenant } from '@/src/types/contracts';
 import { formatJalaliDate, toPersianDigits } from '@/src/lib/booking';
+import { MotionPortalModal } from '@/src/components/MotionPrimitives';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface BookingAlertsDrawerProps {
   isOpen: boolean;
@@ -75,48 +76,50 @@ export function BookingAlertsDrawer({
   onMarkAllRead,
   onViewAll,
 }: BookingAlertsDrawerProps) {
-  if (!isOpen || typeof document === 'undefined') return null;
+  const sortedAlerts = isOpen
+    ? [...alerts].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    : [];
 
-  const sortedAlerts = [...alerts].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs kk-modal-backdrop"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="مرکز اعلان‌های رزرو"
+  return (
+    <MotionPortalModal
+      isOpen={isOpen}
+      onClose={onClose}
+      variant="sheet"
+      openSound="drawer-open"
+      closeSound="drawer-close"
+      ariaLabel="مرکز اعلان‌های رزرو"
+      backdropClassName="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
+      panelClassName="w-full sm:max-w-md max-h-[85vh] flex flex-col rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
     >
-      <div
-        className="w-full sm:max-w-md max-h-[85vh] flex flex-col rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden kk-modal-pop"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
-              <Bell className="w-4 h-4" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="text-sm font-extrabold text-slate-950 dark:text-slate-50 truncate">
-                اعلان‌ها و پیام‌های رزرو
-              </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {sortedAlerts.length > 0
-                  ? `${toPersianDigits(sortedAlerts.length)} مورد خوانده‌نشده — روی هر مورد بزنید تا مستقیم باز شود`
-                  : 'همه اعلان‌ها بررسی شده‌اند'}
-              </p>
-            </div>
+      {/* Header */}
+      <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+            <Bell className="w-4 h-4" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-extrabold text-slate-950 dark:text-slate-50 truncate">
+              اعلان‌ها و پیام‌های رزرو
+            </h2>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {sortedAlerts.length > 0
+                ? `${toPersianDigits(sortedAlerts.length)} مورد خوانده‌نشده — روی هر مورد بزنید تا مستقیم باز شود`
+                : 'همه اعلان‌ها بررسی شده‌اند'}
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="بستن اعلان‌ها"
-            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            playUiSound('drawer-close');
+            onClose();
+          }}
+          aria-label="بستن اعلان‌ها"
+          className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
 
         {/* Scrollable alert items */}
         <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
@@ -198,15 +201,16 @@ export function BookingAlertsDrawer({
           {sortedAlerts.length > 0 && (
             <button
               type="button"
-              onClick={onMarkAllRead}
+              onClick={() => {
+                playUiSound('tap');
+                onMarkAllRead();
+              }}
               className="min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer whitespace-nowrap"
             >
               همه خوانده شد
             </button>
           )}
         </div>
-      </div>
-    </div>,
-    document.body,
+    </MotionPortalModal>
   );
 }

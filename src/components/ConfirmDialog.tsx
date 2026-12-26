@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
+import { MotionPortalModal } from '@/src/components/MotionPrimitives';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 export interface ConfirmDialogState {
   title: string;
@@ -17,103 +18,110 @@ interface ConfirmDialogProps {
 }
 
 /**
- * Shared accessible confirmation modal rendered via portal to prevent accidental clicks/taps
- * across Customer, Manager, and Admin panels.
+ * Shared accessible confirmation modal rendered via MotionPortalModal to prevent
+ * accidental clicks/taps with smooth spring enter & exit transitions + audio cues.
  */
 export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
   useEffect(() => {
     if (!dialog) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        playUiSound('close');
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [dialog, onClose]);
 
-  if (!dialog || typeof document === 'undefined') return null;
+  const isDanger = dialog?.tone === 'danger';
 
-  const isDanger = dialog.tone === 'danger';
-
-  return createPortal(
-    <div
-      className="kk-modal-backdrop fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
-      onClick={onClose}
+  return (
+    <MotionPortalModal
+      isOpen={Boolean(dialog)}
+      onClose={onClose}
       role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="kk-confirm-title"
-      aria-describedby="kk-confirm-desc"
+      ariaLabelledBy="kk-confirm-title"
+      ariaDescribedBy="kk-confirm-desc"
+      backdropClassName="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+      panelClassName="w-full max-w-sm rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-5 space-y-4"
     >
-      <div
-        className="kk-modal-pop w-full max-w-sm rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-5 space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <span
-              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                isDanger
-                  ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/70'
-                  : 'bg-teal-50 dark:bg-blue-950/50 text-teal-700 dark:text-blue-400 border border-teal-200 dark:border-blue-800/70'
-              }`}
-              aria-hidden="true"
-            >
-              {isDanger ? (
-                <AlertTriangle className="w-5 h-5" />
-              ) : (
-                <CheckCircle2 className="w-5 h-5" />
-              )}
-            </span>
-            <div className="space-y-1">
-              <h2
-                id="kk-confirm-title"
-                className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50"
+      {dialog ? (
+        <>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                  isDanger
+                    ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/70'
+                    : 'bg-teal-50 dark:bg-blue-950/50 text-teal-700 dark:text-blue-400 border border-teal-200 dark:border-blue-800/70'
+                }`}
+                aria-hidden="true"
               >
-                {dialog.title}
-              </h2>
-              <p
-                id="kk-confirm-desc"
-                className="text-xs leading-6 text-slate-600 dark:text-slate-300"
-              >
-                {dialog.message}
-              </p>
+                {isDanger ? (
+                  <AlertTriangle className="w-5 h-5" />
+                ) : (
+                  <CheckCircle2 className="w-5 h-5" />
+                )}
+              </span>
+              <div className="space-y-1">
+                <h2
+                  id="kk-confirm-title"
+                  className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50"
+                >
+                  {dialog.title}
+                </h2>
+                <p
+                  id="kk-confirm-desc"
+                  className="text-xs leading-6 text-slate-600 dark:text-slate-300"
+                >
+                  {dialog.message}
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                playUiSound('close');
+                onClose();
+              }}
+              aria-label="بستن پنجره"
+              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="بستن پنجره"
-            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
 
-        <div className="flex items-center gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => {
-              const fn = dialog.onConfirm;
-              onClose();
-              fn();
-            }}
-            className={`flex-1 min-h-[42px] rounded-xl px-4 py-2 text-xs font-bold transition-colors cursor-pointer ${
-              isDanger
-                ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                : 'bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950'
-            }`}
-          >
-            {dialog.confirmLabel ?? 'تایید و انجام'}
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 px-4 py-2 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            {dialog.cancelLabel ?? 'انصراف'}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                playUiSound('tap');
+                const fn = dialog.onConfirm;
+                onClose();
+                fn();
+              }}
+              className={`flex-1 min-h-[42px] rounded-xl px-4 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                isDanger
+                  ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                  : 'bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950'
+              }`}
+            >
+              {dialog.confirmLabel ?? 'تایید و انجام'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playUiSound('close');
+                onClose();
+              }}
+              className="flex-1 min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 px-4 py-2 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              {dialog.cancelLabel ?? 'انصراف'}
+            </button>
+          </div>
+        </>
+      ) : null}
+    </MotionPortalModal>
   );
 }
