@@ -1,7 +1,7 @@
 import { AppView, KeyKhalieDatabase } from '@/src/types/contracts';
 import { FAQ_ENTRIES } from '@/src/data/landingContent';
 import { getTenantRatingSummary } from '@/src/lib/reviews';
-import { resolveArticleSlug } from '@/src/lib/articles';
+import { getArticleCategories, resolveArticleSlug } from '@/src/lib/articles';
 
 export interface RouteState {
   view: AppView;
@@ -10,6 +10,7 @@ export interface RouteState {
   customPageSlug?: string;
   articleSlug?: string;
   articleCategorySlug?: string;
+  requestedPath?: string;
 }
 
 export function sanitizeUrlSlug(raw: string): string {
@@ -21,13 +22,19 @@ export function sanitizeUrlSlug(raw: string): string {
     .replace(/^-|-$/g, '');
 }
 
+function normalizeRequestedPath(raw: string): string {
+  const cleaned = raw.replace(/[\r\n\t\0]/g, '').replace(/\/+$/, '') || '/';
+  return cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
+}
+
 /**
  * SEO Post-Name Subdirectory Permalink Parser
- * Maps semantic URL paths (e.g. /about, /businesses/barber, /business/negar, /page/collaboration-guide)
- * to internal AppView & entity parameters.
+ * Maps valid semantic URL paths (e.g. /about, /businesses/barber, /business/negar, /page/collaboration-guide)
+ * to internal AppView & entity parameters, and routes unknown/incomplete/extra-segment paths to 'not-found'.
  */
 export function parsePathnameToRoute(pathname: string): RouteState {
-  const clean = pathname.replace(/\/+$/, '') || '/';
+  const rawPathname = typeof pathname === 'string' ? pathname.trim() : '/';
+  const clean = normalizeRequestedPath(rawPathname || '/');
   if (clean === '/') return { view: 'home' };
 
   const parts = clean.slice(1).split('/').map((p) => {
@@ -38,43 +45,62 @@ export function parsePathnameToRoute(pathname: string): RouteState {
     }
   });
 
-  const head = parts[0]?.toLowerCase() ?? '';
+  if (parts.some((p) => !p || p.trim() === '')) {
+    return { view: 'not-found', requestedPath: clean };
+  }
+
+  const head = parts[0].toLowerCase();
   const second = parts[1] ? sanitizeUrlSlug(parts[1]) : undefined;
 
   if (head === 'businesses') {
-    return { view: 'businesses', categorySlug: second || undefined };
+    if (parts.length === 1) return { view: 'businesses' };
+    if (parts.length === 2 && second) return { view: 'businesses', categorySlug: second };
+    return { view: 'not-found', requestedPath: clean };
   }
-  if (head === 'business' && second) {
-    return { view: 'tenant', tenantSlug: second };
+  if (head === 'business') {
+    if (parts.length === 2 && second) return { view: 'tenant', tenantSlug: second };
+    return { view: 'not-found', requestedPath: clean };
   }
   if (head === 'plans') {
-    return { view: 'plans' };
+    return parts.length === 1 ? { view: 'plans' } : { view: 'not-found', requestedPath: clean };
   }
   if (head === 'register-business') {
-    return { view: 'register-business' };
+    return parts.length === 1
+      ? { view: 'register-business' }
+      : { view: 'not-found', requestedPath: clean };
   }
   if (head === 'about') {
-    return { view: 'about' };
+    return parts.length === 1 ? { view: 'about' } : { view: 'not-found', requestedPath: clean };
   }
   if (head === 'contact') {
-    return { view: 'contact' };
+    return parts.length === 1 ? { view: 'contact' } : { view: 'not-found', requestedPath: clean };
   }
-  if (head === 'page' && second) {
-    return { view: 'custom-page', customPageSlug: second };
+  if (head === 'page') {
+    if (parts.length === 2 && second) return { view: 'custom-page', customPageSlug: second };
+    return { view: 'not-found', requestedPath: clean };
   }
   if (head === 'articles') {
-    return { view: 'articles', articleCategorySlug: parts[1] ? decodeURIComponent(parts[1]) : undefined };
+    if (parts.length === 1) return { view: 'articles' };
+    if (parts.length === 2 && parts[1].trim() !== '') {
+      return { view: 'articles', articleCategorySlug: parts[1].trim() };
+    }
+    return { view: 'not-found', requestedPath: clean };
   }
-  if (head === 'article' && second) {
-    return { view: 'article', articleSlug: second };
+  if (head === 'article') {
+    if (parts.length === 2 && second) return { view: 'article', articleSlug: second };
+    return { view: 'not-found', requestedPath: clean };
   }
   if (head === 'panel') {
-    if (parts[1] === 'customer') return { view: 'customer' };
-    if (parts[1] === 'manager') return { view: 'manager' };
-    if (parts[1] === 'admin') return { view: 'admin' };
+    if (parts.length === 2) {
+      const panelSlug = parts[1].toLowerCase();
+      if (panelSlug === 'customer') return { view: 'customer' };
+      if (panelSlug === 'manager') return { view: 'manager' };
+      if (panelSlug === 'admin') return { view: 'admin' };
+    }
+    return { view: 'not-found', requestedPath: clean };
   }
 
-  return { view: 'home' };
+  return { view: 'not-found', requestedPath: clean };
 }
 
 const RESERVED_SUBDOMAINS = new Set(['www', 'kk', 'api', 'admin', 'mail', 'cdn']);
@@ -97,6 +123,26 @@ export function resolveTenantSlugFromHostname(
     return null;
   }
   return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(sub) ? sub : null;
+}
+
+/**
+ * Resolves full URL pathname + hostname into RouteState.
+ * Wildcard subdomain tenant only applies at root (`/`); unknown subpaths resolve to `not-found`.
+ */
+export function resolveUrlToRoute(
+  pathname: string,
+  hostname: string,
+  rootDomain = 'keykhalie.ir',
+): RouteState {
+  const parsed = parsePathnameToRoute(pathname);
+  const cleanPath = normalizeRequestedPath(pathname || '/');
+  if (cleanPath === '/' && parsed.view === 'home') {
+    const subSlug = resolveTenantSlugFromHostname(hostname, rootDomain);
+    if (subSlug) {
+      return { view: 'tenant', tenantSlug: subSlug };
+    }
+  }
+  return parsed;
 }
 
 /**
@@ -135,6 +181,8 @@ export function buildPermalinkPath(state: RouteState): string {
       return '/panel/manager';
     case 'admin':
       return '/panel/admin';
+    case 'not-found':
+      return state.requestedPath ? normalizeRequestedPath(state.requestedPath) : '/404';
     default:
       return '/';
   }
@@ -148,6 +196,7 @@ export interface ResolvedSeoMetadata {
   ogImage: string;
   ogImageAlt: string;
   canonicalPath: string;
+  omitCanonical?: boolean;
 }
 
 function isWebShareableImage(url?: string): boolean {
@@ -178,11 +227,22 @@ export function resolveSeoMetadata(
         ogImage: image,
         ogImageAlt: `نمای محیط و خدمات ${tenant.name} در ${tenant.city}`,
         canonicalPath,
+        omitCanonical: !tenant.isActive,
       };
     }
+    return {
+      title: 'صفحه کسب‌وکار پیدا نشد | کی خالیه',
+      description: 'نشانی کسب‌وکار مورد نظر در سامانه کی خالیه ثبت نشده یا غیرفعال است.',
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      ogImage: defaultImage,
+      ogImageAlt: defaultImageAlt,
+      canonicalPath,
+      omitCanonical: true,
+    };
   }
-  if (state.view === 'businesses' && state.categorySlug) {
-    const cat = db.categories.find((c) => c.slug === state.categorySlug);
+  if (state.view === 'businesses' && state.categorySlug && state.categorySlug !== 'all') {
+    const cat = db.categories.find((c) => c.slug === state.categorySlug && c.isActive);
     if (cat) {
       return {
         title: `${cat.name} | رزرو آنلاین نوبت در کی خالیه`,
@@ -194,6 +254,16 @@ export function resolveSeoMetadata(
         canonicalPath,
       };
     }
+    return {
+      title: 'دسته‌بندی کسب‌وکار پیدا نشد | کی خالیه',
+      description: 'دسته‌بندی درخواستی در فهرست صنف‌های فعال کی خالیه پیدا نشد.',
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      ogImage: defaultImage,
+      ogImageAlt: defaultImageAlt,
+      canonicalPath,
+      omitCanonical: true,
+    };
   }
   if (state.view === 'custom-page' && state.customPageSlug) {
     const page = cfg?.customPages.find((p) => p.slug === state.customPageSlug);
@@ -206,10 +276,47 @@ export function resolveSeoMetadata(
         ogImage: defaultImage,
         ogImageAlt: page.title,
         canonicalPath,
+        omitCanonical: !page.isPublished,
       };
     }
+    return {
+      title: 'برگه پیدا نشد | کی خالیه',
+      description: 'برگه مورد نظر هنوز منتشر نشده یا نشانی آن در کی خالیه وجود ندارد.',
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      ogImage: defaultImage,
+      ogImageAlt: defaultImageAlt,
+      canonicalPath,
+      omitCanonical: true,
+    };
   }
   if (state.view === 'articles') {
+    if (state.articleCategorySlug) {
+      const publishedInCat = (cfg?.articles ?? []).filter(
+        (a) => a.enabled && getArticleCategories(a).includes(state.articleCategorySlug!),
+      );
+      if (publishedInCat.length === 0) {
+        return {
+          title: 'دسته‌بندی مقاله پیدا نشد | مجله کی خالیه',
+          description: 'مقاله منتشرشده‌ای در این دسته‌بندی در مجله کی خالیه یافت نشد.',
+          robots: 'noindex, nofollow',
+          ogType: 'website',
+          ogImage: defaultImage,
+          ogImageAlt: defaultImageAlt,
+          canonicalPath,
+          omitCanonical: true,
+        };
+      }
+      return {
+        title: `${state.articleCategorySlug} | مقالات کی خالیه`,
+        description: `مجموعه مقالات و راهنمای کاربردی درباره ${state.articleCategorySlug} در مجله کی خالیه.`,
+        robots: 'index, follow',
+        ogType: 'website',
+        ogImage: defaultImage,
+        ogImageAlt: `مقالات ${state.articleCategorySlug} در کی خالیه`,
+        canonicalPath,
+      };
+    }
     return {
       title: 'مقالات و راهنمای رزرو آنلاین | کی خالیه',
       description:
@@ -233,8 +340,19 @@ export function resolveSeoMetadata(
         ogImage: image,
         ogImageAlt: article.title,
         canonicalPath,
+        omitCanonical: !article.enabled,
       };
     }
+    return {
+      title: 'مقاله پیدا نشد | مجله کی خالیه',
+      description: 'مقاله مورد نظر در مجله کی خالیه یافت نشد یا از حالت انتشار خارج شده است.',
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      ogImage: defaultImage,
+      ogImageAlt: defaultImageAlt,
+      canonicalPath,
+      omitCanonical: true,
+    };
   }
   if (state.view === 'customer') {
     return {
@@ -269,6 +387,18 @@ export function resolveSeoMetadata(
       canonicalPath,
     };
   }
+  if (state.view === 'not-found') {
+    return {
+      title: 'صفحه پیدا نشد (۴۰۴) | کی خالیه',
+      description: 'صفحه یا نشانی درخواستی در سامانه نوبت‌دهی کی خالیه پیدا نشد.',
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      ogImage: defaultImage,
+      ogImageAlt: defaultImageAlt,
+      canonicalPath,
+      omitCanonical: true,
+    };
+  }
 
   const meta =
     cfg?.pageMeta[state.view as keyof NonNullable<typeof cfg>['pageMeta']] ??
@@ -288,6 +418,44 @@ export function resolveSeoMetadata(
 }
 
 /**
+ * Normalizes canonical origin across wildcard subdomains (`barber.keykhalie.ir` / `www.keykhalie.ir`)
+ * so Vite CSR and Next.js SSR `metadataBase` always agree on a single canonical authority (`https://keykhalie.ir`).
+ */
+export function resolveCanonicalOrigin(
+  origin = 'https://keykhalie.ir',
+  hostname?: string,
+  rootDomain = 'keykhalie.ir',
+): string {
+  const cleanOrigin = origin.replace(/\/+$/, '') || `https://${rootDomain}`;
+  if (!hostname) return cleanOrigin;
+  const cleanHost = hostname.split(':')[0].trim().toLowerCase();
+  const cleanRoot = rootDomain.trim().toLowerCase();
+  const subSlug = resolveTenantSlugFromHostname(cleanHost, cleanRoot);
+  if (subSlug || cleanHost === `www.${cleanRoot}`) {
+    const protocol = cleanOrigin.startsWith('http://') ? 'http://' : 'https://';
+    return `${protocol}${cleanRoot}`;
+  }
+  return cleanOrigin;
+}
+
+/**
+ * Resolves the final `<link rel="canonical">` URL or returns `null` for 404/noindex error routes
+ * so invalid paths never canonicalize to `/` or unrelated pages.
+ */
+export function resolveCanonicalUrl(
+  seo: ResolvedSeoMetadata,
+  opts?: { origin?: string; hostname?: string; rootDomain?: string },
+): string | null {
+  if (seo.omitCanonical) return null;
+  const canonicalOrigin = resolveCanonicalOrigin(
+    opts?.origin,
+    opts?.hostname,
+    opts?.rootDomain,
+  );
+  return `${canonicalOrigin}${seo.canonicalPath}`;
+}
+
+/**
  * Generates Schema.org JSON-LD graph for the active view (Home WebApplication/FAQPage,
  * Tenant LocalBusiness/OfferCatalog/AggregateRating, Directory CollectionPage, About/Contact/WebPage).
  */
@@ -301,6 +469,17 @@ export function buildStructuredJsonLd(
   const pageUrl = `${cleanOrigin}${meta.canonicalPath}`;
   const resolveAbsImg = (img: string) =>
     /^https?:\/\//i.test(img) ? img : `${cleanOrigin}${img.startsWith('/') ? img : `/${img}`}`;
+
+  if (state.view === 'not-found' || meta.omitCanonical) {
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: meta.title,
+      description: meta.description,
+      url: pageUrl,
+      inLanguage: 'fa-IR',
+    };
+  }
 
   if (state.view === 'tenant' && state.tenantSlug) {
     const tenant = db.tenants.find((t) => t.slug === state.tenantSlug);

@@ -28,7 +28,8 @@ export type AppView =
   | 'contact'
   | 'articles'
   | 'article'
-  | 'custom-page';
+  | 'custom-page'
+  | 'not-found';
 
 export type AppointmentStatus =
   | 'pending_payment'

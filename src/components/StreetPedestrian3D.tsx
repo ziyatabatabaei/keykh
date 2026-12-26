@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -308,6 +308,7 @@ export function StreetPedestrian3D({
   walkSpeedPx = 0,
 }: StreetPedestrian3DProps) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
   const stateRef = useRef<ActorRuntimeState>({
     isWalking,
     walkHeading,
@@ -340,6 +341,7 @@ export function StreetPedestrian3D({
         powerPreference: 'high-performance',
       });
     } catch {
+      setWebglUnavailable(true);
       return;
     }
 
@@ -355,10 +357,16 @@ export function StreetPedestrian3D({
       }
     })();
 
+    const resolvePixelRatio = () => {
+      if (isSoftwareGl) return 1;
+      const maxDpr = window.innerWidth < 768 ? 1.5 : 2;
+      return Math.min(window.devicePixelRatio || 1, maxDpr);
+    };
+
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.03;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(resolvePixelRatio());
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setClearColor(0x000000, 0);
@@ -377,7 +385,9 @@ export function StreetPedestrian3D({
     const scene = new THREE.Scene();
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTarget = pmremGenerator.fromScene(new RoomEnvironment(), 0.055);
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmremGenerator.fromScene(roomEnv, 0.055);
+    roomEnv.dispose();
     scene.environment = envTarget.texture;
     scene.environmentIntensity = 0.72;
     pmremGenerator.dispose();
@@ -390,10 +400,11 @@ export function StreetPedestrian3D({
     const hemiLight = new THREE.HemisphereLight(0xf1f5f9, 0x5c5346, 1.04);
     scene.add(hemiLight);
 
+    const shadowRes = window.innerWidth < 768 ? 256 : 512;
     const keyLight = new THREE.DirectionalLight(0xfff1d6, 1.54);
     keyLight.position.set(-2.9, 5.0, 4.2);
     keyLight.castShadow = !isSoftwareGl;
-    keyLight.shadow.mapSize.set(512, 512);
+    keyLight.shadow.mapSize.set(shadowRes, shadowRes);
     keyLight.shadow.camera.near = 0.5;
     keyLight.shadow.camera.far = 14;
     keyLight.shadow.camera.left = -1.5;
@@ -1060,49 +1071,106 @@ export function StreetPedestrian3D({
       renderer.compile(scene, camera);
     }
 
-    const handleResize = () => {
-      const w = Math.max(container.clientWidth, 64);
-      const h = Math.max(container.clientHeight, 64);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    };
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
-    ro?.observe(container);
-
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-    };
-    canvas.addEventListener('webglcontextlost', onContextLost);
-
     const clock = new THREE.Clock();
     let stridePhase = 0;
     let walkBlend = 0;
     let currentYaw = -Math.PI * 0.44;
     let frameId = 0;
     let disposed = false;
+    let contextLost = false;
     let isInViewport = true;
+    let activeSync: WebGLSync | null = null;
     let nextBlinkTime = 2.6;
 
+    const reducedMq =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let prefersReducedMotion = Boolean(reducedMq?.matches);
+
+    const stopLoop = () => {
+      if (frameId) {
+        window.cancelAnimationFrame(frameId);
+        window.clearTimeout(frameId);
+        frameId = 0;
+      }
+      if (activeSync) {
+        try {
+          const gl = renderer.getContext() as WebGL2RenderingContext | null;
+          if (gl && typeof gl.deleteSync === 'function') {
+            gl.deleteSync(activeSync);
+          }
+        } catch {
+          // Context already lost
+        }
+        activeSync = null;
+      }
+    };
+
+    const renderStaticPose = () => {
+      if (disposed || contextLost) return;
+      const s = stateRef.current;
+      keyLight.color.copy(s.isNight ? _nightKeyColor : _dayKeyColor);
+      hemiLight.color.copy(s.isNight ? _nightSkyColor : _daySkyColor);
+      keyLight.intensity = s.isNight ? 1.32 : 1.54;
+      hemiLight.intensity = s.isNight ? 0.78 : 1.04;
+      rimLight.intensity = s.isNight ? 0.84 : 0.52;
+      characterRoot.rotation.y = s.walkHeading < 0 ? -Math.PI * 0.44 : Math.PI * 0.44;
+      pelvisGroup.position.y = 0.93;
+      pelvisGroup.rotation.y = 0;
+      torsoGroup.rotation.set(0, 0, 0);
+      headPivot.rotation.set(0, 0, 0);
+      renderer.render(scene, camera);
+    };
+
+    const handleResize = () => {
+      const w = Math.max(container.clientWidth, 64);
+      const h = Math.max(container.clientHeight, 64);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(resolvePixelRatio());
+      renderer.setSize(w, h);
+      if (prefersReducedMotion && !contextLost) {
+        renderStaticPose();
+      }
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
+    ro?.observe(container);
+
     const afterDraw = (cb: () => void) => {
-      if (disposed || !isInViewport) return;
+      if (disposed || contextLost || !isInViewport || prefersReducedMotion) return;
       const gl = renderer.getContext() as WebGL2RenderingContext | null;
       if (!gl || typeof gl.fenceSync !== 'function') {
         frameId = window.setTimeout(cb, 30);
         return;
       }
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      activeSync = sync;
       gl.flush();
       const poll = () => {
-        if (disposed || !isInViewport) {
-          if (sync) gl.deleteSync(sync);
+        if (disposed || contextLost || !isInViewport || prefersReducedMotion) {
+          if (sync) {
+            try {
+              gl.deleteSync(sync);
+            } catch {
+              // Ignore if context lost
+            }
+          }
+          if (activeSync === sync) activeSync = null;
           return;
         }
         const status = sync ? gl.getSyncParameter(sync, gl.SYNC_STATUS) : gl.SIGNALED;
         if (status === gl.UNSIGNALED) {
           frameId = window.setTimeout(poll, 4);
         } else {
-          if (sync) gl.deleteSync(sync);
+          if (sync) {
+            try {
+              gl.deleteSync(sync);
+            } catch {
+              // Ignore if context lost
+            }
+          }
+          if (activeSync === sync) activeSync = null;
           frameId = window.setTimeout(cb, 30);
         }
       };
@@ -1147,7 +1215,13 @@ export function StreetPedestrian3D({
     };
 
     const tick = () => {
-      if (disposed || !isInViewport) {
+      if (
+        disposed ||
+        contextLost ||
+        !isInViewport ||
+        prefersReducedMotion ||
+        (typeof document !== 'undefined' && document.hidden)
+      ) {
         frameId = 0;
         return;
       }
@@ -1274,7 +1348,18 @@ export function StreetPedestrian3D({
     };
 
     const startLoop = () => {
-      if (disposed || frameId !== 0) return;
+      if (
+        disposed ||
+        contextLost ||
+        frameId !== 0 ||
+        (typeof document !== 'undefined' && document.hidden)
+      ) {
+        return;
+      }
+      if (prefersReducedMotion) {
+        renderStaticPose();
+        return;
+      }
       clock.getDelta();
       if (isSoftwareGl) {
         renderer.render(scene, camera);
@@ -1283,6 +1368,45 @@ export function StreetPedestrian3D({
         frameId = window.requestAnimationFrame(tick);
       }
     };
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      stopLoop();
+    };
+
+    const onContextRestored = () => {
+      contextLost = false;
+      handleResize();
+      if (prefersReducedMotion) {
+        renderStaticPose();
+      } else if (isInViewport && (typeof document === 'undefined' || !document.hidden)) {
+        startLoop();
+      }
+    };
+
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
+
+    const onReducedMotionChange = () => {
+      prefersReducedMotion = Boolean(reducedMq?.matches);
+      if (prefersReducedMotion) {
+        stopLoop();
+        renderStaticPose();
+      } else if (isInViewport && !contextLost) {
+        startLoop();
+      }
+    };
+    reducedMq?.addEventListener?.('change', onReducedMotionChange);
+
+    const onDocVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else if (isInViewport && !contextLost && !prefersReducedMotion) {
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onDocVisibilityChange);
 
     const io =
       typeof IntersectionObserver !== 'undefined'
@@ -1293,9 +1417,7 @@ export function StreetPedestrian3D({
               if (visible) {
                 startLoop();
               } else {
-                window.cancelAnimationFrame(frameId);
-                window.clearTimeout(frameId);
-                frameId = 0;
+                stopLoop();
               }
             },
             { rootMargin: '160px 0px' },
@@ -1306,23 +1428,37 @@ export function StreetPedestrian3D({
 
     return () => {
       disposed = true;
-      window.cancelAnimationFrame(frameId);
-      window.clearTimeout(frameId);
+      stopLoop();
       ro?.disconnect();
       io?.disconnect();
       canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      reducedMq?.removeEventListener?.('change', onReducedMotionChange);
+      document.removeEventListener('visibilitychange', onDocVisibilityChange);
 
+      const disposedGeos = new Set<THREE.BufferGeometry>();
+      const disposedMats = new Set<THREE.Material>();
       scene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;
-          mesh.geometry?.dispose();
+          if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+            disposedGeos.add(mesh.geometry);
+            mesh.geometry.dispose();
+          }
           if (Array.isArray(mesh.material)) {
-            mesh.material.forEach((m) => m.dispose());
-          } else {
-            mesh.material?.dispose();
+            mesh.material.forEach((m) => {
+              if (!disposedMats.has(m)) {
+                disposedMats.add(m);
+                m.dispose();
+              }
+            });
+          } else if (mesh.material && !disposedMats.has(mesh.material)) {
+            disposedMats.add(mesh.material);
+            mesh.material.dispose();
           }
         }
       });
+      matInkOutline.dispose();
 
       texJacket.dispose();
       texChinos.dispose();
@@ -1338,6 +1474,10 @@ export function StreetPedestrian3D({
       }
     };
   }, []);
+
+  if (webglUnavailable) {
+    return null;
+  }
 
   return (
     <div

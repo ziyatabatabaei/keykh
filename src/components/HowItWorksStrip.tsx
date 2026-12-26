@@ -153,9 +153,10 @@ export function HowItWorksStrip({
     if (!track || typeof ResizeObserver === 'undefined') return;
 
     const measure = () => {
+      if (typeof track.getBoundingClientRect !== 'function') return;
       const rect = track.getBoundingClientRect();
-      const nextW = Math.max(320, Math.round(rect.width));
-      const nextH = Math.max(360, Math.round(rect.height));
+      const nextW = Math.max(320, Math.round(rect.width || 960));
+      const nextH = Math.max(360, Math.round(rect.height || 760));
       setTrackSize((prev) =>
         Math.abs(prev.width - nextW) <= 2 && Math.abs(prev.height - nextH) <= 2
           ? prev
@@ -222,14 +223,18 @@ export function HowItWorksStrip({
 
     if (prefersReduced) {
       scribbleEls.forEach((el) => {
-        const len = el.getTotalLength();
-        el.style.strokeDasharray = `${len}`;
-        el.style.strokeDashoffset = '0';
+        const len = typeof el.getTotalLength === 'function' ? el.getTotalLength() : 0;
+        if (len > 0) {
+          el.style.strokeDasharray = `${len}`;
+          el.style.strokeDashoffset = '0';
+        }
       });
       if (desktopPath) {
-        const len = desktopPath.getTotalLength();
-        desktopPath.style.strokeDasharray = `${len}`;
-        desktopPath.style.strokeDashoffset = '0';
+        const len = typeof desktopPath.getTotalLength === 'function' ? desktopPath.getTotalLength() : 0;
+        if (len > 0) {
+          desktopPath.style.strokeDasharray = `${len}`;
+          desktopPath.style.strokeDashoffset = '0';
+        }
       }
       if (mobileFill) {
         mobileFill.style.transform = 'scaleY(1)';
@@ -243,8 +248,10 @@ export function HowItWorksStrip({
     const ctx = gsap.context(() => {
       // 1) Intro scribble ring draw + center checkmark pop
       scribbleEls.forEach((el) => {
-        const len = el.getTotalLength();
-        gsap.set(el, { strokeDasharray: len, strokeDashoffset: len });
+        const len = typeof el.getTotalLength === 'function' ? el.getTotalLength() : 0;
+        if (len > 0) {
+          gsap.set(el, { strokeDasharray: len, strokeDashoffset: len });
+        }
       });
 
       const introTl = gsap.timeline({
@@ -270,7 +277,10 @@ export function HowItWorksStrip({
       });
 
       // 2) Vertical progress reveal (1:1 pixel SVG S-curve on md+, GPU scaleY bar on mobile)
-      const desktopLen = desktopPath ? desktopPath.getTotalLength() : 0;
+      const desktopLen =
+        desktopPath && typeof desktopPath.getTotalLength === 'function'
+          ? desktopPath.getTotalLength()
+          : 0;
       if (desktopPath && desktopLen > 0) {
         gsap.set(desktopPath, {
           strokeDasharray: desktopLen,
@@ -306,7 +316,7 @@ export function HowItWorksStrip({
       }
     }, sectionRef);
 
-    // Refresh ScrollTrigger whenever lazy components (e.g. map) or images shift layout height above us
+    // Refresh ScrollTrigger when our own section or track geometry/fonts settle (avoid global document.body thrashing)
     let refreshRaf = 0;
     const scheduleRefresh = () => {
       if (refreshRaf) return;
@@ -316,19 +326,28 @@ export function HowItWorksStrip({
       });
     };
 
-    const bodyRo =
+    const sectionEl = sectionRef.current;
+    const scopedRo =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleRefresh) : null;
-    if (bodyRo && typeof document !== 'undefined') {
-      bodyRo.observe(document.body);
+    if (scopedRo) {
+      if (sectionEl) scopedRo.observe(sectionEl);
+      scopedRo.observe(track);
     }
     window.addEventListener('load', scheduleRefresh);
+    let cancelled = false;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) scheduleRefresh();
+      });
+    }
     const refreshTimer = window.setTimeout(scheduleRefresh, 260);
 
     return () => {
+      cancelled = true;
       window.clearTimeout(refreshTimer);
       if (refreshRaf) window.cancelAnimationFrame(refreshRaf);
       window.removeEventListener('load', scheduleRefresh);
-      bodyRo?.disconnect();
+      scopedRo?.disconnect();
       ctx.revert();
     };
   }, [steps.length, desktopPathD, nodePositions]);

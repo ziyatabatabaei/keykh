@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import React from 'react';
 
 const WP_BASE_URL = (process.env.WP_BASE_URL || 'https://kk.keykhalie.ir').replace(/\/+$/, '');
@@ -14,6 +15,7 @@ interface TenantBootstrapRecord {
   address?: string;
   phone?: string;
   heroBgColor?: string;
+  isActive?: boolean;
   profileSectionOrder?: string[];
   customChannels?: { id: string; platform: string; label: string; url: string }[];
 }
@@ -62,17 +64,16 @@ export async function generateMetadata({
       robots: { index: false, follow: false },
     };
   }
+  const isActive = tenant.isActive !== false;
   const title = `${tenant.name} | رزرو آنلاین نوبت در کی خالیه`;
   const description = `${tenant.tagline || ''} — ${tenant.city || ''} ${tenant.neighborhood || ''}`.trim();
   return {
     title,
     description,
-    alternates: {
-      canonical: `/business/${tenant.slug}`,
-    },
+    ...(isActive ? { alternates: { canonical: `/business/${tenant.slug}` } } : {}),
     robots: {
-      index: true,
-      follow: true,
+      index: isActive,
+      follow: isActive,
     },
     openGraph: {
       title,
@@ -99,12 +100,7 @@ export default async function BusinessSlugPage({
   const { tenant, services } = await fetchTenantPageData(slug);
 
   if (!tenant) {
-    return (
-      <main className="max-w-3xl mx-auto px-4 py-16 text-center space-y-3" dir="rtl">
-        <h1 className="text-2xl font-bold text-slate-900">کسب‌وکار پیدا نشد</h1>
-        <p className="text-sm text-slate-600">آدرس ساب‌دامین یا اسلاگ معتبر نیست.</p>
-      </main>
-    );
+    notFound();
   }
 
   const siteUrl = (

@@ -601,10 +601,15 @@ html.dark .kk-card-interactive::after {
   animation: kk-ambient-drift 16s ease-in-out -8s infinite;
 }
 
+.kk-notfound-float {
+  animation: kk-ambient-drift 7s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kk-ambient-drift-a,
   .kk-ambient-drift-b,
   .kk-ambient-drift-c,
+  .kk-notfound-float,
   .kk-corner-float,
   .kk-radar-ring,
   .kk-check-path,

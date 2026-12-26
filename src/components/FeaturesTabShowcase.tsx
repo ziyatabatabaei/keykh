@@ -335,19 +335,23 @@ function AnalyticsAccountingStage() {
 
   useEffect(() => {
     if (!barsRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const bars = barsRef.current.querySelectorAll('.kk-chart-bar');
-    gsap.fromTo(
-      bars,
-      { scaleY: 0.2, opacity: 0.45 },
-      {
-        scaleY: 1,
-        opacity: 1,
-        duration: 0.55,
-        stagger: 0.06,
-        ease: 'power3.out',
-        clearProps: 'opacity',
-      },
-    );
+    const ctx = gsap.context(() => {
+      const bars = barsRef.current?.querySelectorAll('.kk-chart-bar');
+      if (!bars || bars.length === 0) return;
+      gsap.fromTo(
+        bars,
+        { scaleY: 0.2, opacity: 0.45 },
+        {
+          scaleY: 1,
+          opacity: 1,
+          duration: 0.55,
+          stagger: 0.06,
+          ease: 'power3.out',
+          clearProps: 'opacity',
+        },
+      );
+    }, barsRef);
+    return () => ctx.revert();
   }, [period]);
 
   const arcRadius = 18;
@@ -639,7 +643,7 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
   const activeTab = tabs[activeIndex] ?? tabs[0];
 
   useEffect(() => {
-    if (tabs.length <= 1) return;
+    if (tabs.length <= 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const timer = window.setInterval(() => {
       if (document.hidden) return;
@@ -655,23 +659,36 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
 
   useEffect(() => {
     if (!stageRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    gsap.fromTo(
-      stageRef.current,
-      { opacity: 0 },
-      {
-        opacity: 1,
-        duration: 0.28,
-        ease: 'power2.out',
-        clearProps: 'opacity',
-      },
-    );
+    const ctx = gsap.context(() => {
+      if (!stageRef.current) return;
+      gsap.fromTo(
+        stageRef.current,
+        { opacity: 0 },
+        {
+          opacity: 1,
+          duration: 0.28,
+          ease: 'power2.out',
+          clearProps: 'opacity',
+        },
+      );
+    }, stageRef);
+    return () => ctx.revert();
   }, [activeId]);
 
   // Smoothly scroll horizontal tab strip on mobile/tablet so active tab stays centered & visible
   useEffect(() => {
     const listEl = tabListRef.current;
     const btnEl = tabButtonRefs.current[activeId];
-    if (!listEl || !btnEl || listEl.scrollWidth <= listEl.clientWidth + 4) return;
+    if (
+      !listEl ||
+      !btnEl ||
+      (listEl.scrollWidth || 0) <= (listEl.clientWidth || 0) + 4 ||
+      typeof listEl.getBoundingClientRect !== 'function' ||
+      typeof btnEl.getBoundingClientRect !== 'function' ||
+      typeof listEl.scrollTo !== 'function'
+    ) {
+      return;
+    }
 
     const listRect = listEl.getBoundingClientRect();
     const btnRect = btnEl.getBoundingClientRect();

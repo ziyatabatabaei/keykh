@@ -3865,4 +3865,566 @@ test('T-03 Maps Resilience & NearbyMapSection: removes global console.error monk
   }
 });
 
+test('T-04A Routing & 404: detects unknown, incomplete, extra-segment, and subdomain 404 routes cleanly alongside creative 404 view & Next.js parity', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const { parsePathnameToRoute, resolveUrlToRoute, buildPermalinkPath } = await import('../src/lib/routing');
+
+  // 1) Valid routes preserved
+  assert.equal(parsePathnameToRoute('/').view, 'home');
+  assert.deepEqual(parsePathnameToRoute('/businesses'), { view: 'businesses' });
+  assert.deepEqual(parsePathnameToRoute('/businesses/barber'), { view: 'businesses', categorySlug: 'barber' });
+  assert.deepEqual(parsePathnameToRoute('/business/barber'), { view: 'tenant', tenantSlug: 'barber' });
+  assert.deepEqual(parsePathnameToRoute('/business/missing-slug'), { view: 'tenant', tenantSlug: 'missing-slug' });
+  assert.equal(parsePathnameToRoute('/plans').view, 'plans');
+  assert.equal(parsePathnameToRoute('/register-business').view, 'register-business');
+  assert.equal(parsePathnameToRoute('/about').view, 'about');
+  assert.equal(parsePathnameToRoute('/contact').view, 'contact');
+  assert.deepEqual(parsePathnameToRoute('/page/my-guide'), { view: 'custom-page', customPageSlug: 'my-guide' });
+  assert.deepEqual(parsePathnameToRoute('/articles'), { view: 'articles' });
+  assert.deepEqual(parsePathnameToRoute('/article/my-post'), { view: 'article', articleSlug: 'my-post' });
+  assert.equal(parsePathnameToRoute('/panel/customer').view, 'customer');
+  assert.equal(parsePathnameToRoute('/panel/manager').view, 'manager');
+  assert.equal(parsePathnameToRoute('/panel/admin').view, 'admin');
+
+  // 2) Unknown, incomplete, and extra-segment routes resolve strictly to 'not-found' (never Home)
+  for (const badPath of [
+    '/unknown',
+    '/panel',
+    '/panel/',
+    '/panel/bad',
+    '/panel/admin/extra',
+    '/about/extra',
+    '/contact/extra',
+    '/plans/extra',
+    '/register-business/extra',
+    '/business/',
+    '/business/barber/extra',
+    '/businesses/barber/extra',
+    '/page/',
+    '/page/slug/extra',
+    '/article/',
+    '/article/slug/extra',
+    '/articles/cat/extra',
+  ]) {
+    const res = parsePathnameToRoute(badPath);
+    assert.equal(res.view, 'not-found', `Expected not-found for ${badPath}, got ${res.view}`);
+  }
+  assert.equal(buildPermalinkPath({ view: 'not-found', requestedPath: '/unknown' }), '/unknown');
+
+  // 3) Subdomain priority: root resolves to tenant, invalid subpath resolves to not-found
+  assert.deepEqual(resolveUrlToRoute('/', 'barber.keykhalie.ir'), {
+    view: 'tenant',
+    tenantSlug: 'barber',
+  });
+  assert.equal(resolveUrlToRoute('/unknown', 'barber.keykhalie.ir').view, 'not-found');
+  assert.deepEqual(resolveUrlToRoute('/about', 'barber.keykhalie.ir'), { view: 'about' });
+
+  // 4) Render Vite NotFoundView with React 19 DOM and test primary + conditional back actions
+  const React = await import('react');
+  const { act } = React;
+  const { createRoot } = await import('react-dom/client');
+  const { NotFoundView } = await import('../src/pages/NotFoundView');
+  const dom = installNodeDomShim();
+  const rootEl = (dom.doc.createElement as (t: string) => { textContent: string; querySelectorAll: (s: string) => Array<{ textContent: string; click: () => void }> })('div');
+  dom.body.appendChild(rootEl as never);
+  const root = createRoot(rootEl as unknown as Element);
+
+  try {
+    let homeClicks = 0;
+    let backClicks = 0;
+    let dirClicks = 0;
+    await act(async () => {
+      root.render(
+        React.createElement(NotFoundView, {
+          requestedPath: '/missing-route',
+          canGoBack: true,
+          onGoHome: () => { homeClicks += 1; },
+          onGoBack: () => { backClicks += 1; },
+          onOpenBusinesses: () => { dirClicks += 1; },
+        }),
+      );
+    });
+    assert.equal(rootEl.textContent.includes('این ساعت و این صفحه پیدا نشد!'), true);
+    assert.equal(rootEl.textContent.includes('/missing-route'), true);
+    const buttons = rootEl.querySelectorAll('button');
+    const homeBtn = buttons.find((b) => b.textContent.includes('بازگشت به صفحه اصلی'));
+    const backBtn = buttons.find((b) => b.textContent.includes('بازگشت به صفحه قبل'));
+    const dirBtn = buttons.find((b) => b.textContent.includes('مشاهده کسب‌وکارها'));
+    assert.ok(homeBtn && backBtn && dirBtn);
+    await act(async () => {
+      homeBtn.click();
+      backBtn.click();
+      dirBtn.click();
+    });
+    assert.equal(homeClicks, 1);
+    assert.equal(backClicks, 1);
+    assert.equal(dirClicks, 1);
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
+  }
+
+  // 5) Next.js blueprint 404 parity
+  const nextNotFound = read('deploy/nextjs-blueprint/app/not-found.tsx');
+  assert.ok(nextNotFound.includes('۴۰۴'));
+  assert.ok(!nextNotFound.includes('dangerouslySetInnerHTML'));
+  const nextSlugPage = read('deploy/nextjs-blueprint/app/business/[slug]/page.tsx');
+  assert.ok(nextSlugPage.includes("from 'next/navigation'"));
+  assert.ok(nextSlugPage.includes('notFound()'));
+});
+
+test('T-04B SEO & Canonical: enforces noindex on missing entities/404, aligns subdomain canonicals, prevents Home JSON-LD leakage, and preserves search/hash on initial replaceState', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const {
+    resolveSeoMetadata,
+    resolveCanonicalOrigin,
+    resolveCanonicalUrl,
+    buildStructuredJsonLd,
+  } = await import('../src/lib/routing');
+  const db = createSeedDatabase();
+
+  // 1) Missing entities and not-found MUST receive noindex, nofollow + omitCanonical (never fall back to Home SEO)
+  const missingStates = [
+    { view: 'not-found' as const, requestedPath: '/unknown' },
+    { view: 'tenant' as const, tenantSlug: 'non-existent-tenant' },
+    { view: 'businesses' as const, categorySlug: 'non-existent-cat' },
+    { view: 'custom-page' as const, customPageSlug: 'non-existent-page' },
+    { view: 'article' as const, articleSlug: 'non-existent-article' },
+    { view: 'articles' as const, articleCategorySlug: 'دسته-ناموجود' },
+  ];
+
+  for (const state of missingStates) {
+    const seo = resolveSeoMetadata(db, state);
+    assert.equal(seo.robots, 'noindex, nofollow', `Expected noindex for ${JSON.stringify(state)}`);
+    assert.equal(seo.omitCanonical, true, `Expected omitCanonical for ${JSON.stringify(state)}`);
+    assert.equal(resolveCanonicalUrl(seo, { origin: 'https://keykhalie.ir', hostname: 'keykhalie.ir' }), null);
+    const ld = buildStructuredJsonLd(db, state, 'https://keykhalie.ir') as Record<string, unknown>;
+    assert.equal(ld['@type'], 'WebPage', `Missing/404 route must emit minimal WebPage JSON-LD, not Home WebApplication`);
+  }
+
+  // 2) Valid entities retain index, follow and consistent canonical across root domain & tenant subdomain
+  const tenantSeo = resolveSeoMetadata(db, { view: 'tenant', tenantSlug: 'barber' });
+  assert.equal(tenantSeo.robots, 'index, follow');
+  assert.equal(tenantSeo.omitCanonical, false);
+  assert.equal(
+    resolveCanonicalOrigin('https://barber.keykhalie.ir', 'barber.keykhalie.ir'),
+    'https://keykhalie.ir',
+  );
+  assert.equal(
+    resolveCanonicalUrl(tenantSeo, { origin: 'https://barber.keykhalie.ir', hostname: 'barber.keykhalie.ir' }),
+    'https://keykhalie.ir/business/barber',
+  );
+  assert.equal(
+    resolveCanonicalUrl(tenantSeo, { origin: 'https://keykhalie.ir', hostname: 'keykhalie.ir' }),
+    'https://keykhalie.ir/business/barber',
+  );
+
+  // 3) App.tsx preserves query & hash on initial replaceState and removes stale canonical on 404
+  const appTsx = read('src/App.tsx');
+  assert.ok(appTsx.includes('window.location.search}${window.location.hash}'));
+  assert.ok(appTsx.includes('existingCanonical.remove()'));
+
+  // 4) Next.js Blueprint parity checks
+  const nextRootPage = read('deploy/nextjs-blueprint/app/page.tsx');
+  assert.ok(nextRootPage.includes("canonical: '/'"));
+  const nextNotFound = read('deploy/nextjs-blueprint/app/not-found.tsx');
+  assert.ok(nextNotFound.includes('index: false'));
+  const nextSlugPage = read('deploy/nextjs-blueprint/app/business/[slug]/page.tsx');
+  assert.ok(nextSlugPage.includes('tenant.isActive !== false'));
+});
+
+test('T-04C Service Worker & Cache: enforces scoped cache cleanup, RSC/private-route bypass, non-clobbered root shell, LRU cap, guaranteed offline fallback, and safe reload guard', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const vm = await import('node:vm');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const swCode = read('public/sw.js');
+
+  // Lightweight faithful CacheStorage + ServiceWorkerGlobalScope harness
+  class MockCache {
+    entries = new Map<string, Response>();
+    private normalizeKey(req: string | Request): string {
+      if (typeof req === 'string') {
+        return req.startsWith('http') ? new URL(req).pathname + new URL(req).search : req;
+      }
+      const u = new URL(req.url);
+      return u.pathname + u.search;
+    }
+    async put(req: string | Request, res: Response) {
+      this.entries.set(this.normalizeKey(req), res);
+    }
+    async match(req: string | Request) {
+      return this.entries.get(this.normalizeKey(req));
+    }
+    async delete(req: string | Request) {
+      return this.entries.delete(this.normalizeKey(req));
+    }
+    async keys() {
+      return Array.from(this.entries.keys());
+    }
+    async add(url: string) {
+      const resp = await fetchImpl(new Request(`https://keykhalie.ir${url}`));
+      if (resp.ok) {
+        await this.put(url, resp);
+      }
+    }
+    async addAll(urls: string[]) {
+      for (const u of urls) await this.add(u);
+    }
+  }
+
+  const store = new Map<string, MockCache>();
+  const cachesMock = {
+    async open(name: string) {
+      let cache = store.get(name);
+      if (!cache) {
+        cache = new MockCache();
+        store.set(name, cache);
+      }
+      return cache;
+    },
+    async keys() {
+      return Array.from(store.keys());
+    },
+    async delete(name: string) {
+      return store.delete(name);
+    },
+    async match(req: string | Request) {
+      for (const cache of store.values()) {
+        const hit = await cache.match(req);
+        if (hit) return hit;
+      }
+      return undefined;
+    },
+  };
+
+  let fetchImpl: (req: Request, init?: RequestInit) => Promise<Response> = async (req) => {
+    const u = new URL(req.url);
+    return new Response(`<html><body>${u.pathname}</body></html>`, {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
+  };
+
+  const listeners = new Map<string, Array<(ev: unknown) => void>>();
+  let skipWaitingCalled = false;
+  let claimCalled = false;
+
+  const swScope: Record<string, unknown> = {
+    location: { origin: 'https://keykhalie.ir' },
+    caches: cachesMock,
+    fetch: (req: Request, init?: RequestInit) => fetchImpl(req, init),
+    URL,
+    Request,
+    Response,
+    Headers,
+    Set,
+    Map,
+    Promise,
+    skipWaiting: async () => {
+      skipWaitingCalled = true;
+    },
+    clients: {
+      claim: async () => {
+        claimCalled = true;
+      },
+    },
+    addEventListener: (type: string, fn: (ev: unknown) => void) => {
+      const list = listeners.get(type) ?? [];
+      list.push(fn);
+      listeners.set(type, list);
+    },
+  };
+  swScope.self = swScope;
+
+  vm.runInNewContext(swCode, swScope);
+
+  const dispatchWaitUntil = async (type: string, extra: Record<string, unknown> = {}) => {
+    const waits: Promise<unknown>[] = [];
+    for (const fn of listeners.get(type) ?? []) {
+      fn({
+        ...extra,
+        waitUntil: (p: Promise<unknown>) => waits.push(Promise.resolve(p)),
+      });
+    }
+    await Promise.all(waits);
+  };
+
+  const dispatchFetch = (
+    urlPath: string,
+    opts: { method?: string; mode?: string; headers?: Record<string, string> } = {},
+  ): Promise<Response> | null => {
+    let responded: Promise<Response> | null = null;
+    const req = new Request(`https://keykhalie.ir${urlPath}`, {
+      method: opts.method ?? 'GET',
+      headers: opts.headers,
+    }) as Request & { mode?: string };
+    Object.defineProperty(req, 'mode', { value: opts.mode ?? 'cors', configurable: true });
+    for (const fn of listeners.get('fetch') ?? []) {
+      fn({
+        request: req,
+        respondWith: (p: Promise<Response> | Response) => {
+          responded = Promise.resolve(p);
+        },
+      });
+    }
+    return responded;
+  };
+
+  // 1) Pre-seed legacy + oversized manifest caches, run install + activate
+  const legacyCache = await cachesMock.open('keykhalie-v6-shell');
+  await legacyCache.put('/', new Response('legacy'));
+  const oldV5Cache = await cachesMock.open('keykhalie-v5-runtime');
+  await oldV5Cache.put('/old.js', new Response('old'));
+  const manifestCache = await cachesMock.open('keykhalie-tenant-manifests-v1');
+  for (let i = 0; i < 35; i += 1) {
+    await manifestCache.put(`/kk-manifest/b-${i}.webmanifest`, new Response('{}'));
+  }
+
+  await dispatchWaitUntil('install');
+  assert.ok(store.has('keykhalie-v6-r2-shell'));
+  assert.equal(skipWaitingCalled, false, 'install must not force skipWaiting immediately');
+
+  await dispatchWaitUntil('activate');
+  assert.equal(claimCalled, true);
+  assert.equal(store.has('keykhalie-v6-shell'), false);
+  assert.equal(store.has('keykhalie-v5-runtime'), false);
+  assert.equal(store.has('keykhalie-v6-r2-shell'), true);
+  assert.equal((await manifestCache.keys()).length, 30, 'tenant manifest cache must trim to max 30');
+
+  // 2) Bypass checks: API, WP REST, Next.js RSC query/headers, _next/data, Authorization
+  assert.equal(dispatchFetch('/api/v1/slots'), null);
+  assert.equal(dispatchFetch('/wp-json/kk/v1/bootstrap'), null);
+  assert.equal(dispatchFetch('/about?_rsc=123ab'), null);
+  assert.equal(dispatchFetch('/_next/data/build-1/index.json'), null);
+  assert.equal(dispatchFetch('/about', { headers: { rsc: '1' } }), null);
+  assert.equal(dispatchFetch('/about', { headers: { 'next-router-prefetch': '1' } }), null);
+  assert.equal(dispatchFetch('/about', { headers: { authorization: 'Bearer abc' } }), null);
+
+  // 3) Online navigation to /about MUST NOT clobber '/' in APP_SHELL_CACHE
+  fetchImpl = async (req) => {
+    const p = new URL(req.url).pathname;
+    return new Response(`<html><body>PAGE:${p}</body></html>`, {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
+  };
+  const homeNavResp = await dispatchFetch('/', { mode: 'navigate' })!;
+  assert.equal(await homeNavResp.text(), '<html><body>PAGE:/</body></html>');
+
+  const aboutNavResp = await dispatchFetch('/about', { mode: 'navigate' })!;
+  assert.equal(await aboutNavResp.text(), '<html><body>PAGE:/about</body></html>');
+  await new Promise((r) => setTimeout(r, 15));
+
+  const shellCache = await cachesMock.open('keykhalie-v6-r2-shell');
+  const cachedRootAfterAbout = await shellCache.match('/');
+  assert.ok(cachedRootAfterAbout);
+  assert.equal(await cachedRootAfterAbout.clone().text(), '<html><body>PAGE:/</body></html>');
+
+  // 4) Private /panel/user navigation MUST NEVER be stored in shell or runtime cache
+  let lastFetchCacheMode: RequestCache | undefined;
+  fetchImpl = async (_req, init) => {
+    lastFetchCacheMode = init?.cache;
+    return new Response('<html><body>PRIVATE PANEL</body></html>', {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
+  };
+  const panelResp = await dispatchFetch('/panel/user', { mode: 'navigate' })!;
+  assert.equal(lastFetchCacheMode, 'no-store');
+  assert.equal(await panelResp.text(), '<html><body>PRIVATE PANEL</body></html>');
+  await new Promise((r) => setTimeout(r, 15));
+  const runtimeCache = await cachesMock.open('keykhalie-v6-r2-runtime');
+  assert.equal(await runtimeCache.match('/panel/user'), undefined);
+
+  // 5) Offline navigation: returns cached shell if '/' exists, OR guaranteed 503 HTML fallback when ALL caches empty
+  fetchImpl = async () => {
+    throw new Error('offline');
+  };
+  const offlineFallbackWithShell = await dispatchFetch('/uncached-route', { mode: 'navigate' })!;
+  assert.equal(offlineFallbackWithShell.status, 200);
+  assert.equal(await offlineFallbackWithShell.clone().text(), '<html><body>PAGE:/</body></html>');
+
+  await shellCache.delete('/');
+  const offlineEmptyCacheResp = await dispatchFetch('/uncached-route', { mode: 'navigate' })!;
+  assert.ok(offlineEmptyCacheResp instanceof Response);
+  assert.equal(offlineEmptyCacheResp.status, 503);
+  assert.ok((await offlineEmptyCacheResp.text()).includes('اتصال اینترنت برقرار نیست'));
+
+  // 6) Runtime cache LRU cap enforcement (MAX_RUNTIME_CACHE_ENTRIES = 80)
+  fetchImpl = async (req) =>
+    new Response(`console.log("${new URL(req.url).pathname}")`, {
+      status: 200,
+      headers: { 'Content-Type': 'application/javascript' },
+    });
+  for (let i = 0; i < 85; i += 1) {
+    const resp = await dispatchFetch(`/assets/chunk-${i}.js`)!;
+    assert.equal(resp.status, 200);
+  }
+  await new Promise((r) => setTimeout(r, 25));
+  assert.ok((await runtimeCache.keys()).length <= 80, 'runtime cache must enforce 80-entry cap');
+
+  // 7) Safe Service Worker reload guard (src/lib/swLifecycle.ts + src/main.tsx)
+  const { shouldDeferSwReload } = await import('../src/lib/swLifecycle');
+  assert.equal(shouldDeferSwReload({ pathname: '/' }), false);
+  assert.equal(shouldDeferSwReload({ pathname: '/businesses' }), false);
+  assert.equal(shouldDeferSwReload({ pathname: '/panel/admin' }), true);
+  assert.equal(shouldDeferSwReload({ pathname: '/register-business' }), true);
+  assert.equal(shouldDeferSwReload({ pathname: '/', activeTagName: 'INPUT' }), true);
+  assert.equal(shouldDeferSwReload({ pathname: '/', activeTagName: 'TEXTAREA' }), true);
+  assert.equal(shouldDeferSwReload({ pathname: '/', activeIsContentEditable: true }), true);
+  assert.equal(shouldDeferSwReload({ pathname: '/', hasOpenModal: true }), true);
+
+  const mainTsx = read('src/main.tsx');
+  assert.ok(mainTsx.includes('shouldDeferSwReload'));
+  assert.ok(mainTsx.includes('kk:sw-update-pending'));
+});
+
+test('T-04D GSAP & Animations: wraps tweens in gsap.context with revert cleanup, scopes HowItWorksStrip ResizeObserver, and gates BusinessStreetShowcase rAF on visibility/idle/reduced-motion', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Static contract checks ensuring scoped GSAP cleanup and no global document.body ResizeObserver
+  const featuresSrc = read('src/components/FeaturesTabShowcase.tsx');
+  assert.equal((featuresSrc.match(/gsap\.context\(/g) ?? []).length, 2);
+  assert.equal((featuresSrc.match(/ctx\.revert\(\)/g) ?? []).length, 2);
+
+  const howSrc = read('src/components/HowItWorksStrip.tsx');
+  assert.ok(!howSrc.includes('observe(document.body)'), 'HowItWorksStrip must not observe global document.body');
+  assert.ok(howSrc.includes('scopedRo.observe(sectionEl)'));
+  assert.ok(howSrc.includes('scopedRo.observe(track)'));
+
+  const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(streetSrc.includes('needsAnimationFrame'));
+  assert.ok(streetSrc.includes('isStreetVisibleRef'));
+  assert.ok(streetSrc.includes('prefersReducedRef'));
+
+  // 2) Real React 19 mount/unmount & rapid tab switching on FeaturesTabShowcase & HowItWorksStrip under reduced motion
+  const React = await import('react');
+  const { act } = React;
+  const { createRoot } = await import('react-dom/client');
+  const { FeaturesTabShowcase } = await import('../src/components/FeaturesTabShowcase');
+  const { HowItWorksStrip } = await import('../src/components/HowItWorksStrip');
+
+  const dom = installNodeDomShim();
+  const winObj = globalThis.window as unknown as {
+    matchMedia?: unknown;
+    setInterval: typeof setInterval;
+    clearInterval: typeof clearInterval;
+  };
+  const origMatchMedia = winObj.matchMedia;
+  winObj.matchMedia = () => ({
+    matches: true,
+    media: '(prefers-reduced-motion: reduce)',
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  });
+
+  const rootEl = (dom.doc.createElement as (t: string) => HTMLElement)('div');
+  dom.body.appendChild(rootEl as never);
+  const root = createRoot(rootEl as unknown as Element);
+
+  let intervalCount = 0;
+  let clearIntervalCount = 0;
+  const origSetInterval = winObj.setInterval;
+  const origClearInterval = winObj.clearInterval;
+  winObj.setInterval = ((fn: TimerHandler, ms?: number) => {
+    intervalCount += 1;
+    return origSetInterval(fn, ms);
+  }) as typeof setInterval;
+  winObj.clearInterval = ((id: number) => {
+    clearIntervalCount += 1;
+    return origClearInterval(id);
+  }) as typeof clearInterval;
+
+  try {
+    await act(async () => {
+      root.render(React.createElement(FeaturesTabShowcase));
+    });
+    // Under prefers-reduced-motion: reduce, auto-carousel interval must NOT run
+    assert.equal(intervalCount, 0, 'FeaturesTabShowcase must not start auto-cycle timer under reduced motion');
+    assert.equal(clearIntervalCount, 0);
+
+    // Rapid unmount & remount must never throw or leak intervals
+    await act(async () => {
+      root.render(React.createElement(HowItWorksStrip));
+    });
+    assert.ok(rootEl.textContent?.includes('در ۴ قدم ساده'));
+
+    await act(async () => {
+      root.unmount();
+    });
+  } finally {
+    winObj.setInterval = origSetInterval;
+    winObj.clearInterval = origClearInterval;
+    winObj.matchMedia = origMatchMedia;
+    dom.restore();
+  }
+});
+
+test('T-04E Three.js & WebGL: disposes RoomEnvironment and materials, supports reduced-motion static pose, handles context loss/restore, caps mobile DPR/shadows, and falls back gracefully without WebGL', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const pedSrc = read('src/components/StreetPedestrian3D.tsx');
+  assert.ok(pedSrc.includes('roomEnv.dispose()'), 'RoomEnvironment must be disposed immediately after PMREM bake');
+  assert.ok(pedSrc.includes('matInkOutline.dispose()'), 'matInkOutline must be disposed on unmount');
+  assert.ok(pedSrc.includes('webglcontextlost'), 'Must handle webglcontextlost');
+  assert.ok(pedSrc.includes('webglcontextrestored'), 'Must handle webglcontextrestored');
+  assert.ok(pedSrc.includes('renderStaticPose'), 'Must render single static pose for prefers-reduced-motion');
+  assert.ok(pedSrc.includes("reducedMq?.addEventListener?.('change', onReducedMotionChange)"));
+  assert.ok(pedSrc.includes("window.innerWidth < 768 ? 1.5 : 2"), 'Mobile DPR must be capped cleanly');
+  assert.ok(pedSrc.includes("window.innerWidth < 768 ? 256 : 512"), 'Mobile shadow map size must be scaled down');
+
+  const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(streetSrc.includes('boundaryName="StreetPedestrian3D"'));
+
+  // Real React 19 mount test in Node DOM without WebGL: must not throw and must switch to null fallback cleanly
+  const React = await import('react');
+  const { act } = React;
+  const { createRoot } = await import('react-dom/client');
+  const { StreetPedestrian3D } = await import('../src/components/StreetPedestrian3D');
+
+  const dom = installNodeDomShim();
+  const rootEl = (dom.doc.createElement as (t: string) => HTMLElement)('div');
+  dom.body.appendChild(rootEl as never);
+  const root = createRoot(rootEl as unknown as Element);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(StreetPedestrian3D, {
+          isWalking: false,
+          walkHeading: -1,
+          isLookingAtShop: false,
+          isNight: false,
+        }),
+      );
+    });
+    // In Node without WebGL2 context, catch sets webglUnavailable -> renders null cleanly
+    assert.equal(rootEl.children.length, 0);
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
+  }
+});
+
+
+
+
+
+
 

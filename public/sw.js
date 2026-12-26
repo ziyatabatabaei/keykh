@@ -1,12 +1,17 @@
 /* KeyKhalie Lightweight Service Worker (Vite & Next.js compatible)
- * - Caches app shell & static assets (fonts, icons, images, JS/CSS) for instant mobile loads
- * - Uses network-first for HTML navigations with cached shell fallback when offline
- * - Never caches private API mutations or /api/auth/* responses
+ * - Caches app shell & static assets (fonts, icons, images, JS/CSS) with strict cache caps
+ * - Uses network-first for HTML navigations with guaranteed offline fallback
+ * - Never intercepts APIs, Next.js RSC fetches, or caches private /panel/* routes
  */
 const CACHE_VERSION = 'keykhalie-v6';
-const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
-const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
+const CACHE_REV = 'r2';
+const ACTIVE_CACHE_PREFIX = `${CACHE_VERSION}-${CACHE_REV}`;
+const APP_SHELL_CACHE = `${ACTIVE_CACHE_PREFIX}-shell`;
+const RUNTIME_CACHE = `${ACTIVE_CACHE_PREFIX}-runtime`;
 const TENANT_MANIFEST_CACHE = 'keykhalie-tenant-manifests-v1';
+
+const MAX_RUNTIME_CACHE_ENTRIES = 80;
+const MAX_TENANT_MANIFEST_ENTRIES = 30;
 
 const PRECACHE_URLS = [
   '/',
@@ -52,28 +57,96 @@ function escapeHtmlAttr(value) {
     .replace(/>/g, '&gt;');
 }
 
+function isCacheableResponse(response) {
+  if (!response || !response.ok) return false;
+  if (response.type && response.type !== 'basic' && response.type !== 'default') {
+    return false;
+  }
+  if (response.redirected) return false;
+  const cacheControl =
+    response.headers && typeof response.headers.get === 'function'
+      ? String(response.headers.get('cache-control') || '').toLowerCase()
+      : '';
+  if (cacheControl.includes('no-store') || cacheControl.includes('private')) {
+    return false;
+  }
+  return true;
+}
+
+function isPrivateNavigationPath(pathname) {
+  return (
+    pathname === '/panel' ||
+    pathname.startsWith('/panel/') ||
+    pathname === '/register-business' ||
+    pathname.startsWith('/register-business/') ||
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/')
+  );
+}
+
+function buildOfflineFallbackResponse() {
+  const html =
+    '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>اتصال آفلاین | کی خالیه</title></head><body style="font-family:system-ui,sans-serif;background:#ebeff6;color:#0f172a;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px;margin:0;text-align:center"><main style="max-width:400px;background:#fff;border:1px solid rgba(15,23,42,.14);border-radius:16px;padding:24px"><h1 style="font-size:18px;margin:0 0 8px">اتصال اینترنت برقرار نیست</h1><p style="font-size:13px;line-height:1.7;color:#475569;margin:0 0 16px">نسخه آفلاین این صفحه در کش مرورگر پیدا نشد. پس از برقراری اینترنت دوباره تلاش کنید.</p><a href="/" style="display:inline-block;background:#0f766e;color:#fff;text-decoration:none;font-size:13px;font-weight:700;padding:10px 18px;border-radius:10px">بازگشت به صفحه اصلی</a></main></body></html>';
+  return new Response(html, {
+    status: 503,
+    statusText: 'Offline',
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+async function trimCacheEntries(cache, maxEntries) {
+  if (!cache || typeof cache.keys !== 'function' || maxEntries <= 0) return;
+  const keys = await cache.keys();
+  while (keys.length > maxEntries) {
+    const oldest = keys.shift();
+    if (oldest !== undefined) {
+      await cache.delete(oldest);
+    }
+  }
+}
+
+async function putInCacheWithLimit(cacheName, key, response, maxEntries) {
+  if (!isCacheableResponse(response)) return;
+  const copy = response.clone();
+  const cache = await caches.open(cacheName);
+  await cache.put(key, copy);
+  await trimCacheEntries(cache, maxEntries);
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(APP_SHELL_CACHE)
-      .then((cache) => cache.addAll(PRECACHE_URLS).catch(() => undefined))
-      .then(() => self.skipWaiting()),
+      .then((cache) =>
+        Promise.all(
+          PRECACHE_URLS.map((url) =>
+            cache.add(url).catch(() => undefined),
+          ),
+        ),
+      ),
   );
 });
 
 self.addEventListener('activate', (event) => {
+  const validCaches = new Set([APP_SHELL_CACHE, RUNTIME_CACHE, TENANT_MANIFEST_CACHE]);
   event.waitUntil(
     caches
       .keys()
       .then((keys) =>
         Promise.all(
           keys
-            .filter(
-              (key) =>
-                !key.startsWith(CACHE_VERSION) && key !== TENANT_MANIFEST_CACHE,
-            )
+            .filter((key) => !validCaches.has(key))
             .map((key) => caches.delete(key)),
         ),
+      )
+      .then(() =>
+        caches
+          .open(TENANT_MANIFEST_CACHE)
+          .then((cache) => trimCacheEntries(cache, MAX_TENANT_MANIFEST_ENTRIES))
+          .catch(() => undefined),
       )
       .then(() => self.clients.claim()),
   );
@@ -95,8 +168,8 @@ self.addEventListener('message', (event) => {
   event.waitUntil(
     caches
       .open(TENANT_MANIFEST_CACHE)
-      .then((cache) =>
-        cache.put(
+      .then(async (cache) => {
+        await cache.put(
           manifestPath,
           new Response(manifestJson, {
             status: 200,
@@ -105,8 +178,9 @@ self.addEventListener('message', (event) => {
               'Cache-Control': 'public, max-age=300',
             },
           }),
-        ),
-      )
+        );
+        await trimCacheEntries(cache, MAX_TENANT_MANIFEST_ENTRIES);
+      })
       .catch(() => undefined),
   );
 });
@@ -118,10 +192,27 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept auth, backend API endpoints, or Vite dev-server internal modules
+  const reqHeaders = request.headers;
+  const hasHeader = (name, expected) => {
+    if (!reqHeaders || typeof reqHeaders.get !== 'function') return false;
+    const val = reqHeaders.get(name);
+    if (expected === undefined) return Boolean(val);
+    return val === expected;
+  };
+
+  // Never intercept auth, backend API endpoints, Next.js RSC/data payloads, SW script, or dev modules
   if (
+    url.pathname === '/sw.js' ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/wp-json/') ||
+    url.pathname.startsWith('/wp-admin') ||
+    url.pathname.startsWith('/wp-login') ||
+    url.pathname.startsWith('/_next/data/') ||
+    url.searchParams.has('_rsc') ||
+    hasHeader('rsc', '1') ||
+    hasHeader('next-router-prefetch', '1') ||
+    hasHeader('x-nextjs-data', '1') ||
+    hasHeader('authorization') ||
     url.pathname.startsWith('/node_modules/') ||
     url.pathname.startsWith('/@vite/') ||
     url.pathname.startsWith('/@fs/') ||
@@ -151,23 +242,45 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: network-first with cached shell fallback + per-business manifest head binding
+  // Navigation requests: network-first with strict route isolation & guaranteed fallback
   if (request.mode === 'navigate') {
+    const isPrivateNav = isPrivateNavigationPath(url.pathname);
     const tenantNavMatch = url.pathname.match(/^\/business\/([a-z0-9-]+)\/?$/i);
     event.respondWith(
       (async () => {
         let baseResponse;
         try {
-          baseResponse = await fetch(request, { cache: 'no-cache' });
-          if (baseResponse && baseResponse.ok && !tenantNavMatch) {
-            const copy = baseResponse.clone();
-            caches.open(APP_SHELL_CACHE).then((cache) => cache.put('/', copy)).catch(() => undefined);
+          baseResponse = await fetch(request, { cache: isPrivateNav ? 'no-store' : 'no-cache' });
+          if (!isPrivateNav && isCacheableResponse(baseResponse)) {
+            const contentType = String(baseResponse.headers.get('content-type') || '').toLowerCase();
+            if (contentType.includes('text/html') || contentType === '') {
+              if (url.pathname === '/') {
+                void putInCacheWithLimit(APP_SHELL_CACHE, '/', baseResponse, 12).catch(
+                  () => undefined,
+                );
+              } else if (!tenantNavMatch && url.pathname !== '/404') {
+                void putInCacheWithLimit(RUNTIME_CACHE, request, baseResponse, MAX_RUNTIME_CACHE_ENTRIES).catch(
+                  () => undefined,
+                );
+              }
+            }
           }
         } catch {
-          baseResponse = await caches.match('/').then((cached) => cached || caches.match(request));
+          baseResponse = isPrivateNav
+            ? await caches.match('/')
+            : (await caches.match(request)) || (await caches.match('/'));
         }
 
-        if (!baseResponse || !tenantNavMatch) {
+        if (!baseResponse) {
+          return buildOfflineFallbackResponse();
+        }
+
+        if (!tenantNavMatch || !baseResponse.ok) {
+          return baseResponse;
+        }
+
+        const contentType = String(baseResponse.headers.get('content-type') || '').toLowerCase();
+        if (contentType && !contentType.includes('text/html')) {
           return baseResponse;
         }
 
@@ -217,13 +330,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request, { cache: 'no-cache' })
         .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
-          }
+          void putInCacheWithLimit(RUNTIME_CACHE, request, response, MAX_RUNTIME_CACHE_ENTRIES).catch(
+            () => undefined,
+          );
           return response;
         })
-        .catch(() => caches.match(request)),
+        .catch(async () => (await caches.match(request)) || new Response('', { status: 504, statusText: 'Offline' })),
     );
     return;
   }
@@ -234,13 +346,12 @@ self.addEventListener('fetch', (event) => {
       caches.match(request).then((cached) => {
         const fetchPromise = fetch(request)
           .then((response) => {
-            if (response && response.ok) {
-              const copy = response.clone();
-              caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
-            }
+            void putInCacheWithLimit(RUNTIME_CACHE, request, response, MAX_RUNTIME_CACHE_ENTRIES).catch(
+              () => undefined,
+            );
             return response;
           })
-          .catch(() => cached);
+          .catch(() => cached || new Response('', { status: 504, statusText: 'Offline' }));
         return cached || fetchPromise;
       }),
     );
@@ -256,13 +367,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
-          }
+          void putInCacheWithLimit(RUNTIME_CACHE, request, response, MAX_RUNTIME_CACHE_ENTRIES).catch(
+            () => undefined,
+          );
           return response;
         })
-        .catch(() => caches.match(request)),
+        .catch(async () => (await caches.match(request)) || new Response('', { status: 504, statusText: 'Offline' })),
     );
   }
 });

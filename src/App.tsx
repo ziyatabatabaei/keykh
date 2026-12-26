@@ -74,6 +74,8 @@ import {
   buildPermalinkPath,
   buildStructuredJsonLd,
   parsePathnameToRoute,
+  resolveCanonicalOrigin,
+  resolveCanonicalUrl,
   resolveSeoMetadata,
   resolveTenantSlugFromHostname,
   RouteState,
@@ -106,6 +108,7 @@ import {
   clearCachedCustomerAppointments,
 } from '@/src/lib/offlineCache';
 import { HomeView } from '@/src/pages/HomeView';
+import { NotFoundView } from '@/src/pages/NotFoundView';
 import type { ManagerTab } from '@/src/pages/ManagerPanelView';
 import { IRAN_CITY_PRESETS, LocationFilter } from '@/src/lib/geo';
 
@@ -175,9 +178,13 @@ export default function App() {
   const [theme, setTheme] = useState<ColorMode>(() => loadInitialTheme());
   const [initialRoute] = useState<RouteState>(() => {
     if (typeof window === 'undefined') return { view: 'home' };
-    const subSlug = resolveTenantSlugFromHostname(window.location.hostname);
+    const parsed = parsePathnameToRoute(window.location.pathname);
+    const subSlug =
+      parsed.view === 'home'
+        ? resolveTenantSlugFromHostname(window.location.hostname)
+        : null;
     if (subSlug) return { view: 'tenant', tenantSlug: subSlug };
-    return parsePathnameToRoute(window.location.pathname);
+    return parsed;
   });
   const [activeView, setActiveView] = useState<AppView>(() => initialRoute.view);
   const [activeTenantSlug, setActiveTenantSlug] = useState<string>(
@@ -192,6 +199,9 @@ export default function App() {
   const [activeArticleCategory, setActiveArticleCategory] = useState<string | undefined>(
     () => initialRoute.articleCategorySlug,
   );
+  const [requestedNotFoundPath, setRequestedNotFoundPath] = useState<string | undefined>(
+    () => initialRoute.requestedPath,
+  );
   const [currentUserId, setCurrentUserId] = useState<string | null>(() =>
     isSandboxRuntime ? loadSessionUserId() : null,
   );
@@ -205,11 +215,24 @@ export default function App() {
   const [directoryCategoryId, setDirectoryCategoryId] = useState<string>(() => {
     if (initialRoute.view === 'businesses' && initialRoute.categorySlug) {
       return (
-        db.categories.find((c) => c.slug === initialRoute.categorySlug)?.id ?? 'all'
+        db.categories.find((c) => c.slug === initialRoute.categorySlug && c.isActive)?.id ?? 'all'
       );
     }
     return 'all';
   });
+  const [unknownDirectoryCategorySlug, setUnknownDirectoryCategorySlug] = useState<string | undefined>(
+    () => {
+      if (
+        initialRoute.view === 'businesses' &&
+        initialRoute.categorySlug &&
+        initialRoute.categorySlug !== 'all' &&
+        !db.categories.some((c) => c.slug === initialRoute.categorySlug && c.isActive)
+      ) {
+        return initialRoute.categorySlug;
+      }
+      return undefined;
+    },
+  );
   const [directoryQuery, setDirectoryQuery] = useState<string>('');
   const [locationFilter, setLocationFilter] = useState<LocationFilter | null>(null);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
@@ -354,7 +377,8 @@ export default function App() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (typeof window.history.state?.kkIdx !== 'number') {
-      window.history.replaceState({ kkIdx: 0 }, '', window.location.pathname);
+      const fullCurrentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      window.history.replaceState({ kkIdx: 0 }, '', fullCurrentUrl);
     } else {
       setNavHistoryDepth(window.history.state.kkIdx as number);
     }
@@ -376,6 +400,7 @@ export default function App() {
         setActiveView(parsed.view);
         if (parsed.tenantSlug) setActiveTenantSlug(parsed.tenantSlug);
       }
+      setRequestedNotFoundPath(parsed.requestedPath);
       if (parsed.customPageSlug !== undefined) {
         setActiveCustomPageSlug(parsed.customPageSlug);
       }
@@ -387,9 +412,16 @@ export default function App() {
       }
       if (parsed.view === 'businesses') {
         const matchedCat = parsed.categorySlug
-          ? db.categories.find((c) => c.slug === parsed.categorySlug)?.id
+          ? db.categories.find((c) => c.slug === parsed.categorySlug && c.isActive)?.id
           : undefined;
         setDirectoryCategoryId(matchedCat ?? 'all');
+        setUnknownDirectoryCategorySlug(
+          parsed.categorySlug && parsed.categorySlug !== 'all' && !matchedCat
+            ? parsed.categorySlug
+            : undefined,
+        );
+      } else {
+        setUnknownDirectoryCategorySlug(undefined);
       }
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
       document.documentElement.scrollTop = 0;
@@ -429,8 +461,10 @@ export default function App() {
 
   useEffect(() => {
     const activeCatSlug =
-      activeView === 'businesses' && directoryCategoryId !== 'all'
-        ? db.categories.find((c) => c.id === directoryCategoryId)?.slug
+      activeView === 'businesses'
+        ? directoryCategoryId !== 'all'
+          ? db.categories.find((c) => c.id === directoryCategoryId)?.slug
+          : unknownDirectoryCategorySlug
         : undefined;
     const routeState: RouteState = {
       view: activeView,
@@ -439,16 +473,20 @@ export default function App() {
       customPageSlug: activeCustomPageSlug,
       articleSlug: activeArticleSlug,
       articleCategorySlug: activeArticleCategory,
+      requestedPath: activeView === 'not-found' ? requestedNotFoundPath : undefined,
     };
     const seo = resolveSeoMetadata(db, routeState);
-    const origin =
+    const rawOrigin =
       typeof window !== 'undefined' && window.location.origin
         ? window.location.origin
         : 'https://keykhalie.ir';
-    const canonicalUrl = `${origin}${seo.canonicalPath}`;
+    const hostname = typeof window !== 'undefined' ? window.location.hostname : undefined;
+    const canonicalOrigin = resolveCanonicalOrigin(rawOrigin, hostname);
+    const canonicalUrl = resolveCanonicalUrl(seo, { origin: rawOrigin, hostname });
+    const ogUrl = canonicalUrl ?? `${canonicalOrigin}${seo.canonicalPath}`;
     const absoluteOgImage = /^https?:\/\//i.test(seo.ogImage)
       ? seo.ogImage
-      : `${origin}${seo.ogImage.startsWith('/') ? seo.ogImage : `/${seo.ogImage}`}`;
+      : `${canonicalOrigin}${seo.ogImage.startsWith('/') ? seo.ogImage : `/${seo.ogImage}`}`;
 
     document.title = seo.title;
     const upsertMeta = (attr: 'name' | 'property', key: string, content: string) => {
@@ -465,20 +503,25 @@ export default function App() {
     upsertMeta('property', 'og:title', seo.title);
     upsertMeta('property', 'og:description', seo.description);
     upsertMeta('property', 'og:type', seo.ogType);
-    upsertMeta('property', 'og:url', canonicalUrl);
+    upsertMeta('property', 'og:url', ogUrl);
     upsertMeta('property', 'og:image', absoluteOgImage);
     upsertMeta('property', 'og:image:alt', seo.ogImageAlt);
     upsertMeta('name', 'twitter:title', seo.title);
     upsertMeta('name', 'twitter:description', seo.description);
     upsertMeta('name', 'twitter:image', absoluteOgImage);
 
-    let canonicalTag = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (!canonicalTag) {
-      canonicalTag = document.createElement('link');
-      canonicalTag.setAttribute('rel', 'canonical');
-      document.head.appendChild(canonicalTag);
+    const existingCanonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonicalUrl) {
+      let canonicalTag = existingCanonical;
+      if (!canonicalTag) {
+        canonicalTag = document.createElement('link');
+        canonicalTag.setAttribute('rel', 'canonical');
+        document.head.appendChild(canonicalTag);
+      }
+      canonicalTag.setAttribute('href', canonicalUrl);
+    } else if (existingCanonical) {
+      existingCanonical.remove();
     }
-    canonicalTag.setAttribute('href', canonicalUrl);
 
     let jsonLdScript = document.getElementById('kk-dynamic-jsonld') as HTMLScriptElement | null;
     if (!jsonLdScript) {
@@ -487,7 +530,9 @@ export default function App() {
       jsonLdScript.type = 'application/ld+json';
       document.head.appendChild(jsonLdScript);
     }
-    jsonLdScript.textContent = JSON.stringify(buildStructuredJsonLd(db, routeState, origin));
+    jsonLdScript.textContent = JSON.stringify(
+      buildStructuredJsonLd(db, routeState, canonicalOrigin),
+    );
   }, [
     activeArticleCategory,
     activeArticleSlug,
@@ -496,6 +541,8 @@ export default function App() {
     activeView,
     db,
     directoryCategoryId,
+    requestedNotFoundPath,
+    unknownDirectoryCategorySlug,
   ]);
 
   const currentUser = db.users.find((u) => u.id === currentUserId) ?? null;
@@ -567,6 +614,7 @@ export default function App() {
 
   const handleOpenBusinesses = useCallback(
     (opts?: { categoryId?: string; query?: string }) => {
+      setUnknownDirectoryCategorySlug(undefined);
       const nextCategoryId = opts?.categoryId !== undefined ? opts.categoryId : 'all';
       if (opts?.categoryId !== undefined || opts) {
         setDirectoryCategoryId(nextCategoryId);
@@ -584,6 +632,7 @@ export default function App() {
   );
 
   const handleViewBusinesses = useCallback(() => {
+    setUnknownDirectoryCategorySlug(undefined);
     setDirectoryCategoryId('all');
     setDirectoryQuery('');
     setActiveView('businesses');
@@ -3387,6 +3436,16 @@ export default function App() {
             onUpdateTicketStatus={handleUpdateTicketStatus}
             onAdminUpdateUser={handleAdminUpdateUser}
             onActiveTabChange={setActiveAdminTab}
+          />
+        )}
+
+        {activeView === 'not-found' && (
+          <NotFoundView
+            requestedPath={requestedNotFoundPath}
+            canGoBack={navHistoryDepth > 0}
+            onGoHome={() => navigate('home')}
+            onGoBack={handleGoBack}
+            onOpenBusinesses={handleViewBusinesses}
           />
         )}
         </Suspense>

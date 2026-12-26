@@ -681,6 +681,13 @@ export function BusinessStreetShowcase({
   const isWalkingRef = useRef(false);
   const canMoveLeftRef = useRef(true);
   const canMoveRightRef = useRef(false);
+  const isStreetVisibleRef = useRef(true);
+  const prefersReducedRef = useRef(
+    typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  const wakeLoopRef = useRef<() => void>(() => undefined);
 
   const emitWalkSpeed = useCallback((speed: number) => {
     if (walkSpeedPxRef.current !== speed) {
@@ -710,10 +717,12 @@ export function BusinessStreetShowcase({
 
   useEffect(() => {
     autoStrollRef.current = autoStroll;
+    if (autoStroll) wakeLoopRef.current();
   }, [autoStroll]);
 
   useEffect(() => {
     holdScrollDirRef.current = holdScrollDir;
+    if (holdScrollDir) wakeLoopRef.current();
   }, [holdScrollDir]);
 
   // Sync Day/Night mode automatically with site light/dark theme
@@ -981,12 +990,33 @@ export function BusinessStreetShowcase({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showScrollGuide]);
 
-  // Single buttery 60fps+ subpixel loop driving damped target tracking, auto-stroll & 3D 180-degree turnaround
+  // On-demand subpixel animation loop: runs ONLY while moving/visible (0% CPU when idle or off-viewport)
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
 
+    const needsAnimationFrame = () => {
+      if (dragStateRef.current.active) return false;
+      if (metricsRef.current.totalSpan <= 2) return false;
+      if (!isStreetVisibleRef.current) return false;
+      if (typeof document !== 'undefined' && document.hidden) return false;
+      return Boolean(
+        holdScrollDirRef.current ||
+          (autoStrollRef.current && !prefersReducedRef.current) ||
+          singleStepTargetRef.current !== null ||
+          Math.abs(targetWalkRef.current - currentWalkRef.current) > 0.12,
+      );
+    };
+
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const loop = (ts: number) => {
+      rafId = 0;
       const dt = Math.min(40, Math.max(1, ts - lastTs));
       lastTs = ts;
       const m = metricsRef.current;
@@ -1005,17 +1035,15 @@ export function BusinessStreetShowcase({
           const nextScroll = solveScrollPos(nextTarget, scrollPosRef.current);
           emitWalkSpeed(210);
           syncDomFromState(nextTarget, nextScroll, sign > 0 ? -1 : 1, true);
-        } else if (autoStrollRef.current) {
+        } else if (autoStrollRef.current && !prefersReducedRef.current) {
           singleStepTargetRef.current = null;
           if (now < turnPauseUntilRef.current) {
-            // Smooth 3D 180-degree turnaround pause right at end/start before walking back
             if (isWalkingRef.current) {
               isWalkingRef.current = false;
               setIsPedestrianWalking(false);
             }
             emitWalkSpeed(0);
           } else {
-            // Lively, comfortable auto-stroll speed (~92 px/s)
             const speed = 0.092 * dt;
             const nextLeft = virtualScrollLeftRef.current + autoStrollDirRef.current * speed;
             const nextWalk =
@@ -1072,14 +1100,22 @@ export function BusinessStreetShowcase({
             }
           }
         } else if (singleStepTargetRef.current !== null) {
-          if (now < turnPauseUntilRef.current) {
+          if (prefersReducedRef.current) {
+            const destW = singleStepTargetRef.current;
+            const nextScroll = solveScrollPos(destW, scrollPosRef.current);
+            targetWalkRef.current = destW;
+            singleStepTargetRef.current = null;
+            syncDomFromState(destW, nextScroll, undefined, false);
+            isWalkingRef.current = false;
+            setIsPedestrianWalking(false);
+            emitWalkSpeed(0);
+          } else if (now < turnPauseUntilRef.current) {
             if (isWalkingRef.current) {
               isWalkingRef.current = false;
               setIsPedestrianWalking(false);
             }
             emitWalkSpeed(0);
           } else {
-            // Controlled brisk step walk (~158 px/s, notably faster than auto-stroll) to destination storefront
             const destW = singleStepTargetRef.current;
             const diff = destW - currentWalkRef.current;
             if (Math.abs(diff) <= 0.8) {
@@ -1111,7 +1147,7 @@ export function BusinessStreetShowcase({
         } else {
           // Smooth exponential glide toward targetWalk (wheel / inertia)
           const diff = targetWalkRef.current - currentWalkRef.current;
-          if (Math.abs(diff) > 0.12) {
+          if (Math.abs(diff) > 0.12 && !prefersReducedRef.current) {
             const factor = 1 - Math.exp(-0.0085 * dt);
             const step = diff * factor;
             const nextWalk = currentWalkRef.current + step;
@@ -1128,11 +1164,75 @@ export function BusinessStreetShowcase({
         }
       }
 
-      rafId = window.requestAnimationFrame(loop);
+      if (needsAnimationFrame()) {
+        rafId = window.requestAnimationFrame(loop);
+      }
     };
 
-    rafId = window.requestAnimationFrame(loop);
-    return () => window.cancelAnimationFrame(rafId);
+    const wakeLoop = () => {
+      if (rafId !== 0 || !needsAnimationFrame()) return;
+      lastTs = performance.now();
+      rafId = window.requestAnimationFrame(loop);
+    };
+    wakeLoopRef.current = wakeLoop;
+
+    const sectionEl = sectionRef.current;
+    const visibilityIo =
+      sectionEl && typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (!entry) return;
+              isStreetVisibleRef.current = entry.isIntersecting;
+              if (entry.isIntersecting) {
+                wakeLoop();
+              } else {
+                stopLoop();
+                emitWalkSpeed(0);
+              }
+            },
+            { rootMargin: '140px 0px' },
+          )
+        : null;
+    if (visibilityIo && sectionEl) {
+      visibilityIo.observe(sectionEl);
+    }
+
+    const reducedMq =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    const onReducedChange = () => {
+      prefersReducedRef.current = Boolean(reducedMq?.matches);
+      if (prefersReducedRef.current) {
+        autoStrollRef.current = false;
+        setAutoStroll(false);
+        stopLoop();
+        emitWalkSpeed(0);
+      } else {
+        wakeLoop();
+      }
+    };
+    reducedMq?.addEventListener?.('change', onReducedChange);
+
+    const onDocVisibility = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        wakeLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onDocVisibility);
+
+    wakeLoop();
+
+    return () => {
+      wakeLoopRef.current = () => undefined;
+      stopLoop();
+      visibilityIo?.disconnect();
+      reducedMq?.removeEventListener?.('change', onReducedChange);
+      document.removeEventListener('visibilitychange', onDocVisibility);
+    };
   }, [emitWalkSpeed, solveScrollPos, syncDomFromState]);
 
   // Smooth horizontal trackpad / Shift+wheel walking without blocking vertical page scroll
@@ -1156,6 +1256,7 @@ export function BusinessStreetShowcase({
         0,
         Math.min(metricsRef.current.totalSpan, targetWalkRef.current + step),
       );
+      wakeLoopRef.current();
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
@@ -1202,7 +1303,8 @@ export function BusinessStreetShowcase({
       singleStepStartRef.current = curW;
       singleStepTargetRef.current = destW;
       targetWalkRef.current = destW;
-      emitWalkSpeed(158);
+      emitWalkSpeed(prefersReducedRef.current ? 0 : 158);
+      wakeLoopRef.current();
     },
     [emitWalkSpeed],
   );
@@ -1213,6 +1315,12 @@ export function BusinessStreetShowcase({
     setHoldScrollDir(null);
     singleStepTargetRef.current = null;
     turnPauseUntilRef.current = 0;
+
+    if (prefersReducedRef.current) {
+      setAutoStroll(false);
+      emitWalkSpeed(0);
+      return;
+    }
 
     if (autoStrollRef.current && autoStrollDirRef.current === dir) {
       setAutoStroll(false);
@@ -1226,6 +1334,7 @@ export function BusinessStreetShowcase({
     setWalkHeading(dir < 0 ? -1 : 1);
     emitWalkSpeed(92);
     setAutoStroll(true);
+    wakeLoopRef.current();
   }, [emitWalkSpeed]);
 
   const startHoldWalk = (dir: 'prev' | 'next') => {
@@ -1328,6 +1437,7 @@ export function BusinessStreetShowcase({
     dragStateRef.current.active = false;
     setIsDragging(false);
     emitWalkSpeed(0);
+    wakeLoopRef.current();
     window.setTimeout(() => {
       suppressClickRef.current = false;
     }, 60);

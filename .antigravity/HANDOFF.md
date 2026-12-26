@@ -1,8 +1,10 @@
 ## Handoff Summary
-- **Goal completed (`T-03` — ErrorBoundary Localization & Clean Maps Resilience)**:
-  - **`src/lib/logger.ts` + `src/lib/mapsResilience.ts`**: Added central structured client logger (`logAppError`, `getRecentAppLogs`) and non-invasive Google Maps auth/quota detection (`registerGoogleMapsResilienceHandlers`, `reportGoogleMapsError`) without monkey-patching `console.error`.
-  - **`src/main.tsx` + `src/components/ErrorBoundary.tsx`**: Removed global `console.error` override; upgraded `ErrorBoundary` with `fullscreen`/`inline` variants, central logger recording, custom `onRetry`, and `retryCount`-keyed child remounting.
-  - **`src/pages/HomeView.tsx`, `src/App.tsx`, `src/components/NearbyMapSection.tsx`, `src/components/LocationSearchModal.tsx`, `src/components/BusinessStreetShowcase.tsx`**: Wrapped route view slot, `NearbyMapSection`, and `StreetPedestrian3D` in non-nested `inline` boundaries; added `<APIProvider onError>` handling and local map retry button (`تلاش مجدد نقشه`).
-  - **`tests/core.test.ts`**: Added real React 19 DOM tests for `ErrorBoundary` sibling isolation + remount retry and Google Maps resilience + `NearbyMapSection` retry without new npm deps.
-- **Next ready sub-phase**: `T-04` (Safe URL Routing, Dynamic Canonical, SEO Headless Parity & Fallback View — requires awaiting user approval).
-- **Verification**: `npm test` (65/65 pass), `tsc --noEmit` (pass), `vite build` (pass).
+- **Goal completed (`T-04A` -> `T-04E` — Routing/404, SEO/Canonical, Service Worker/Cache, GSAP & Three.js)**:
+  - **`T-04A` (`src/types/contracts.ts`, `src/lib/routing.ts`, `src/pages/NotFoundView.tsx`, `src/App.tsx`, `deploy/nextjs-blueprint/app/not-found.tsx`, `deploy/nextjs-blueprint/app/business/[slug]/page.tsx`)**: Added `'not-found'` `AppView`, strict unknown/incomplete/extra-segment & subdomain route detection, creative ticket/clock 404 UI, and Next.js `notFound()` parity.
+  - **`T-04B` (`src/lib/routing.ts`, `src/App.tsx`, `deploy/nextjs-blueprint/app/page.tsx`, `deploy/nextjs-blueprint/app/business/[slug]/page.tsx`)**: Prevented missing entities/404 from leaking Home SEO/JSON-LD, enforced `noindex, nofollow` + omitted canonical on missing/404/inactive routes, normalized subdomain canonicals to `https://keykhalie.ir`, and preserved `?search#hash` on initial `replaceState`.
+  - **`T-04C` (`public/sw.js`, `src/lib/swLifecycle.ts`, `src/main.tsx`)**: Scoped SW sub-versioned cache purge (`keykhalie-v6-r2`), Next.js `_rsc`/`_next/data`/API/private-route bypass, non-clobbered root `'/'` shell, LRU caps (`80`/`30`), guaranteed 503 offline HTML fallback, and non-disruptive SW reload guard during forms/modals/panels.
+  - **`T-04D` (`src/components/FeaturesTabShowcase.tsx`, `src/components/HowItWorksStrip.tsx`, `src/components/BusinessStreetShowcase.tsx`)**: Wrapped tweens in `gsap.context` + `ctx.revert()`, scoped `ResizeObserver` away from `document.body`, and gated street `rAF` on visibility/idle/`prefers-reduced-motion`.
+  - **`T-04E` (`src/components/StreetPedestrian3D.tsx`)**: Disposed `RoomEnvironment` & `matInkOutline`, added `renderStaticPose` for reduced motion, handled `webglcontextlost`/`webglcontextrestored` + `visibilitychange`, capped mobile DPR (`<=1.5`) & shadow map (`256`), and added graceful no-WebGL fallback.
+  - **`tests/core.test.ts`**: Added tests `T-04A` through `T-04E`.
+- **Next ready sub-phase**: `T-05` (awaiting user approval).
+- **Verification**: `npm test` (70/70 pass), `npm run lint` / `tsc --noEmit` (pass), `npm run build` (pass).
