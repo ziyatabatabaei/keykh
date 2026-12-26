@@ -57,48 +57,48 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
           data-tone={isDanger ? 'danger' : 'default'}
           className="kk-popup-aura-inner kk-popup-inner-stagger rounded-[14px] bg-white dark:bg-slate-900 p-5 space-y-4"
         >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <span
-                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                  isDanger
-                    ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/70'
-                    : 'bg-teal-50 dark:bg-blue-950/50 text-teal-700 dark:text-blue-400 border border-teal-200 dark:border-blue-800/70'
-                }`}
-                aria-hidden="true"
-              >
-                {isDanger ? (
-                  <AlertTriangle className="w-5 h-5" />
-                ) : (
-                  <CheckCircle2 className="w-5 h-5" />
-                )}
-              </span>
-              <div className="space-y-1">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    isDanger
+                      ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/70'
+                      : 'bg-teal-50 dark:bg-blue-950/50 text-teal-700 dark:text-blue-400 border border-teal-200 dark:border-blue-800/70'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {isDanger ? (
+                    <AlertTriangle className="w-5 h-5" />
+                  ) : (
+                    <CheckCircle2 className="w-5 h-5" />
+                  )}
+                </span>
                 <h2
                   id="kk-confirm-title"
-                  className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50"
+                  className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50 truncate"
                 >
                   {dialog.title}
                 </h2>
-                <p
-                  id="kk-confirm-desc"
-                  className="text-xs leading-6 text-slate-600 dark:text-slate-300"
-                >
-                  {dialog.message}
-                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playUiSound('close');
+                  onClose();
+                }}
+                aria-label="بستن پنجره"
+                className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                playUiSound('close');
-                onClose();
-              }}
-              aria-label="بستن پنجره"
-              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+            <p
+              id="kk-confirm-desc"
+              className="w-full text-xs sm:text-[13px] leading-6 text-slate-600 dark:text-slate-300 text-justify"
             >
-              <X className="w-4 h-4" />
-            </button>
+              {dialog.message}
+            </p>
           </div>
 
           <div className="flex items-start gap-2 pt-1">

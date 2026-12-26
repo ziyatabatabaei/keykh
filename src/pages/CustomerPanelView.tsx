@@ -197,6 +197,40 @@ export function CustomerPanelView({
     setAvatarDraft(currentUser.avatarImage ?? '');
   }, [currentUser?.id]);
 
+  const scrollToFocusedAppointments = (targetApptId?: string) => {
+    window.setTimeout(() => {
+      const isDesktop =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(min-width: 768px)').matches;
+      const primaryId = targetApptId
+        ? isDesktop
+          ? `kk-cust-appt-desk-${targetApptId}`
+          : `kk-cust-appt-${targetApptId}`
+        : null;
+      const fallbackId = targetApptId
+        ? isDesktop
+          ? `kk-cust-appt-${targetApptId}`
+          : `kk-cust-appt-desk-${targetApptId}`
+        : null;
+      const primaryEl = primaryId ? document.getElementById(primaryId) : null;
+      const fallbackEl = fallbackId ? document.getElementById(fallbackId) : null;
+      const cardEl =
+        primaryEl && primaryEl.offsetParent !== null
+          ? primaryEl
+          : fallbackEl && fallbackEl.offsetParent !== null
+            ? fallbackEl
+            : null;
+      const anchorEl =
+        cardEl ??
+        document.getElementById('kk-focused-tenant-banner') ??
+        document.getElementById('kk-customer-appointments');
+      if (anchorEl) {
+        anchorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 90);
+  };
+
   useEffect(() => {
     if (!requestedSection) return;
     setActiveTab(requestedSection.section);
@@ -240,11 +274,16 @@ export function CustomerPanelView({
             appointmentId: targetAppt.id,
           });
         }
+        scrollToFocusedAppointments(targetAppt.id);
         return;
       }
     }
     if (requestedSection.section === 'appointments') {
       setFilter('all');
+      if (requestedSection.tenantSlug) {
+        scrollToFocusedAppointments();
+        return;
+      }
     }
     window.setTimeout(() => {
       window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
@@ -272,10 +311,15 @@ export function CustomerPanelView({
   };
 
   const closeEditModal = () => {
+    const keepApptId = highlightedApptId ?? editModalAppt?.id;
+    const hasFocus = Boolean(focusTenantSlug || highlightedApptId);
     setEditModalAppt(null);
     setRescheduleTarget(null);
     setRescheduleSlot(null);
     setShowReschedulePicker(false);
+    if (hasFocus) {
+      scrollToFocusedAppointments(keepApptId);
+    }
   };
 
   const handleCopyCode = (id: string, code: string) => {
@@ -483,6 +527,11 @@ export function CustomerPanelView({
         badge: undefined,
       },
     ];
+    const LEGACY_SHORT_LABELS: Record<string, string> = {
+      'نوبت‌ها و رزروهای من': 'نوبت‌های من',
+      'علاقه‌مندی‌ها و دسترسی سریع': 'محبوب‌ها',
+      'پروفایل شخصی من': 'پروفایل شخصی',
+    };
     const cfgItems = db.siteConfig?.panelMenus?.customer?.items;
     if (!cfgItems || cfgItems.length === 0) return base;
     const cfgMap = new Map(cfgItems.map((i) => [i.id, i]));
@@ -490,7 +539,9 @@ export function CustomerPanelView({
       .filter((item) => cfgMap.get(item.id)?.visible !== false)
       .map((item) => {
         const cfg = cfgMap.get(item.id);
-        return cfg ? { ...item, label: cfg.label || item.label, _order: cfg.order } : { ...item, _order: 99 };
+        const rawLabel = cfg?.label?.trim();
+        const label = rawLabel ? LEGACY_SHORT_LABELS[rawLabel] ?? rawLabel : item.label;
+        return cfg ? { ...item, label, _order: cfg.order } : { ...item, _order: 99 };
       })
       .sort((a, b) => a._order - b._order);
     return visible.length > 0 ? visible : base;
@@ -515,15 +566,15 @@ export function CustomerPanelView({
       className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-9 space-y-6"
       {...swipeHandlers}
     >
-      {/* Unified sticky mobile / inline desktop tab switcher */}
+      {/* Unified sticky mobile / inline desktop tab switcher (opaque + z-40 so wallet cards never overlap) */}
       <div
         data-sticky-panel-nav="true"
-        className="sticky top-16 sm:top-[72px] lg:static z-30 -mx-4 sm:-mx-6 lg:mx-0 px-4 sm:px-6 lg:px-0 py-2 lg:py-0 bg-[var(--kk-bg-light)]/92 dark:bg-[var(--kk-bg-dark)]/92 lg:bg-transparent lg:dark:bg-transparent backdrop-blur-md lg:backdrop-blur-none border-b border-slate-300/60 dark:border-slate-700/70 lg:border-b-0"
+        className="sticky top-16 sm:top-[72px] lg:static z-40 -mx-4 sm:-mx-6 lg:mx-0 px-4 sm:px-6 lg:px-0 py-2 lg:py-0 bg-[var(--kk-bg-light)] dark:bg-[var(--kk-bg-dark)] lg:bg-transparent lg:dark:bg-transparent border-b border-slate-300/70 dark:border-slate-700/80 lg:border-b-0 overflow-x-clip shadow-xs lg:shadow-none"
       >
         <div
           role="tablist"
           aria-label="بخش‌های پنل مشتری"
-          className="flex items-center gap-1.5 p-1 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-xs lg:w-fit"
+          className="flex w-full lg:w-fit items-center gap-1 p-1 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-x-auto kk-scrollbar-none"
         >
           {customerMenuItems.map((item) => {
             const Icon = item.icon;
@@ -535,16 +586,16 @@ export function CustomerPanelView({
                 role="tab"
                 aria-selected={active}
                 onClick={() => switchCustomerTab(item.id)}
-                className={`flex-1 lg:flex-initial min-h-[40px] px-3 sm:px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                className={`flex-1 lg:flex-initial min-w-0 min-h-[40px] px-2.5 sm:px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-xs'
                     : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{item.label}</span>
+                <span className="truncate">{item.label}</span>
                 {item.badge !== undefined && (
-                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black font-mono-num inline-flex items-center justify-center kk-badge-pop">
+                  <span className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black font-mono-num inline-flex items-center justify-center kk-badge-pop">
                     {toPersianDigits(item.badge)}
                   </span>
                 )}
@@ -552,18 +603,20 @@ export function CustomerPanelView({
             );
           })}
         </div>
-        {/* Subtle Instagram-style swipe progress dots on mobile/tablet */}
-        <div className="lg:hidden flex items-center justify-center gap-1 pt-1.5" aria-hidden="true">
-          {customerTabIds.map((id) => (
-            <span
-              key={id}
-              className={`h-1 rounded-full transition-all duration-200 ${
-                activeTab === id
-                  ? 'w-4 bg-teal-700 dark:bg-blue-400'
-                  : 'w-1 bg-slate-300 dark:bg-slate-700'
-              }`}
-            />
-          ))}
+        {/* Subtle mobile-only swipe progress dots (strictly hidden on desktop) */}
+        <div className="block lg:hidden pt-1.5 pb-0.5" aria-hidden="true">
+          <div className="flex items-center justify-center gap-1">
+            {customerTabIds.map((id) => (
+              <span
+                key={id}
+                className={`h-1 rounded-full transition-all duration-200 ${
+                  activeTab === id
+                    ? 'w-4 bg-teal-700 dark:bg-blue-400'
+                    : 'w-1 bg-slate-300 dark:bg-slate-700'
+                }`}
+              />
+            ))}
+          </div>
         </div>
       </div>
 
@@ -1071,7 +1124,10 @@ export function CustomerPanelView({
 
       {/* Focused tenant deep-link banner */}
       {focusTenantObj && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-600/35 dark:border-blue-400/35 bg-teal-50/75 dark:bg-blue-950/35 px-3.5 py-2.5 text-xs">
+        <div
+          id="kk-focused-tenant-banner"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-600/35 dark:border-blue-400/35 bg-teal-50/75 dark:bg-blue-950/35 px-3.5 py-2.5 text-xs scroll-mt-44 lg:scroll-mt-24"
+        >
           <span className="font-bold text-slate-800 dark:text-slate-100">
             نمایش نوبت‌های <span className="text-teal-800 dark:text-blue-300">{focusTenantObj.name}</span>
           </span>
@@ -1129,7 +1185,8 @@ export function CustomerPanelView({
               return (
                 <article
                   key={`mob-${appt.id}`}
-                  className={`kk-surface rounded-xl overflow-hidden flex flex-col justify-between text-xs relative ${
+                  id={`kk-cust-appt-${appt.id}`}
+                  className={`kk-surface rounded-xl overflow-hidden flex flex-col justify-between text-xs relative scroll-mt-44 lg:scroll-mt-28 ${
                     highlightedApptId === appt.id ? 'ring-2 ring-teal-600 dark:ring-blue-400' : ''
                   }`}
                   style={{ borderTopWidth: '3px', borderTopColor: accentHex }}
@@ -1218,7 +1275,8 @@ export function CustomerPanelView({
               return (
                 <article
                   key={appt.id}
-                  className={`kk-surface rounded-2xl overflow-hidden flex flex-col justify-between transition-transform hover:-translate-y-0.5 ${
+                  id={`kk-cust-appt-desk-${appt.id}`}
+                  className={`kk-surface rounded-2xl overflow-hidden flex flex-col justify-between transition-transform hover:-translate-y-0.5 scroll-mt-44 lg:scroll-mt-28 ${
                     highlightedApptId === appt.id ? 'ring-2 ring-teal-600 dark:ring-blue-400' : ''
                   }`}
                   style={{ borderRightWidth: '4px', borderRightColor: accentHex }}

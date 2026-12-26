@@ -1023,9 +1023,9 @@ export const DEFAULT_PANEL_MENUS: PanelMenusConfig = {
   customer: {
     groups: [{ id: 'main', title: 'بخش‌های پنل مشتری', order: 0 }],
     items: [
-      { id: 'appointments', label: 'نوبت‌ها و رزروهای من', groupId: 'main', visible: true, order: 0 },
-      { id: 'favorites', label: 'علاقه‌مندی‌ها و دسترسی سریع', groupId: 'main', visible: true, order: 1 },
-      { id: 'profile', label: 'پروفایل شخصی من', groupId: 'main', visible: true, order: 2 },
+      { id: 'appointments', label: 'نوبت‌های من', groupId: 'main', visible: true, order: 0 },
+      { id: 'favorites', label: 'محبوب‌ها', groupId: 'main', visible: true, order: 1 },
+      { id: 'profile', label: 'پروفایل شخصی', groupId: 'main', visible: true, order: 2 },
     ],
   },
 };

@@ -1279,19 +1279,23 @@ export function ManagerPanelView({
           style={managerSwipeStyle}
           {...managerSwipeHandlers}
         >
-          {/* Subtle mobile swipe progress dots showing current panel position */}
-          <div className="lg:hidden flex items-center justify-center gap-1 -mb-3" aria-hidden="true">
-            {orderedTabIdsRef.current.map((tid) => (
-              <span
-                key={tid}
-                className={`h-1 rounded-full transition-all duration-200 ${
-                  activeTab === tid
-                    ? 'w-4 bg-teal-700 dark:bg-teal-400'
-                    : 'w-1 bg-slate-300 dark:bg-slate-700'
-                }`}
-              />
-            ))}
-          </div>
+          {/* Subtle mobile-only swipe progress bar (zero overlap with heading or desktop layout) */}
+          {(() => {
+            const totalTabs = Math.max(1, orderedTabIdsRef.current.length);
+            const currentIdx = Math.max(0, orderedTabIdsRef.current.indexOf(activeTab));
+            const pct = Math.round(((currentIdx + 1) / totalTabs) * 100);
+            return (
+              <div
+                className="block lg:hidden h-1 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden mb-1"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full rounded-full bg-teal-700 dark:bg-teal-400 transition-all duration-300"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            );
+          })()}
           {tab === 'overview' && (
             <div className="space-y-6 kk-tab-panel-enter">
               {/* Header row without extra wrapper box */}

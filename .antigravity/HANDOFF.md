@@ -8,4 +8,9 @@
   - **Panel Swipe (`usePanelSwipe.ts`, `ManagerPanelView.tsx`, `CustomerPanelView.tsx`, `OffersAndGiftCardsTab.tsx`)**: Instagram-style RTL horizontal swipe with nested sub-tab rollover (`offers`: codes/packages/gifts; `customer`: filters), scroll/input safe.
   - **Admin Panel Menus (`contracts.ts`, `landingContent.ts`, `AdminPanelMenusEditor.tsx`, `AdminPanelView.tsx`, `wpRepository.ts`, WP plugin)**: Data-driven `siteConfig.panelMenus` with full WordPress `kk/v1` parity.
   - **UI Polish**: Bulletproof 2-layer `.kk-popup-aura` on `ConfirmDialog`, flipped QR bleed fix (`kk-pass-face-front`), mobile short step labels (`AnimatedBookingBoard`), `whitespace-nowrap` booking time, `SpaceAndStationManager` `grid-cols-2`, and `SmsMarketingTab` variable chips + reset button + full-width log rows.
-- **Tests**: Test #85 added in `tests/core.test.ts` (85/85 target).
+- **Phase 28 — Desktop/Mobile Overlap & Focus Polish**:
+  - Replaced `-mb-3` dots above `ManagerPanelView` `<h1>` with `block lg:hidden` 2px progress bar.
+  - Shortened `DEFAULT_PANEL_MENUS.customer.items` (`نوبت‌های من`, `محبوب‌ها`, `پروفایل شخصی`) + `LEGACY_SHORT_LABELS` cache migration & `truncate` pills in `CustomerPanelView`.
+  - Isolated `StackedWalletDeck` (`relative z-10 isolate`) and raised opaque sticky nav bars (`MobilePanelNav`, `CustomerPanelView`) to `z-40` to eliminate overlap.
+  - Full-width `ConfirmDialog` description (`w-full` below header row) and desktop/mobile-aware `scrollToFocusedAppointments` (`kk-cust-appt-desk-` vs `kk-cust-appt-`) invoked on `closeEditModal()`.
+- **Tests**: Test #86 added in `tests/core.test.ts` (86/86 target).

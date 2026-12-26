@@ -61,7 +61,7 @@ export function StackedWalletDeck({
   return (
     <section
       aria-label="کیف نوبت‌های پیش‌رو"
-      className="space-y-3"
+      className="relative z-10 isolate space-y-3"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">

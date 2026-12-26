@@ -5603,3 +5603,46 @@ test('Phase 27: ref-based quick-book, URL deep-link appointments, portfolio ligh
   assert.ok(read('src/components/SmsMarketingTab.tsx').includes('بازگردانی به متن پیش‌فرض'));
 });
 
+test('Phase 28: desktop/mobile overlap fixes, opaque sticky nav vs isolated wallet deck, crisp customer tab labels, full-width ConfirmDialog, and focused scroll on modal close', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1. ConfirmDialog description spans full width outside icon flex column
+  const confirmSrc = read('src/components/ConfirmDialog.tsx');
+  assert.ok(confirmSrc.includes('id="kk-confirm-desc"'));
+  assert.ok(confirmSrc.includes('w-full text-xs sm:text-[13px] leading-6 text-slate-600 dark:text-slate-300 text-justify'));
+
+  // 2. StackedWalletDeck isolates card z-index stacking context below sticky tab bars
+  const walletSrc = read('src/components/StackedWalletDeck.tsx');
+  assert.ok(walletSrc.includes('relative z-10 isolate'));
+
+  // 3. Sticky panel bars use opaque background + z-40
+  const mobileNavSrc = read('src/components/MobilePanelNav.tsx');
+  assert.ok(mobileNavSrc.includes('z-40'));
+  assert.ok(mobileNavSrc.includes('bg-[var(--kk-bg-light)] dark:bg-[var(--kk-bg-dark)]'));
+  const custSrc = read('src/pages/CustomerPanelView.tsx');
+  assert.ok(custSrc.includes('z-40'));
+  assert.ok(custSrc.includes('bg-[var(--kk-bg-light)] dark:bg-[var(--kk-bg-dark)]'));
+  assert.ok(custSrc.includes('block lg:hidden pt-1.5 pb-0.5'));
+
+  // 4. Customer panel default menu uses concise short labels + legacy localStorage normalization
+  const { DEFAULT_PANEL_MENUS } = await import('../src/data/landingContent');
+  assert.deepEqual(
+    DEFAULT_PANEL_MENUS.customer.items.map((i) => i.label),
+    ['نوبت‌های من', 'محبوب‌ها', 'پروفایل شخصی'],
+  );
+  assert.ok(custSrc.includes('LEGACY_SHORT_LABELS'));
+
+  // 5. ManagerPanelView replaces overlapping -mb-3 dot strip above h1 with mobile-only progress bar
+  const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(!mgrSrc.includes('lg:hidden flex items-center justify-center gap-1 -mb-3'));
+  assert.ok(mgrSrc.includes('block lg:hidden h-1 w-full rounded-full'));
+
+  // 6. Closing focused appointment modal scrolls straight back to the visible mobile/desktop appointment card
+  assert.ok(custSrc.includes('scrollToFocusedAppointments(keepApptId)'));
+  assert.ok(custSrc.includes('kk-cust-appt-desk-${appt.id}'));
+  assert.ok(custSrc.includes('kk-cust-appt-${appt.id}'));
+  assert.ok(custSrc.includes("window.matchMedia('(min-width: 768px)')"));
+  assert.ok(custSrc.includes('kk-focused-tenant-banner'));
+});
