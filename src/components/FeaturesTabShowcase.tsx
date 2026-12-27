@@ -46,9 +46,9 @@ function ProfileStage() {
   }, []);
 
   return (
-    <div className="w-full max-w-lg mx-auto rounded-2xl bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
+    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 overflow-hidden flex flex-col">
       {/* Mini Subdomain Address Chrome */}
-      <div className="px-3.5 py-1.5 bg-slate-100/90 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+      <div className="shrink-0 px-3.5 py-2 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5" aria-hidden="true">
           <span className="w-2 h-2 rounded-full bg-rose-400/85" />
           <span className="w-2 h-2 rounded-full bg-amber-400/85" />
@@ -56,34 +56,34 @@ function ProfileStage() {
         </div>
         <div
           dir="ltr"
-          className="px-2.5 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[10.5px] font-mono-num font-bold text-teal-700 dark:text-blue-300"
+          className="text-[10.5px] font-mono-num font-bold text-teal-700 dark:text-blue-300"
         >
           radin.keykhalie.ir
         </div>
-        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">PWA</span>
+        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">PWA</span>
       </div>
 
-      <div className="p-3 sm:p-4 space-y-2 sm:space-y-2.5">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700/80 pb-2">
+      <div className="flex-1 min-h-0 p-3.5 sm:p-4 flex flex-col justify-between gap-2">
+        <div className="flex items-center justify-between border-b border-slate-200/75 dark:border-slate-800 pb-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-full bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 font-black text-base flex items-center justify-center shadow-sm shrink-0">
+            <div className="w-9 h-9 rounded-full bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 font-black text-base flex items-center justify-center shrink-0">
               ر
             </div>
             <div className="space-y-0.5 min-w-0">
-              <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
+              <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
                 استودیو پیرایش رادین
               </div>
-              <div className="text-[10.5px] text-slate-600 dark:text-slate-300 truncate">
+              <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
                 آرایشگاه مردانه · جردن
               </div>
             </div>
           </div>
-          <span className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold shrink-0 whitespace-nowrap ${TOPIC_STYLES.teal.numberBox}`}>
+          <span className="text-[10.5px] font-bold text-teal-700 dark:text-blue-300 shrink-0 whitespace-nowrap">
             برند اختصاصی
           </span>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
           {[
             { name: 'اصلاح مو و استایل', dur: 45, price: '۲۸۰٬۰۰۰' },
             { name: 'فید تخصصی و ریش', dur: 60, price: '۳۵۰٬۰۰۰' },
@@ -93,10 +93,10 @@ function ProfileStage() {
             return (
               <div
                 key={svc.name}
-                className={`relative flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-[11.5px] transition-[transform,opacity,background-color,border-color] duration-400 ${
+                className={`relative flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[11.5px] transition-[transform,opacity,background-color] duration-400 ${
                   focused
-                    ? 'border-teal-700 dark:border-blue-400 bg-teal-50/85 dark:bg-teal-950/45 shadow-xs scale-[1.01]'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/70 opacity-75'
+                    ? 'bg-teal-50/90 dark:bg-blue-950/40 border-r-[3px] border-r-teal-700 dark:border-r-blue-400'
+                    : 'opacity-70'
                 }`}
               >
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -109,7 +109,7 @@ function ProfileStage() {
                   <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
                     {toPersianDigits(svc.dur)}د
                   </span>
-                  <span className="text-teal-700 dark:text-teal-300 font-extrabold">
+                  <span className="text-teal-700 dark:text-blue-300 font-extrabold">
                     {svc.price} ت
                   </span>
                 </div>
@@ -122,14 +122,14 @@ function ProfileStage() {
           {[0, 1, 2].map((i) => (
             <div
               key={i}
-              className={`h-11 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-[opacity,background-color,border-color] duration-500 ${
+              className={`h-10 rounded-lg flex items-center justify-center gap-1.5 transition-[opacity,background-color] duration-500 ${
                 i <= step
-                  ? 'border-teal-600/45 bg-teal-50/50 dark:bg-slate-800/90 opacity-100'
-                  : 'border-slate-300 dark:border-slate-700 opacity-45'
+                  ? 'bg-teal-50/80 dark:bg-slate-800/90 opacity-100'
+                  : 'bg-slate-100/70 dark:bg-slate-800/35 opacity-45'
               }`}
             >
-              <ImageIcon className="w-3.5 h-3.5 text-teal-700 dark:text-teal-300" />
-              <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300 leading-none">
+              <ImageIcon className="w-3.5 h-3.5 text-teal-700 dark:text-blue-300" />
+              <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-200 leading-none">
                 گالری {toPersianDigits(i + 1)}
               </span>
             </div>
@@ -160,7 +160,7 @@ function CalendarStage() {
   const current = days[dayIdx];
 
   return (
-    <div className="w-full max-w-lg mx-auto rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 overflow-hidden flex flex-col justify-between gap-4">
       <div className="grid grid-cols-6 gap-2">
         {days.map((d, i) => {
           const active = i === dayIdx;
@@ -168,11 +168,14 @@ function CalendarStage() {
             <button
               key={d.short}
               type="button"
-              onClick={() => setDayIdx(i)}
-              className={`rounded-xl py-2.5 flex flex-col items-center gap-1 border text-xs font-bold transition-all duration-300 cursor-pointer ${
+              onClick={() => {
+                playUiSound('tap');
+                setDayIdx(i);
+              }}
+              className={`rounded-xl py-2.5 flex flex-col items-center gap-1 text-xs font-bold transition-all duration-300 cursor-pointer ${
                 active
-                  ? 'bg-teal-700 dark:bg-teal-500 border-teal-700 dark:border-teal-400 text-white dark:text-slate-950 scale-105 shadow-md'
-                  : 'bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                  ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 scale-105 shadow-sm'
+                  : 'bg-slate-100/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800'
               }`}
             >
               <span>{d.short}</span>
@@ -183,14 +186,14 @@ function CalendarStage() {
       </div>
 
       {/* Animated Visual Timeline Bars */}
-      <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 p-4 space-y-3">
+      <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-slate-800 dark:text-slate-100">تکمیل ظرفیت روز</span>
-          <span className="text-teal-700 dark:text-teal-300 font-black tabular-nums">
+          <span className="text-teal-700 dark:text-blue-300 font-black tabular-nums">
             {toPersianDigits(current.fill)}٪
           </span>
         </div>
-        <div className="h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+        <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
           <div
             style={{ width: `${current.fill}%` }}
             className="h-full rounded-full bg-teal-700 dark:bg-blue-400 transition-all duration-500"
@@ -204,10 +207,10 @@ function CalendarStage() {
           ].map((block) => (
             <div
               key={block.time}
-              className={`rounded-lg border px-2.5 py-2 text-center text-[11px] ${
+              className={`rounded-xl px-2.5 py-2.5 text-center text-[11px] ${
                 block.busy
-                  ? 'bg-white dark:bg-slate-900 border-slate-300/80 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                  : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-bold'
+                  ? 'bg-slate-100/80 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300'
+                  : 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-700 dark:text-emerald-300 font-bold'
               }`}
             >
               <div className="font-mono-num font-bold">{block.time}</div>
@@ -245,23 +248,23 @@ function SmartSlotStage() {
   }, []);
 
   return (
-    <div className="w-full max-w-lg mx-auto rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 overflow-hidden flex flex-col justify-between gap-4">
       <div className="grid grid-cols-4 gap-2.5">
         {slots.map((s, idx) => {
           const active = idx === picked;
           return (
             <div
               key={s.label}
-              className={`relative h-12 rounded-xl border text-xs font-bold tabular-nums flex flex-col items-center justify-center transition-all duration-300 ${
+              className={`relative h-14 rounded-xl text-xs font-bold tabular-nums flex flex-col items-center justify-center transition-all duration-300 ${
                 s.locked
-                  ? 'bg-slate-100 dark:bg-slate-950 border-slate-300 dark:border-slate-800 text-slate-400 dark:text-slate-500'
+                  ? 'bg-slate-100/70 dark:bg-slate-800/35 text-slate-400 dark:text-slate-500'
                   : active
-                    ? 'bg-emerald-700 dark:bg-emerald-500 border-emerald-700 dark:border-emerald-400 text-white dark:text-slate-950 scale-105 shadow-md'
-                    : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100'
+                    ? 'bg-emerald-700 dark:bg-emerald-500 text-white dark:text-slate-950 scale-105 shadow-sm'
+                    : 'bg-slate-100 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100'
               }`}
             >
               <span className={s.locked ? 'line-through' : ''}>{s.label}</span>
-              <span className="text-[9px] font-medium flex items-center gap-0.5 mt-0.5">
+              <span className="text-[9.5px] font-medium flex items-center gap-0.5 mt-0.5">
                 {s.locked ? (
                   <>
                     <Lock className="w-2.5 h-2.5" /> پر
@@ -279,12 +282,12 @@ function SmartSlotStage() {
         })}
       </div>
 
-      <div className={`rounded-xl px-4 py-3 flex items-center justify-between text-xs ${TOPIC_STYLES.emerald.softBox}`}>
-        <span className="font-bold flex items-center gap-1.5">
-          <Lock className="w-3.5 h-3.5" />
+      <div className="pt-3.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs">
+        <span className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+          <Lock className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
           قفل آنی ساعت {slots[picked].label}
         </span>
-        <span className="font-black text-emerald-800 dark:text-emerald-200">
+        <span className="font-black text-emerald-700 dark:text-emerald-300 tabular-nums">
           تداخل: ۰٪
         </span>
       </div>
@@ -360,15 +363,18 @@ function AnalyticsAccountingStage() {
   const arcOffset = arcCirc * (1 - data.paidRatio / 100);
 
   return (
-    <div className="w-full max-w-lg mx-auto rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
-      <div className="flex items-center justify-between gap-2">
+    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 overflow-hidden flex flex-col justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
         <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
           <button
             type="button"
-            onClick={() => setPeriod('week')}
+            onClick={() => {
+              playUiSound('switch');
+              setPeriod('week');
+            }}
             className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
               period === 'week'
-                ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 shadow-sm'
+                ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
@@ -376,10 +382,13 @@ function AnalyticsAccountingStage() {
           </button>
           <button
             type="button"
-            onClick={() => setPeriod('month')}
+            onClick={() => {
+              playUiSound('switch');
+              setPeriod('month');
+            }}
             className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
               period === 'month'
-                ? 'bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 shadow-sm'
+                ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
@@ -393,14 +402,14 @@ function AnalyticsAccountingStage() {
         </span>
       </div>
 
-      <div className="grid grid-cols-12 gap-3 items-stretch">
-        <div className="col-span-7 rounded-xl bg-slate-50 dark:bg-slate-950/70 p-3.5 flex flex-col justify-between">
+      <div className="grid grid-cols-12 gap-3 items-center">
+        <div className="col-span-7 flex flex-col gap-0.5">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">تراز درآمد</div>
-          <div className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-50 tabular-nums">
+          <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-50 tabular-nums">
             {data.revenue}
           </div>
         </div>
-        <div className="col-span-5 rounded-xl bg-slate-50 dark:bg-slate-950/70 p-3 flex items-center justify-center gap-2.5">
+        <div className="col-span-5 flex items-center justify-end gap-2.5 border-r border-slate-200/80 dark:border-slate-800 pr-3">
           <svg viewBox="0 0 46 46" className="w-11 h-11 -rotate-90 shrink-0" aria-hidden="true">
             <circle cx="23" cy="23" r={arcRadius} fill="none" stroke="currentColor" strokeWidth="4" className="text-slate-200 dark:text-slate-800" />
             <circle
@@ -427,7 +436,7 @@ function AnalyticsAccountingStage() {
 
       <div
         ref={barsRef}
-        className="h-32 rounded-xl bg-slate-50 dark:bg-slate-950/70 px-4 pt-4 pb-2.5 flex items-end justify-between gap-2.5"
+        className="h-32 pt-3 border-t border-slate-200/80 dark:border-slate-800 px-2 pb-1 flex items-end justify-between gap-2.5"
       >
         {data.bars.map((bar, idx) => (
           <div key={bar.label} className="flex-1 h-full flex flex-col items-center justify-end gap-1.5">
@@ -436,8 +445,8 @@ function AnalyticsAccountingStage() {
                 style={{ height: `${bar.height}%`, transformOrigin: 'bottom center' }}
                 className={`kk-chart-bar w-full rounded-t-lg transition-colors duration-300 ${
                   idx === data.bars.length - 1
-                    ? 'bg-teal-700 dark:bg-teal-400'
-                    : 'bg-teal-600/35 dark:bg-teal-500/40'
+                    ? 'bg-teal-700 dark:bg-blue-400'
+                    : 'bg-teal-600/25 dark:bg-blue-500/35'
                 }`}
               />
             </div>
@@ -469,29 +478,27 @@ function ReminderStage() {
   ];
 
   return (
-    <div className="w-full max-w-lg mx-auto rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-sm space-y-3">
+    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 px-5 py-4 overflow-hidden flex flex-col justify-center divide-y divide-slate-200/75 dark:divide-slate-800">
       {steps.map((s, idx) => {
         const active = idx <= stage;
         return (
           <div
             key={s.title}
-            className={`rounded-xl border p-3.5 flex items-center justify-between gap-3 transition-all duration-400 ${
-              active
-                ? 'border-teal-700/55 dark:border-teal-400/55 bg-teal-50/75 dark:bg-teal-950/35 opacity-100 translate-x-0'
-                : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 opacity-45 translate-x-2'
+            className={`py-4 flex items-center justify-between gap-3 transition-all duration-400 ${
+              active ? 'opacity-100 translate-x-0' : 'opacity-40 translate-x-2'
             }`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <span
-                className={`px-2 py-1 rounded-lg text-[10px] font-black tabular-nums ${
+                className={`min-w-[54px] text-center px-2 py-1 rounded-lg text-[10px] font-black tabular-nums shrink-0 ${
                   active
                     ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
-                    : 'bg-slate-200 dark:bg-slate-800 text-slate-600'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                 }`}
               >
                 {s.badge}
               </span>
-              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
+              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                 {s.title}
               </span>
             </div>
@@ -522,10 +529,10 @@ function MapDiscoveryStage() {
   }, []);
 
   return (
-    <div className="w-full max-w-lg mx-auto rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-sm space-y-3.5">
-      <div className="h-48 rounded-xl bg-slate-50 dark:bg-slate-950/70 relative overflow-hidden">
+    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
+      <div className="flex-1 min-h-0 bg-slate-100/60 dark:bg-slate-950/70 relative overflow-hidden">
         {/* Stylized Vector Roads SVG */}
-        <svg viewBox="0 0 360 180" className="absolute inset-0 w-full h-full opacity-45 dark:opacity-35" aria-hidden="true">
+        <svg viewBox="0 0 360 180" className="absolute inset-0 w-full h-full opacity-55 dark:opacity-35" aria-hidden="true">
           <path d="M0 52 H360 M0 124 H360 M110 0 V180 M245 0 V180" stroke="currentColor" strokeWidth="6" className="text-slate-300 dark:text-slate-700" fill="none" />
           <path d="M25 160 Q175 75 340 28" stroke="currentColor" strokeWidth="2.5" strokeDasharray="6 6" className="text-teal-600 dark:text-blue-400" fill="none" />
         </svg>
@@ -553,12 +560,12 @@ function MapDiscoveryStage() {
         })}
       </div>
 
-      <div className={`rounded-xl px-4 py-3 flex items-center justify-between text-xs ${TOPIC_STYLES.teal.softBox}`}>
+      <div className="shrink-0 px-5 py-3.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs">
         <span className="font-black text-slate-900 dark:text-slate-50 flex items-center gap-1.5">
           <MapPin className="w-3.5 h-3.5 text-teal-700 dark:text-blue-300" />
           {pins[focus].name}
         </span>
-        <span className="text-teal-800 dark:text-teal-200 font-black tabular-nums">
+        <span className="text-teal-700 dark:text-blue-300 font-black tabular-nums">
           {pins[focus].dist}
         </span>
       </div>
@@ -582,29 +589,29 @@ function ModularStage() {
   ];
 
   return (
-    <div className="w-full max-w-lg mx-auto rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-sm grid grid-cols-2 gap-3">
+    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 overflow-hidden grid grid-cols-2 grid-rows-2 gap-3">
       {rows.map((row) => (
         <div
           key={row.label}
-          className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-all duration-300 ${
+          className={`rounded-xl p-4 flex flex-col justify-between gap-3 transition-all duration-300 ${
             row.on
-              ? 'border-teal-700/50 dark:border-blue-400/50 bg-teal-50/70 dark:bg-teal-950/35'
-              : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 opacity-65'
+              ? 'bg-teal-50/85 dark:bg-blue-950/40 opacity-100'
+              : 'bg-slate-100/75 dark:bg-slate-800/45 opacity-60'
           }`}
         >
-          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+          <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100">
             {row.label}
           </span>
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+            <span className="text-[10.5px] font-bold text-slate-600 dark:text-slate-300">
               {row.on ? 'فعال' : 'اختیاری'}
             </span>
             <span
               className={`w-9 h-5 rounded-full p-0.5 flex items-center transition-colors duration-300 ${
-                row.on ? 'bg-teal-700 dark:bg-teal-500 justify-start' : 'bg-slate-300 dark:bg-slate-700 justify-end'
+                row.on ? 'bg-teal-700 dark:bg-blue-500 justify-start' : 'bg-slate-300 dark:bg-slate-700 justify-end'
               }`}
             >
-              <span className="w-4 h-4 rounded-full bg-white dark:bg-slate-950" />
+              <span className="w-4 h-4 rounded-full bg-white dark:bg-slate-950 shadow-xs" />
             </span>
           </div>
         </div>
@@ -795,28 +802,28 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
         </div>
 
         {/* Fixed-height Interactive Animation Stage prevents vertical layout jump between scenes */}
-        <div className="lg:col-span-8 bg-slate-50/85 dark:bg-slate-950/55 px-4 sm:px-8 py-3.5 flex flex-col justify-between gap-2.5 h-[420px] sm:h-[435px] lg:h-[445px] overflow-hidden">
-          {activeTab.description && (
-            <p className="shrink-0 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 text-center line-clamp-1">
-              {activeTab.description}
-            </p>
-          )}
+        <div className="lg:col-span-8 bg-slate-50/85 dark:bg-slate-950/55 px-4 sm:px-8 py-4 flex flex-col justify-between gap-3 h-[438px] sm:h-[448px] lg:h-[456px] overflow-hidden">
+          <div className="h-[34px] sm:h-[22px] shrink-0 flex items-center justify-center">
+            {activeTab.description && (
+              <p className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 text-center line-clamp-2 sm:line-clamp-1">
+                {activeTab.description}
+              </p>
+            )}
+          </div>
           <div
             ref={stageRef}
-            className="w-full flex-1 min-h-0 overflow-hidden flex items-center justify-center py-0.5"
+            className="w-full flex-1 min-h-0 overflow-hidden flex items-center justify-center"
           >
             {renderStageById(activeTab.sceneId)}
           </div>
-          {activeTab.highlights && activeTab.highlights.length > 0 && (
-            <div className="shrink-0 pt-2.5 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-5 gap-y-1 text-[10.5px] sm:text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              {activeTab.highlights.slice(0, 3).map((item) => (
-                <span key={item} className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>{item}</span>
-                </span>
-              ))}
-            </div>
-          )}
+          <div className="h-[46px] sm:h-[34px] shrink-0 pt-2.5 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-center content-center gap-x-4 sm:gap-x-5 gap-y-1 text-[10.5px] sm:text-[11px] font-semibold text-slate-600 dark:text-slate-300 overflow-hidden">
+            {(activeTab.highlights ?? []).slice(0, 3).map((item) => (
+              <span key={item} className="inline-flex items-center gap-1 whitespace-nowrap">
+                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>{item}</span>
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     </section>

@@ -1550,7 +1550,7 @@ test('Phase 3.1: unified split map/features containers, auto-rotation fix, minim
   assert.ok(featTsx.includes("animationDuration: '4200ms'"));
   assert.ok(!featTsx.includes('isPaused'));
   assert.ok(!featTsx.includes('onMouseEnter'));
-  assert.ok(featTsx.includes('h-[420px] sm:h-[435px] lg:h-[445px] overflow-hidden'));
+  assert.ok(featTsx.includes('h-[438px] sm:h-[448px] lg:h-[456px] overflow-hidden'));
 });
 
 test('Phase 3.3: strict tenant accent color, safe hero background palette, tenant-scoped floating contact, Instagram link, 2-col compact services & orphan-wrap fixes', async () => {
@@ -3270,7 +3270,7 @@ test('Phase 24: dynamic sticky-chrome scroll offsets, edit jumps, dock quick-boo
   assert.ok(tenantSrc.includes('آماده مرحله بعد'));
 
   const featSrc = read('src/components/FeaturesTabShowcase.tsx');
-  assert.ok(featSrc.includes('h-[420px] sm:h-[435px] lg:h-[445px] overflow-hidden'));
+  assert.ok(featSrc.includes('h-[438px] sm:h-[448px] lg:h-[456px] overflow-hidden'));
   assert.ok(featSrc.includes('flex-1 min-h-0 overflow-hidden flex items-center justify-center'));
   assert.ok(featSrc.includes('shrink-0 pt-2.5 border-t'));
 });
@@ -6356,6 +6356,123 @@ test('Phase 41: humanized Persian public copy without repetitive AI buzzwords', 
     }
   }
   assert.deepEqual(hits, [], `Found remaining buzzwords: ${hits.join(', ')}`);
+});
+
+test('Phase 42: hybrid mobile app-first HomeDiscoveryDeck, desktop section preservation & swipeable ShowcaseTenants rail', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const deckSrc = read('src/components/HomeDiscoveryDeck.tsx');
+  assert.ok(!deckSrc.includes('<h1'), 'HomeDiscoveryDeck must never add a second H1');
+  assert.ok(!deckSrc.includes('kk-surface'), 'HomeDiscoveryDeck must stay unboxed (no kk-surface)');
+  assert.ok(!deckSrc.includes('kk-box-sub'), 'HomeDiscoveryDeck must avoid nested kk-box-sub');
+  assert.ok(deckSrc.includes('kk-btn-beam'), 'Search pill trigger should include beam accent');
+  assert.ok(deckSrc.includes('kk-spotlight-card'), 'Bento quick actions should use spotlight interaction');
+  assert.ok(deckSrc.includes('data-swipe-ignore="true"'), 'Story rail must isolate horizontal swipe');
+  assert.ok(deckSrc.includes('lg:grid-cols-6'), 'Story rail should settle into 6-column grid on desktop');
+  assert.ok(deckSrc.includes('RollingNumberTicker'), 'Proof strip should use animated real DB counters');
+  for (const word of ['هوشمند', 'یکپارچه', 'بی‌دردسر']) {
+    assert.ok(!deckSrc.includes(word), `HomeDiscoveryDeck must not include AI buzzword: ${word}`);
+  }
+
+  const homeSrc = read('src/pages/HomeView.tsx');
+  assert.ok(homeSrc.includes('HomeDiscoveryDeck'), 'HomeView must render HomeDiscoveryDeck');
+  assert.ok(homeSrc.includes('onOpenGlobalSearch'), 'HomeView must accept onOpenGlobalSearch');
+  assert.ok(homeSrc.includes('data-section="discovery_deck"'), 'HomeView must tag discovery deck section');
+  assert.ok(!homeSrc.includes('order-2 lg:order-none'), 'Hero must stay first visually on mobile and desktop');
+  assert.ok(homeSrc.includes('data-section={sec.id}'), 'Home sections must expose data-section anchors');
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(
+    appSrc.includes('onOpenGlobalSearch={() => setSearchModalOpen(true)}'),
+    'App.tsx must wire search pill to GlobalSearchModal',
+  );
+
+  const showcaseSrc = read('src/components/ShowcaseTenantsSection.tsx');
+  assert.ok(showcaseSrc.includes('snap-x snap-mandatory'), 'ShowcaseTenantsSection must swipe cleanly on mobile');
+  assert.ok(showcaseSrc.includes('data-swipe-ignore="true"'), 'ShowcaseTenantsSection must isolate horizontal swipe');
+  assert.ok(showcaseSrc.includes('md:grid md:grid-cols-3'), 'ShowcaseTenantsSection must preserve 3-column desktop grid');
+});
+
+test('Phase 43: zero-jump hero/features animation stages, top_rated & offersOnly directory pages, and high-contrast cities strip', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const { queryTenantsPage } = await import('../src/lib/apiClient');
+
+  // 1) Fixed heights prevent jump in LiveBookingScene and FeaturesTabShowcase
+  const liveScene = read('src/components/LiveBookingScene.tsx');
+  assert.ok(liveScene.includes('h-[346px] sm:h-[354px] overflow-hidden'));
+  assert.ok(liveScene.includes('h-[72px] shrink-0'));
+  assert.ok(liveScene.includes('min-w-[104px]'));
+
+  const featuresSrc = read('src/components/FeaturesTabShowcase.tsx');
+  const fixedStageMatches = featuresSrc.match(/h-\[288px\] sm:h-\[300px\]/g) ?? [];
+  assert.equal(fixedStageMatches.length, 7, 'All 7 feature stages must share one exact fixed height');
+
+  // 2) Directory query supports offersOnly and top_rated sorting
+  const db = createSeedDatabase();
+  const offerPage = queryTenantsPage(db, { offersOnly: true, pageSize: 50 });
+  const offerTenantIds = new Set([
+    ...(db.discountCodes ?? []).filter((d) => d.isActive).map((d) => d.tenantId),
+    ...(db.servicePackages ?? []).filter((p) => p.isActive).map((p) => p.tenantId),
+  ]);
+  assert.ok(offerPage.items.every((t) => offerTenantIds.has(t.id)));
+
+  const topRatedPage = queryTenantsPage(db, { sortMode: 'top_rated', pageSize: 50 });
+  assert.ok(topRatedPage.items.length > 0);
+
+  // 3) Bento cards navigate to filtered directory pages instead of single tenant pages
+  const deckSrc = read('src/components/HomeDiscoveryDeck.tsx');
+  assert.ok(deckSrc.includes("onOpenBusinesses({ sortMode: 'top_rated' })"));
+  assert.ok(deckSrc.includes('onOpenBusinesses({ offersOnly: true })'));
+  assert.ok(deckSrc.includes('citiesRailRef'), 'Popular cities must use a scrollable rail ref');
+  assert.ok(deckSrc.includes('overflow-x-auto kk-scrollbar-none snap-x snap-mandatory scroll-smooth'));
+
+  // 4) BusinessesDirectoryView exposes top_rated sort and offersOnly controls
+  const dirSrc = read('src/pages/BusinessesDirectoryView.tsx');
+  assert.ok(dirSrc.includes('initialOffersOnly'));
+  assert.ok(dirSrc.includes('initialSortMode'));
+  assert.ok(dirSrc.includes("value: 'top_rated'"));
+  assert.ok(dirSrc.includes('تخفیف‌دار'));
+});
+
+test('Phase 44: always-on 3D pedestrian, tactile unboxed animations, search pill overflow fix, newest rail, personal activity strip, and scrollable cities affordances', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(
+    streetSrc.includes('const [mobile3dOptIn, setMobile3dOptIn] = useState(true);'),
+    'Street 3D pedestrian must default to visible on all devices',
+  );
+
+  const liveScene = read('src/components/LiveBookingScene.tsx');
+  assert.ok(liveScene.includes('h-[346px] sm:h-[354px] overflow-hidden'));
+  assert.ok(liveScene.includes('playUiSound('));
+
+  const featuresSrc = read('src/components/FeaturesTabShowcase.tsx');
+  assert.ok(featuresSrc.includes('playUiSound('));
+
+  const deckSrc = read('src/components/HomeDiscoveryDeck.tsx');
+  assert.ok(deckSrc.includes('w-full max-w-full min-w-0 flex items-stretch'));
+  assert.ok(deckSrc.includes('kk-btn-beam flex-1 min-w-0 overflow-hidden'));
+  assert.ok(deckSrc.includes('جدیدترین‌ها'));
+  assert.ok(!deckSrc.includes('منتخب نزدیک‌تر به شما'));
+  assert.ok(deckSrc.includes('Date.parse(tenant.createdAt'));
+  assert.ok(deckSrc.includes('نوبت بعدی من'));
+  assert.ok(deckSrc.includes('آخرین بازدیدهای شما'));
+  assert.ok(deckSrc.includes('currentUser && (nextAppointment || recentTenants.length > 0)'));
+  assert.ok(deckSrc.includes('ChevronLeft') && deckSrc.includes('ChevronRight'));
+  assert.ok(deckSrc.includes('برای دیدن همه بکشید'));
+  assert.ok(deckSrc.includes('bg-gradient-to-l') && deckSrc.includes('bg-gradient-to-r'));
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('kk_recent_tenants_v1'));
+  assert.ok(appSrc.includes('recentTenantSlugs={recentTenantSlugs}'));
+  assert.ok(appSrc.includes('onOpenCustomerAppointment={openCustomerAppointmentDeepLink}'));
 });
 
 

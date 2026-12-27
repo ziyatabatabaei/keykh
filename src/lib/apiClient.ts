@@ -28,6 +28,7 @@ import {
   WorkingDay,
 } from '@/src/types/contracts';
 import { normalizeProfileSectionOrder } from '@/src/lib/profileLayout';
+import { getTenantRatingSummary } from '@/src/lib/reviews';
 import { calculateDistanceKm } from './geo';
 import { getPublicUseNextBff } from './env';
 import { isProductionMode, resolveAppRuntimeMode } from './runtimeMode';
@@ -214,7 +215,8 @@ export interface TenantsPageQuery {
   city?: string;
   query?: string;
   openOnly?: boolean;
-  sortMode?: 'recommended' | 'services' | 'nearest';
+  offersOnly?: boolean;
+  sortMode?: 'recommended' | 'top_rated' | 'services' | 'nearest';
   center?: { lat: number; lng: number } | null;
   todayDayIndex?: number;
 }
@@ -263,6 +265,16 @@ export function queryTenantsPage(
     }
   }
 
+  const activeOfferTenantIds = new Set<string>();
+  if (query.offersOnly) {
+    (db.discountCodes ?? []).forEach((d) => {
+      if (d.isActive) activeOfferTenantIds.add(d.tenantId);
+    });
+    (db.servicePackages ?? []).forEach((p) => {
+      if (p.isActive) activeOfferTenantIds.add(p.tenantId);
+    });
+  }
+
   let filtered = db.tenants
     .filter((t) => t.isActive)
     .filter((t) => !query.categoryId || query.categoryId === 'all' || t.categoryId === query.categoryId)
@@ -273,6 +285,7 @@ export function queryTenantsPage(
         !query.openOnly ||
         t.workingDays.some((d) => d.dayIndex === todayIndex && d.isOpen),
     )
+    .filter((t) => !query.offersOnly || activeOfferTenantIds.has(t.id))
     .filter((t) => {
       if (!q) return true;
       const cat = categoryById.get(t.categoryId);
@@ -289,7 +302,18 @@ export function queryTenantsPage(
       );
     });
 
-  if (query.sortMode === 'services') {
+  if (query.sortMode === 'top_rated') {
+    const ratingMap = new Map(
+      filtered.map((t) => [t.id, getTenantRatingSummary(db.reviews, t.id)]),
+    );
+    filtered = [...filtered].sort((a, b) => {
+      const ra = ratingMap.get(a.id);
+      const rb = ratingMap.get(b.id);
+      const avgDiff = (rb?.average ?? 0) - (ra?.average ?? 0);
+      if (avgDiff !== 0) return avgDiff;
+      return (rb?.count ?? 0) - (ra?.count ?? 0);
+    });
+  } else if (query.sortMode === 'services') {
     filtered = [...filtered].sort(
       (a, b) =>
         (serviceMetaByTenant.get(b.id)?.count ?? 0) -

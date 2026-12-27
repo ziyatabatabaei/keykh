@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { toPersianDigits } from '@/src/lib/booking';
+import { playUiSound } from '@/src/lib/soundEffects';
 
 interface ShowcaseScenario {
   id: string;
@@ -229,6 +230,7 @@ export function LiveBookingScene() {
   }, [phase, scenarioIdx]);
 
   const handleSelectScenario = (index: number) => {
+    playUiSound('switch');
     setScenarioIdx(index);
     setPhase(0);
   };
@@ -242,7 +244,7 @@ export function LiveBookingScene() {
       aria-label="پیش‌نمایش زنده نحوه رزرو نوبت در کی خالیه"
     >
       <div className="kk-surface relative rounded-2xl overflow-hidden shadow-[0_20px_50px_-24px_rgba(15,23,42,0.18)] dark:shadow-[0_24px_60px_-24px_rgba(0,0,0,0.72)]">
-        <div className="px-4 py-3 border-b border-slate-300/75 dark:border-slate-700/80 flex items-center justify-between gap-2 bg-slate-100/80 dark:bg-slate-950/75">
+        <div className="px-4 py-2.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/90 dark:bg-slate-950/75">
           <div className="flex items-center gap-1.5 overflow-x-auto kk-scrollbar-none">
             {SCENARIOS.map((item, idx) => {
               const active = idx === scenarioIdx;
@@ -252,10 +254,10 @@ export function LiveBookingScene() {
                   type="button"
                   onClick={() => handleSelectScenario(idx)}
                   aria-label={`نمایش سناریوی ${item.categoryLabel}`}
-                  className={`inline-flex items-center justify-center w-8 h-8 rounded-full transition-all cursor-pointer shrink-0 ${
+                  className={`inline-flex items-center justify-center w-8 h-8 rounded-full transition-all cursor-pointer shrink-0 active:scale-95 ${
                     active
-                      ? `${scenarioStyle.solidBg} scale-105 shadow-sm`
-                      : 'bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'
+                      ? `${scenarioStyle.solidBg} scale-105 shadow-xs`
+                      : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-slate-100'
                   }`}
                 >
                   <CategoryGlyph icon={item.icon} className="w-4 h-4" />
@@ -264,150 +266,154 @@ export function LiveBookingScene() {
             })}
           </div>
 
-          <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap shrink-0 tabular-nums ${scenarioStyle.numberBox}`}>
+          <span className="min-w-[104px] text-center text-[11px] font-extrabold whitespace-nowrap shrink-0 tabular-nums text-teal-800 dark:text-blue-300">
             {PHASE_LABELS[phase]}
           </span>
         </div>
 
-        <div className="h-[3px] w-full bg-slate-200 dark:bg-slate-800">
+        <div className="h-[3px] w-full bg-slate-200/70 dark:bg-slate-800">
           <div
             className={`h-full ${scenarioStyle.progressBg} origin-right transition-transform duration-500 ease-out`}
             style={{ transform: `scaleX(${(phase + 1) / 4})` }}
           />
         </div>
 
-        <div className="p-4 sm:p-5 space-y-4 min-h-[300px] sm:min-h-[316px] flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 h-[346px] sm:h-[354px] overflow-hidden flex flex-col justify-between gap-3">
+          <div className="h-[52px] shrink-0 flex items-center justify-between gap-3 pb-2 border-b border-slate-200/75 dark:border-slate-800/80">
             <div className="flex items-center gap-3 min-w-0">
-              <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${scenarioStyle.iconBox}`}>
+              <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-teal-700/10 dark:bg-blue-500/15 text-teal-700 dark:text-blue-300">
                 <CategoryGlyph icon={scenario.icon} className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
+                <div className="text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
                   {scenario.businessName}
                 </div>
-                <div className="text-xs text-slate-600 dark:text-slate-300">
+                <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
                   {scenario.categoryLabel}
                 </div>
               </div>
             </div>
-            <div className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 ${TOPIC_STYLES.emerald.numberBox}`}>
-              ظرفیت امروز باز است
-            </div>
+            <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0">
+              ظرفیت امروز باز
+            </span>
           </div>
 
-          {phase === 3 ? (
-            <div
-              ref={confirmationRef}
-              className="flex-1 rounded-xl p-4 sm:p-5 flex flex-col items-center justify-center text-center gap-3 bg-emerald-50/75 dark:bg-emerald-950/35"
-            >
-              <div className={`w-12 h-12 rounded-full flex items-center justify-center ${TOPIC_STYLES.emerald.solidBg}`}>
-                <Check className="w-6 h-6" strokeWidth={2.5} />
-              </div>
-              <div className="space-y-1">
-                <div className="text-base font-extrabold text-slate-900 dark:text-slate-50">
-                  نوبت شما با موفقیت ثبت شد!
-                </div>
-                <p className="text-xs text-slate-700 dark:text-slate-200 leading-6">
-                  {scenario.serviceName} · {scenario.dayLabel} ساعت{' '}
-                  <span className="font-bold tabular-nums">
-                    {scenario.slots[scenario.selectedSlotIndex].time}
-                  </span>
-                </p>
-              </div>
-              <div className="pt-2 border-t border-slate-300/70 dark:border-slate-700/70 w-full flex items-center justify-between text-[11px] text-slate-700 dark:text-slate-200 tabular-nums">
-                <span>پیامک یادآور زمان‌بندی شد</span>
-                <span className="font-bold text-emerald-700 dark:text-emerald-300">
-                  کد پیگیری: {toPersianDigits(4829)}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
+          <div className="flex-1 min-h-0 flex flex-col justify-between py-0.5">
+            {phase === 3 ? (
               <div
-                ref={serviceCardRef}
-                className={`rounded-xl border-r-[3px] border-r-teal-700 dark:border-r-teal-400 p-3.5 transition-all duration-300 ${
-                  phase >= 0
-                    ? 'bg-teal-50/75 dark:bg-teal-950/35'
-                    : 'bg-slate-50 dark:bg-slate-950/70'
-                }`}
+                ref={confirmationRef}
+                className="h-full rounded-xl p-4 sm:p-5 flex flex-col items-center justify-center text-center gap-3 bg-emerald-50/70 dark:bg-emerald-950/30"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
-                      {scenario.serviceName}
-                    </div>
-                    <div className="flex items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {scenario.duration}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
-                        {scenario.dayLabel}
-                      </span>
-                    </div>
+                <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 shadow-sm ${TOPIC_STYLES.emerald.solidBg}`}>
+                  <Check className="w-6 h-6" strokeWidth={2.5} />
+                </div>
+                <div className="space-y-1 min-w-0 max-w-full">
+                  <div className="text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                    نوبت شما با موفقیت ثبت شد!
                   </div>
-                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tabular-nums">
-                    {scenario.priceLabel}
-                  </div>
+                  <p className="text-xs text-slate-700 dark:text-slate-200 leading-5 line-clamp-2">
+                    {scenario.serviceName} · {scenario.dayLabel} ساعت{' '}
+                    <span className="font-bold tabular-nums">
+                      {scenario.slots[scenario.selectedSlotIndex].time}
+                    </span>
+                  </p>
+                </div>
+                <div className="pt-2.5 border-t border-emerald-700/15 dark:border-emerald-400/20 w-full flex items-center justify-between text-[11px] text-slate-700 dark:text-slate-200 tabular-nums shrink-0">
+                  <span>پیامک یادآور زمان‌بندی شد</span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                    کد پیگیری: {toPersianDigits(4829)}
+                  </span>
                 </div>
               </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
-                  <span>زمان‌های خالی</span>
-                  <span className="tabular-nums">خط‌خورده: تکمیل</span>
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {scenario.slots.map((slot, idx) => {
-                    const isPicked = idx === scenario.selectedSlotIndex;
-                    const highlighted = isPicked && phase >= 1;
-                    return (
-                      <div
-                        key={slot.time}
-                        ref={isPicked ? slotBtnRef : undefined}
-                        className={`h-10 rounded-xl border text-xs font-bold flex items-center justify-center tabular-nums transition-all duration-300 ${
-                          slot.busy
-                            ? 'border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 text-slate-400 dark:text-slate-500 line-through'
-                            : highlighted
-                              ? `${scenarioStyle.solidBg} border-transparent scale-[1.03] shadow-sm`
-                              : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100'
-                        }`}
-                      >
-                        {slot.time}
+            ) : (
+              <div className="h-full flex flex-col justify-between gap-3">
+                <div
+                  ref={serviceCardRef}
+                  className="h-[72px] shrink-0 rounded-xl border-r-[3px] border-r-teal-700 dark:border-r-blue-400 px-3.5 py-2.5 flex items-center bg-slate-50/90 dark:bg-slate-800/55 transition-colors duration-300"
+                >
+                  <div className="w-full flex items-center justify-between gap-3 min-w-0">
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                        {scenario.serviceName}
                       </div>
-                    );
-                  })}
+                      <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                        <span className="inline-flex items-center gap-1 shrink-0">
+                          <Clock className="w-3 h-3" />
+                          {scenario.duration}
+                        </span>
+                        <span className="inline-flex items-center gap-1 truncate">
+                          <Calendar className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{scenario.dayLabel}</span>
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-xs font-extrabold text-teal-800 dark:text-blue-300 whitespace-nowrap shrink-0 tabular-nums">
+                      {scenario.priceLabel}
+                    </div>
+                  </div>
                 </div>
+
+                <div className="space-y-2 shrink-0">
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="font-semibold">زمان‌های خالی</span>
+                    <span className="tabular-nums">خط‌خورده: تکمیل</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {scenario.slots.map((slot, idx) => {
+                      const isPicked = idx === scenario.selectedSlotIndex;
+                      const highlighted = isPicked && phase >= 1;
+                      return (
+                        <div
+                          key={slot.time}
+                          ref={isPicked ? slotBtnRef : undefined}
+                          className={`h-10 rounded-xl text-xs font-bold flex items-center justify-center tabular-nums transition-all duration-300 ${
+                            slot.busy
+                              ? 'bg-slate-100/80 dark:bg-slate-800/40 text-slate-400 dark:text-slate-500 line-through'
+                              : highlighted
+                                ? `${scenarioStyle.solidBg} scale-[1.03] shadow-sm`
+                                : 'bg-slate-100 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100'
+                          }`}
+                        >
+                          {slot.time}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <button
+                  ref={submitBtnRef}
+                  type="button"
+                  onClick={() => {
+                    playUiSound('booking-confirm');
+                    setPhase(3);
+                  }}
+                  className={`w-full h-11 shrink-0 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all duration-300 cursor-pointer active:scale-[0.985] ${
+                    phase === 2
+                      ? `${scenarioStyle.solidBg} scale-[0.99] shadow-sm`
+                      : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950'
+                  }`}
+                >
+                  <span className="truncate">
+                    {phase === 2
+                      ? 'در حال ثبت نهایی نوبت...'
+                      : `ثبت نهایی نوبت · ساعت ${scenario.slots[scenario.selectedSlotIndex].time}`}
+                  </span>
+                </button>
               </div>
+            )}
+          </div>
 
-              <button
-                ref={submitBtnRef}
-                type="button"
-                onClick={() => setPhase(3)}
-                className={`w-full h-11 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all duration-300 cursor-pointer ${
-                  phase === 2
-                    ? `${scenarioStyle.solidBg} scale-[0.985]`
-                    : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950'
-                }`}
-              >
-                <span>
-                  {phase === 2
-                    ? 'در حال ثبت نهایی نوبت...'
-                    : `ثبت نهایی نوبت · ساعت ${scenario.slots[scenario.selectedSlotIndex].time}`}
-                </span>
-              </button>
-            </div>
-          )}
-
-          <div className="pt-1 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="h-[22px] shrink-0 pt-2 border-t border-slate-200/70 dark:border-slate-800/70 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
             <div className="flex items-center gap-1.5">
               {([0, 1, 2, 3] as BookingPhase[]).map((s) => (
                 <button
                   key={s}
                   type="button"
-                  onClick={() => setPhase(s)}
+                  onClick={() => {
+                    playUiSound('tap');
+                    setPhase(s);
+                  }}
                   aria-label={PHASE_LABELS[s]}
                   className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                     phase === s
@@ -417,7 +423,7 @@ export function LiveBookingScene() {
                 />
               ))}
             </div>
-            <span className="text-[11px] text-slate-600 dark:text-slate-300">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
               {isPaused ? 'متوقف شد (روی کارت هستید)' : 'شبیه‌سازی زنده'}
             </span>
           </div>

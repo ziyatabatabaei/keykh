@@ -7,8 +7,9 @@ import {
   MapPin,
   Store,
 } from 'lucide-react';
-import { AppView, HomeSectionConfig, HomeSectionId, KeyKhalieDatabase } from '@/src/types/contracts';
+import { AppView, HomeSectionConfig, HomeSectionId, KeyKhalieDatabase, User } from '@/src/types/contracts';
 import { LiveBookingScene } from '@/src/components/LiveBookingScene';
+import { HomeDiscoveryDeck } from '@/src/components/HomeDiscoveryDeck';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { PageSkeleton } from '@/src/components/PageSkeleton';
 
@@ -74,11 +75,20 @@ interface HomeViewProps {
   db: KeyKhalieDatabase;
   locationFilter: LocationFilter | null;
   quotaExceeded: boolean;
+  currentUser?: User | null;
+  recentTenantSlugs?: string[];
+  onOpenCustomerAppointment?: (appointmentId?: string, tenantSlug?: string) => void;
   onOpenTenant: (slug: string) => void;
   onNavigate: (view: AppView) => void;
-  onOpenBusinesses: (opts?: { categoryId?: string; query?: string }) => void;
+  onOpenBusinesses: (opts?: {
+    categoryId?: string;
+    query?: string;
+    offersOnly?: boolean;
+    sortMode?: 'recommended' | 'top_rated' | 'services' | 'nearest';
+  }) => void;
   onOpenLocationModal: () => void;
   onClearLocationFilter: () => void;
+  onOpenGlobalSearch?: () => void;
   onOpenManagerTicket: () => void;
   onOpenArticle?: (slug: string) => void;
   onViewAllArticles?: () => void;
@@ -89,11 +99,15 @@ export function HomeView({
   db,
   locationFilter,
   quotaExceeded,
+  currentUser,
+  recentTenantSlugs,
+  onOpenCustomerAppointment,
   onOpenTenant,
   onNavigate,
   onOpenBusinesses,
   onOpenLocationModal,
   onClearLocationFilter,
+  onOpenGlobalSearch,
   onOpenManagerTicket,
   onOpenArticle,
   onViewAllArticles,
@@ -211,9 +225,9 @@ export function HomeView({
 
   const sectionsMap: Record<HomeSectionId, React.ReactNode> = {
     hero: (
-      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-3 sm:pt-7 lg:pt-6 pb-2 lg:pb-4">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-10 items-center">
-          <div className="lg:col-span-6 space-y-4 sm:space-y-6">
+      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-2 sm:pt-6 lg:pt-6 pb-2 lg:pb-4">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-7 lg:gap-10 items-center">
+          <div className="lg:col-span-6 space-y-3 sm:space-y-5 lg:space-y-6">
             <div className="space-y-2.5 sm:space-y-4">
               <div className="kk-hero-stagger inline-flex items-center gap-1.5 text-[11px] sm:text-sm font-semibold text-teal-800 dark:text-teal-300 whitespace-nowrap max-w-full overflow-hidden">
                 <span className="h-2 w-2 rounded-full bg-teal-700 dark:bg-teal-400 shrink-0" aria-hidden="true" />
@@ -518,18 +532,61 @@ export function HomeView({
   };
 
   const activeSections = orderedLayout.filter((s) => s.enabled);
+  const hasHeroSection = activeSections.some((s) => s.id === 'hero');
+  const locationLabel =
+    locationFilter?.label || locationFilter?.city || locationFilter?.province || null;
+
+  const discoveryDeckNode = (
+    <HomeDiscoveryDeck
+      db={db}
+      businessCountByCategory={businessCountByCategory}
+      locationLabel={locationLabel}
+      currentUser={currentUser}
+      recentTenantSlugs={recentTenantSlugs}
+      onOpenCustomerAppointment={onOpenCustomerAppointment}
+      onOpenSearch={onOpenGlobalSearch}
+      onOpenLocationModal={onOpenLocationModal}
+      onOpenBusinesses={onOpenBusinesses}
+      onOpenTenant={onOpenTenant}
+    />
+  );
 
   return (
     <div ref={containerRef} className="flex flex-col">
+      {!hasHeroSection && (
+        <div key="discovery-deck" data-section="discovery_deck">
+          {discoveryDeckNode}
+        </div>
+      )}
       {activeSections.map((sec, idx) => {
-        const spacingClass =
-          idx === 0
+        const isHero = sec.id === 'hero';
+        const spacingClass = isHero
+          ? ''
+          : idx === 0
             ? ''
             : sec.id === 'map_directory' && activeSections[idx - 1]?.id === 'hero'
-              ? 'mt-3 sm:mt-5 lg:mt-4'
+              ? 'mt-4 sm:mt-6 lg:mt-6'
               : 'mt-14 lg:mt-20 empty:hidden';
+
+        if (isHero) {
+          return (
+            <div key={sec.id} className="contents">
+              <div data-section={sec.id} className={spacingClass}>
+                {sectionsMap[sec.id]}
+              </div>
+              <div
+                key="discovery-deck"
+                data-section="discovery_deck"
+                className="mt-3 sm:mt-4 lg:mt-2"
+              >
+                {discoveryDeckNode}
+              </div>
+            </div>
+          );
+        }
+
         return (
-          <div key={sec.id} className={spacingClass}>
+          <div key={sec.id} data-section={sec.id} className={spacingClass}>
             {sectionsMap[sec.id]}
           </div>
         );

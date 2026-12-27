@@ -186,6 +186,23 @@ const GlobalSearchModal = lazy(() =>
   })),
 );
 
+const RECENT_TENANTS_KEY = 'kk_recent_tenants_v1';
+
+function loadRecentTenantSlugs(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_TENANTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+
 function inferResourceKindForPreset(preset?: string): ResourceKind {
   if (preset === 'gamenet') return 'system';
   if (preset === 'cafe') return 'table';
@@ -228,6 +245,9 @@ export default function App() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(() =>
     isSandboxRuntime ? loadSessionUserId() : null,
   );
+  const [recentTenantSlugs, setRecentTenantSlugs] = useState<string[]>(() =>
+    loadRecentTenantSlugs(),
+  );
   const [authModal, setAuthModal] = useState<{
     isOpen: boolean;
     mode: 'login' | 'register';
@@ -257,6 +277,10 @@ export default function App() {
     },
   );
   const [directoryQuery, setDirectoryQuery] = useState<string>('');
+  const [directoryOffersOnly, setDirectoryOffersOnly] = useState<boolean>(false);
+  const [directorySortMode, setDirectorySortMode] = useState<
+    'recommended' | 'top_rated' | 'services' | 'nearest' | undefined
+  >(undefined);
   const [locationFilter, setLocationFilter] = useState<LocationFilter | null>(null);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
@@ -647,6 +671,17 @@ export default function App() {
 
   const openTenant = useCallback(
     (slug: string) => {
+      if (slug && slug.trim()) {
+        setRecentTenantSlugs((prev) => {
+          const next = [slug, ...prev.filter((s) => s !== slug)].slice(0, 4);
+          try {
+            window.localStorage.setItem(RECENT_TENANTS_KEY, JSON.stringify(next));
+          } catch {
+            // ignore storage quota errors
+          }
+          return next;
+        });
+      }
       setActiveTenantSlug(slug);
       setActiveView('tenant');
       syncBrowserUrl({ view: 'tenant', tenantSlug: slug });
@@ -716,13 +751,20 @@ export default function App() {
   );
 
   const handleOpenBusinesses = useCallback(
-    (opts?: { categoryId?: string; query?: string }) => {
+    (opts?: {
+      categoryId?: string;
+      query?: string;
+      offersOnly?: boolean;
+      sortMode?: 'recommended' | 'top_rated' | 'services' | 'nearest';
+    }) => {
       setUnknownDirectoryCategorySlug(undefined);
       const nextCategoryId = opts?.categoryId !== undefined ? opts.categoryId : 'all';
       if (opts?.categoryId !== undefined || opts) {
         setDirectoryCategoryId(nextCategoryId);
       }
-      if (opts?.query !== undefined) setDirectoryQuery(opts.query);
+      setDirectoryQuery(opts?.query ?? '');
+      setDirectoryOffersOnly(Boolean(opts?.offersOnly));
+      setDirectorySortMode(opts?.sortMode);
       const catSlug =
         nextCategoryId !== 'all'
           ? db.categories.find((c) => c.id === nextCategoryId)?.slug
@@ -738,6 +780,8 @@ export default function App() {
     setUnknownDirectoryCategorySlug(undefined);
     setDirectoryCategoryId('all');
     setDirectoryQuery('');
+    setDirectoryOffersOnly(false);
+    setDirectorySortMode(undefined);
     setActiveView('businesses');
     syncBrowserUrl({ view: 'businesses' });
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -3389,11 +3433,15 @@ export default function App() {
             db={db}
             locationFilter={locationFilter}
             quotaExceeded={quotaExceeded}
+            currentUser={currentUser}
+            recentTenantSlugs={recentTenantSlugs}
+            onOpenCustomerAppointment={openCustomerAppointmentDeepLink}
             onOpenTenant={openTenant}
             onNavigate={navigate}
             onOpenBusinesses={handleOpenBusinesses}
             onOpenLocationModal={() => setLocationModalOpen(true)}
             onClearLocationFilter={() => setLocationFilter(null)}
+            onOpenGlobalSearch={() => setSearchModalOpen(true)}
             onOpenManagerTicket={handleOpenManagerTickets}
             onOpenArticle={openArticle}
             onViewAllArticles={() => openArticles(undefined)}
@@ -3406,6 +3454,8 @@ export default function App() {
             db={db}
             initialCategoryId={directoryCategoryId}
             initialQuery={directoryQuery}
+            initialOffersOnly={directoryOffersOnly}
+            initialSortMode={directorySortMode}
             initialLocationFilter={locationFilter}
             onGoHome={() => navigate('home')}
             onOpenTenant={openTenant}

@@ -677,7 +677,7 @@ export function BusinessStreetShowcase({
   const [canMoveRight, setCanMoveRight] = useState(false);
   const [showScrollGuide, setShowScrollGuide] = useState(false);
   const [stageNearViewport, setStageNearViewport] = useState(false);
-  const [mobile3dOptIn, setMobile3dOptIn] = useState(false);
+  const [mobile3dOptIn, setMobile3dOptIn] = useState(true);
   const [isLightweightMobile, setIsLightweightMobile] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const narrow = typeof window.innerWidth === 'number' && window.innerWidth < 768;

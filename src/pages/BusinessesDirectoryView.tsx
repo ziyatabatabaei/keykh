@@ -6,10 +6,13 @@ import {
   Clock,
   LayoutGrid,
   MapPin,
+  Percent,
   SlidersHorizontal,
+  Star,
   X,
 } from 'lucide-react';
 import { KeyKhalieDatabase, Tenant } from '@/src/types/contracts';
+import { getTenantRatingSummary } from '@/src/lib/reviews';
 import { SafeImage } from '@/src/components/SafeImage';
 import { LiveSearchOrb } from '@/src/components/LiveSearchOrb';
 import { toPersianDigits } from '@/src/lib/booking';
@@ -30,6 +33,8 @@ interface BusinessesDirectoryViewProps {
   db: KeyKhalieDatabase;
   initialCategoryId?: string;
   initialQuery?: string;
+  initialOffersOnly?: boolean;
+  initialSortMode?: SortMode;
   initialLocationFilter?: LocationFilter | null;
   onGoHome?: () => void;
   onOpenTenant: (slug: string) => void;
@@ -38,12 +43,14 @@ interface BusinessesDirectoryViewProps {
   onRegisterBusiness: () => void;
 }
 
-type SortMode = 'recommended' | 'services' | 'nearest';
+export type SortMode = 'recommended' | 'top_rated' | 'services' | 'nearest';
 
 export function BusinessesDirectoryView({
   db,
   initialCategoryId = 'all',
   initialQuery = '',
+  initialOffersOnly = false,
+  initialSortMode,
   initialLocationFilter = null,
   onGoHome,
   onOpenTenant,
@@ -62,8 +69,9 @@ export function BusinessesDirectoryView({
     initialQuery || initialLocationFilter?.address || '',
   );
   const [openOnly, setOpenOnly] = useState(false);
+  const [offersOnly, setOffersOnly] = useState<boolean>(initialOffersOnly);
   const [sortMode, setSortMode] = useState<SortMode>(
-    initialLocationFilter?.center ? 'nearest' : 'recommended',
+    initialSortMode ?? (initialLocationFilter?.center ? 'nearest' : 'recommended'),
   );
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [mobileCategoryOpen, setMobileCategoryOpen] = useState(false);
@@ -78,6 +86,7 @@ export function BusinessesDirectoryView({
     selectedProvince,
     selectedCity,
     openOnly,
+    offersOnly,
     query,
     sortMode,
     initialLocationFilter?.center?.lat,
@@ -91,6 +100,14 @@ export function BusinessesDirectoryView({
   useEffect(() => {
     setQuery(initialQuery || '');
   }, [initialQuery]);
+
+  useEffect(() => {
+    setOffersOnly(Boolean(initialOffersOnly));
+  }, [initialOffersOnly]);
+
+  useEffect(() => {
+    if (initialSortMode) setSortMode(initialSortMode);
+  }, [initialSortMode]);
 
   useEffect(() => {
     const prev = prevLocationFilterRef.current;
@@ -165,6 +182,17 @@ export function BusinessesDirectoryView({
     return `امروز ${toPersianDigits(day.startTime)} تا ${toPersianDigits(day.endTime)}`;
   };
 
+  const activeOfferTenantIds = useMemo(() => {
+    const ids = new Set<string>();
+    (db.discountCodes ?? []).forEach((d) => {
+      if (d.isActive) ids.add(d.tenantId);
+    });
+    (db.servicePackages ?? []).forEach((p) => {
+      if (p.isActive) ids.add(p.tenantId);
+    });
+    return ids;
+  }, [db.discountCodes, db.servicePackages]);
+
   const pagedTenants = useMemo(
     () =>
       queryTenantsPage(db, {
@@ -175,6 +203,7 @@ export function BusinessesDirectoryView({
         city: selectedCity,
         query,
         openOnly,
+        offersOnly,
         sortMode,
         center: initialLocationFilter?.center ?? null,
         todayDayIndex: todayIranDayIndex,
@@ -187,6 +216,7 @@ export function BusinessesDirectoryView({
       selectedCity,
       query,
       openOnly,
+      offersOnly,
       sortMode,
       initialLocationFilter,
       todayIranDayIndex,
@@ -220,16 +250,27 @@ export function BusinessesDirectoryView({
         tenant,
         category,
         serviceCount: activeServicesByTenant.get(tenant.id) ?? 0,
+        rating: getTenantRatingSummary(db.reviews, tenant.id),
+        hasOffer: activeOfferTenantIds.has(tenant.id),
         distanceKm,
         isOpenToday: isTenantOpenToday(tenant),
       };
     });
-  }, [db.categories, db.services, pagedTenants.items, initialLocationFilter, todayIranDayIndex]);
+  }, [
+    db.categories,
+    db.reviews,
+    db.services,
+    pagedTenants.items,
+    activeOfferTenantIds,
+    initialLocationFilter,
+    todayIranDayIndex,
+  ]);
 
   const activeExtraFilterCount =
     (selectedProvince !== 'all' ? 1 : 0) +
     (selectedCity !== 'all' ? 1 : 0) +
     (openOnly ? 1 : 0) +
+    (offersOnly ? 1 : 0) +
     (sortMode !== 'recommended' ? 1 : 0);
 
   const hasActiveFilters =
@@ -237,6 +278,8 @@ export function BusinessesDirectoryView({
     selectedProvince !== 'all' ||
     selectedCity !== 'all' ||
     openOnly ||
+    offersOnly ||
+    sortMode !== 'recommended' ||
     Boolean(query.trim()) ||
     Boolean(initialLocationFilter);
 
@@ -246,9 +289,18 @@ export function BusinessesDirectoryView({
     setSelectedCity('all');
     setQuery('');
     setOpenOnly(false);
+    setOffersOnly(false);
     setSortMode('recommended');
     onClearLocationFilter();
   };
+
+  const pageHeading = selectedCategory
+    ? `مراکز فعال ${selectedCategory.name}`
+    : offersOnly
+      ? 'کسب‌وکارهای دارای تخفیف و پکیج فعال'
+      : sortMode === 'top_rated'
+        ? 'پرامتیازترین کسب‌وکارها'
+        : 'کسب‌وکارهای فعال';
 
   return (
     <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-10 space-y-4 sm:space-y-6">
@@ -264,7 +316,25 @@ export function BusinessesDirectoryView({
                 },
                 { label: selectedCategory.name },
               ]
-            : [{ label: 'کسب‌وکارهای فعال' }]),
+            : offersOnly
+              ? [
+                  {
+                    label: 'کسب‌وکارها',
+                    href: '/businesses',
+                    onClick: resetAll,
+                  },
+                  { label: 'تخفیف و پکیج فعال' },
+                ]
+              : sortMode === 'top_rated'
+                ? [
+                    {
+                      label: 'کسب‌وکارها',
+                      href: '/businesses',
+                      onClick: resetAll,
+                    },
+                    { label: 'پرامتیازترین‌ها' },
+                  ]
+                : [{ label: 'کسب‌وکارهای فعال' }]),
         ]}
       />
 
@@ -275,7 +345,7 @@ export function BusinessesDirectoryView({
             دایرکتوری جامع کی خالیه
           </span>
           <h1 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-slate-50">
-            {selectedCategory ? `مراکز فعال ${selectedCategory.name}` : 'کسب‌وکارهای فعال'}
+            {pageHeading}
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 text-pretty">
             بر اساس صنف، شهر یا موقعیت روی نقشه پیدا کن و آنلاین نوبت بگیر.
@@ -367,6 +437,7 @@ export function BusinessesDirectoryView({
               onChange={(val) => setSortMode(val as SortMode)}
               options={[
                 { value: 'recommended', label: 'مرتب‌سازی: پیشنهادی' },
+                { value: 'top_rated', label: 'پرامتیازترین‌ها' },
                 { value: 'services', label: 'بیشترین تنوع خدمات' },
                 { value: 'nearest', label: 'نزدیک‌ترین به موقعیت انتخابی' },
               ]}
@@ -410,6 +481,7 @@ export function BusinessesDirectoryView({
                 onChange={(val) => setSortMode(val as SortMode)}
                 options={[
                   { value: 'recommended', label: 'مرتب‌سازی: پیشنهادی' },
+                  { value: 'top_rated', label: 'پرامتیازترین‌ها' },
                   { value: 'services', label: 'بیشترین تنوع خدمات' },
                   { value: 'nearest', label: 'نزدیک‌ترین به موقعیت انتخابی' },
                 ]}
@@ -424,6 +496,17 @@ export function BusinessesDirectoryView({
                   className="w-4 h-4 accent-emerald-700 dark:accent-emerald-400 rounded cursor-pointer"
                 />
                 <span>فقط کسب‌وکارهای باز در امروز</span>
+              </span>
+            </label>
+            <label className="col-span-2 flex items-center justify-between gap-2 px-1 py-1 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+              <span className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={offersOnly}
+                  onChange={(e) => setOffersOnly(e.target.checked)}
+                  className="w-4 h-4 accent-teal-700 dark:accent-blue-400 rounded cursor-pointer"
+                />
+                <span>فقط دارای تخفیف و پکیج فعال</span>
               </span>
               {hasActiveFilters && (
                 <button
@@ -480,9 +563,23 @@ export function BusinessesDirectoryView({
 
             <button
               type="button"
+              onClick={() => setOffersOnly((v) => !v)}
+              aria-pressed={offersOnly}
+              className={`shrink-0 min-h-[38px] inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
+                offersOnly
+                  ? 'border-teal-700 bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
+                  : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <Percent className="w-3.5 h-3.5 shrink-0" />
+              <span>تخفیف‌دار</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setOpenOnly((v) => !v)}
               aria-pressed={openOnly}
-              className={`shrink-0 min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
+              className={`shrink-0 min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
                 openOnly
                   ? 'border-emerald-700 bg-emerald-700 dark:bg-emerald-500 text-white dark:text-slate-950'
                   : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200'
@@ -591,7 +688,17 @@ export function BusinessesDirectoryView({
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <label className="px-1 py-1.5 inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer select-none">
+            <label className="px-1 py-1.5 inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer select-none whitespace-nowrap">
+              <input
+                type="checkbox"
+                checked={offersOnly}
+                onChange={(e) => setOffersOnly(e.target.checked)}
+                className="w-4 h-4 accent-teal-700 dark:accent-blue-400 rounded cursor-pointer"
+              />
+              <span>دارای تخفیف و پکیج</span>
+            </label>
+
+            <label className="px-1 py-1.5 inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer select-none whitespace-nowrap">
               <input
                 type="checkbox"
                 checked={openOnly}
@@ -675,7 +782,7 @@ export function BusinessesDirectoryView({
         </div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5">
-          {results.map(({ tenant, category, serviceCount, distanceKm, isOpenToday }) => {
+          {results.map(({ tenant, category, serviceCount, rating, hasOffer, distanceKm, isOpenToday }) => {
             const tone = getCategoryTone(tenant.categoryId);
             return (
               <article
@@ -706,6 +813,12 @@ export function BusinessesDirectoryView({
                   >
                     {category?.name ?? 'خدمات'}
                   </span>
+                  {hasOffer && (
+                    <span className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-md bg-emerald-700/95 dark:bg-emerald-500/95 text-white dark:text-slate-950 text-[9.5px] sm:text-[10.5px] font-bold shadow-xs">
+                      <Percent className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                      <span>تخفیف</span>
+                    </span>
+                  )}
                   {distanceKm !== null && (
                     <span className="sm:hidden absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-slate-950/70 text-white text-[9.5px] font-bold tabular-nums backdrop-blur-xs">
                       {formatDistancePersian(distanceKm)}
@@ -722,6 +835,13 @@ export function BusinessesDirectoryView({
                       <span className="truncate">
                         {tenant.city}، {tenant.neighborhood}
                       </span>
+                      {rating.count > 0 && (
+                        <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-bold tabular-nums">
+                          <span aria-hidden="true" className="text-slate-400">·</span>
+                          <Star className="w-3 h-3 fill-current" />
+                          <span>{toPersianDigits(rating.average.toFixed(1).replace('.', '٫'))}</span>
+                        </span>
+                      )}
                       {distanceKm !== null && (
                         <span className="hidden sm:inline-flex items-center gap-1.5">
                           <span aria-hidden="true">·</span>

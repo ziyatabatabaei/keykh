@@ -77,7 +77,10 @@ export function ShowcaseTenantsSection({
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div
+        data-swipe-ignore="true"
+        className="flex gap-4 overflow-x-auto kk-scrollbar-none snap-x snap-mandatory -mx-4 px-4 pb-2 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-3"
+      >
         {featured.map((tenant, idx) => {
           const cat = db.categories.find((c) => c.id === tenant.categoryId);
           const rating = getTenantRatingSummary(db.reviews, tenant.id);
@@ -102,7 +105,7 @@ export function ShowcaseTenantsSection({
                   onOpenTenant(tenant.slug);
                 }
               }}
-              className={`kk-card-interactive kk-tilt-card kk-spotlight-card kk-photo-card group rounded-2xl overflow-hidden cursor-pointer flex flex-col ${style.cardBorder}`}
+              className={`shrink-0 snap-start w-[82vw] md:w-auto kk-card-interactive kk-tilt-card kk-spotlight-card kk-photo-card group rounded-2xl overflow-hidden cursor-pointer flex flex-col ${style.cardBorder}`}
             >
               <div className="relative h-40 w-full overflow-hidden bg-slate-200 dark:bg-slate-800 border-b border-slate-300/70 dark:border-slate-700/80">
                 <SafeImage
