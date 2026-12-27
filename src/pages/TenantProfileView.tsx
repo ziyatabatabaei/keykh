@@ -74,6 +74,7 @@ import {
   CategoryBoxCornerDecor,
 } from '@/src/components/CategoryAmbientDecor';
 import { PWAInstallButton } from '@/src/components/PWAInstallButton';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 import { StatefulButton, type StatefulButtonPhase } from '@/src/components/StatefulButton';
 
 const CafeFloorPlanPicker = lazy(() =>
@@ -3857,29 +3858,35 @@ export function TenantProfileView({
                         <UserRound className="w-4 h-4 text-slate-400" />
                         <span>{terms.resourcePickerLabel}</span>
                       </div>
-                      <select
+                      <SmartSelect
+                        compact
+                        searchable={serviceFilteredResources.length > 5}
+                        title={terms.resourcePickerLabel}
                         value={
                           selectedResource && serviceFilteredResources.some((r) => r.id === selectedResource.id)
                             ? selectedResourceId
                             : ''
                         }
-                        onChange={(e) => {
-                          setSelectedResourceId(e.target.value);
+                        onChange={(val) => {
+                          setSelectedResourceId(val);
                           setSelectedSlot(null);
                           setWaitlistSlotTime(null);
                         }}
-                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none cursor-pointer"
-                      >
-                        <option value="">اولین گزینه آزاد (پیشنهادی)</option>
-                        {serviceFilteredResources.map((res) => (
-                          <option key={res.id} value={res.id}>
-                            {res.tableCode ? `[${res.tableCode}] ` : ''}
-                            {res.name}
-                            {res.specialty ? ` — ${res.specialty}` : ''}
-                            {res.capacity > 1 ? ` (ظرفیت ${toPersianDigits(res.capacity)})` : ''}
-                          </option>
-                        ))}
-                      </select>
+                        options={[
+                          { value: '', label: 'اولین گزینه آزاد (پیشنهادی)' },
+                          ...serviceFilteredResources.map((res) => ({
+                            value: res.id,
+                            label: `${res.tableCode ? `[${res.tableCode}] ` : ''}${res.name}`,
+                            hint:
+                              [
+                                res.specialty,
+                                res.capacity > 1 ? `ظرفیت ${toPersianDigits(res.capacity)}` : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ') || undefined,
+                          })),
+                        ]}
+                      />
                       {selectedResource &&
                         serviceFilteredResources.some((r) => r.id === selectedResource.id) &&
                         (selectedResource.specialty ||

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { KeyKhalieDatabase, Tenant } from '@/src/types/contracts';
 import { playUiSound } from '@/src/lib/soundEffects';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 import {
   calculateDistanceKm,
   formatDistancePersian,
@@ -665,79 +666,87 @@ export function NearbyMapSection({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="block space-y-1">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              <div className="space-y-1">
+                <span className="block text-xs font-bold text-slate-700 dark:text-slate-200">
                   نوع کسب‌وکار
                 </span>
-                <select
+                <SmartSelect
+                  compact
                   value={selectedCategory}
-                  onChange={(e) => {
-                    setSelectedCategory(e.target.value);
+                  title="انتخاب نوع کسب‌وکار"
+                  searchable
+                  onChange={(val) => {
+                    setSelectedCategory(val);
                     setSelectedTenantId(null);
                   }}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
-                >
-                  <option value="all">همه کسب‌وکارها</option>
-                  {activeCategories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={[
+                    { value: 'all', label: 'همه کسب‌وکارها' },
+                    ...activeCategories.map((cat) => ({
+                      value: cat.id,
+                      label: cat.name,
+                    })),
+                  ]}
+                />
+              </div>
 
-              <label className="block space-y-1">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              <div className="space-y-1">
+                <span className="block text-xs font-bold text-slate-700 dark:text-slate-200">
                   مرتب‌سازی نتایج
                 </span>
-                <select
+                <SmartSelect
+                  compact
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as 'distance' | 'rating')}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
-                >
-                  <option value="distance">نزدیک‌ترین فاصله</option>
-                  <option value="rating">بیشترین امتیاز</option>
-                </select>
-              </label>
+                  title="مرتب‌سازی نتایج نقشه"
+                  onChange={(val) => setSortBy(val as 'distance' | 'rating')}
+                  options={[
+                    { value: 'distance', label: 'نزدیک‌ترین فاصله' },
+                    { value: 'rating', label: 'بیشترین امتیاز' },
+                  ]}
+                />
+              </div>
 
-              <label className="block space-y-1">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-200">استان</span>
-                <select
+              <div className="space-y-1">
+                <span className="block text-xs font-bold text-slate-700 dark:text-slate-200">استان</span>
+                <SmartSelect
+                  compact
                   value={selectedProvince}
-                  onChange={(e) => {
-                    setSelectedProvince(e.target.value);
+                  title="انتخاب استان"
+                  searchable
+                  onChange={(val) => {
+                    setSelectedProvince(val);
                     setSelectedCity('all');
                     if (locationFilter) onClearLocationFilter();
                   }}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
-                >
-                  <option value="all">همه استان‌ها</option>
-                  {provinceNames.map((prov) => (
-                    <option key={prov} value={prov}>
-                      {prov}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={[
+                    { value: 'all', label: 'همه استان‌ها' },
+                    ...provinceNames.map((prov) => ({
+                      value: prov,
+                      label: prov,
+                    })),
+                  ]}
+                />
+              </div>
 
-              <label className="block space-y-1">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-200">شهر</span>
-                <select
+              <div className="space-y-1">
+                <span className="block text-xs font-bold text-slate-700 dark:text-slate-200">شهر</span>
+                <SmartSelect
+                  compact
                   value={selectedCity}
-                  onChange={(e) => {
-                    setSelectedCity(e.target.value);
+                  title="انتخاب شهر"
+                  searchable
+                  onChange={(val) => {
+                    setSelectedCity(val);
                     if (locationFilter) onClearLocationFilter();
                   }}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
-                >
-                  <option value="all">همه شهرها</option>
-                  {cityOptions.map((city) => (
-                    <option key={city} value={city}>
-                      {city}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={[
+                    { value: 'all', label: 'همه شهرها' },
+                    ...cityOptions.map((city) => ({
+                      value: city,
+                      label: city,
+                    })),
+                  ]}
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">

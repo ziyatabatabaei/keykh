@@ -17,6 +17,11 @@ import {
   toPersianDigits,
 } from '../src/lib/booking';
 import { getPlanUsage, hasFeature } from '../src/lib/access';
+import {
+  computeTenantAdminInsights,
+  estimateMediaBytes,
+  formatStorageBytes,
+} from '../src/lib/adminTenantInsights';
 import { isSafeImageSrc } from '../src/components/SafeImage';
 import { createSeedDatabase } from '../src/data/seed';
 
@@ -2482,7 +2487,11 @@ test('Phase 5: visual overhaul, separated portfolio/gallery, extended profiles, 
   assert.ok(customerSrc.includes('birthDate'));
 
   const managerSrc =
-    read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerAccountTab.tsx');
+    read('src/pages/ManagerPanelView.tsx') +
+    '\n' +
+    read('src/components/ManagerAccountTab.tsx') +
+    '\n' +
+    read('src/components/ManagerGalleryTab.tsx');
   assert.ok(managerSrc.includes('مدیریت سریع امروز'));
   assert.ok(managerSrc.includes('onCreateManualAppointment'));
   assert.ok(managerSrc.includes('manualBookingOpen'));
@@ -3237,10 +3246,11 @@ test('Phase 24: dynamic sticky-chrome scroll offsets, edit jumps, dock quick-boo
   assert.ok(spaceMgr.includes('scroll-mt-36 lg:scroll-mt-24'));
 
   const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  const mgrGallerySrc = read('src/components/ManagerGalleryTab.tsx');
   assert.ok(mgrSrc.includes('scrollElementBelowStickyChrome'));
   assert.ok(mgrSrc.includes("| 'account'"));
   assert.ok(mgrSrc.includes("tab === 'account' && onUpdateUserProfile"));
-  assert.ok(mgrSrc.includes('albumFormRef'));
+  assert.ok(mgrGallerySrc.includes('albumFormRef'));
   assert.ok(mgrSrc.includes('onClick={() => openApptDetailModal(appt)}'));
   assert.ok(mgrSrc.includes('onClick={(e) => e.stopPropagation()}'));
   assert.ok(mgrSrc.includes('max-h-[82dvh] flex flex-col overflow-hidden'));
@@ -5945,6 +5955,347 @@ test('Phase 35: paginated/filtered query layer, directory progressive loading & 
       mgrSrc.includes('ManagerContactTab') &&
       mgrSrc.includes('ManagerManualBookingModal'),
   );
+});
+
+test('Phase 36: swipe isolation, valid gallery animations, Admin parity, and business insights', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1. Touch-gesture isolation attributes on interactive horizontal widgets
+  for (const rel of [
+    'src/components/SwipeActionRow.tsx',
+    'src/components/StackedWalletDeck.tsx',
+    'src/components/GalleryAlbumSlider.tsx',
+    'src/components/PortfolioLightbox.tsx',
+    'src/components/OffersAndGiftCardsTab.tsx',
+  ]) {
+    assert.ok(read(rel).includes('data-swipe-ignore="true"'), `${rel} must isolate swipe gestures`);
+  }
+
+  const swipeHook = read('src/hooks/usePanelSwipe.ts');
+  assert.ok(swipeHook.includes('[data-swipe-ignore="true"]'));
+  assert.ok(swipeHook.includes('[role="tablist"]'));
+  assert.ok(swipeHook.includes('swipeDirection'));
+
+  // 2. Overflow clipping on swipeable panel columns + OffersAndGiftCardsTab smooth transitions
+  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('overflow-x-clip'));
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('overflow-x-clip'));
+  assert.ok(read('src/components/OffersAndGiftCardsTab.tsx').includes('kk-tab-panel-enter'));
+
+  // 3. PortfolioLightbox fixed keyframe + fixed height stage (no jumping)
+  const lightboxSrc = read('src/components/PortfolioLightbox.tsx');
+  assert.ok(
+    !lightboxSrc.includes('animate-[kk-gallery-fade-zoom_'),
+    'PortfolioLightbox must not reference non-existent Tailwind arbitrary keyframe',
+  );
+  assert.ok(lightboxSrc.includes('kk-gallery-fade-zoom'));
+  assert.ok(lightboxSrc.includes('kk-gallery-slide-next'));
+  assert.ok(lightboxSrc.includes('kk-gallery-slide-prev'));
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('@keyframes kk-gallery-fade-zoom-in'));
+  assert.ok(cssSrc.includes('.kk-gallery-fade-zoom {'));
+
+  // 4. Admin panel parity + business insights modal wiring
+  const adminSrc = read('src/pages/AdminPanelView.tsx');
+  assert.ok(adminSrc.includes('usePanelSwipe'));
+  assert.ok(adminSrc.includes('FieldInfoPopover'));
+  assert.ok(adminSrc.includes('kk-tab-panel-enter'));
+  assert.ok(adminSrc.includes('overflow-x-clip'));
+  assert.ok(adminSrc.includes('AdminTenantInsightsModal'));
+  assert.ok(adminSrc.includes('جزئیات کامل و آمار'));
+
+  // 5. Updated AGENTS.md rules gate + parity law
+  const agentsSrc = read('AGENTS.md');
+  assert.ok(agentsSrc.includes('three-panel parity'));
+  assert.ok(agentsSrc.includes('Touch-Gesture Isolation'));
+  assert.ok(agentsSrc.includes('Rule Gate'));
+
+  // 6. Unit tests for estimateMediaBytes, formatStorageBytes & computeTenantAdminInsights
+  assert.equal(estimateMediaBytes('https://example.com/photo.webp'), 0);
+  // 4 base64 chars "YWJj" => 3 bytes ("abc")
+  assert.equal(estimateMediaBytes('data:image/png;base64,YWJj'), 3);
+  assert.equal(estimateMediaBytes('data:image/png;base64,YWI='), 2);
+  assert.ok(formatStorageBytes(2048).includes('کیلوبایت'));
+  assert.ok(formatStorageBytes(2 * 1024 * 1024).includes('مگابایت'));
+
+  const db = createSeedDatabase();
+  const sampleTenant = db.tenants[0];
+  assert.ok(sampleTenant);
+
+  const syntheticDb = {
+    ...db,
+    gallery: [
+      ...db.gallery.filter((g) => g.tenantId !== sampleTenant.id),
+      {
+        id: 'g-inline-test',
+        tenantId: sampleTenant.id,
+        title: 'آپلود محلی',
+        caption: 'توضیح تستی',
+        imageUrl: 'data:image/webp;base64,YWJjZA==', // 4 bytes
+        galleryType: 'gallery' as const,
+        isVisible: true,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'g-port-test',
+        tenantId: sampleTenant.id,
+        title: 'نمونه‌کار تستی',
+        caption: 'نمونه‌کار تستی',
+        imageUrl: 'https://cdn.example.com/sample.webp',
+        galleryType: 'portfolio' as const,
+        isVisible: true,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    mediaAssets: [
+      ...(db.mediaAssets ?? []),
+      {
+        id: 'ma-test',
+        tenantId: sampleTenant.id,
+        ownerUserId: sampleTenant.ownerUserId,
+        url: 'https://cdn.example.com/reported.webp',
+        mimeType: 'image/webp',
+        sizeBytes: 120_000,
+        purpose: 'gallery' as const,
+        storageDriver: 'wp-media' as const,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+  };
+
+  const insights = computeTenantAdminInsights(syntheticDb, sampleTenant);
+  assert.equal(insights.storage.galleryCount, 1);
+  assert.equal(insights.storage.portfolioCount, 1);
+  assert.equal(insights.storage.inlineBytes, 4);
+  assert.equal(insights.storage.reportedBytes, 120_000);
+  assert.equal(insights.storage.measuredBytes, 120_004);
+  assert.ok(insights.storage.externalUrlCount >= 1);
+  assert.equal(
+    insights.booking.total,
+    syntheticDb.appointments.filter((a) => a.tenantId === sampleTenant.id).length,
+  );
+  assert.ok(insights.booking.completionRate >= 0 && insights.booking.completionRate <= 100);
+});
+
+test('Phase 37: zero native select tags site-wide and Admin businesses search/filter/sort', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const scanDirs = ['src/pages', 'src/components'];
+  const offenders: string[] = [];
+
+  for (const dir of scanDirs) {
+    const absDir = path.resolve(process.cwd(), dir);
+    for (const file of fs.readdirSync(absDir)) {
+      if (!file.endsWith('.tsx')) continue;
+      const content = fs.readFileSync(path.join(absDir, file), 'utf8');
+      if (/<select\b/.test(content)) {
+        offenders.push(`${dir}/${file}`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, [], `Found remaining native <select> tags in: ${offenders.join(', ')}`);
+
+  const adminSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/AdminPanelView.tsx'), 'utf8');
+  assert.ok(adminSrc.includes('tenantSearch'));
+  assert.ok(adminSrc.includes('tenantStatusFilter'));
+  assert.ok(adminSrc.includes('tenantPlanFilter'));
+  assert.ok(adminSrc.includes('tenantSort'));
+  assert.ok(adminSrc.includes('بیشترین مصرف فضا'));
+  assert.ok(adminSrc.includes('بیشترین تعداد رزرو'));
+});
+
+test('Phase 38: lazy ManagerGalleryTab extraction and multi-file upload FileList order fix', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const managerSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/ManagerPanelView.tsx'), 'utf8');
+  const galleryTabSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ManagerGalleryTab.tsx'), 'utf8');
+  assert.ok(managerSrc.includes("import('@/src/components/ManagerGalleryTab')"));
+  assert.ok(managerSrc.includes('<ManagerGalleryTab'));
+  assert.ok(!managerSrc.includes('const [galTitle'));
+  assert.ok(galleryTabSrc.includes('SmartSelect'));
+  assert.ok(galleryTabSrc.includes('FieldInfoPopover'));
+  assert.ok(galleryTabSrc.includes('kk-tab-panel-enter'));
+  assert.ok(!/<select\b/.test(galleryTabSrc));
+  // Ensure FileList is cloned BEFORE clearing e.target.value so uploads never drop files.
+  const filesIdx = galleryTabSrc.indexOf('Array.from(e.target.files ?? [])');
+  const clearIdx = galleryTabSrc.indexOf("e.target.value = ''");
+  assert.ok(filesIdx > -1 && clearIdx > filesIdx);
+});
+
+test('Phase 39: extended Admin business insights (retention, peak schedule, top services, finance, profile score & quota alerts)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { createSeedDatabase } = await import('../src/data/seed');
+  const { computeTenantAdminInsights } = await import('../src/lib/adminTenantInsights');
+
+  const db = createSeedDatabase();
+  const baseTenant = db.tenants[0];
+  const syntheticTenant = {
+    ...baseTenant,
+    description: '', // Missing description (< 20 chars)
+    limitOverrides: { ...baseTenant.limitOverrides, maxServices: 1 },
+  };
+  const syntheticDb = {
+    ...db,
+    tenants: [syntheticTenant, ...db.tenants.slice(1)],
+    services: [
+      {
+        id: 'svc-a',
+        tenantId: syntheticTenant.id,
+        name: 'سرویس الف',
+        description: '',
+        durationMinutes: 45,
+        price: 300_000,
+        isActive: true,
+      },
+      {
+        id: 'svc-b',
+        tenantId: syntheticTenant.id,
+        name: 'سرویس ب',
+        description: '',
+        durationMinutes: 30,
+        price: 100_000,
+        isActive: true,
+      },
+    ],
+    appointments: [
+      {
+        id: 'a1',
+        trackingCode: 'KK-1',
+        tenantId: syntheticTenant.id,
+        serviceId: 'svc-a',
+        serviceName: 'سرویس الف',
+        customerId: 'c1',
+        customerName: 'علی',
+        customerPhone: '09120000001',
+        date: '2026-12-26', // Saturday (index 0)
+        startTime: '16:00',
+        endTime: '16:45',
+        durationMinutes: 45,
+        price: 300_000,
+        discountAmount: 50_000,
+        giftCardAmount: 20_000,
+        status: 'completed' as const,
+        paymentStatus: 'paid' as const,
+        createdAt: '2026-12-26T10:00:00Z',
+      },
+      {
+        id: 'a2',
+        trackingCode: 'KK-2',
+        tenantId: syntheticTenant.id,
+        serviceId: 'svc-a',
+        serviceName: 'سرویس الف',
+        customerId: 'c1',
+        customerName: 'علی',
+        customerPhone: '09120000001',
+        date: '2026-12-19', // Saturday (index 0)
+        startTime: '17:00',
+        endTime: '17:45',
+        durationMinutes: 45,
+        price: 300_000,
+        status: 'confirmed' as const,
+        paymentStatus: 'not_required' as const,
+        isManualByManager: true,
+        createdAt: '2026-12-19T10:00:00Z',
+      },
+      {
+        id: 'a3',
+        trackingCode: 'KK-3',
+        tenantId: syntheticTenant.id,
+        serviceId: 'svc-b',
+        serviceName: 'سرویس ب',
+        customerId: 'c2',
+        customerName: 'مریم',
+        customerPhone: '09120000002',
+        date: '2026-11-01', // > 30 days before 2026-12-27
+        startTime: '11:00',
+        endTime: '11:30',
+        durationMinutes: 30,
+        price: 100_000,
+        status: 'completed' as const,
+        paymentStatus: 'paid' as const,
+        createdAt: '2026-11-01T08:00:00Z',
+      },
+      {
+        id: 'a4',
+        trackingCode: 'KK-4',
+        tenantId: syntheticTenant.id,
+        serviceId: 'svc-b',
+        serviceName: 'سرویس ب',
+        customerId: 'c3',
+        customerName: 'رضا',
+        customerPhone: '09120000003',
+        date: '2026-12-25',
+        startTime: '10:00',
+        endTime: '10:30',
+        durationMinutes: 30,
+        price: 100_000,
+        status: 'cancelled' as const,
+        paymentStatus: 'not_required' as const,
+        createdAt: '2026-12-25T08:00:00Z',
+      },
+    ],
+    giftCards: [
+      {
+        id: 'gc-1',
+        tenantId: syntheticTenant.id,
+        code: 'GIFT-1',
+        initialBalance: 200_000,
+        remainingBalance: 140_000,
+        status: 'active' as const,
+        createdAt: '2026-12-01T08:00:00Z',
+      },
+      {
+        id: 'gc-2',
+        tenantId: syntheticTenant.id,
+        code: 'GIFT-2',
+        initialBalance: 100_000,
+        remainingBalance: 0,
+        status: 'used' as const,
+        createdAt: '2026-11-01T08:00:00Z',
+      },
+    ],
+  };
+
+  const insights = computeTenantAdminInsights(syntheticDb, syntheticTenant, '2026-12-27');
+  assert.equal(insights.retention.uniqueCustomers, 2);
+  assert.equal(insights.retention.repeatCustomers, 1);
+  assert.equal(insights.retention.repeatRate, 50);
+  assert.equal(insights.retention.avgRevenuePerCustomer, 350_000);
+  assert.equal(insights.retention.avgTicketValue, Math.round(700_000 / 3));
+  assert.equal(insights.retention.inactiveCustomers30d, 1);
+
+  assert.equal(insights.schedule.busiestDayIndex, 0);
+  assert.equal(insights.schedule.busiestDayLabel, 'شنبه');
+  assert.equal(insights.schedule.busiestDayCount, 2);
+  assert.equal(insights.schedule.busiestHourCount, 2);
+  assert.ok(insights.schedule.busiestHourRange?.includes('۱۶:۰۰'));
+
+  assert.equal(insights.topServices.length, 2);
+  assert.equal(insights.topServices[0].serviceName, 'سرویس الف');
+  assert.equal(insights.topServices[0].revenue, 600_000);
+  assert.equal(insights.topServices[0].sharePercent, 86);
+
+  assert.equal(insights.finance.totalDiscountsGiven, 50_000);
+  assert.equal(insights.finance.giftCardRedeemed, 20_000);
+  assert.equal(insights.finance.giftCardRemainingLiability, 140_000);
+  assert.equal(insights.finance.onlinePaidSharePercent, 67);
+  assert.equal(insights.finance.manualSharePercent, 25);
+
+  assert.ok(insights.readiness.missingItems.includes('توضیحات معرفی'));
+  assert.ok(insights.readiness.profileScore < 100);
+  assert.ok(insights.readiness.quotaAlerts.some((a) => a.includes('تعداد خدمات')));
+
+  const modalSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/AdminTenantInsightsModal.tsx'),
+    'utf8',
+  );
+  assert.ok(modalSrc.includes('بازگشت مشتری و رفتار مالی'));
+  assert.ok(modalSrc.includes('شلوغ‌ترین روزها و بازه ساعت'));
+  assert.ok(modalSrc.includes('پرفروش‌ترین خدمات'));
+  assert.ok(modalSrc.includes('امتیاز تکمیل پروفایل'));
+  assert.ok(modalSrc.includes('نزدیک سقف سهمیه'));
 });
 
 

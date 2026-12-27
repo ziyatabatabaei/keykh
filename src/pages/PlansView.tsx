@@ -20,6 +20,7 @@ import { playUiSound } from '@/src/lib/soundEffects';
 import { RollingNumberTicker } from '@/src/components/DataMotionPrimitives';
 import { useDesktopTilt } from '@/src/components/MotionPrimitives';
 import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 
 function renderPlanTierIcon(planId: string, isRecommended: boolean, className = 'w-5 h-5') {
   if (planId === 'growth') return <Crown className={className} />;
@@ -667,35 +668,33 @@ export function PlansView({
                   <label className="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
                     پلن اول
                   </label>
-                  <select
+                  <SmartSelect
+                    compact
                     value={selectedMobilePlan?.id ?? ''}
-                    onChange={(e) => setMobileMatrixPlanId(e.target.value)}
-                    className="w-full min-h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-slate-100 cursor-pointer"
-                  >
-                    {activePlans.map((plan) => (
-                      <option key={`m-a-${plan.id}`} value={plan.id}>
-                        {plan.name}
-                      </option>
-                    ))}
-                  </select>
+                    title="انتخاب پلن اول"
+                    onChange={(val) => setMobileMatrixPlanId(val)}
+                    options={activePlans.map((plan) => ({
+                      value: plan.id,
+                      label: plan.name,
+                    }))}
+                  />
                 </div>
                 <div className="space-y-1">
                   <label className="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
                     مقایسه با
                   </label>
-                  <select
+                  <SmartSelect
+                    compact
                     value={selectedComparePlan?.id ?? ''}
-                    onChange={(e) => setMobileComparePlanId(e.target.value)}
-                    className="w-full min-h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-slate-100 cursor-pointer"
-                  >
-                    {activePlans
+                    title="انتخاب پلن دوم برای مقایسه"
+                    onChange={(val) => setMobileComparePlanId(val)}
+                    options={activePlans
                       .filter((p) => p.id !== selectedMobilePlan?.id)
-                      .map((plan) => (
-                        <option key={`m-b-${plan.id}`} value={plan.id}>
-                          {plan.name}
-                        </option>
-                      ))}
-                  </select>
+                      .map((plan) => ({
+                        value: plan.id,
+                        label: plan.name,
+                      }))}
+                  />
                 </div>
               </div>
             )}

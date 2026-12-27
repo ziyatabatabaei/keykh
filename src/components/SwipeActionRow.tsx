@@ -50,7 +50,10 @@ export function SwipeActionRow({
   };
 
   return (
-    <div className={`relative overflow-hidden ${className}`}>
+    <div
+      data-swipe-ignore="true"
+      className={`relative overflow-hidden ${className}`}
+    >
       {/* Quick actions tray revealed when row swipes right (RTL friendly: left-side tray) */}
       <div
         aria-hidden={offsetX === 0}
@@ -83,6 +86,13 @@ export function SwipeActionRow({
 
       {/* Foreground draggable content */}
       <div
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchMove={(e) => {
+          if (axisRef.current === 'x') e.stopPropagation();
+        }}
+        onTouchEnd={(e) => {
+          if (axisRef.current === 'x') e.stopPropagation();
+        }}
         onPointerDown={(e) => {
           if (e.pointerType === 'mouse' && e.button !== 0) return;
           startXRef.current = e.clientX;
@@ -106,6 +116,7 @@ export function SwipeActionRow({
           }
           if (axisRef.current !== 'x') return;
 
+          e.stopPropagation();
           didSwipeRef.current = true;
           const next = Math.max(0, Math.min(maxReveal + 12, baseOffsetRef.current + dx));
           setOffsetX(next);
@@ -145,7 +156,7 @@ export function SwipeActionRow({
           transition:
             dragging || prefersReducedMotion()
               ? 'none'
-              : 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1)',
+              : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
         className="relative z-10 bg-white dark:bg-slate-900 touch-pan-y will-change-transform"
       >

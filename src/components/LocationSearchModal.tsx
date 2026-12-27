@@ -12,6 +12,7 @@ import { toPersianDigits } from '@/src/lib/booking';
 import { getPublicGoogleMapsApiKey } from '@/src/lib/env';
 import { reportGoogleMapsError } from '@/src/lib/mapsResilience';
 import { MotionPortalModal } from '@/src/components/MotionPrimitives';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 import { playUiSound } from '@/src/lib/soundEffects';
 
 interface LocationSearchModalProps {
@@ -328,38 +329,35 @@ export function LocationSearchModal({
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                     استان
                   </label>
-                  <select
+                  <SmartSelect
                     value={province}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    title="انتخاب استان"
+                    searchable
+                    onChange={(next) => {
                       setProvince(next);
                       setCity(IRAN_PROVINCES[next]?.[0] ?? next);
                     }}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none cursor-pointer"
-                  >
-                    {provinceNames.map((prov) => (
-                      <option key={prov} value={prov}>
-                        {prov}
-                      </option>
-                    ))}
-                  </select>
+                    options={provinceNames.map((prov) => ({
+                      value: prov,
+                      label: prov,
+                    }))}
+                  />
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                     شهر
                   </label>
-                  <select
+                  <SmartSelect
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-teal-400 focus:outline-none cursor-pointer"
-                  >
-                    {cityOptions.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+                    title="انتخاب شهر"
+                    searchable
+                    onChange={(val) => setCity(val)}
+                    options={cityOptions.map((c) => ({
+                      value: c,
+                      label: c,
+                    }))}
+                  />
                 </div>
               </div>
 

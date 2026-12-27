@@ -182,7 +182,12 @@ export function OffersAndGiftCardsTab({
           />
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-800 p-0.5 bg-white dark:bg-slate-900">
+        <div
+          data-swipe-ignore="true"
+          role="tablist"
+          aria-label="بخش‌های تخفیف، پکیج و گیفت‌کارت"
+          className="inline-flex max-w-full overflow-x-auto kk-scrollbar-none rounded-xl border border-slate-200 dark:border-slate-800 p-0.5 bg-white dark:bg-slate-900"
+        >
           {[
             { id: 'codes' as OffersSubTab, label: `کد تخفیف (${toPersianDigits(tenantCodes.length)})`, icon: <Tag className="w-3.5 h-3.5" /> },
             { id: 'packages' as OffersSubTab, label: `پکیج و اشتراک (${toPersianDigits(tenantPackages.length)})`, icon: <Layers className="w-3.5 h-3.5" /> },
@@ -191,10 +196,12 @@ export function OffersAndGiftCardsTab({
             <button
               key={item.id}
               type="button"
+              role="tab"
+              aria-selected={subTab === item.id}
               onClick={() => setSubTab(item.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 ${
                 subTab === item.id
-                  ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
+                  ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -207,7 +214,7 @@ export function OffersAndGiftCardsTab({
 
       {/* Discount Codes */}
       {subTab === 'codes' && (
-        <section className="kk-surface rounded-2xl divide-y divide-slate-200/80 dark:divide-slate-800 overflow-hidden">
+        <section key="offers-codes" className="kk-surface kk-tab-panel-enter rounded-2xl divide-y divide-slate-200/80 dark:divide-slate-800 overflow-hidden">
           <form onSubmit={handleAddCode} className="p-5 space-y-4">
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-50">
               افزودن کد تخفیف جدید
@@ -391,7 +398,7 @@ export function OffersAndGiftCardsTab({
 
       {/* Service Packages */}
       {subTab === 'packages' && (
-        <section className="kk-surface rounded-2xl divide-y divide-slate-200/80 dark:divide-slate-800 overflow-hidden">
+        <section key="offers-packages" className="kk-surface kk-tab-panel-enter rounded-2xl divide-y divide-slate-200/80 dark:divide-slate-800 overflow-hidden">
           <form onSubmit={handleAddPackage} className="p-5 space-y-4">
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-50">
               ایجاد پکیج چندجلسه‌ای / اشتراک
@@ -543,7 +550,7 @@ export function OffersAndGiftCardsTab({
 
       {/* Gift Cards */}
       {subTab === 'gifts' && (
-        <section className="kk-surface rounded-2xl divide-y divide-slate-200/80 dark:divide-slate-800 overflow-hidden">
+        <section key="offers-gifts" className="kk-surface kk-tab-panel-enter rounded-2xl divide-y divide-slate-200/80 dark:divide-slate-800 overflow-hidden">
           <form onSubmit={handleAddGift} className="p-5 space-y-4">
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-50">
               صدور گیفت‌کارت اعتباری جدید

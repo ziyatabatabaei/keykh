@@ -13,6 +13,7 @@ import {
   validateStrictSlug,
 } from '@/src/lib/formValidation';
 import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 
 interface RegisterBusinessViewProps {
   categories: BusinessCategory[];
@@ -314,17 +315,16 @@ export function RegisterBusinessView({
                       <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                         دسته‌بندی شغلی (الزامی)
                       </label>
-                      <select
+                      <SmartSelect
                         value={categoryId}
-                        onChange={(e) => setCategoryId(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none cursor-pointer"
-                      >
-                        {activeCats.map((cat) => (
-                          <option key={cat.id} value={cat.id}>
-                            {cat.name}
-                          </option>
-                        ))}
-                      </select>
+                        title="انتخاب دسته‌بندی شغلی"
+                        searchable
+                        onChange={(val) => setCategoryId(val)}
+                        options={activeCats.map((cat) => ({
+                          value: cat.id,
+                          label: cat.name,
+                        }))}
+                      />
                     </div>
                   </div>
                   <div className="space-y-1.5">
@@ -354,37 +354,34 @@ export function RegisterBusinessView({
                       <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                         استان (الزامی)
                       </label>
-                      <select
+                      <SmartSelect
                         value={province}
-                        onChange={(e) => {
-                          const next = e.target.value;
+                        title="انتخاب استان"
+                        searchable
+                        onChange={(next) => {
                           setProvince(next);
                           setCity(IRAN_PROVINCES[next]?.[0] ?? next);
                         }}
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none cursor-pointer"
-                      >
-                        {provinceNames.map((p) => (
-                          <option key={p} value={p}>
-                            {p}
-                          </option>
-                        ))}
-                      </select>
+                        options={provinceNames.map((p) => ({
+                          value: p,
+                          label: p,
+                        }))}
+                      />
                     </div>
                     <div className="space-y-1.5">
                       <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                         شهر (الزامی)
                       </label>
-                      <select
+                      <SmartSelect
                         value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none cursor-pointer"
-                      >
-                        {citiesForProvince.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
+                        title="انتخاب شهر"
+                        searchable
+                        onChange={(val) => setCity(val)}
+                        options={citiesForProvince.map((c) => ({
+                          value: c,
+                          label: c,
+                        }))}
+                      />
                     </div>
                     <div className="space-y-1.5">
                       <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">

@@ -4,7 +4,9 @@ import {
   Building2,
   Check,
   ExternalLink,
+  Eye,
   FileEdit,
+  HardDrive,
   ImagePlus,
   Layers,
   LayoutDashboard,
@@ -75,8 +77,19 @@ const AdminCmsTab = lazy(() =>
     default: m.AdminCmsTab,
   })),
 );
+const AdminTenantInsightsModal = lazy(() =>
+  import('@/src/components/AdminTenantInsightsModal').then((m) => ({
+    default: m.AdminTenantInsightsModal,
+  })),
+);
 import { MobilePanelNav } from '@/src/components/MobilePanelNav';
+import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import { SmartSelect } from '@/src/components/SmartSelectField';
+import { usePanelSwipe } from '@/src/hooks/usePanelSwipe';
+import {
+  computeTenantAdminInsights,
+  formatStorageBytes,
+} from '@/src/lib/adminTenantInsights';
 import {
   FormattedPriceInput,
   NumericInput,
@@ -222,6 +235,11 @@ export function AdminPanelView({
     }
   }, [tab, onActiveTabChange]);
   const [expandedTenantOverrideId, setExpandedTenantOverrideId] = useState<string | null>(null);
+  const [insightsTenantId, setInsightsTenantId] = useState<string | null>(null);
+  const [tenantSearch, setTenantSearch] = useState('');
+  const [tenantStatusFilter, setTenantStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [tenantPlanFilter, setTenantPlanFilter] = useState<string>('all');
+  const [tenantSort, setTenantSort] = useState<'newest' | 'bookings' | 'storage' | 'revenue'>('newest');
   const [ticketStatusFilter, setTicketStatusFilter] = useState<'all' | TicketStatus>('all');
   const [adminReplyDrafts, setAdminReplyDrafts] = useState<Record<string, string>>({});
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
@@ -404,6 +422,19 @@ export function AdminPanelView({
     { id: 'users', label: 'کاربران و یادآورها', icon: <Users className="w-4 h-4" /> },
   ];
 
+  const adminTabIds: AdminTab[] = navItems.map((i) => i.id);
+  const { swipeHandlers: adminSwipeHandlers, swipeContainerStyle: adminSwipeStyle } =
+    usePanelSwipe<AdminTab>({
+      parentTabs: adminTabIds,
+      activeParentTab: tab,
+      onChangeParentTab: setTab,
+      disabled: Boolean(editingUser || confirmDialog || insightsTenantId),
+    });
+
+  const insightsTenant = insightsTenantId
+    ? db.tenants.find((t) => t.id === insightsTenantId) ?? null
+    : null;
+
   const handleGenerateDraftImage = () => {
     setCatImageError(null);
     const nextVariant = catVariantSeed + 1;
@@ -528,7 +559,7 @@ export function AdminPanelView({
       />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <aside className="lg:col-span-3">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+          <div className="kk-surface rounded-2xl p-5 space-y-4">
             <div className="space-y-1">
               <div className="text-xs font-semibold text-teal-700 dark:text-teal-400">
                 کنترل مرکزی پلتفرم
@@ -570,16 +601,38 @@ export function AdminPanelView({
           </div>
         </aside>
 
-        <div className="lg:col-span-9 space-y-6">
+        <div
+          className="lg:col-span-9 space-y-6 touch-pan-y overflow-x-clip"
+          style={adminSwipeStyle}
+          {...adminSwipeHandlers}
+        >
+          {/* Subtle mobile-only swipe progress bar matching ManagerPanelView */}
+          {(() => {
+            const currentIdx = Math.max(0, adminTabIds.indexOf(tab));
+            const pct = Math.round(((currentIdx + 1) / Math.max(1, adminTabIds.length)) * 100);
+            return (
+              <div
+                className="block lg:hidden h-1 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden mb-1"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full rounded-full bg-teal-700 dark:bg-blue-400 transition-all duration-300"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            );
+          })()}
+
           {tab === 'overview' && (
-            <div className="space-y-6">
-              <div className="space-y-1">
+            <div key="admin-overview" className="space-y-6 kk-tab-panel-enter">
+              <div className="flex items-center gap-2">
                 <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
                   نمای کلی مدیریت پلتفرم کی‌خالیه
                 </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  روی هر کارت کلیک کنید تا مستقیم به بخش مدیریت همان مورد منتقل شوید.
-                </p>
+                <FieldInfoPopover
+                  title="نمای کلی مدیریت پلتفرم"
+                  description="روی هر کارت کلیک کنید تا مستقیم به بخش مدیریت همان مورد منتقل شوید."
+                />
               </div>
 
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -731,15 +784,16 @@ export function AdminPanelView({
           )}
 
           {tab === 'plans' && (
-            <div className="space-y-6">
+            <div key="admin-plans" className="space-y-6 kk-tab-panel-enter">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
+                <div className="flex items-center gap-2">
                   <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
                     مدیریت پلن‌های اشتراک، قیمت و محدودیت‌ها
                   </h1>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    هر تغییری اینجا ذخیره شود، بلافاصله در صفحه تعرفه‌ها، پنل مدیر و صفحه رزرو مشتری اعمال می‌شود. برای مقدار «نامحدود» عدد ۱- وارد کنید.
-                  </p>
+                  <FieldInfoPopover
+                    title="مدیریت پلن‌ها"
+                    description="هر تغییری اینجا ذخیره شود بلافاصله در صفحه تعرفه‌ها، پنل مدیر و صفحه رزرو مشتری اعمال می‌شود. برای مقدار «نامحدود» عدد ۱- وارد کنید."
+                  />
                 </div>
                 {onCreatePlan && (
                   <button
@@ -1230,14 +1284,15 @@ export function AdminPanelView({
           )}
 
           {tab === 'menus' && (
-            <div className="space-y-6">
-              <div className="space-y-1">
+            <div key="admin-menus" className="space-y-6 kk-tab-panel-enter">
+              <div className="flex items-center gap-2">
                 <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
                   مدیریت ماژولار منو و زیرمنوهای هدر
                 </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  هر آیتم جدید یا زیرمنویی که اینجا اضافه، مخفی یا حذف کنید بلافاصله در هدر دسکتاپ و منوی کشویی موبایل اعمال می‌شود (آماده اتصال به منوهای پیشخوان وردپرس).
-                </p>
+                <FieldInfoPopover
+                  title="مدیریت منوها"
+                  description="هر آیتم جدید یا زیرمنویی که اینجا اضافه، مخفی یا حذف کنید بلافاصله در هدر دسکتاپ و منوی کشویی موبایل اعمال می‌شود."
+                />
               </div>
 
               <form
@@ -1709,14 +1764,15 @@ export function AdminPanelView({
           )}
 
           {tab === 'catalog' && (
-            <div className="space-y-6">
-              <div className="space-y-1">
+            <div key="admin-catalog" className="space-y-6 kk-tab-panel-enter">
+              <div className="flex items-center gap-2">
                 <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
                   کاتالوگ مرکزی امکانات (Feature Catalog)
                 </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  هر قابلیت جدیدی که اینجا اضافه کنید، بدون نیاز به تغییر کد، به‌صورت خودکار وارد ماتریس پلن‌ها می‌شود.
-                </p>
+                <FieldInfoPopover
+                  title="کاتالوگ امکانات"
+                  description="هر قابلیت جدیدی که اینجا اضافه کنید، بدون نیاز به تغییر کد، به‌صورت خودکار وارد ماتریس پلن‌ها می‌شود."
+                />
               </div>
 
               <form
@@ -1844,37 +1900,156 @@ export function AdminPanelView({
             </div>
           )}
 
-          {tab === 'tenants' && (
-            <div className="space-y-4">
-              <div className="space-y-1">
-                <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                  مدیریت کسب‌وکارهای عضو و سفارشی‌سازی امکانات مدیران
-                </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  می‌توانید پلن هر کسب‌وکار را تغییر دهید یا با دکمه «سفارشی‌سازی قابلیت» امکانات و سقف سهمیه هر مدیر را به‌صورت فردی کم یا زیاد کنید.
-                </p>
+          {tab === 'tenants' && (() => {
+            const q = tenantSearch.trim().toLowerCase();
+            const qDigits = tenantSearch
+              .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+              .trim();
+            const tenantRows = db.tenants
+              .map((t) => computeTenantAdminInsights(db, t))
+              .filter((ins) => {
+                if (tenantStatusFilter === 'active' && !ins.tenant.isActive) return false;
+                if (tenantStatusFilter === 'inactive' && ins.tenant.isActive) return false;
+                if (tenantPlanFilter !== 'all' && ins.tenant.planId !== tenantPlanFilter) return false;
+                if (!q) return true;
+                return (
+                  ins.tenant.name.toLowerCase().includes(q) ||
+                  ins.tenant.slug.toLowerCase().includes(q) ||
+                  ins.tenant.city.toLowerCase().includes(q) ||
+                  (ins.owner?.name.toLowerCase().includes(q) ?? false) ||
+                  (ins.owner?.phone.includes(qDigits) ?? false) ||
+                  ins.tenant.phone.includes(qDigits)
+                );
+              })
+              .sort((a, b) => {
+                if (tenantSort === 'bookings') return b.booking.total - a.booking.total;
+                if (tenantSort === 'storage') {
+                  return (
+                    b.storage.measuredBytes - a.storage.measuredBytes ||
+                    b.storage.quotaGalleryUsed - a.storage.quotaGalleryUsed
+                  );
+                }
+                if (tenantSort === 'revenue') return b.booking.totalRevenue - a.booking.totalRevenue;
+                return b.tenant.createdAt.localeCompare(a.tenant.createdAt);
+              });
+
+            const totalBookingsFiltered = tenantRows.reduce((s, r) => s + r.booking.total, 0);
+            const totalMeasuredBytesFiltered = tenantRows.reduce(
+              (s, r) => s + r.storage.measuredBytes,
+              0,
+            );
+            const totalRevenueFiltered = tenantRows.reduce(
+              (s, r) => s + r.booking.totalRevenue,
+              0,
+            );
+
+            return (
+            <div key="admin-tenants" className="space-y-4 kk-tab-panel-enter">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
+                    مدیریت کسب‌وکارهای عضو، آمار رزرو و مصرف فضا
+                  </h1>
+                  <FieldInfoPopover
+                    title="مدیریت کامل کسب‌وکارها"
+                    description="روی «جزئیات کامل و آمار» بزنید تا اطلاعات مالک، تماس، نشانی، آمار تفکیکی رزروها، گردش مالی و میزان استفاده از فضای رسانه‌ها را ببینید. با «سفارشی‌سازی قابلیت» نیز سهمیه هر مدیر به‌صورت فردی تغییر می‌کند."
+                  />
+                </div>
+                <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                  {toPersianDigits(tenantRows.length)} کسب‌وکار · {toPersianDigits(totalBookingsFiltered)} رزرو · {formatStorageBytes(totalMeasuredBytesFiltered)} · {formatPersianPrice(totalRevenueFiltered)}
+                </div>
               </div>
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[820px] text-sm text-right">
+
+              <div className="kk-surface rounded-2xl overflow-hidden">
+                <div
+                  data-swipe-ignore="true"
+                  className="p-3.5 sm:p-4 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center"
+                >
+                  <div className="relative lg:col-span-5">
+                    <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={tenantSearch}
+                      onChange={(e) => setTenantSearch(e.target.value)}
+                      placeholder="جستجو با نام، اسلاگ، مالک، موبایل یا شهر..."
+                      className="w-full min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pr-9 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-blue-400 focus:outline-none"
+                    />
+                  </div>
+                  <div className="lg:col-span-2">
+                    <SmartSelect
+                      compact
+                      value={tenantStatusFilter}
+                      title="وضعیت کسب‌وکار"
+                      onChange={(val) =>
+                        setTenantStatusFilter(val as 'all' | 'active' | 'inactive')
+                      }
+                      options={[
+                        { value: 'all', label: 'همه وضعیت‌ها' },
+                        { value: 'active', label: 'فقط فعال' },
+                        { value: 'inactive', label: 'فقط مسدود' },
+                      ]}
+                    />
+                  </div>
+                  <div className="lg:col-span-2">
+                    <SmartSelect
+                      compact
+                      value={tenantPlanFilter}
+                      title="فیلتر پلن"
+                      onChange={(val) => setTenantPlanFilter(val)}
+                      options={[
+                        { value: 'all', label: 'همه پلن‌ها' },
+                        ...db.plans.map((p) => ({ value: p.id, label: p.name })),
+                      ]}
+                    />
+                  </div>
+                  <div className="lg:col-span-3">
+                    <SmartSelect
+                      compact
+                      value={tenantSort}
+                      title="مرتب‌سازی کسب‌وکارها"
+                      onChange={(val) =>
+                        setTenantSort(val as 'newest' | 'bookings' | 'storage' | 'revenue')
+                      }
+                      options={[
+                        { value: 'newest', label: 'مرتب‌سازی: جدیدترین' },
+                        { value: 'bookings', label: 'بیشترین تعداد رزرو' },
+                        { value: 'storage', label: 'بیشترین مصرف فضا' },
+                        { value: 'revenue', label: 'بیشترین گردش مالی' },
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto" data-swipe-ignore="true">
+                  <table className="w-full min-w-[960px] text-sm text-right">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold text-slate-600 dark:text-slate-300">
                         <th className="py-3 px-5 min-w-[200px]">کسب‌وکار</th>
-                        <th className="py-3 px-4 whitespace-nowrap">صنف</th>
-                        <th className="py-3 px-4 min-w-[140px] whitespace-nowrap">پلن اشتراک</th>
-                        <th className="py-3 px-4 whitespace-nowrap">نوبت‌ها</th>
-                        <th className="py-3 px-4 whitespace-nowrap">وضعیت</th>
-                        <th className="py-3 px-4 whitespace-nowrap">شخصی‌سازی</th>
-                        <th className="py-3 px-5 whitespace-nowrap">صفحه</th>
+                        <th className="py-3 px-3 whitespace-nowrap">صنف</th>
+                        <th className="py-3 px-3 min-w-[140px] whitespace-nowrap">پلن اشتراک</th>
+                        <th className="py-3 px-3 whitespace-nowrap">آمار رزروها</th>
+                        <th className="py-3 px-3 whitespace-nowrap">فضا و رسانه</th>
+                        <th className="py-3 px-3 whitespace-nowrap">وضعیت</th>
+                        <th className="py-3 px-3 whitespace-nowrap">عملیات</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {db.tenants.map((t) => {
-                        const cat = db.categories.find((c) => c.id === t.categoryId);
-                        const apptCount = db.appointments.filter((a) => a.tenantId === t.id).length;
+                      {tenantRows.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={7}
+                            className="py-10 px-5 text-center text-xs text-slate-500 dark:text-slate-400"
+                          >
+                            کسب‌وکاری با فیلترهای انتخاب‌شده پیدا نشد.
+                          </td>
+                        </tr>
+                      ) : (
+                        tenantRows.map((insights) => {
+                        const t = insights.tenant;
+                        const cat = insights.category;
                         const overrideExpanded = expandedTenantOverrideId === t.id;
-                        const featOverrideCount = Object.keys(t.featureOverrides ?? {}).length;
-                        const limitOverrideCount = Object.keys(t.limitOverrides ?? {}).length;
+                        const featOverrideCount = insights.featureOverrideCount;
+                        const limitOverrideCount = insights.limitOverrideCount;
                         return (
                           <Fragment key={t.id}>
                             <tr className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
@@ -1886,28 +2061,19 @@ export function AdminPanelView({
                                   /business/{t.slug}
                                 </div>
                                 <div className="flex flex-wrap gap-1.5 mt-1 text-[10.5px] text-slate-500 dark:text-slate-400">
-                                  {Object.keys(t.dateOverrides ?? {}).length > 0 && (
-                                    <span>
-                                      {toPersianDigits(Object.keys(t.dateOverrides ?? {}).length)} روز خاص
-                                    </span>
+                                  {insights.owner?.name && (
+                                    <span>مالک: {insights.owner.name}</span>
                                   )}
-                                  {(t.seatingConfig?.hasIndoor || t.seatingConfig?.hasOutdoor) && (
-                                    <span>
-                                      نقشه سالن:
-                                      {t.seatingConfig.hasIndoor ? ' بسته' : ''}
-                                      {t.seatingConfig.hasIndoor && t.seatingConfig.hasOutdoor ? ' +' : ''}
-                                      {t.seatingConfig.hasOutdoor ? ' باز' : ''}
-                                    </span>
-                                  )}
+                                  {t.city && <span>· {t.city}</span>}
                                   <span>
-                                    {toPersianDigits((db.reviews ?? []).filter((r) => r.tenantId === t.id).length)} نظر
+                                    · {toPersianDigits(insights.reviewsCount)} نظر
                                   </span>
                                 </div>
                               </td>
-                              <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                              <td className="py-3.5 px-3 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
                                 {cat?.name ?? '—'}
                               </td>
-                              <td className="py-3.5 px-4">
+                              <td className="py-3.5 px-3">
                                 <div className="min-w-[130px]">
                                   <SmartSelect
                                     compact
@@ -1921,10 +2087,24 @@ export function AdminPanelView({
                                   />
                                 </div>
                               </td>
-                              <td className="py-3.5 px-4 text-xs tabular-nums">
-                                {toPersianDigits(apptCount)}
+                              <td className="py-3.5 px-3 text-xs whitespace-nowrap">
+                                <div className="font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">
+                                  {toPersianDigits(insights.booking.total)} رزرو
+                                </div>
+                                <div className="text-[10.5px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                  {toPersianDigits(insights.booking.completed)} انجام · {toPersianDigits(insights.booking.pending + insights.booking.confirmed)} فعال
+                                </div>
                               </td>
-                              <td className="py-3.5 px-4">
+                              <td className="py-3.5 px-3 text-xs whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1 font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                                  <HardDrive className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400 shrink-0" />
+                                  <span>{insights.storage.storageLabel}</span>
+                                </div>
+                                <div className="text-[10.5px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                  {toPersianDigits(insights.storage.quotaGalleryUsed)} / {formatLimitValue(insights.storage.quotaGalleryMax)} عکس
+                                </div>
+                              </td>
+                              <td className="py-3.5 px-3 whitespace-nowrap">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1944,39 +2124,47 @@ export function AdminPanelView({
                                       : 'text-rose-600 dark:text-rose-400 hover:underline'
                                   }`}
                                 >
-                                  {t.isActive ? 'فعال (غیرفعال‌سازی)' : 'مسدود (فعال‌سازی)'}
+                                  {t.isActive ? 'فعال' : 'مسدود'}
                                 </button>
                               </td>
-                              <td className="py-3.5 px-4">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExpandedTenantOverrideId(overrideExpanded ? null : t.id)
-                                  }
-                                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
-                                    overrideExpanded
-                                      ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950'
+                              <td className="py-3.5 px-3">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setInsightsTenantId(t.id)}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-2.5 py-1.5 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                    <span>جزئیات کامل و آمار</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedTenantOverrideId(overrideExpanded ? null : t.id)
+                                    }
+                                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
+                                      overrideExpanded
+                                        ? 'border-teal-700 bg-teal-700 text-white dark:border-blue-400 dark:bg-blue-500 dark:text-slate-950'
+                                        : featOverrideCount + limitOverrideCount > 0
+                                          ? 'border-teal-600/50 bg-teal-50 dark:bg-blue-950/35 text-teal-800 dark:text-blue-200'
+                                          : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                                    }`}
+                                  >
+                                    {overrideExpanded
+                                      ? 'بستن'
                                       : featOverrideCount + limitOverrideCount > 0
-                                        ? 'border-teal-600/50 bg-teal-50 dark:bg-teal-950/35 text-teal-800 dark:text-teal-200'
-                                        : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                                  }`}
-                                >
-                                  {overrideExpanded
-                                    ? 'بستن تنظیمات'
-                                    : featOverrideCount + limitOverrideCount > 0
-                                      ? `سفارشی (${toPersianDigits(featOverrideCount + limitOverrideCount)})`
-                                      : 'سفارشی‌سازی قابلیت'}
-                                </button>
-                              </td>
-                              <td className="py-3.5 px-5">
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenTenant(t.slug)}
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
-                                >
-                                  <ExternalLink className="w-3.5 h-3.5" />
-                                  <span>باز کردن</span>
-                                </button>
+                                        ? `سفارشی (${toPersianDigits(featOverrideCount + limitOverrideCount)})`
+                                        : 'سهمیه'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenTenant(t.slug)}
+                                    aria-label={`باز کردن صفحه عمومی ${t.name}`}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-[11px] font-medium text-teal-700 dark:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                  >
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
                               </td>
                             </tr>
 
@@ -2088,23 +2276,26 @@ export function AdminPanelView({
                             )}
                           </Fragment>
                         );
-                      })}
+                      })
+                      )}
                     </tbody>
                   </table>
                 </div>
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {tab === 'categories' && (
-            <div className="space-y-6">
-              <div className="space-y-1">
+            <div key="admin-categories" className="space-y-6 kk-tab-panel-enter">
+              <div className="flex items-center gap-2">
                 <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
                   مدیریت دسته‌بندی‌های شغلی و تصاویر خیابان
                 </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  صنف جدید اضافه کنید؛ با کلیک یک دکمه تصویر ویترین مربعی برایش بسازید یا تصویر دلخواه خودتان را قرار دهید تا مستقیم در بخش خیابان صفحه اصلی نمایش داده شود.
-                </p>
+                <FieldInfoPopover
+                  title="دسته‌بندی‌های شغلی"
+                  description="صنف جدید اضافه کنید؛ با کلیک یک دکمه تصویر ویترین مربعی بسازید یا تصویر دلخواهتان را قرار دهید تا مستقیم در بخش خیابان صفحه اصلی نمایش داده شود."
+                />
               </div>
 
               {catImageError && (
@@ -2429,7 +2620,7 @@ export function AdminPanelView({
               tenantId ? db.tenants.find((t) => t.id === tenantId)?.name : undefined;
 
             return (
-              <div className="space-y-8">
+              <div key="admin-users" className="space-y-8 kk-tab-panel-enter">
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     <div className="space-y-1">
@@ -2551,7 +2742,7 @@ export function AdminPanelView({
 
                   {/* Desktop table */}
                   <div className="hidden md:block kk-surface rounded-2xl overflow-hidden">
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto" data-swipe-ignore="true">
                       <table className="w-full min-w-[780px] text-sm text-right">
                         <thead>
                           <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -2689,15 +2880,16 @@ export function AdminPanelView({
           )}
 
           {tab === 'tickets' && (
-            <div className="space-y-5">
+            <div key="admin-tickets" className="space-y-5 kk-tab-panel-enter">
               <div className="kk-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div className="space-y-1 flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
                   <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
                     صندوق تیکت‌های مدیران کسب‌وکار ({toPersianDigits(allTickets.length)})
                   </h1>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-5">
-                    پیام‌های ارسال‌شده از پنل مدیران را بررسی کنید، وضعیت را تغییر دهید و پاسخ مستقیم ارسال نمایید.
-                  </p>
+                  <FieldInfoPopover
+                    title="صندوق تیکت‌های مدیران"
+                    description="پیام‌های ارسال‌شده از پنل مدیران را بررسی کنید، وضعیت را تغییر دهید و پاسخ مستقیم ارسال نمایید."
+                  />
                 </div>
                 <div className="self-start sm:self-center shrink-0 min-w-[160px]">
                   <SmartSelect
@@ -3053,6 +3245,18 @@ export function AdminPanelView({
             </form>
           </div>
         </div>
+      )}
+
+      {insightsTenant && (
+        <Suspense fallback={null}>
+          <AdminTenantInsightsModal
+            db={db}
+            tenant={insightsTenant}
+            onClose={() => setInsightsTenantId(null)}
+            onOpenTenant={onOpenTenant}
+            onJumpToOverrides={(tenantId) => setExpandedTenantOverrideId(tenantId)}
+          />
+        </Suspense>
       )}
 
       <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />

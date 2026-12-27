@@ -574,6 +574,7 @@ export function CustomerPanelView({
         className="sticky top-16 sm:top-[72px] lg:static z-40 -mx-4 sm:-mx-6 lg:mx-0 px-4 sm:px-6 lg:px-0 py-2 lg:py-0 bg-[var(--kk-bg-light)] dark:bg-[var(--kk-bg-dark)] lg:bg-transparent lg:dark:bg-transparent border-b border-slate-300/70 dark:border-slate-700/80 lg:border-b-0 overflow-x-clip shadow-xs lg:shadow-none"
       >
         <div
+          data-swipe-ignore="true"
           role="tablist"
           aria-label="بخش‌های پنل مشتری"
           className="flex w-full lg:w-fit items-center gap-1 p-1 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-x-auto kk-scrollbar-none"
@@ -622,6 +623,7 @@ export function CustomerPanelView({
         </div>
       </div>
 
+      <div className="overflow-x-clip">
       <div style={swipeContainerStyle} className="space-y-6">
 
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
@@ -1928,6 +1930,7 @@ export function CustomerPanelView({
         </div>
       )}
       <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
+      </div>
     </div>
   );
 }

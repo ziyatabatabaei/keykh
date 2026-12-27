@@ -225,6 +225,7 @@ export function GalleryAlbumSlider({
 
   const handleTouchStart = (e: React.TouchEvent) => {
     if (!hasMultiple || isZoomed) return;
+    e.stopPropagation();
     touchStartX.current = e.touches[0]?.clientX ?? null;
     touchStartY.current = e.touches[0]?.clientY ?? null;
     swipeAxis.current = null;
@@ -245,9 +246,10 @@ export function GalleryAlbumSlider({
     }
 
     if (swipeAxis.current === 'x') {
+      e.stopPropagation();
       setIsDragging(true);
       // Dampen drag offset smoothly so edges feel elastic and tactile
-      const clamped = Math.max(-110, Math.min(110, dx * 0.72));
+      const clamped = Math.max(-100, Math.min(100, dx * 0.65));
       setDragOffsetX(clamped);
     }
   };
@@ -324,6 +326,7 @@ export function GalleryAlbumSlider({
       {resolvedAlbums.length > 1 && (
         <div
           ref={albumRailRef}
+          data-swipe-ignore="true"
           className="relative flex items-stretch gap-2.5 overflow-x-auto py-1 -mx-1 px-1 kk-no-scrollbar"
           role="tablist"
           aria-label="انتخاب آلبوم گالری"
@@ -383,36 +386,50 @@ export function GalleryAlbumSlider({
           </div>
         )}
 
-        {/* Animated Interactive Slide Stage */}
+        {/* Animated Interactive Slide Stage (strictly fixed aspect ratio with ambient backdrop) */}
         <div
+          data-swipe-ignore="true"
           className="relative aspect-[4/3] sm:aspect-[16/10] lg:aspect-[16/9] bg-slate-950 overflow-hidden select-none group touch-pan-y"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
         >
+          {/* Subtle ambient blur backdrop so non-matching aspect ratios fill cleanly */}
+          <div
+            key={`stage-bg-${activePhoto.id}`}
+            className="pointer-events-none absolute inset-0 opacity-35 blur-2xl scale-125 transition-opacity duration-500"
+            aria-hidden="true"
+          >
+            <SafeImage
+              src={activePhoto.imageUrl}
+              alt=""
+              className="w-full h-full object-cover"
+            />
+          </div>
+
           {/* Outgoing slide underneath for seamless crossfade / glide */}
           {exitingPhoto && exitingPhoto.id !== activePhoto.id && (
             <div
               key={`exit-${exitingPhoto.id}-${slideSeq}`}
-              className={`pointer-events-none absolute inset-0 ${outgoingAnimClass}`}
+              className={`pointer-events-none absolute inset-0 flex items-center justify-center ${outgoingAnimClass}`}
               aria-hidden="true"
             >
               <SafeImage
                 src={exitingPhoto.imageUrl}
                 alt=""
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain"
               />
             </div>
           )}
 
           {/* Active slide with live GPU drag offset & directional entrance */}
           <div
-            className="absolute inset-0 will-change-transform"
+            className="absolute inset-0 z-10 will-change-transform"
             style={{
               transform: `translate3d(${dragOffsetX}px, 0, 0)`,
               transition: isDragging
                 ? 'none'
-                : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
             <button
@@ -420,18 +437,18 @@ export function GalleryAlbumSlider({
               type="button"
               onClick={openLightbox}
               aria-label={`بزرگ‌نمایی تصویر ${activePhoto.title || businessName}`}
-              className={`block w-full h-full cursor-zoom-in ${incomingAnimClass}`}
+              className={`flex items-center justify-center w-full h-full cursor-zoom-in ${incomingAnimClass}`}
             >
               <SafeImage
                 src={activePhoto.imageUrl}
                 alt={activePhoto.title || `گالری ${businessName}`}
-                className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025] motion-reduce:transition-none"
+                className="w-full h-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.02] motion-reduce:transition-none"
               />
             </button>
           </div>
 
           {/* Soft gradient scrim for clean readable caption */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/88 via-slate-950/38 to-transparent pt-16 pb-4 px-4 sm:px-6 flex flex-col gap-3">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-slate-950/88 via-slate-950/38 to-transparent pt-16 pb-4 px-4 sm:px-6 flex flex-col gap-3">
             <div className="flex items-end justify-between gap-4">
               <div
                 key={`cap-${activeAlbum.id}-${activePhoto.id}-${slideSeq}`}
@@ -489,7 +506,7 @@ export function GalleryAlbumSlider({
             type="button"
             onClick={openLightbox}
             aria-label="باز کردن تصویر در حالت تمام‌صفحه"
-            className="kk-press absolute top-3.5 left-3.5 w-10 h-10 rounded-full bg-slate-950/35 hover:bg-slate-950/60 text-white backdrop-blur-md ring-1 ring-white/20 flex items-center justify-center transition-colors cursor-pointer"
+            className="kk-press absolute top-3.5 left-3.5 z-20 w-10 h-10 rounded-full bg-slate-950/35 hover:bg-slate-950/60 text-white backdrop-blur-md ring-1 ring-white/20 flex items-center justify-center transition-colors cursor-pointer"
           >
             <Maximize2 className="w-4 h-4" />
           </button>
@@ -501,7 +518,7 @@ export function GalleryAlbumSlider({
                 type="button"
                 onClick={goPrev}
                 aria-label="تصویر قبلی"
-                className="kk-press absolute top-1/2 -translate-y-1/2 right-3 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-950/30 hover:bg-slate-950/55 text-white backdrop-blur-md ring-1 ring-white/20 flex items-center justify-center transition-all duration-200 sm:opacity-80 sm:group-hover:opacity-100 cursor-pointer"
+                className="kk-press absolute top-1/2 -translate-y-1/2 right-3 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-950/30 hover:bg-slate-950/55 text-white backdrop-blur-md ring-1 ring-white/20 flex items-center justify-center transition-all duration-200 sm:opacity-80 sm:group-hover:opacity-100 cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
@@ -509,7 +526,7 @@ export function GalleryAlbumSlider({
                 type="button"
                 onClick={goNext}
                 aria-label="تصویر بعدی"
-                className="kk-press absolute top-1/2 -translate-y-1/2 left-3 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-950/30 hover:bg-slate-950/55 text-white backdrop-blur-md ring-1 ring-white/20 flex items-center justify-center transition-all duration-200 sm:opacity-80 sm:group-hover:opacity-100 cursor-pointer"
+                className="kk-press absolute top-1/2 -translate-y-1/2 left-3 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-950/30 hover:bg-slate-950/55 text-white backdrop-blur-md ring-1 ring-white/20 flex items-center justify-center transition-all duration-200 sm:opacity-80 sm:group-hover:opacity-100 cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -611,31 +628,45 @@ export function GalleryAlbumSlider({
               </div>
             </div>
 
-            {/* Center Full-Bleed Animated Stage */}
+            {/* Center Fixed-Height Animated Stage (zero layout jump between portrait/landscape photos) */}
             <div
-              className="relative flex-1 min-h-0 w-full max-w-6xl mx-auto my-3 sm:my-5 flex items-center justify-center overflow-hidden kk-lightbox-stage touch-pan-y"
+              data-swipe-ignore="true"
+              className="relative flex-none h-[60dvh] sm:h-[66dvh] w-full max-w-5xl mx-auto my-2 sm:my-4 rounded-2xl bg-slate-950/60 flex items-center justify-center overflow-hidden kk-lightbox-stage touch-pan-y"
               onClick={(e) => e.stopPropagation()}
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
             >
+              {/* Soft ambient blur fills remaining space behind mismatched ratios */}
+              <div
+                key={`lb-bg-${activePhoto.id}`}
+                className="pointer-events-none absolute inset-0 opacity-28 blur-3xl scale-125 transition-opacity duration-500"
+                aria-hidden="true"
+              >
+                <SafeImage
+                  src={activePhoto.imageUrl}
+                  alt=""
+                  className="w-full h-full object-cover"
+                />
+              </div>
+
               {/* Outgoing lightbox frame for smooth fade/slide */}
               {exitingPhoto && exitingPhoto.id !== activePhoto.id && !isZoomed && (
                 <div
                   key={`lb-exit-${exitingPhoto.id}-${slideSeq}`}
-                  className={`pointer-events-none absolute inset-0 flex items-center justify-center ${outgoingAnimClass}`}
+                  className={`pointer-events-none absolute inset-0 flex items-center justify-center p-2 ${outgoingAnimClass}`}
                   aria-hidden="true"
                 >
                   <SafeImage
                     src={exitingPhoto.imageUrl}
                     alt=""
-                    className="max-w-full max-h-full object-contain rounded-2xl"
+                    className="max-w-full max-h-full w-auto h-auto object-contain rounded-2xl"
                   />
                 </div>
               )}
 
               <div
-                className="w-full h-full flex items-center justify-center will-change-transform"
+                className="relative z-10 w-full h-full flex items-center justify-center will-change-transform"
                 style={{
                   transform: isZoomed
                     ? 'scale(1.65)'
@@ -650,14 +681,14 @@ export function GalleryAlbumSlider({
                   type="button"
                   onClick={() => setIsZoomed((z) => !z)}
                   aria-label={isZoomed ? 'بازگشت به اندازه طبیعی' : 'بزرگ‌نمایی بیشتر'}
-                  className={`max-w-full max-h-full flex items-center justify-center ${
+                  className={`w-full h-full p-2 flex items-center justify-center ${
                     isZoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'
                   } ${incomingAnimClass}`}
                 >
                   <SafeImage
                     src={activePhoto.imageUrl}
                     alt={activePhoto.title || businessName}
-                    className="max-w-full max-h-[68vh] sm:max-h-[72vh] w-auto h-auto object-contain rounded-2xl shadow-2xl shadow-black/60 select-none"
+                    className="max-w-full max-h-full w-auto h-auto object-contain rounded-2xl shadow-2xl shadow-black/60 select-none"
                   />
                 </button>
               </div>
@@ -668,7 +699,7 @@ export function GalleryAlbumSlider({
                     type="button"
                     onClick={goPrev}
                     aria-label="تصویر قبلی"
-                    className="kk-press absolute right-1 sm:right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/22 text-white ring-1 ring-white/15 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+                    className="kk-press absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/10 hover:bg-white/22 text-white ring-1 ring-white/15 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
@@ -676,7 +707,7 @@ export function GalleryAlbumSlider({
                     type="button"
                     onClick={goNext}
                     aria-label="تصویر بعدی"
-                    className="kk-press absolute left-1 sm:left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/22 text-white ring-1 ring-white/15 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+                    className="kk-press absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/10 hover:bg-white/22 text-white ring-1 ring-white/15 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
@@ -701,6 +732,7 @@ export function GalleryAlbumSlider({
               {hasMultiple && (
                 <div
                   ref={lightboxThumbRailRef}
+                  data-swipe-ignore="true"
                   className="relative flex items-center gap-2 max-w-full overflow-x-auto kk-no-scrollbar rounded-2xl bg-white/8 backdrop-blur-md p-1.5 ring-1 ring-white/10"
                   aria-label="نوار بندانگشتی گالری"
                 >

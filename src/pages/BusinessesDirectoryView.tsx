@@ -21,6 +21,7 @@ import {
   LocationFilter,
 } from '@/src/lib/geo';
 import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
+import { SmartSelect } from '@/src/components/SmartSelectField';
 import { queryTenantsPage } from '@/src/lib/apiClient';
 
 const DIRECTORY_PAGE_SIZE = 12;
@@ -332,96 +333,89 @@ export function BusinessesDirectoryView({
           </button>
 
           <div className="hidden md:block md:col-span-2">
-            <select
+            <SmartSelect
               value={selectedProvince}
-              onChange={(e) => {
-                setSelectedProvince(e.target.value);
+              title="فیلتر استان"
+              searchable
+              onChange={(val) => {
+                setSelectedProvince(val);
                 setSelectedCity('all');
               }}
-              aria-label="فیلتر استان"
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-sky-600 dark:focus:border-sky-400 focus:outline-none cursor-pointer"
-            >
-              <option value="all">همه استان‌ها</option>
-              {provinces.map((prov) => (
-                <option key={prov} value={prov}>
-                  {prov}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: 'all', label: 'همه استان‌ها' },
+                ...provinces.map((prov) => ({ value: prov, label: prov })),
+              ]}
+            />
           </div>
 
           <div className="hidden md:block md:col-span-2">
-            <select
+            <SmartSelect
               value={selectedCity}
-              onChange={(e) => setSelectedCity(e.target.value)}
-              aria-label="فیلتر شهر"
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-sky-600 dark:focus:border-sky-400 focus:outline-none cursor-pointer"
-            >
-              <option value="all">همه شهرها</option>
-              {cities.map((city) => (
-                <option key={city} value={city}>
-                  {city}
-                </option>
-              ))}
-            </select>
+              title="فیلتر شهر"
+              searchable
+              onChange={(val) => setSelectedCity(val)}
+              options={[
+                { value: 'all', label: 'همه شهرها' },
+                ...cities.map((city) => ({ value: city, label: city })),
+              ]}
+            />
           </div>
 
           <div className="hidden md:block md:col-span-3">
-            <select
+            <SmartSelect
               value={sortMode}
-              onChange={(e) => setSortMode(e.target.value as SortMode)}
-              aria-label="مرتب‌سازی"
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-sky-600 dark:focus:border-sky-400 focus:outline-none cursor-pointer"
-            >
-              <option value="recommended">مرتب‌سازی: پیشنهادی</option>
-              <option value="services">بیشترین تنوع خدمات</option>
-              <option value="nearest">نزدیک‌ترین به موقعیت انتخابی</option>
-            </select>
+              title="مرتب‌سازی نتایج"
+              onChange={(val) => setSortMode(val as SortMode)}
+              options={[
+                { value: 'recommended', label: 'مرتب‌سازی: پیشنهادی' },
+                { value: 'services', label: 'بیشترین تنوع خدمات' },
+                { value: 'nearest', label: 'نزدیک‌ترین به موقعیت انتخابی' },
+              ]}
+            />
           </div>
         </div>
 
         {/* Collapsible Mobile Advanced Filters */}
         {mobileFiltersOpen && (
           <div className="md:hidden kk-tab-panel-enter grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-200 dark:border-slate-800">
-            <select
+            <SmartSelect
+              compact
               value={selectedProvince}
-              onChange={(e) => {
-                setSelectedProvince(e.target.value);
+              title="فیلتر استان"
+              searchable
+              onChange={(val) => {
+                setSelectedProvince(val);
                 setSelectedCity('all');
               }}
-              aria-label="فیلتر استان"
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-sky-600 focus:outline-none"
-            >
-              <option value="all">همه استان‌ها</option>
-              {provinces.map((prov) => (
-                <option key={prov} value={prov}>
-                  {prov}
-                </option>
-              ))}
-            </select>
-            <select
+              options={[
+                { value: 'all', label: 'همه استان‌ها' },
+                ...provinces.map((prov) => ({ value: prov, label: prov })),
+              ]}
+            />
+            <SmartSelect
+              compact
               value={selectedCity}
-              onChange={(e) => setSelectedCity(e.target.value)}
-              aria-label="فیلتر شهر"
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-sky-600 focus:outline-none"
-            >
-              <option value="all">همه شهرها</option>
-              {cities.map((city) => (
-                <option key={city} value={city}>
-                  {city}
-                </option>
-              ))}
-            </select>
-            <select
-              value={sortMode}
-              onChange={(e) => setSortMode(e.target.value as SortMode)}
-              aria-label="مرتب‌سازی"
-              className="col-span-2 w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-sky-600 focus:outline-none"
-            >
-              <option value="recommended">مرتب‌سازی: پیشنهادی</option>
-              <option value="services">بیشترین تنوع خدمات</option>
-              <option value="nearest">نزدیک‌ترین به موقعیت انتخابی</option>
-            </select>
+              title="فیلتر شهر"
+              searchable
+              onChange={(val) => setSelectedCity(val)}
+              options={[
+                { value: 'all', label: 'همه شهرها' },
+                ...cities.map((city) => ({ value: city, label: city })),
+              ]}
+            />
+            <div className="col-span-2">
+              <SmartSelect
+                compact
+                value={sortMode}
+                title="مرتب‌سازی نتایج"
+                onChange={(val) => setSortMode(val as SortMode)}
+                options={[
+                  { value: 'recommended', label: 'مرتب‌سازی: پیشنهادی' },
+                  { value: 'services', label: 'بیشترین تنوع خدمات' },
+                  { value: 'nearest', label: 'نزدیک‌ترین به موقعیت انتخابی' },
+                ]}
+              />
+            </div>
             <label className="col-span-2 flex items-center justify-between gap-2 px-1 py-1 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
               <span className="inline-flex items-center gap-2">
                 <input

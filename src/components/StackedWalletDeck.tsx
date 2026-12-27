@@ -61,7 +61,8 @@ export function StackedWalletDeck({
   return (
     <section
       aria-label="کیف نوبت‌های پیش‌رو"
-      className="relative z-10 isolate space-y-3"
+      data-swipe-ignore="true"
+      className="relative z-10 isolate space-y-3 overflow-x-clip"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -122,6 +123,13 @@ export function StackedWalletDeck({
                   ? { duration: 0 }
                   : KK_SPRING_SNAPPY
               }
+              onTouchStart={(e) => e.stopPropagation()}
+              onTouchMove={(e) => {
+                if (axisRef.current === 'x') e.stopPropagation();
+              }}
+              onTouchEnd={(e) => {
+                if (axisRef.current === 'x') e.stopPropagation();
+              }}
               onPointerDown={(e) => {
                 if (!isFront) return;
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -147,8 +155,9 @@ export function StackedWalletDeck({
                   }
                 }
                 if (axisRef.current !== 'x') return;
+                e.stopPropagation();
                 didSwipeRef.current = true;
-                setDragX(Math.max(-135, Math.min(135, dx)));
+                setDragX(Math.max(-135, Math.min(135, dx * 0.9)));
               }}
               onPointerUp={() => {
                 if (!isFront || !dragging) return;

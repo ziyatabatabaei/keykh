@@ -31,20 +31,64 @@ export function PortfolioLightbox({
   const current = isOpen ? items[activeIndex!] : null;
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
+  const swipeAxisRef = useRef<'x' | 'y' | null>(null);
+  const exitTimerRef = useRef<number | null>(null);
   const [dragOffsetX, setDragOffsetX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [slideDir, setSlideDir] = useState<'next' | 'prev' | 'fade'>('fade');
+  const [slideSeq, setSlideSeq] = useState(0);
+  const [exitingItem, setExitingItem] = useState<GalleryItem | null>(null);
 
   const canNavigate = items.length > 1;
 
+  const scheduleExit = (previous: GalleryItem | null) => {
+    if (!previous) return;
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+    }
+    setExitingItem(previous);
+    exitTimerRef.current = window.setTimeout(() => {
+      setExitingItem(null);
+      exitTimerRef.current = null;
+    }, 380);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setSlideDir('fade');
+      setExitingItem(null);
+      setDragOffsetX(0);
+      setIsDragging(false);
+    }
+  }, [isOpen]);
+
+  const navigateTo = (nextIdx: number, dir: 'next' | 'prev') => {
+    if (!canNavigate || activeIndex === null) return;
+    const wrapped = ((nextIdx % items.length) + items.length) % items.length;
+    if (wrapped === activeIndex) return;
+    scheduleExit(current);
+    setSlideDir(dir);
+    setSlideSeq((s) => s + 1);
+    playUiSound('switch');
+    onChangeIndex(wrapped);
+  };
+
   const goPrev = () => {
     if (!canNavigate || activeIndex === null) return;
-    playUiSound('switch');
-    onChangeIndex((activeIndex - 1 + items.length) % items.length);
+    navigateTo(activeIndex - 1, 'prev');
   };
 
   const goNext = () => {
     if (!canNavigate || activeIndex === null) return;
-    playUiSound('switch');
-    onChangeIndex((activeIndex + 1) % items.length);
+    navigateTo(activeIndex + 1, 'next');
   };
 
   useEffect(() => {
@@ -65,9 +109,12 @@ export function PortfolioLightbox({
 
   const handleTouchStart = (e: React.TouchEvent) => {
     if (!canNavigate) return;
+    e.stopPropagation();
     const t = e.touches[0];
     touchStartX.current = t.clientX;
     touchStartY.current = t.clientY;
+    swipeAxisRef.current = null;
+    setIsDragging(false);
     setDragOffsetX(0);
   };
 
@@ -75,29 +122,49 @@ export function PortfolioLightbox({
     if (!canNavigate || touchStartX.current === null || touchStartY.current === null) return;
     const dx = e.touches[0].clientX - touchStartX.current;
     const dy = e.touches[0].clientY - touchStartY.current;
-    if (Math.abs(dx) > Math.abs(dy) * 1.2) {
-      setDragOffsetX(Math.max(-90, Math.min(90, dx * 0.45)));
+    if (swipeAxisRef.current === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+      swipeAxisRef.current = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    if (swipeAxisRef.current === 'x') {
+      e.stopPropagation();
+      setIsDragging(true);
+      setDragOffsetX(Math.max(-96, Math.min(96, dx * 0.65)));
     }
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (!canNavigate || touchStartX.current === null || touchStartY.current === null) {
+      setIsDragging(false);
       setDragOffsetX(0);
       return;
     }
     const dx = e.changedTouches[0].clientX - touchStartX.current;
-    const dy = e.changedTouches[0].clientY - touchStartY.current;
+    const wasHorizontal = swipeAxisRef.current === 'x';
     touchStartX.current = null;
     touchStartY.current = null;
+    swipeAxisRef.current = null;
+    setIsDragging(false);
     setDragOffsetX(0);
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-      if (dx > 0) {
-        goNext();
-      } else {
-        goPrev();
-      }
+    if (wasHorizontal && Math.abs(dx) > 40) {
+      e.stopPropagation();
+      if (dx > 0) goNext();
+      else goPrev();
     }
   };
+
+  const incomingAnimClass =
+    slideDir === 'next'
+      ? 'kk-gallery-slide-next'
+      : slideDir === 'prev'
+        ? 'kk-gallery-slide-prev'
+        : 'kk-gallery-fade-zoom';
+
+  const outgoingAnimClass =
+    slideDir === 'next'
+      ? 'kk-gallery-exit-next'
+      : slideDir === 'prev'
+        ? 'kk-gallery-exit-prev'
+        : 'opacity-0 transition-opacity duration-300';
 
   return (
     <MotionPortalModal
@@ -109,7 +176,10 @@ export function PortfolioLightbox({
       panelClassName="kk-popup-aura relative w-full max-w-2xl rounded-[1.5rem] shadow-2xl"
     >
       {current && (
-        <div className="kk-popup-aura-inner rounded-[calc(1.5rem-2px)] bg-white dark:bg-slate-900 overflow-hidden max-h-[90dvh] flex flex-col">
+        <div
+          data-swipe-ignore="true"
+          className="kk-popup-aura-inner rounded-[calc(1.5rem-2px)] bg-white dark:bg-slate-900 overflow-hidden max-h-[90dvh] flex flex-col"
+        >
           {/* Top header */}
           <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
             <div className="min-w-0 flex items-center gap-2">
@@ -132,33 +202,70 @@ export function PortfolioLightbox({
             </button>
           </div>
 
-          {/* Image viewer with swipe + arrow controls */}
+          {/* Strictly fixed-height image stage so portrait/landscape photos never resize the modal */}
           <div
-            className="relative bg-slate-950 flex items-center justify-center overflow-hidden select-none h-[52vh] sm:h-[460px] touch-pan-y"
+            data-swipe-ignore="true"
+            className="relative bg-slate-950 flex items-center justify-center overflow-hidden select-none w-full h-[50dvh] sm:h-[440px] shrink-0 touch-pan-y"
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
+            onTouchCancel={() => {
+              touchStartX.current = null;
+              touchStartY.current = null;
+              swipeAxisRef.current = null;
+              setIsDragging(false);
+              setDragOffsetX(0);
+            }}
           >
-            <div className="absolute inset-0 overflow-hidden opacity-35 blur-2xl scale-125 pointer-events-none flex items-center justify-center">
+            {/* Ambient blurred backdrop adapts seamlessly to any aspect ratio */}
+            <div
+              key={`bg-${current.id}`}
+              className="absolute inset-0 overflow-hidden opacity-35 blur-2xl scale-125 pointer-events-none transition-opacity duration-500"
+              aria-hidden="true"
+            >
               <SafeImage
                 src={current.imageUrl}
                 alt=""
                 className="w-full h-full object-cover"
               />
             </div>
+
+            {/* Exiting photo crossfades/glides underneath */}
+            {exitingItem && exitingItem.id !== current.id && (
+              <div
+                key={`exit-${exitingItem.id}-${slideSeq}`}
+                className={`pointer-events-none absolute inset-0 flex items-center justify-center p-2 sm:p-3 ${outgoingAnimClass}`}
+                aria-hidden="true"
+              >
+                <SafeImage
+                  src={exitingItem.imageUrl}
+                  alt=""
+                  className="max-w-full max-h-full w-auto h-auto object-contain rounded-xl"
+                />
+              </div>
+            )}
+
+            {/* Incoming photo inside fixed frame with GPU drag spring */}
             <div
-              key={current.id}
-              className="relative z-10 w-full h-full flex items-center justify-center p-2 animate-[kk-gallery-fade-zoom_350ms_cubic-bezier(0.22,1,0.36,1)] transition-transform duration-150 ease-out"
+              className="relative z-10 w-full h-full flex items-center justify-center will-change-transform"
               style={{
                 transform: dragOffsetX ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
+                transition: isDragging
+                  ? 'none'
+                  : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             >
-              <SafeImage
-                src={current.imageUrl}
-                alt={`${current.title} — نمونه‌کار ${businessName}`}
-                className="max-w-full max-h-[52vh] sm:max-h-[440px] object-contain rounded-xl shadow-lg"
-                fallbackLabel={current.title}
-              />
+              <div
+                key={`in-${current.id}-${slideSeq}`}
+                className={`w-full h-full flex items-center justify-center p-2 sm:p-3 ${incomingAnimClass}`}
+              >
+                <SafeImage
+                  src={current.imageUrl}
+                  alt={`${current.title} — نمونه‌کار ${businessName}`}
+                  className="max-w-full max-h-full w-auto h-auto object-contain rounded-xl shadow-xl select-none"
+                  fallbackLabel={current.title}
+                />
+              </div>
             </div>
 
             {canNavigate && (
@@ -167,7 +274,7 @@ export function PortfolioLightbox({
                   type="button"
                   onClick={goPrev}
                   aria-label="نمونه‌کار قبلی"
-                  className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white border border-white/20 inline-flex items-center justify-center cursor-pointer backdrop-blur-xs transition-transform active:scale-95"
+                  className="kk-press absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white border border-white/20 inline-flex items-center justify-center cursor-pointer backdrop-blur-xs transition-transform active:scale-95"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>
@@ -175,7 +282,7 @@ export function PortfolioLightbox({
                   type="button"
                   onClick={goNext}
                   aria-label="نمونه‌کار بعدی"
-                  className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white border border-white/20 inline-flex items-center justify-center cursor-pointer backdrop-blur-xs transition-transform active:scale-95"
+                  className="kk-press absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white border border-white/20 inline-flex items-center justify-center cursor-pointer backdrop-blur-xs transition-transform active:scale-95"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -185,7 +292,10 @@ export function PortfolioLightbox({
 
           {/* Caption + optional booking CTA */}
           <div className="p-4 sm:p-5 space-y-3 overflow-y-auto kk-scrollbar-none">
-            <div className="space-y-1.5">
+            <div
+              key={`cap-${current.id}-${slideSeq}`}
+              className="space-y-1.5 kk-gallery-caption-in"
+            >
               {current.serviceName && (
                 <div
                   className="text-xs font-bold"
@@ -203,16 +313,16 @@ export function PortfolioLightbox({
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               {canNavigate ? (
-                <div className="flex items-center gap-1.5" aria-hidden="true">
+                <div className="flex items-center gap-1.5" role="tablist" aria-label="انتخاب نمونه‌کار">
                   {items.map((item, idx) => (
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => {
-                        playUiSound('switch');
-                        onChangeIndex(idx);
-                      }}
-                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      role="tab"
+                      aria-selected={idx === activeIndex}
+                      aria-label={`نمونه‌کار ${toPersianDigits(idx + 1)}`}
+                      onClick={() => navigateTo(idx, idx > (activeIndex ?? 0) ? 'next' : 'prev')}
+                      className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                         idx === activeIndex
                           ? 'w-5'
                           : 'w-1.5 bg-slate-300 dark:bg-slate-600 hover:bg-slate-400'
