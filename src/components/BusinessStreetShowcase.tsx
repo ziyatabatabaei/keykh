@@ -1546,22 +1546,22 @@ export function BusinessStreetShowcase({
       className="w-full scroll-mt-20 space-y-4 overflow-x-clip"
     >
       {/* Clean Editorial header + touch-friendly fallback controls ONLY on mobile (< lg) */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-3">
-        <div className="space-y-1 w-full">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-3">
+        <div className="space-y-1.5 w-full">
           <h2
             id="kk-street-heading"
-            className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 leading-tight"
+            className="w-full text-[1.2rem] sm:text-3xl font-black text-slate-900 dark:text-slate-50 leading-snug"
           >
             هر کسب‌وکاری که بخوای، توی یه خیابون
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          <p className="w-full text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-6">
             با پیاده‌روی در خیابان، هر مغازه‌ای که جلوی چشم قرار بگیرد روشن می‌شود؛ روی نمای دلخواه بزن و وارد آن صنف شو.
           </p>
         </div>
 
         {/* Mobile / tablet touch navigation (hidden on desktop where edge hover controls take over) */}
         {isWalkable && (
-          <div className="flex lg:hidden flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          <div className="w-full flex lg:hidden flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => triggerAutoStrollInDir(-1)}
@@ -2104,7 +2104,7 @@ export function BusinessStreetShowcase({
                 {toPersianDigits(businessCountByCategory[activeCategory.id] ?? 0)} مرکز فعال
               </span>
               <span className="hidden md:inline text-slate-400" aria-hidden="true">·</span>
-              <span className="hidden md:inline text-slate-500 dark:text-slate-400 truncate max-w-md">
+              <span className="hidden md:inline text-slate-500 dark:text-slate-400">
                 {activeCategory.description}
               </span>
             </div>

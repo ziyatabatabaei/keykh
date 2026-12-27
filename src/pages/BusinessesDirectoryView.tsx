@@ -832,7 +832,7 @@ export function BusinessesDirectoryView({
                       <span className={`hidden sm:inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${tone.numberBox}`}>
                         {category?.name ?? 'خدمات'}
                       </span>
-                      <span className="truncate">
+                      <span>
                         {tenant.city}، {tenant.neighborhood}
                       </span>
                       {rating.count > 0 && (
@@ -852,7 +852,7 @@ export function BusinessesDirectoryView({
                       )}
                     </div>
 
-                    <h2 className="text-[12.5px] sm:text-lg font-extrabold sm:font-bold text-slate-900 dark:text-slate-50 leading-snug line-clamp-1 sm:line-clamp-none">
+                    <h2 className="text-[12.5px] sm:text-lg font-extrabold sm:font-bold text-slate-900 dark:text-slate-50 leading-snug">
                       {tenant.name}
                     </h2>
 
@@ -863,7 +863,7 @@ export function BusinessesDirectoryView({
 
                   <div className="pt-2 sm:pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-1.5 text-[10.5px] sm:text-xs">
                     <span
-                      className={`inline-flex items-center gap-1 tabular-nums truncate ${
+                      className={`inline-flex items-center gap-1 tabular-nums leading-snug ${
                         isOpenToday
                           ? 'text-emerald-700 dark:text-emerald-400 sm:text-slate-700 sm:dark:text-slate-200 font-bold sm:font-medium'
                           : 'text-slate-600 dark:text-slate-400'

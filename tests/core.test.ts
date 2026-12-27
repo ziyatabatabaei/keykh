@@ -6494,8 +6494,39 @@ test('Phase 44: always-on 3D pedestrian, non-interactive showcase animations, to
   assert.ok(appSrc.includes('onOpenCustomerAppointment={openCustomerAppointmentDeepLink}'));
 });
 
+test('Phase 45: portaled safe-area mobile drawer, zero text clipping across home & directory cards, and full-width RTL street header', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
+  // 1) Navbar mobile drawer portals to document.body with 100dvh, rounded edges, and safe-area top/bottom padding
+  const navbarSrc = read('src/components/Navbar.tsx');
+  assert.ok(navbarSrc.includes('createPortal('));
+  assert.ok(navbarSrc.includes('h-[100dvh]'));
+  assert.ok(navbarSrc.includes('safe-area-inset-top'));
+  assert.ok(navbarSrc.includes('safe-area-inset-bottom'));
+  assert.ok(navbarSrc.includes('rounded-l-3xl'));
 
+  // 2) Hero subtitle, search pill, category icons, bento quick actions, story rail, and directory titles do not chop text with line-clamp-1 / truncate
+  const homeSrc = read('src/pages/HomeView.tsx');
+  assert.ok(!homeSrc.includes('line-clamp-1 sm:line-clamp-2'));
 
+  const deckSrc = read('src/components/HomeDiscoveryDeck.tsx');
+  assert.ok(!deckSrc.includes('leading-tight line-clamp-1'));
+  assert.ok(!deckSrc.includes('text-[11px] text-slate-500 dark:text-slate-400 truncate'));
+  assert.ok(!deckSrc.includes('text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate'));
+  assert.ok(!deckSrc.includes('leading-snug line-clamp-1'));
 
+  const dirSrc = read('src/pages/BusinessesDirectoryView.tsx');
+  assert.ok(!dirSrc.includes('line-clamp-1 sm:line-clamp-none'));
+
+  // 3) Global CSS removes forced balance/pretty squishing on RTL start-aligned headings/paragraphs while preserving .text-pretty utility
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('text-wrap: wrap;'));
+  assert.ok(cssSrc.includes('text-wrap: pretty;'));
+
+  const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(streetSrc.includes('w-full text-[1.2rem] sm:text-3xl'));
+  assert.ok(streetSrc.includes('w-full flex lg:hidden flex-wrap items-center justify-between'));
+});
 

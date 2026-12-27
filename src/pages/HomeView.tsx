@@ -240,19 +240,19 @@ export function HomeView({
           <div className="relative w-full grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-7 lg:gap-10 items-center">
             <div className="lg:col-span-6 space-y-3 sm:space-y-4 lg:space-y-6">
               <div className="space-y-2 sm:space-y-3.5">
-                <div className="kk-hero-stagger inline-flex items-center gap-1.5 text-[11px] sm:text-sm font-semibold text-teal-800 dark:text-teal-300 whitespace-nowrap max-w-full overflow-hidden">
+                <div className="kk-hero-stagger flex flex-wrap items-center gap-1.5 text-[11px] sm:text-sm font-semibold text-teal-800 dark:text-teal-300 max-w-full">
                   <span className="h-2 w-2 rounded-full bg-teal-700 dark:bg-teal-400 shrink-0" aria-hidden="true" />
                   <span className="shrink-0">{homeText.heroKickerPrefix}</span>
                   <span
                     key={heroWhispers[activeWhisperIdx]}
-                    className="kk-word-enter text-slate-900 dark:text-slate-50 underline decoration-teal-700/50 dark:decoration-teal-400/60 decoration-2 underline-offset-4 truncate"
+                    className="kk-word-enter text-slate-900 dark:text-slate-50 underline decoration-teal-700/50 dark:decoration-teal-400/60 decoration-2 underline-offset-4"
                   >
                     {heroWhispers[activeWhisperIdx]}
                   </span>
                 </div>
 
                 <h1
-                  className="kk-hero-stagger font-black text-slate-900 dark:text-slate-50 leading-[1.28] tracking-tight text-balance"
+                  className="kk-hero-stagger font-black text-slate-900 dark:text-slate-50 leading-[1.28] tracking-tight"
                   style={{ fontSize: 'clamp(1.25rem, 2.5vw, 2.75rem)' }}
                 >
                   <span className="kk-hero-blur-line block sm:whitespace-nowrap">{homeText.heroTitleLine1}</span>
@@ -264,7 +264,7 @@ export function HomeView({
                   </span>
                 </h1>
 
-                <p className="kk-hero-stagger text-xs sm:text-sm lg:text-base leading-5 sm:leading-7 lg:leading-8 text-slate-700 dark:text-slate-300 max-w-2xl line-clamp-1 sm:line-clamp-2 lg:line-clamp-none kk-prose-justify">
+                <p className="kk-hero-stagger text-xs sm:text-sm lg:text-base leading-6 sm:leading-7 lg:leading-8 text-slate-700 dark:text-slate-300 w-full lg:max-w-2xl">
                   {homeText.heroSubtitle}
                 </p>
               </div>

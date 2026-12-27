@@ -74,7 +74,7 @@ export function FloatingQuickAction({
 
   const mobileBottomClass = hasStickyBookingBar
     ? 'bottom-[calc(10.1rem+env(safe-area-inset-bottom))] lg:bottom-6'
-    : 'bottom-[calc(6.15rem+env(safe-area-inset-bottom))] lg:bottom-6';
+    : 'bottom-[calc(5.65rem+env(safe-area-inset-bottom))] lg:bottom-6';
 
   useEffect(() => {
     if (!open) return;
@@ -146,7 +146,7 @@ export function FloatingQuickAction({
       <div
         ref={rootRef}
         dir="ltr"
-        className={`fixed ${mobileBottomClass} left-4 z-[45] flex flex-col items-start transition-[bottom] duration-200`}
+        className={`fixed ${mobileBottomClass} left-3 lg:left-5 z-[45] flex flex-col items-start transition-[bottom] duration-200`}
       >
         <div
           aria-hidden={!open}

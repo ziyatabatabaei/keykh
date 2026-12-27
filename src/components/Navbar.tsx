@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Bell,
   ChevronDown,
@@ -268,6 +269,178 @@ export function Navbar({
     }
     return false;
   };
+
+  useEffect(() => {
+    if (!mobileOpen || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
+
+  const mobileDrawerNode = (
+    <div
+      className={`fixed inset-0 z-[90] lg:hidden transition-opacity duration-250 ${
+        mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+      }`}
+      aria-hidden={!mobileOpen}
+    >
+      <div
+        className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm touch-none"
+        onClick={() => {
+          playUiSound('drawer-close');
+          setMobileOpen(false);
+        }}
+      />
+      <aside
+        className={`absolute inset-y-0 right-0 h-[100dvh] max-h-[100dvh] w-[min(86vw,340px)] rounded-l-3xl overflow-hidden bg-white dark:bg-[#0A0F1A] border-l border-slate-300 dark:border-slate-700 shadow-2xl flex flex-col overscroll-contain transition-transform duration-300 ease-out ${
+          mobileOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        <div className="pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 px-5 border-b border-slate-300 dark:border-slate-700 flex items-center justify-between gap-2 shrink-0 bg-white dark:bg-[#0A0F1A]">
+          <Logotype
+            size="sm"
+            brandFirst={headerConfig?.brandFirst}
+            brandSecond={headerConfig?.brandSecond}
+            logoImageUrl={headerConfig?.brandLogoImage}
+          />
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                playUiSound('drawer-close');
+                setMobileOpen(false);
+              }}
+              aria-label="بستن منو"
+              className="w-9 h-9 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3 divide-y divide-slate-200/85 dark:divide-slate-800">
+          {visibleMenus.map((item) => {
+            const visibleChildren = item.children.filter((c) => c.isVisible);
+            const hasSubs = visibleChildren.length > 0;
+            const expanded = expandedMobileId === item.id;
+
+            return (
+              <div key={item.id} className="py-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (hasSubs) {
+                      playUiSound('accordion');
+                      setExpandedMobileId(expanded ? null : item.id);
+                    } else {
+                      playUiSound('switch');
+                      setMobileOpen(false);
+                      onExecuteNavAction(item.actionType, item.target);
+                    }
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    {(item.iconName || item.customIconUrl) ? (
+                      <span className="inline-flex items-center justify-center text-teal-700 dark:text-blue-400">
+                        {renderMenuGlyph(item.iconName, false, item.customIconUrl, 'w-4 h-4')}
+                      </span>
+                    ) : item.actionType === 'custom_page' ? (
+                      <FileText className="w-3.5 h-3.5 text-teal-700 dark:text-teal-300" />
+                    ) : null}
+                    <span>{item.label}</span>
+                  </span>
+                  {hasSubs && (
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${
+                        expanded ? 'rotate-180 text-teal-700 dark:text-teal-300' : ''
+                      }`}
+                    />
+                  )}
+                </button>
+
+                {hasSubs && expanded && (
+                  <div className="mt-1 space-y-0.5 pr-3 pb-1 border-r border-slate-200 dark:border-slate-700 mr-3">
+                    {visibleChildren.map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => {
+                          setMobileOpen(false);
+                          onExecuteNavAction(sub.actionType, sub.target);
+                        }}
+                        className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-right text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                      >
+                        <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${TOPIC_STYLES.teal.iconBox}`}>
+                          {renderSubIcon(sub.iconName)}
+                        </span>
+                        <span>{sub.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="px-4 pt-3.5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom,0px)+0.85rem))] border-t border-slate-300 dark:border-slate-700 space-y-2.5 shrink-0 bg-white dark:bg-[#0A0F1A]">
+          {activeView !== 'tenant' && (
+            <PWAInstallButton variant="full" alwaysVisible onTrigger={() => setMobileOpen(false)} />
+          )}
+          <button
+            type="button"
+            onClick={() =>
+              runHeaderCta(
+                headerConfig?.primaryCtaAction,
+                headerConfig?.primaryCtaTarget,
+                () => onViewBusinesses(),
+              )
+            }
+            className="w-full rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 py-2.5 text-sm font-bold cursor-pointer whitespace-nowrap"
+          >
+            {primaryCtaLabel}
+          </button>
+          {showSecondaryCta && (
+            <button
+              type="button"
+              onClick={() =>
+                runHeaderCta(
+                  headerConfig?.secondaryCtaAction,
+                  headerConfig?.secondaryCtaTarget,
+                  () => onNavigate('register-business'),
+                )
+              }
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 py-2.5 text-sm font-bold cursor-pointer whitespace-nowrap"
+            >
+              {secondaryCtaLabel}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleAuthButton}
+            className="w-full rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 py-2.5 text-sm font-bold cursor-pointer whitespace-nowrap"
+          >
+            {authLabel}
+          </button>
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onLogout();
+              }}
+              className="w-full rounded-xl border border-rose-500/40 bg-rose-50/70 dark:bg-rose-950/35 py-2 text-xs font-bold text-rose-700 dark:text-rose-300 cursor-pointer"
+            >
+              خروج از حساب ({currentUser.name})
+            </button>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
 
   return (
     <>
@@ -714,167 +887,8 @@ export function Navbar({
         <ScrollJourneyBeam />
       </header>
 
-      {/* Mobile & Tablet Off-Canvas Drawer */}
-      <div
-        className={`fixed inset-0 z-50 lg:hidden transition-opacity duration-250 ${
-          mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
-        aria-hidden={!mobileOpen}
-      >
-        <div
-          className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"
-          onClick={() => {
-            playUiSound('drawer-close');
-            setMobileOpen(false);
-          }}
-        />
-        <aside
-          className={`absolute top-0 right-0 h-full w-[min(86vw,340px)] bg-white dark:bg-[#0A0F1A] border-l border-slate-300 dark:border-slate-700 flex flex-col transition-transform duration-300 ease-out ${
-            mobileOpen ? 'translate-x-0' : 'translate-x-full'
-          }`}
-        >
-          <div className="h-16 px-5 border-b border-slate-300 dark:border-slate-700 flex items-center justify-between gap-2">
-            <Logotype
-              size="sm"
-              brandFirst={headerConfig?.brandFirst}
-              brandSecond={headerConfig?.brandSecond}
-              logoImageUrl={headerConfig?.brandLogoImage}
-            />
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  playUiSound('drawer-close');
-                  setMobileOpen(false);
-                }}
-                aria-label="بستن منو"
-                className="w-9 h-9 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto px-4 py-3 divide-y divide-slate-200/85 dark:divide-slate-800">
-            {visibleMenus.map((item) => {
-              const visibleChildren = item.children.filter((c) => c.isVisible);
-              const hasSubs = visibleChildren.length > 0;
-              const expanded = expandedMobileId === item.id;
-
-              return (
-                <div key={item.id} className="py-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (hasSubs) {
-                        playUiSound('accordion');
-                        setExpandedMobileId(expanded ? null : item.id);
-                      } else {
-                        playUiSound('switch');
-                        setMobileOpen(false);
-                        onExecuteNavAction(item.actionType, item.target);
-                      }
-                    }}
-                    className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      {(item.iconName || item.customIconUrl) ? (
-                        <span className="inline-flex items-center justify-center text-teal-700 dark:text-blue-400">
-                          {renderMenuGlyph(item.iconName, false, item.customIconUrl, 'w-4 h-4')}
-                        </span>
-                      ) : item.actionType === 'custom_page' ? (
-                        <FileText className="w-3.5 h-3.5 text-teal-700 dark:text-teal-300" />
-                      ) : null}
-                      <span>{item.label}</span>
-                    </span>
-                    {hasSubs && (
-                      <ChevronDown
-                        className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${
-                          expanded ? 'rotate-180 text-teal-700 dark:text-teal-300' : ''
-                        }`}
-                      />
-                    )}
-                  </button>
-
-                  {hasSubs && expanded && (
-                    <div className="mt-1 space-y-0.5 pr-3 pb-1 border-r border-slate-200 dark:border-slate-700 mr-3">
-                      {visibleChildren.map((sub) => (
-                        <button
-                          key={sub.id}
-                          type="button"
-                          onClick={() => {
-                            setMobileOpen(false);
-                            onExecuteNavAction(sub.actionType, sub.target);
-                          }}
-                          className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-right text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
-                        >
-                          <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${TOPIC_STYLES.teal.iconBox}`}>
-                            {renderSubIcon(sub.iconName)}
-                          </span>
-                          <span>{sub.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="p-4 border-t border-slate-300 dark:border-slate-700 space-y-2.5">
-            {activeView !== 'tenant' && (
-              <PWAInstallButton variant="full" alwaysVisible onTrigger={() => setMobileOpen(false)} />
-            )}
-            <button
-              type="button"
-              onClick={() =>
-                runHeaderCta(
-                  headerConfig?.primaryCtaAction,
-                  headerConfig?.primaryCtaTarget,
-                  () => onViewBusinesses(),
-                )
-              }
-              className="w-full rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 py-2.5 text-sm font-bold cursor-pointer whitespace-nowrap"
-            >
-              {primaryCtaLabel}
-            </button>
-            {showSecondaryCta && (
-              <button
-                type="button"
-                onClick={() =>
-                  runHeaderCta(
-                    headerConfig?.secondaryCtaAction,
-                    headerConfig?.secondaryCtaTarget,
-                    () => onNavigate('register-business'),
-                  )
-                }
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 py-2.5 text-sm font-bold cursor-pointer whitespace-nowrap"
-              >
-                {secondaryCtaLabel}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleAuthButton}
-              className="w-full rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 py-2.5 text-sm font-bold cursor-pointer whitespace-nowrap"
-            >
-              {authLabel}
-            </button>
-            {currentUser && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileOpen(false);
-                  onLogout();
-                }}
-                className="w-full rounded-xl border border-rose-500/40 bg-rose-50/70 dark:bg-rose-950/35 py-2 text-xs font-bold text-rose-700 dark:text-rose-300 cursor-pointer"
-              >
-                خروج از حساب ({currentUser.name})
-              </button>
-            )}
-          </div>
-        </aside>
-      </div>
+      {/* Mobile & Tablet Off-Canvas Drawer portaled cleanly to document.body with safe-area insets */}
+      {typeof document !== 'undefined' ? createPortal(mobileDrawerNode, document.body) : mobileDrawerNode}
     </>
   );
 }

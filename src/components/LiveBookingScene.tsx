@@ -271,10 +271,10 @@ export function LiveBookingScene({ compact = false }: LiveBookingSceneProps = {}
                     <Check className="w-4 h-4" strokeWidth={2.5} />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                    <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
                       نوبت شما با موفقیت ثبت شد!
                     </div>
-                    <div className="text-[10.5px] text-slate-600 dark:text-slate-300 truncate tabular-nums">
+                    <div className="text-[10.5px] text-slate-600 dark:text-slate-300 leading-snug tabular-nums">
                       {scenario.serviceName} · {scenario.dayLabel} ساعت{' '}
                       {scenario.slots[scenario.selectedSlotIndex].time}
                     </div>
@@ -287,7 +287,7 @@ export function LiveBookingScene({ compact = false }: LiveBookingSceneProps = {}
             ) : (
               <>
                 <div className="flex items-center justify-between gap-2 rounded-xl border-r-[3px] border-r-teal-700 dark:border-r-blue-400 bg-slate-50/90 dark:bg-slate-800/55 px-3 py-2 min-w-0">
-                  <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                  <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100 leading-snug">
                     {scenario.serviceName}
                   </span>
                   <span className="text-[11px] font-extrabold text-teal-800 dark:text-blue-300 whitespace-nowrap shrink-0 tabular-nums">

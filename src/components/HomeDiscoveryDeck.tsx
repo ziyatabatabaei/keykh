@@ -289,7 +289,7 @@ export function HomeDiscoveryDeck({
             if (onOpenSearch) onOpenSearch();
             else onOpenBusinesses();
           }}
-          className={`kk-btn-beam flex-1 min-w-0 overflow-hidden min-h-[52px] sm:min-h-[56px] rounded-2xl border border-slate-300/90 dark:border-slate-700/90 px-3.5 sm:px-5 flex items-center justify-between gap-2.5 sm:gap-3 text-right active:scale-[0.99] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400 ${
+          className={`kk-btn-beam flex-1 min-w-0 overflow-hidden min-h-[56px] sm:min-h-[60px] rounded-2xl border border-slate-300/90 dark:border-slate-700/90 px-3.5 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-2.5 sm:gap-3 text-right active:scale-[0.99] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400 ${
             floatingUnderHero
               ? 'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-[0_14px_30px_-14px_rgba(15,23,42,0.24)] dark:shadow-[0_16px_34px_-14px_rgba(0,0,0,0.72)] lg:shadow-sm lg:bg-white lg:dark:bg-slate-900'
               : 'bg-white dark:bg-slate-900 shadow-sm'
@@ -297,11 +297,11 @@ export function HomeDiscoveryDeck({
         >
           <span className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <Search className="w-5 h-5 text-teal-700 dark:text-blue-400 shrink-0" strokeWidth={2.2} />
-            <span className="min-w-0 flex-1 flex flex-col">
-              <span className="text-[13px] sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
+            <span className="min-w-0 flex-1 flex flex-col gap-0.5">
+              <span className="text-[13px] sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
                 کجا و چه خدمتی می‌خوای؟
               </span>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                 نام کسب‌وکار، صنف، شهر یا محله را جستجو کنید
               </span>
             </span>
@@ -332,7 +332,7 @@ export function HomeDiscoveryDeck({
       </div>
 
       {/* 2. Borderless Clean Category Icon Grid (Jajiga / Jabama style — zero nested box clutter) */}
-      <div className="grid grid-cols-4 lg:grid-cols-8 gap-x-2 gap-y-4 sm:gap-x-3">
+      <div className="grid grid-cols-4 lg:grid-cols-8 items-start gap-x-2 gap-y-4 sm:gap-x-3">
         {visibleCategories.map((cat) => {
           const Icon = resolveCategoryIcon(cat);
           const count = businessCountByCategory[cat.id] ?? 0;
@@ -344,12 +344,12 @@ export function HomeDiscoveryDeck({
                 playUiSound('tap');
                 onOpenBusinesses({ categoryId: cat.id });
               }}
-              className="group min-h-[76px] flex flex-col items-center justify-start gap-1.5 px-1 py-1.5 rounded-xl text-center active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
+              className="group min-h-[82px] h-full flex flex-col items-center justify-start gap-1.5 px-1 py-1.5 rounded-xl text-center active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
             >
-              <span className="w-12 h-12 rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 group-hover:bg-teal-50 dark:group-hover:bg-blue-950/60 text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-blue-400 inline-flex items-center justify-center transition-colors">
+              <span className="w-12 h-12 rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 group-hover:bg-teal-50 dark:group-hover:bg-blue-950/60 text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-blue-400 inline-flex items-center justify-center transition-colors shrink-0">
                 <Icon className="w-5 h-5" strokeWidth={1.9} />
               </span>
-              <span className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 leading-tight line-clamp-1">
+              <span className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug text-center break-words">
                 {cat.name}
               </span>
               <span className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
@@ -365,12 +365,12 @@ export function HomeDiscoveryDeck({
             playUiSound('tap');
             onOpenBusinesses();
           }}
-          className="group min-h-[76px] flex flex-col items-center justify-start gap-1.5 px-1 py-1.5 rounded-xl text-center active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
+          className="group min-h-[82px] h-full flex flex-col items-center justify-start gap-1.5 px-1 py-1.5 rounded-xl text-center active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
         >
-          <span className="w-12 h-12 rounded-2xl bg-teal-700/10 dark:bg-blue-500/15 text-teal-800 dark:text-blue-300 group-hover:bg-teal-700 group-hover:text-white dark:group-hover:bg-blue-500 dark:group-hover:text-slate-950 inline-flex items-center justify-center transition-colors">
+          <span className="w-12 h-12 rounded-2xl bg-teal-700/10 dark:bg-blue-500/15 text-teal-800 dark:text-blue-300 group-hover:bg-teal-700 group-hover:text-white dark:group-hover:bg-blue-500 dark:group-hover:text-slate-950 inline-flex items-center justify-center transition-colors shrink-0">
             <LayoutGrid className="w-5 h-5" strokeWidth={1.9} />
           </span>
-          <span className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 leading-tight whitespace-nowrap">
+          <span className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug text-center">
             همه اصناف
           </span>
           <span className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
@@ -389,7 +389,7 @@ export function HomeDiscoveryDeck({
               type="button"
               onPointerMove={handleSpotlightMove}
               onClick={item.onClick}
-              className="kk-spotlight-card group min-h-[88px] sm:min-h-[96px] rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-teal-700/50 dark:hover:border-blue-400/50 p-3.5 sm:p-4 text-right flex flex-col justify-between gap-2.5 active:scale-[0.97] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
+              className="kk-spotlight-card group h-full min-h-[96px] sm:min-h-[104px] rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-teal-700/50 dark:hover:border-blue-400/50 p-3.5 sm:p-4 text-right flex flex-col justify-between gap-2.5 active:scale-[0.97] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
             >
               <div className="flex items-center justify-between gap-2 w-full">
                 <Icon className={`w-5 h-5 shrink-0 ${item.accent}`} strokeWidth={2} />
@@ -397,11 +397,11 @@ export function HomeDiscoveryDeck({
                   <ArrowLeft className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <div className="space-y-0.5 min-w-0">
-                <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
+              <div className="space-y-1 min-w-0">
+                <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
                   {item.title}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                   {item.subtitle}
                 </div>
               </div>
@@ -456,8 +456,8 @@ export function HomeDiscoveryDeck({
                   className="absolute inset-0 bg-gradient-to-t from-slate-950/88 via-slate-950/25 to-transparent"
                 />
                 <div className="absolute inset-x-0 bottom-0 p-3 space-y-0.5 text-white">
-                  <div className="flex items-center gap-1.5 text-[10px] text-white/85 truncate">
-                    <span className="truncate">{categoryName}</span>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-white/85 leading-snug">
+                    <span>{categoryName}</span>
                     {rating.count > 0 && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -467,10 +467,10 @@ export function HomeDiscoveryDeck({
                       </>
                     )}
                   </div>
-                  <div className="text-xs sm:text-[13px] font-extrabold leading-snug line-clamp-1">
+                  <div className="text-xs sm:text-[13px] font-extrabold leading-snug">
                     {tenant.name}
                   </div>
-                  <div className="text-[10.5px] text-white/75 truncate">
+                  <div className="text-[10.5px] text-white/80 leading-snug">
                     {tenant.city}
                     {tenant.neighborhood ? ` · ${tenant.neighborhood}` : ''}
                   </div>

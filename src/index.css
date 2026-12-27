@@ -119,7 +119,7 @@ html.dark {
   }
 
   p {
-    text-wrap: pretty;
+    text-wrap: wrap;
   }
 
   html.dark body {
@@ -128,7 +128,11 @@ html.dark {
     letter-spacing: 0.005em;
   }
 
-  h1, h2, h3 {
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  .text-balance {
     text-wrap: balance;
   }
 

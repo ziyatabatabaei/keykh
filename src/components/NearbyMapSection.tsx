@@ -327,13 +327,13 @@ export function NearbyMapSection({
   return (
     <section id="kk-nearby-map" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
       <div className="kk-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div className="flex items-start sm:items-center gap-2.5 max-w-4xl">
+        <div className="flex items-start sm:items-center gap-2.5 w-full flex-1 min-w-0 lg:max-w-4xl">
           <MapPin className="w-5 h-5 text-teal-700 dark:text-teal-400 shrink-0 mt-1 sm:mt-0" aria-hidden="true" />
-          <div className="space-y-0.5">
-            <h2 className="text-lg sm:text-xl lg:text-[1.45rem] font-extrabold text-slate-900 dark:text-slate-50 text-balance">
+          <div className="space-y-0.5 w-full min-w-0">
+            <h2 className="w-full text-lg sm:text-xl lg:text-[1.45rem] font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
               {title || 'جستجو و لیست کسب‌وکارها روی نقشه'}
             </h2>
-            <p className="text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300 text-pretty">
+            <p className="w-full text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300">
               {subtitle ||
                 'بر اساس نوع کسب‌وکار، نام، خدمت، استان یا شهر جستجو کن تا لیست و نزدیک‌ترین پین‌های نقشه هم‌زمان به‌روز شوند.'}
             </p>
@@ -575,11 +575,11 @@ export function NearbyMapSection({
                         <span className="font-bold text-teal-700 dark:text-teal-300">
                           {category?.name ?? 'خدمات'}
                         </span>
-                        <span className="truncate">
+                        <span>
                           {tenant.city}، {tenant.neighborhood}
                         </span>
                       </div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50 leading-snug">
                         {tenant.name}
                       </h3>
                     </div>
@@ -598,14 +598,14 @@ export function NearbyMapSection({
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-1">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-5 line-clamp-2">
                     {tenant.address}
                   </p>
 
                   <div className="pt-1 flex items-center justify-between gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                    <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 tabular-nums min-w-0">
                       <Clock className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{hoursLabel}</span>
+                      <span>{hoursLabel}</span>
                     </span>
 
                     <button

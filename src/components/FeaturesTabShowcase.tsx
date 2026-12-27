@@ -779,9 +779,9 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
 
         {/* Fixed-height Explanatory Animation Stage (non-interactive showcase, zero layout jump) */}
         <div className="lg:col-span-8 bg-slate-50/85 dark:bg-slate-950/55 px-4 sm:px-8 py-4 flex flex-col justify-between gap-3 h-[438px] sm:h-[448px] lg:h-[456px] overflow-hidden select-none pointer-events-none">
-          <div className="h-[34px] sm:h-[22px] shrink-0 flex items-center justify-center">
+          <div className="min-h-[34px] sm:min-h-[22px] shrink-0 flex items-center justify-center">
             {activeTab.description && (
-              <p className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 text-center line-clamp-2 sm:line-clamp-1">
+              <p className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 text-center leading-relaxed">
                 {activeTab.description}
               </p>
             )}

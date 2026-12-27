@@ -129,7 +129,7 @@ export function HomePersonalActivityStrip({
                       <span aria-hidden="true">·</span>
                       <span>{nextAppointment.dayLabel}</span>
                     </span>
-                    <span className="text-xs sm:text-[13px] font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                    <span className="text-xs sm:text-[13px] font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
                       {nextAppointment.tenant.name} — {nextAppointment.serviceName}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 tabular-nums mt-0.5">
@@ -169,7 +169,7 @@ export function HomePersonalActivityStrip({
                       playUiSound('tap');
                       onOpenTenant(tenant.slug);
                     }}
-                    className="group shrink-0 min-w-[144px] max-w-[190px] flex items-center gap-2 rounded-xl bg-slate-50/95 dark:bg-slate-800/75 hover:bg-teal-50/70 dark:hover:bg-blue-950/45 px-2 py-1.5 text-right transition-colors cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
+                    className="group shrink-0 min-w-[152px] max-w-[220px] flex items-center gap-2 rounded-xl bg-slate-50/95 dark:bg-slate-800/75 hover:bg-teal-50/70 dark:hover:bg-blue-950/45 px-2.5 py-1.5 text-right transition-colors cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
                   >
                     <span className="w-9 h-9 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-700 shrink-0">
                       <SafeImage
@@ -180,10 +180,10 @@ export function HomePersonalActivityStrip({
                       />
                     </span>
                     <span className="min-w-0 flex-1 flex flex-col">
-                      <span className="text-[11.5px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                      <span className="text-[11.5px] font-bold text-slate-900 dark:text-slate-100 leading-snug">
                         {tenant.name}
                       </span>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
                         {tenant.city}
                       </span>
                     </span>
