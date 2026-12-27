@@ -925,6 +925,7 @@ export function TenantProfileView({
         serviceId: selectedService.id,
       })
     : [];
+  const firstAvailableSlot = availableSlots.find((s) => s.available) ?? null;
 
   const handleDirectReviewSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -2315,6 +2316,33 @@ export function TenantProfileView({
                                 {toPersianDigits(availableSlots.filter((s) => s.available).length)} بازه خالی
                               </span>
                             </div>
+
+                            {usage.canAcceptBooking && !selectedSlot && firstAvailableSlot && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setWaitlistSlotTime(null);
+                                  setSelectedSlot({
+                                    startTime: firstAvailableSlot.startTime,
+                                    endTime: firstAvailableSlot.endTime,
+                                  });
+                                }}
+                                style={{
+                                  borderColor: hexToRgba(resolvedAccentHex, 0.35),
+                                  backgroundColor: hexToRgba(resolvedAccentHex, 0.08),
+                                  color: resolvedAccentHex,
+                                }}
+                                className="w-full rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-xs font-extrabold cursor-pointer transition-opacity hover:opacity-90"
+                              >
+                                <span className="inline-flex items-center gap-1.5">
+                                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                                  <span>انتخاب سریع نزدیک‌ترین زمان</span>
+                                </span>
+                                <span className="font-mono-num">
+                                  {toPersianDigits(firstAvailableSlot.startTime)}
+                                </span>
+                              </button>
+                            )}
 
                             <LiveHorizonScrubber
                               slots={availableSlots}
@@ -3882,6 +3910,33 @@ export function TenantProfileView({
                         {toPersianDigits(availableSlots.filter((s) => s.available).length)} بازه خالی
                       </span>
                     </div>
+
+                    {usage.canAcceptBooking && !selectedSlot && firstAvailableSlot && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWaitlistSlotTime(null);
+                          setSelectedSlot({
+                            startTime: firstAvailableSlot.startTime,
+                            endTime: firstAvailableSlot.endTime,
+                          });
+                        }}
+                        style={{
+                          borderColor: hexToRgba(resolvedAccentHex, 0.35),
+                          backgroundColor: hexToRgba(resolvedAccentHex, 0.08),
+                          color: resolvedAccentHex,
+                        }}
+                        className="w-full rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold cursor-pointer transition-opacity hover:opacity-90"
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 shrink-0" />
+                          <span>انتخاب سریع نزدیک‌ترین زمان</span>
+                        </span>
+                        <span className="font-mono-num">
+                          {toPersianDigits(firstAvailableSlot.startTime)}
+                        </span>
+                      </button>
+                    )}
 
                     <LiveHorizonScrubber
                       slots={availableSlots}

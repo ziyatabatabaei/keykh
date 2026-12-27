@@ -5837,6 +5837,28 @@ test('Phase 33: strict field validation, formatted 3-digit price captions, WebOT
   }
 });
 
+test('Phase 34: mobile lightweight 3D gating, one-tap nearest booking slot & manager simpleNavMode progressive disclosure', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
+  assert.ok(streetSrc.includes('isLightweightMobile'));
+  assert.ok(streetSrc.includes('mobile3dOptIn'));
+  assert.ok(streetSrc.includes('کاراکتر ۳بعدی'));
+
+  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  assert.ok(tenantSrc.includes('firstAvailableSlot'));
+  assert.ok(tenantSrc.includes('انتخاب سریع نزدیک‌ترین زمان'));
+
+  const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(mgrSrc.includes('simpleNavMode'));
+  assert.ok(mgrSrc.includes('CORE_MANAGER_TABS'));
+  assert.ok(mgrSrc.includes('نمای ساده'));
+  assert.ok(read('src/components/MobilePanelNav.tsx').includes('ارتقای پلن'));
+});
+
+
 
 
 

@@ -459,6 +459,7 @@ export function ManagerPanelView({
   const [showManualCalendar, setShowManualCalendar] = useState(false);
   const [manualCustSearch, setManualCustSearch] = useState('');
   const [mobileNavExpanded, setMobileNavExpanded] = useState(false);
+  const [simpleNavMode, setSimpleNavMode] = useState(false);
 
   // Manager personal profile state
   const [mgrNameDraft, setMgrNameDraft] = useState(currentUser?.name ?? '');
@@ -1029,7 +1030,7 @@ export function ManagerPanelView({
   const baseNavGroups: {
     id: string;
     title: string;
-    items: { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number }[];
+    items: { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number; locked?: boolean }[];
   }[] = [
     {
       id: 'daily',
@@ -1049,7 +1050,7 @@ export function ManagerPanelView({
       id: 'growth',
       title: 'رشد و فروش',
       items: [
-        { id: 'analytics', label: 'گزارش سود و درآمد', icon: <TrendingUp className="w-4 h-4" /> },
+        { id: 'analytics', label: 'گزارش سود و درآمد', icon: <TrendingUp className="w-4 h-4" />, locked: !canSeeAnalytics },
         { id: 'marketing', label: 'پیامک و وفاداری', icon: <MessageSquare className="w-4 h-4" /> },
         { id: 'offers', label: 'تخفیف، پکیج و گیفت', icon: <Tag className="w-4 h-4" /> },
       ],
@@ -1074,9 +1075,9 @@ export function ManagerPanelView({
       title: 'ویترین و برند',
       items: [
         { id: 'profile', label: 'ظاهر و پروفایل', icon: <Settings className="w-4 h-4" /> },
-        { id: 'gallery', label: 'گالری و نمونه‌کار', icon: <ImageIcon className="w-4 h-4" /> },
+        { id: 'gallery', label: 'گالری و نمونه‌کار', icon: <ImageIcon className="w-4 h-4" />, locked: !canUseGallery },
         { id: 'contact', label: 'راه‌های ارتباطی', icon: <Phone className="w-4 h-4" /> },
-        { id: 'qr', label: 'کد QR و پوستر', icon: <QrCode className="w-4 h-4" /> },
+        { id: 'qr', label: 'کد QR و پوستر', icon: <QrCode className="w-4 h-4" />, locked: !canUseQrPoster },
         { id: 'branches', label: 'شعب و استند NFC', icon: <Building2 className="w-4 h-4" /> },
       ],
     },
@@ -1113,7 +1114,7 @@ export function ManagerPanelView({
     }
     const baseItemMap = new Map<
       string,
-      { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number }
+      { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number; locked?: boolean }
     >();
     const defaultGroupByItem = new Map<string, string>();
     for (const g of baseNavGroups) {
@@ -1126,7 +1127,7 @@ export function ManagerPanelView({
     const orderedGroups = cfg.groups.slice().sort((a, b) => a.order - b.order);
     const groupBuckets = new Map<
       string,
-      { title: string; items: { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number; _order: number }[] }
+      { title: string; items: { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number; locked?: boolean; _order: number }[] }
     >();
     for (const g of orderedGroups) {
       groupBuckets.set(g.id, { title: g.title || baseGroupMap.get(g.id)?.title || g.id, items: [] });
@@ -1160,11 +1161,29 @@ export function ManagerPanelView({
           items: b.items.sort((a, b2) => a._order - b2._order).map(({ _order: _o, ...rest }) => rest),
         };
       })
-      .filter((x): x is { id: string; title: string; items: { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number }[] } => Boolean(x));
+      .filter((x): x is { id: string; title: string; items: { id: ManagerTab; label: string; icon: React.ReactNode; badge?: number; locked?: boolean }[] } => Boolean(x));
     return result.length > 0 ? result : baseNavGroups;
   })();
 
-  orderedTabIdsRef.current = navGroups.flatMap((g) => g.items.map((i) => i.id));
+  const CORE_MANAGER_TABS = new Set<ManagerTab>([
+    'overview',
+    'appointments',
+    'spaces',
+    'services',
+    'hours',
+    'profile',
+    'tickets',
+  ]);
+  const visibleNavGroups = simpleNavMode
+    ? navGroups
+        .map((g) => ({
+          ...g,
+          items: g.items.filter((i) => CORE_MANAGER_TABS.has(i.id) || i.id === activeTab),
+        }))
+        .filter((g) => g.items.length > 0)
+    : navGroups;
+
+  orderedTabIdsRef.current = visibleNavGroups.flatMap((g) => g.items.map((i) => i.id));
 
   const presetGalleryChoices = [
     { label: 'آرایشگاه', url: GENERATED_IMAGES.barber },
@@ -1183,13 +1202,14 @@ export function ManagerPanelView({
         stickyLabel={activeTenant.name}
         title="بخش‌های پنل مدیریت"
         subtitle="بخش فعال"
-        items={navGroups.flatMap((g) =>
+        items={visibleNavGroups.flatMap((g) =>
           g.items.map((item) => ({
             id: item.id,
             label: item.label,
             icon: item.icon,
             badge: item.badge,
             groupTitle: g.title,
+            locked: item.locked,
           })),
         )}
         activeId={activeTab}
@@ -1247,11 +1267,40 @@ export function ManagerPanelView({
               <span>مشاهده صفحه عمومی</span>
             </button>
 
+            <div
+              role="group"
+              aria-label="حالت نمایش بخش‌های پنل"
+              className="hidden lg:grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-[11px] font-bold"
+            >
+              <button
+                type="button"
+                onClick={() => setSimpleNavMode(false)}
+                className={`py-1.5 px-2 rounded-lg transition-colors cursor-pointer ${
+                  !simpleNavMode
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
+              >
+                همه بخش‌ها
+              </button>
+              <button
+                type="button"
+                onClick={() => setSimpleNavMode(true)}
+                className={`py-1.5 px-2 rounded-lg transition-colors cursor-pointer ${
+                  simpleNavMode
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
+              >
+                نمای ساده
+              </button>
+            </div>
+
             <nav
               aria-label="بخش‌های پنل مدیریت"
               className="hidden lg:flex lg:flex-col gap-4 pt-3 border-t border-slate-200/80 dark:border-slate-800"
             >
-              {navGroups.map((group) => (
+              {visibleNavGroups.map((group) => (
                 <div key={group.title} className="flex flex-col gap-0.5 shrink-0">
                   <div className="px-3 pb-1 text-[11px] font-bold text-slate-600 dark:text-slate-400">
                     {group.title}
@@ -1267,23 +1316,35 @@ export function ManagerPanelView({
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
+                      <span className="flex items-center gap-2.5 min-w-0">
                         {item.icon}
-                        <span>{item.label}</span>
+                        <span className="truncate">{item.label}</span>
                       </span>
-                      {item.badge !== undefined && (
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
-                            item.id === 'appointments' && managerUnreadAlerts.length > 0
-                              ? 'bg-rose-600 text-white kk-badge-pop'
-                              : activeTab === item.id
-                                ? 'bg-slate-950/25 text-white'
-                                : TOPIC_STYLES.teal.numberBox
-                          }`}
-                        >
-                          {toPersianDigits(item.badge)}
-                        </span>
-                      )}
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        {item.locked && (
+                          <Lock
+                            className={`w-3.5 h-3.5 ${
+                              activeTab === item.id
+                                ? 'text-white/85 dark:text-slate-950/80'
+                                : 'text-amber-600 dark:text-amber-400'
+                            }`}
+                            aria-label="نیازمند ارتقای پلن"
+                          />
+                        )}
+                        {item.badge !== undefined && (
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                              item.id === 'appointments' && managerUnreadAlerts.length > 0
+                                ? 'bg-rose-600 text-white kk-badge-pop'
+                                : activeTab === item.id
+                                  ? 'bg-slate-950/25 text-white'
+                                  : TOPIC_STYLES.teal.numberBox
+                            }`}
+                          >
+                            {toPersianDigits(item.badge)}
+                          </span>
+                        )}
+                      </span>
                     </button>
                   ))}
                 </div>

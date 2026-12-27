@@ -10,6 +10,7 @@ export interface MobilePanelNavItem<T extends string = string> {
   icon: ReactNode;
   badge?: number;
   groupTitle?: string;
+  locked?: boolean;
 }
 
 interface MobilePanelNavProps<T extends string> {
@@ -137,6 +138,11 @@ export function MobilePanelNav<T extends string>({
                         </span>
                       </span>
                       <span className="flex items-center gap-2 shrink-0">
+                        {item.locked && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
+                            ارتقای پلن
+                          </span>
+                        )}
                         {item.badge !== undefined && (
                           <span className="px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">
                             {toPersianDigits(item.badge)}
