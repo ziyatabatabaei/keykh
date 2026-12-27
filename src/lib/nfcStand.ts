@@ -7,7 +7,7 @@ export const DEFAULT_NFC_STAND_CONFIG: NfcStandConfig = {
   standTitle: 'رزرو آنلاین بدون معطلی',
   tagline: 'گوشی خود را نزدیک استند کنید یا کد را اسکن نمایید',
   ctaLabel: 'اسکن یا لمس برای رزرو',
-  badgeText: 'نوبت‌دهی هوشمند ۲۴ ساعته',
+  badgeText: 'نوبت‌دهی آنلاین ۲۴ ساعته',
   cardTheme: 'accent',
   cardStyle: 'classic',
   showLogo: true,

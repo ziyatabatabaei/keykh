@@ -627,7 +627,7 @@ export function AuthModal({
               ],
             }
           : {
-              eyebrow: 'ورود یکپارچه',
+              eyebrow: 'ورود به حساب',
               heading: 'خوش آمدید به کی خالیه',
               bullets: [
                 'مدیریت نوبت‌ها و پیام‌ها با یک حساب واحد',
@@ -666,7 +666,7 @@ export function AuthModal({
                   {showcaseConfig.heading}
                 </h3>
                 <p className="text-xs leading-6 text-teal-100/90 dark:text-slate-300">
-                  پلتفرم هوشمند مدیریت نوبت، زمان‌بندی ظرفیت و صفحه اختصاصی کسب‌وکارها
+                  سامانه مدیریت نوبت، زمان‌بندی ظرفیت و صفحه اختصاصی کسب‌وکارها
                 </p>
               </m.div>
             </AnimatePresence>

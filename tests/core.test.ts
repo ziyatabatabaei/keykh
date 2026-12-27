@@ -6332,6 +6332,32 @@ test('Phase 40: zero hardcoded input placeholders and zero example.com reference
   assert.deepEqual(exampleHits, [], `Found remaining example.com references: ${exampleHits.join(', ')}`);
 });
 
+test('Phase 41: humanized Persian public copy without repetitive AI buzzwords', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const targets = [
+    'src/data/landingContent.ts',
+    'public/llms.txt',
+    'src/pages/AboutView.tsx',
+    'src/components/AuthModal.tsx',
+    'src/components/SmsMarketingTab.tsx',
+    'src/components/BranchesAndNfcTab.tsx',
+    'src/components/LockProgressEmblem.tsx',
+  ];
+  const buzzwords = ['هوشمند', 'یکپارچه', 'بی‌دردسر'];
+  const hits: string[] = [];
+  for (const rel of targets) {
+    const content = read(rel);
+    for (const word of buzzwords) {
+      if (content.includes(word)) {
+        hits.push(`${rel}: ${word}`);
+      }
+    }
+  }
+  assert.deepEqual(hits, [], `Found remaining buzzwords: ${hits.join(', ')}`);
+});
+
 
 
 

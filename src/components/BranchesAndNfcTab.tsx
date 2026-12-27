@@ -119,7 +119,7 @@ export function BranchesAndNfcTab({
             مدیریت شعب و استند دیجیتال NFC
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            پایش یکپارچه شعب مجموعه و طراحی کارت/استند رومیزی NFC با پشتیبان QR برای «{tenant.name}».
+            مدیریت هم‌زمان شعب مجموعه و طراحی کارت/استند رومیزی NFC با پشتیبان QR برای «{tenant.name}».
           </p>
         </div>
 

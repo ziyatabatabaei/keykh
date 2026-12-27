@@ -321,7 +321,7 @@ export function AboutView({
             </p>
           </div>
           <span className="text-xs font-bold text-teal-700 dark:text-teal-400 self-start sm:self-auto tabular-nums whitespace-nowrap">
-            {toPersianDigits(visibleFeatures.length)} قابلیت یکپارچه
+            {toPersianDigits(visibleFeatures.length)} قابلیت کاربردی
           </span>
         </div>
 

@@ -2199,7 +2199,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
           {
             id: 'sms-reminder-24h',
             trigger: 'reminder_24h',
-            title: 'یادآوری هوشمند ۲۴ ساعت قبل',
+            title: 'یادآوری خودکار ۲۴ ساعت قبل',
             description: 'کاهش تا ۶۵٪ عدم حضور با ارسال یادآور خودکار قبل از شروع نوبت.',
             enabled: true,
             delayDays: 1,

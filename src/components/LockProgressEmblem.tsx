@@ -136,7 +136,7 @@ export function LockProgressEmblem({
               ? 'کد نامعتبر — دوباره تلاش کنید'
               : clamped === safeTotal
                 ? 'در حال بررسی امنیتی...'
-                : 'تایید هوشمند کد پیامکی'}
+                : 'تایید خودکار کد پیامکی'}
         </p>
         <p className="text-[10.5px] font-medium text-slate-600 dark:text-slate-400 leading-4 mt-0.5">
           {status === 'success'

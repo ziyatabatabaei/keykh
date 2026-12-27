@@ -167,7 +167,7 @@ export function SmsMarketingTab({
           </h1>
           <FieldInfoPopover
             title="اتوماسیون پیامک و وفاداری"
-            description={`تنظیم یادآورهای هوشمند، بازگشت مشتری، تبریک تولد و سیستم امتیاز وفاداری برای «${tenant.name}».`}
+            description={`تنظیم یادآورهای خودکار، بازگشت مشتری، تبریک تولد و سیستم امتیاز وفاداری برای «${tenant.name}».`}
           />
         </div>
 
@@ -224,7 +224,7 @@ export function SmsMarketingTab({
             <MessageSquare className="w-4 h-4 text-teal-700 dark:text-blue-400" />
             <span>سناریوهای پیامکی خودکار</span>
             <FieldInfoPopover
-              title="راهنمای متغیرهای هوشمند"
+              title="راهنمای متغیرهای خودکار"
               description="کلمات داخل آکولاد هنگام ارسال به اطلاعات واقعی مشتری تبدیل می‌شوند. با کلیک روی «متغیرها» می‌توانید هر متغیر را کپی کرده و در محل دلخواه پیامک جای‌گذاری کنید."
               example="{name} ← سارا · {time} ← ۱۷:۳۰"
             />
@@ -547,7 +547,7 @@ export function SmsMarketingTab({
                 <Braces className="w-4 h-4" />
               </span>
               <h3 id="kk-sms-vars-title" className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
-                متغیرهای هوشمند پیامک
+                متغیرهای خودکار پیامک
               </h3>
             </div>
             <button
