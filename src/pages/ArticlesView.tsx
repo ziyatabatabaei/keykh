@@ -110,7 +110,6 @@ export function ArticlesView({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="جستجو در عنوان، دسته یا برچسب..."
             aria-label="جستجو در مقالات"
             className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pr-10 pl-9 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:border-teal-700 dark:focus:border-blue-400 focus:outline-none"
           />

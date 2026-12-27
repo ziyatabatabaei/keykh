@@ -230,7 +230,6 @@ export function OffersAndGiftCardsTab({
                   required
                   value={codeText}
                   onChange={(e) => setCodeText(e.target.value.toUpperCase())}
-                  placeholder="مثلاً YALDA20"
                   dir="ltr"
                   className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono-num uppercase"
                 />
@@ -272,7 +271,6 @@ export function OffersAndGiftCardsTab({
                   allowZeroFreeLabel={false}
                   value={codeValue}
                   onValueChange={(digits) => setCodeValue(digits)}
-                  placeholder="مثلاً ۵۰,۰۰۰"
                 />
               )}
 
@@ -282,7 +280,6 @@ export function OffersAndGiftCardsTab({
                 min={1}
                 value={codeMaxUses}
                 onValueChange={(next) => setCodeMaxUses(next)}
-                placeholder="مثلاً ۵۰"
                 suffix="بار"
               />
 
@@ -293,7 +290,6 @@ export function OffersAndGiftCardsTab({
                 allowZeroFreeLabel={false}
                 value={codeMinOrder}
                 onValueChange={(digits) => setCodeMinOrder(digits)}
-                placeholder="اختیاری"
               />
 
               <div className="space-y-1">
@@ -318,7 +314,6 @@ export function OffersAndGiftCardsTab({
                   type="text"
                   value={codeDesc}
                   onChange={(e) => setCodeDesc(e.target.value)}
-                  placeholder="مثلاً تخفیف ویژه مشتریان جدید اینستاگرام"
                   className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -414,7 +409,6 @@ export function OffersAndGiftCardsTab({
                   required
                   value={pkgName}
                   onChange={(e) => setPkgName(e.target.value)}
-                  placeholder="مثلاً اشتراک ماهانه ۴ جلسه اصلاح"
                   className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -482,7 +476,6 @@ export function OffersAndGiftCardsTab({
                   type="text"
                   value={pkgDesc}
                   onChange={(e) => setPkgDesc(e.target.value)}
-                  placeholder="مثلاً شامل ۴ جلسه اصلاح و استایل با اولویت انتخاب ساعت"
                   className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -564,7 +557,6 @@ export function OffersAndGiftCardsTab({
                 allowZeroFreeLabel={false}
                 value={giftBalance}
                 onValueChange={(digits) => setGiftBalance(digits)}
-                placeholder="مثلاً ۵۰۰,۰۰۰"
               />
               <div className="space-y-1">
                 <label htmlFor="gf-rec" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -575,7 +567,6 @@ export function OffersAndGiftCardsTab({
                   type="text"
                   value={giftRecipient}
                   onChange={(e) => setGiftRecipient(e.target.value)}
-                  placeholder="مثلاً مهسا کریمی"
                   className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -588,7 +579,6 @@ export function OffersAndGiftCardsTab({
                   type="text"
                   value={giftBuyer}
                   onChange={(e) => setGiftBuyer(e.target.value)}
-                  placeholder="مثلاً آرش نادری"
                   className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>

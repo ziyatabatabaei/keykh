@@ -314,7 +314,6 @@ export function CustomerCrmTab({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label="جستجوی مشتری بر اساس نام، شماره یا یادداشت"
-                placeholder="جستجو در نام، موبایل، خدمت یا یادداشت..."
                 className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 pr-9 pl-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-700 dark:focus:border-blue-400"
               />
             </div>
@@ -634,7 +633,6 @@ export function CustomerCrmTab({
                           setDraftName(e.target.value);
                           setSavedNotice(false);
                         }}
-                        placeholder="مثلاً آقای رضایی - مشتری ثابت"
                         className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-700 dark:focus:border-blue-400"
                       />
                       <p className="text-[10px] text-slate-500 dark:text-slate-400">
@@ -657,7 +655,6 @@ export function CustomerCrmTab({
                           setDraftBirthDate(e.target.value);
                           setSavedNotice(false);
                         }}
-                        placeholder="مثلاً ۱۳۷۳/۰۴/۲۱"
                         className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-700 dark:focus:border-blue-400"
                       />
                       <p className="text-[10px] text-slate-500 dark:text-slate-400">
@@ -708,7 +705,6 @@ export function CustomerCrmTab({
                         setDraftNotes(e.target.value);
                         setSavedNotice(false);
                       }}
-                      placeholder={noteMeta.placeholder}
                       className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs text-slate-900 dark:text-slate-100 leading-relaxed focus:outline-none focus:border-teal-700 dark:focus:border-blue-400"
                     />
                     <p className="text-[10px] text-slate-500 dark:text-slate-400">

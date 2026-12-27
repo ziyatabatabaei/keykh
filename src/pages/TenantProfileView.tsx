@@ -2466,7 +2466,6 @@ export function TenantProfileView({
                                   type="text"
                                   value={note}
                                   onChange={(e) => setNote(e.target.value)}
-                                  placeholder="یادداشت برای کسب‌وکار..."
                                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
                                 />
                                 {showPrices && effectiveBookingPrice > 0 && (
@@ -2482,7 +2481,6 @@ export function TenantProfileView({
                                             setPromoInput(e.target.value);
                                             setPromoError('');
                                           }}
-                                          placeholder="کد تخفیف یا کارت هدیه"
                                           className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
                                         />
                                         <GravityDropError
@@ -3264,7 +3262,6 @@ export function TenantProfileView({
                             if (reviewSuccess) setReviewSuccess(false);
                           }}
                           maxLength={500}
-                          placeholder={`نظر کوتاه خود درباره کیفیت خدمات، زمان‌بندی یا برخورد پرسنل ${tenant.name}...`}
                           className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none resize-none"
                         />
 
@@ -4061,7 +4058,6 @@ export function TenantProfileView({
                       type="text"
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
-                      placeholder="مثلاً نام خودرو، ترجیح مدل یا تعداد نفرات..."
                       className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
                     />
                   </div>
@@ -4106,7 +4102,6 @@ export function TenantProfileView({
                                   setPromoInput(e.target.value.toUpperCase());
                                   setPromoError('');
                                 }}
-                                placeholder="مثلاً KEYKHALIE15"
                                 dir="ltr"
                                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num uppercase text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
                               />

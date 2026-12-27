@@ -874,7 +874,6 @@ export function AuthModal({
                       onChange={setPhone}
                       autoComplete="username"
                       allowEmail
-                      placeholder="09123456789"
                     />
 
                     <div className="space-y-1.5">
@@ -888,7 +887,6 @@ export function AuthModal({
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           autoComplete="current-password"
-                          placeholder="رمز عبور خود را وارد کنید"
                           className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-10 pr-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-700 dark:focus:border-blue-400 focus:ring-2 focus:ring-teal-600/15 focus:outline-none transition-all"
                           dir="ltr"
                         />
@@ -935,7 +933,6 @@ export function AuthModal({
                       value={phone}
                       onChange={setPhone}
                       autoComplete="tel"
-                      placeholder="09123456789"
                     />
 
                     <button
@@ -1180,7 +1177,6 @@ export function AuthModal({
                           type="text"
                           value={name}
                           onChange={(e) => setName(e.target.value)}
-                          placeholder="مثال: علی حسینی"
                           className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-700 dark:focus:border-blue-400 focus:ring-2 focus:ring-teal-600/15 focus:outline-none"
                         />
                       </div>
@@ -1193,7 +1189,6 @@ export function AuthModal({
                           setPhone(nextPhone);
                         }}
                         autoComplete="tel"
-                        placeholder="09123456789"
                       />
                     </>
                   )}
@@ -1270,7 +1265,6 @@ export function AuthModal({
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             autoComplete="new-password"
-                            placeholder="حداقل ۸ کاراکتر غیرساده"
                             dir="ltr"
                             className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-10 pr-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-700 dark:focus:border-blue-400 focus:ring-2 focus:ring-teal-600/15 focus:outline-none"
                           />
@@ -1325,7 +1319,6 @@ export function AuthModal({
                           type="text"
                           value={businessName}
                           onChange={(e) => setBusinessName(e.target.value)}
-                          placeholder="مثال: سالن مدرن آرمان"
                           className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-700 dark:focus:border-blue-400 focus:outline-none"
                         />
                       </div>
@@ -1338,7 +1331,6 @@ export function AuthModal({
                             type="text"
                             value={businessSlug}
                             onChange={(e) => setBusinessSlug(sanitizeSlugValue(e.target.value))}
-                            placeholder="arman"
                             className="flex-1 bg-transparent px-3 py-2.5 text-sm font-mono-num text-slate-900 dark:text-slate-100 focus:outline-none"
                           />
                           <span className="px-3 py-2.5 text-xs text-slate-500 border-l border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono-num">
@@ -1410,7 +1402,6 @@ export function AuthModal({
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="نام کامل شما"
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100"
                   />
                 </div>
@@ -1419,14 +1410,12 @@ export function AuthModal({
                   value={phone}
                   onChange={setPhone}
                   autoComplete="tel"
-                  placeholder="09xxxxxxxxx"
                 />
                 <ValidatedInput
                   kind="email"
                   label="ایمیل (اختیاری)"
                   value={email}
                   onChange={setEmail}
-                  placeholder="you@domain.ir"
                 />
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -1437,7 +1426,6 @@ export function AuthModal({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     autoComplete="new-password"
-                    placeholder="رمز عبور اختصاصی و قوی"
                     dir="ltr"
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100"
                   />

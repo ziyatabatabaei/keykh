@@ -47,7 +47,7 @@ export function FormattedPriceInput({
   label,
   value,
   onValueChange,
-  placeholder = 'مثلاً ۱۵۰,۰۰۰',
+  placeholder = '',
   unitLabel = 'تومان',
   allowZeroFreeLabel = true,
   min = 0,

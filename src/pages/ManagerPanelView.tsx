@@ -826,7 +826,6 @@ export function ManagerPanelView({
             max={100}
             value={svcDepositPercent}
             onValueChange={(next) => setSvcDepositPercent(next)}
-            placeholder="مثلاً ۳۰"
             suffix="٪"
             helperText="۰ یعنی بدون بیعانه؛ ۳۰ یعنی ۳۰٪ آنلاین هنگام رزرو."
           />
@@ -836,7 +835,6 @@ export function ManagerPanelView({
             max={168}
             value={svcFreeCancelHours}
             onValueChange={(next) => setSvcFreeCancelHours(next)}
-            placeholder="مثلاً ۱۲"
             suffix="ساعت"
             helperText="تا چند ساعت قبل از نوبت، لغو بدون جریمه است."
           />
@@ -846,7 +844,6 @@ export function ManagerPanelView({
             max={100}
             value={svcNoShowPenaltyPercent}
             onValueChange={(next) => setSvcNoShowPenaltyPercent(next)}
-            placeholder="مثلاً ۵۰"
             suffix="٪"
             helperText="درصد کسرشده از بیعانه در صورت لغو دیرهنگام یا عدم حضور."
           />
@@ -1954,7 +1951,6 @@ export function ManagerPanelView({
                               type="text"
                               value={svcName}
                               onChange={(e) => setSvcName(e.target.value)}
-                              placeholder={`مثلاً پکیج ${terms.itemSingular}`}
                               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
                             />
                             <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1967,7 +1963,6 @@ export function ManagerPanelView({
                             max={720}
                             value={svcDuration}
                             onValueChange={(next) => setSvcDuration(next)}
-                            placeholder="۴۵"
                             suffix="دقیقه"
                             helperText="بازه زمانی اشغال‌شده در تقویم نوبت‌دهی."
                           />
@@ -1976,7 +1971,6 @@ export function ManagerPanelView({
                             min={0}
                             value={svcPrice}
                             onValueChange={(digits) => setSvcPrice(digits)}
-                            placeholder="۳۵۰,۰۰۰"
                           />
                         </div>
                         <div className="space-y-1">
@@ -1987,7 +1981,6 @@ export function ManagerPanelView({
                             type="text"
                             value={svcDesc}
                             onChange={(e) => setSvcDesc(e.target.value)}
-                            placeholder={`توضیح کوتاه درباره جزئیات ${terms.itemSingular}...`}
                             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
                           />
                         </div>
@@ -2110,7 +2103,6 @@ export function ManagerPanelView({
                           setApptSearch(e.target.value);
                           setApptPage(1);
                         }}
-                        placeholder="جستجوی نام، موبایل یا کد..."
                         className="w-full min-h-[40px] sm:min-h-0 rounded-xl sm:rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600"
                       />
                     </div>
@@ -2833,7 +2825,6 @@ export function ManagerPanelView({
                       type="text"
                       value={svcName}
                       onChange={(e) => setSvcName(e.target.value)}
-                      placeholder={`مثال: ${terms.itemSingular} ویژه`}
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
                     />
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -2846,7 +2837,6 @@ export function ManagerPanelView({
                     max={720}
                     value={svcDuration}
                     onValueChange={(next) => setSvcDuration(next)}
-                    placeholder="۴۵"
                     suffix="دقیقه"
                     helperText="بین ۱۵ تا ۷۲۰ دقیقه برای رزرو اسلات."
                   />
@@ -2855,7 +2845,6 @@ export function ManagerPanelView({
                     min={0}
                     value={svcPrice}
                     onValueChange={(digits) => setSvcPrice(digits)}
-                    placeholder="۳۵۰,۰۰۰"
                   />
                 </div>
                 <div className="space-y-1">
@@ -2866,7 +2855,6 @@ export function ManagerPanelView({
                     type="text"
                     value={svcDesc}
                     onChange={(e) => setSvcDesc(e.target.value)}
-                    placeholder={`توضیح شفاف درباره مراحل و شرایط ${terms.itemSingular}...`}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
                   />
                 </div>
@@ -2878,7 +2866,6 @@ export function ManagerPanelView({
                     type="text"
                     value={svcDurationNote}
                     onChange={(e) => setSvcDurationNote(e.target.value)}
-                    placeholder="مثلاً: امکان تمدید در صورت خالی بودن تایم بعدی وجود دارد"
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100"
                   />
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -3379,7 +3366,6 @@ export function ManagerPanelView({
                           type="text"
                           value={overrideNote}
                           onChange={(e) => setOverrideNote(e.target.value)}
-                          placeholder="مثلاً: شیفت ویژه پایان هفته یا ساعت کاری نیمه‌وقت"
                           className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5"
                         />
                       </div>
@@ -3807,7 +3793,6 @@ export function ManagerPanelView({
                       onChange={(e) =>
                         setProfileDraft({ ...currentDraft, accentOverride: e.target.value })
                       }
-                      placeholder="#0F766E"
                       className="w-36 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
                     />
                     {currentDraft.accentOverride && !isValidHexColor(currentDraft.accentOverride) && (
@@ -3903,7 +3888,6 @@ export function ManagerPanelView({
                           onChange={(e) =>
                             setProfileDraft({ ...currentDraft, heroBgColor: e.target.value })
                           }
-                          placeholder="#FDF2F8"
                           className="w-36 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
                         />
                         {currentDraft.heroBgColor && !isValidHexColor(currentDraft.heroBgColor) && (
@@ -4390,7 +4374,6 @@ export function ManagerPanelView({
                       rows={2}
                       value={mgrMessageDraft}
                       onChange={(e) => setMgrMessageDraft(e.target.value)}
-                      placeholder="پیام خود درباره این رزرو را بنویسید..."
                       className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600"
                     />
                     <button

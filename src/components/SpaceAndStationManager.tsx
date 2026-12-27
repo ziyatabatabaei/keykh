@@ -405,7 +405,6 @@ export function SpaceAndStationManager({
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={isCafe ? 'مثلاً میز کنار پنجره ۳' : 'مثلاً PS5 اتاق VIP'}
             className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
           />
         </div>
@@ -417,7 +416,6 @@ export function SpaceAndStationManager({
             type="text"
             value={tableCode}
             onChange={(e) => setTableCode(e.target.value)}
-            placeholder={isCafe ? 'مثلاً I1 یا O2' : 'مثلاً PC-01'}
             className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 font-mono-num text-slate-900 dark:text-slate-100"
           />
         </div>
@@ -468,7 +466,6 @@ export function SpaceAndStationManager({
           value={price}
           onValueChange={(digits) => setPrice(digits)}
           min={0}
-          placeholder="مثلاً ۱۵۰,۰۰۰"
         />
 
         <NumericInput
@@ -477,7 +474,6 @@ export function SpaceAndStationManager({
           max={90}
           value={discountPercent}
           onValueChange={(next) => setDiscountPercent(next)}
-          placeholder="مثلاً ۱۰"
           suffix="٪"
         />
 
@@ -519,7 +515,6 @@ export function SpaceAndStationManager({
             onValueChange={(digits) => setMinOrderAmount(digits)}
             min={0}
             allowZeroFreeLabel={false}
-            placeholder="مثلاً ۲۰۰,۰۰۰"
           />
         )}
         {!isCafe && (
@@ -554,7 +549,6 @@ export function SpaceAndStationManager({
             type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder={isCafe ? 'مثلاً نزدیک شومینه، مناسب کار با لپ‌تاپ...' : 'مثلاً مشخصات سیستم یا بازی‌های نصب‌شده...'}
             className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
           />
         </div>
@@ -580,7 +574,6 @@ export function SpaceAndStationManager({
             }
             return clean;
           }}
-          createPlaceholder="افزودن ویژگی دلخواه (مثلاً پارکینگ اختصاصی)..."
           createButtonLabel="افزودن"
         />
       </div>
@@ -609,7 +602,6 @@ export function SpaceAndStationManager({
             max={100}
             value={depositPercent}
             onValueChange={(next) => setDepositPercent(next)}
-            placeholder="مثلاً ۳۰"
             suffix="٪"
             helperText="۰ = بدون بیعانه · ۱۰۰ = پرداخت کامل آنلاین"
           />
@@ -619,7 +611,6 @@ export function SpaceAndStationManager({
             max={168}
             value={freeCancelHours}
             onValueChange={(next) => setFreeCancelHours(next)}
-            placeholder="مثلاً ۱۲"
             suffix="ساعت"
             helperText="مثلاً ۱۲ یعنی تا ۱۲ ساعت قبل بدون جریمه"
           />
@@ -629,7 +620,6 @@ export function SpaceAndStationManager({
             max={100}
             value={noShowPenaltyPercent}
             onValueChange={(next) => setNoShowPenaltyPercent(next)}
-            placeholder="مثلاً ۵۰"
             suffix="٪"
             helperText="درصد کسر از بیعانه یا مبلغ در صورت عدم حضور"
           />
@@ -1346,7 +1336,6 @@ export function SpaceAndStationManager({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={verticalConfig.namePlaceholder}
               onFocus={() => setActiveFormScope('generic')}
               className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
             />
@@ -1372,11 +1361,6 @@ export function SpaceAndStationManager({
                 setUseCustomKind(true);
                 return '__custom__';
               }}
-              createPlaceholder={
-                verticalConfig.vertical === 'clinic'
-                  ? 'نوع دلخواه (مثلاً جراح، اتاق لیزر)...'
-                  : 'عنوان نوع دلخواه را بنویسید...'
-              }
               createButtonLabel="ثبت نوع"
               options={[
                 ...verticalConfig.kindOptions.map((opt) => ({
@@ -1397,7 +1381,6 @@ export function SpaceAndStationManager({
               type="text"
               value={tableCode}
               onChange={(e) => setTableCode(e.target.value)}
-              placeholder={verticalConfig.codePlaceholder}
               className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 font-mono-num text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -1412,7 +1395,6 @@ export function SpaceAndStationManager({
               type="text"
               value={specialty}
               onChange={(e) => setSpecialty(e.target.value)}
-              placeholder={verticalConfig.specialtyPlaceholder}
               className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -1488,7 +1470,6 @@ export function SpaceAndStationManager({
                 value={price}
                 onValueChange={(digits) => setPrice(digits)}
                 min={0}
-                placeholder="۰ = قیمت خدمت"
               />
               <NumericInput
                 label="مدت پیش‌فرض (دقیقه)"
@@ -1510,7 +1491,6 @@ export function SpaceAndStationManager({
             type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder={verticalConfig.descriptionPlaceholder}
             className="w-full min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-slate-900 dark:text-slate-100"
           />
         </div>
@@ -1544,7 +1524,6 @@ export function SpaceAndStationManager({
                       }
                     : undefined
                 }
-                createPlaceholder="افزودن سریع یک خدمت جدید..."
                 createButtonLabel="افزودن خدمت"
               />
             </div>
@@ -1571,7 +1550,6 @@ export function SpaceAndStationManager({
                 }
                 return clean;
               }}
-              createPlaceholder="افزودن امکان یا شرط دلخواه (مثلاً پارکینگ)..."
               createButtonLabel="افزودن"
             />
           </div>

@@ -160,7 +160,6 @@ export function ManagerAccountTab({
               type="text"
               value={mgrNameDraft}
               onChange={(e) => setMgrNameDraft(e.target.value)}
-              placeholder="مثال: رادین شریفی"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -174,7 +173,6 @@ export function ManagerAccountTab({
               dir="ltr"
               value={mgrPhoneDraft}
               onChange={(e) => setMgrPhoneDraft(e.target.value)}
-              placeholder="09120000000"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -186,7 +184,6 @@ export function ManagerAccountTab({
               type="text"
               value={mgrSpecialtyDraft}
               onChange={(e) => setMgrSpecialtyDraft(e.target.value)}
-              placeholder="مثال: مدیر مجموعه و هیرکات تخصصی"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -195,7 +192,6 @@ export function ManagerAccountTab({
             label="ایمیل (اختیاری)"
             value={mgrEmailDraft}
             onChange={setMgrEmailDraft}
-            placeholder="manager@example.com"
           />
           <div className="space-y-1">
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -205,7 +201,6 @@ export function ManagerAccountTab({
               type="text"
               value={mgrCityDraft}
               onChange={(e) => setMgrCityDraft(e.target.value)}
-              placeholder="تهران"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -217,7 +212,6 @@ export function ManagerAccountTab({
               type="text"
               value={mgrBirthDateDraft}
               onChange={(e) => setMgrBirthDateDraft(e.target.value)}
-              placeholder="۱۳۷۰/۰۶/۲۰"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -231,7 +225,6 @@ export function ManagerAccountTab({
             type="text"
             value={mgrBioDraft}
             onChange={(e) => setMgrBioDraft(e.target.value)}
-            placeholder="سابقه کاری یا توضیح کوتاه برای همکاران و پشتیبانی..."
             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
           />
         </div>

@@ -413,7 +413,6 @@ export function AnalyticsReportTab({
             min={0}
             value={fixedCost}
             onValueChange={(digits) => setFixedCost(digits)}
-            placeholder="مثلاً ۲۵,۰۰۰,۰۰۰"
             helperText="اجاره، آب و برق، اینترنت و هزینه‌های ثابت."
           />
 

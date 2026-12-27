@@ -254,7 +254,6 @@ export function AdminCmsTab({
                       header: { ...prev.header, brandTagline: e.target.value },
                     }))
                   }
-                  placeholder="مثلاً: نوبت‌دهی آنلاین کسب‌وکارها"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
                 />
               </div>
@@ -271,7 +270,6 @@ export function AdminCmsTab({
                       header: { ...prev.header, panelCtaLabel: e.target.value },
                     }))
                   }
-                  placeholder="مثلاً: ورود به پنل"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
                 />
               </div>
@@ -288,7 +286,6 @@ export function AdminCmsTab({
                       header: { ...prev.header, secondaryCtaLabel: e.target.value },
                     }))
                   }
-                  placeholder="مثلاً: مشاهده تعرفه‌ها"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"
                 />
               </div>
@@ -364,7 +361,6 @@ export function AdminCmsTab({
                           header: { ...prev.header, primaryCtaTarget: e.target.value },
                         }))
                       }
-                      placeholder="businesses | plans | articles | register-business | https://..."
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
                     />
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -416,11 +412,10 @@ export function AdminCmsTab({
                           header: { ...prev.header, secondaryCtaTarget: e.target.value },
                         }))
                       }
-                      placeholder="register-business | plans | contact | https://..."
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
                     />
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      مثال: <span className="font-mono-num">register-business</span> برای ثبت کسب‌وکار جدید یا آدرس کامل خارجی مانند <span className="font-mono-num">https://example.com</span>
+                      مثال: <span className="font-mono-num">register-business</span> برای ثبت کسب‌وکار جدید یا آدرس کامل خارجی مانند <span className="font-mono-num">https://keykhalie.ir</span>
                     </p>
                   </div>
                 </div>
@@ -778,7 +773,6 @@ export function AdminCmsTab({
                       aboutPage: { ...prev.aboutPage, title: e.target.value },
                     }))
                   }
-                  placeholder="عنوان صفحه درباره ما"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -795,7 +789,6 @@ export function AdminCmsTab({
                       aboutPage: { ...prev.aboutPage, lead: e.target.value },
                     }))
                   }
-                  placeholder="مقدمه اصلی"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -812,7 +805,6 @@ export function AdminCmsTab({
                       aboutPage: { ...prev.aboutPage, storyHeading: e.target.value },
                     }))
                   }
-                  placeholder="تیتر داستان"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -832,7 +824,6 @@ export function AdminCmsTab({
                       },
                     }))
                   }
-                  placeholder="پاراگراف‌های داستان (هر خط یک پاراگراف)"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -855,7 +846,6 @@ export function AdminCmsTab({
                       contactPage: { ...prev.contactPage, title: e.target.value },
                     }))
                   }
-                  placeholder="عنوان تماس با ما"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -872,7 +862,6 @@ export function AdminCmsTab({
                       contactPage: { ...prev.contactPage, subtitle: e.target.value },
                     }))
                   }
-                  placeholder="زیرعنوان تماس با ما"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -889,7 +878,6 @@ export function AdminCmsTab({
                       contactPage: { ...prev.contactPage, officeAddress: e.target.value },
                     }))
                   }
-                  placeholder="آدرس دفتر"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -909,7 +897,6 @@ export function AdminCmsTab({
                       },
                     }))
                   }
-                  placeholder="ساعات پاسخگویی"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -959,7 +946,6 @@ export function AdminCmsTab({
                             },
                           }))
                         }
-                        placeholder="عنوان سئو مرورگر"
                         className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
                       />
                     </div>
@@ -982,7 +968,6 @@ export function AdminCmsTab({
                             },
                           }))
                         }
-                        placeholder="توضیحات متا سئو (Meta Description)"
                         className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
                       />
                     </div>
@@ -1064,7 +1049,6 @@ export function AdminCmsTab({
                   type="text"
                   value={newArtTitle}
                   onChange={(e) => setNewArtTitle(e.target.value)}
-                  placeholder="مثلاً: راهنمای رزرو میز در کافه"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -1077,7 +1061,6 @@ export function AdminCmsTab({
                   dir="ltr"
                   value={newArtSlug}
                   onChange={(e) => setNewArtSlug(e.target.value)}
-                  placeholder="cafe-booking-guide"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
                 />
               </div>
@@ -1089,7 +1072,6 @@ export function AdminCmsTab({
                   type="text"
                   value={newArtAuthor}
                   onChange={(e) => setNewArtAuthor(e.target.value)}
-                  placeholder="نام نویسنده"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -1103,7 +1085,6 @@ export function AdminCmsTab({
                   type="text"
                   value={newArtCategory}
                   onChange={(e) => setNewArtCategory(e.target.value)}
-                  placeholder="دسته‌بندی اصلی"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -1115,7 +1096,6 @@ export function AdminCmsTab({
                   type="text"
                   value={newArtCategories}
                   onChange={(e) => setNewArtCategories(e.target.value)}
-                  placeholder="مثلاً: مدیریت نوبت, کافه‌داری"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -1127,7 +1107,6 @@ export function AdminCmsTab({
                   type="text"
                   value={newArtTags}
                   onChange={(e) => setNewArtTags(e.target.value)}
-                  placeholder="مثلاً: رزرو, کاهش لغو"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -1141,7 +1120,6 @@ export function AdminCmsTab({
                   type="text"
                   value={newArtReadTime}
                   onChange={(e) => setNewArtReadTime(e.target.value)}
-                  placeholder="مثلاً ۵ دقیقه مطالعه"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -1151,7 +1129,6 @@ export function AdminCmsTab({
                 max={60}
                 value={newArtReadMinutes}
                 onValueChange={(next) => setNewArtReadMinutes(next)}
-                placeholder="مثلاً ۵"
                 suffix="دقیقه"
               />
             </div>
@@ -1172,7 +1149,6 @@ export function AdminCmsTab({
                   dir="ltr"
                   value={newArtImage}
                   onChange={(e) => setNewArtImage(e.target.value)}
-                  placeholder="مسیر تصویر شاخص (خالی = تصویر ثابت)"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
                 />
               </div>
@@ -1207,7 +1183,6 @@ export function AdminCmsTab({
                 type="text"
                 value={newArtExcerpt}
                 onChange={(e) => setNewArtExcerpt(e.target.value)}
-                placeholder="خلاصه کوتاه مقاله برای کارت مقالات..."
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
               />
             </div>
@@ -1219,7 +1194,6 @@ export function AdminCmsTab({
                 rows={3}
                 value={newArtBody}
                 onChange={(e) => setNewArtBody(e.target.value)}
-                placeholder="متن کامل مقاله (هر پاراگراف در یک خط)..."
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
               />
             </div>
@@ -1631,7 +1605,6 @@ export function AdminCmsTab({
                   type="text"
                   value={newPageTitle}
                   onChange={(e) => setNewPageTitle(e.target.value)}
-                  placeholder="مثلاً قوانین و حریم خصوصی"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -1644,7 +1617,6 @@ export function AdminCmsTab({
                   dir="ltr"
                   value={newPageSlug}
                   onChange={(e) => setNewPageSlug(e.target.value)}
-                  placeholder="privacy-policy"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num"
                 />
               </div>
@@ -1656,7 +1628,6 @@ export function AdminCmsTab({
                   type="text"
                   value={newPageSubtitle}
                   onChange={(e) => setNewPageSubtitle(e.target.value)}
-                  placeholder="زیرعنوان کوتاه صفحه"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -1668,7 +1639,6 @@ export function AdminCmsTab({
                   type="text"
                   value={newPageMetaDesc}
                   onChange={(e) => setNewPageMetaDesc(e.target.value)}
-                  placeholder="توضیحات متا برای گوگل..."
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
                 />
               </div>
@@ -1681,7 +1651,6 @@ export function AdminCmsTab({
                 type="text"
                 value={newPageSectionHeading}
                 onChange={(e) => setNewPageSectionHeading(e.target.value)}
-                placeholder="تیتر بخش اول صفحه..."
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
               />
             </div>
@@ -1693,7 +1662,6 @@ export function AdminCmsTab({
                 rows={3}
                 value={newPageSectionBody}
                 onChange={(e) => setNewPageSectionBody(e.target.value)}
-                placeholder="متن کامل بخش اول..."
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs"
               />
             </div>

@@ -54,7 +54,7 @@ export function SmartSelect({
   disabled = false,
   className = '',
   onCreateOption,
-  createPlaceholder = 'عنوان جدید را بنویسید...',
+  createPlaceholder = '',
   createButtonLabel = 'افزودن',
 }: SmartSelectProps) {
   const [open, setOpen] = useState(false);
@@ -201,7 +201,6 @@ export function SmartSelect({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="جست‌وجو در گزینه‌ها..."
                 className="w-full min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pr-9 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600 dark:focus:border-blue-400"
               />
             </div>
@@ -265,7 +264,6 @@ export function SmartSelect({
                     handleCreate();
                   }
                 }}
-                placeholder={createPlaceholder}
                 className="flex-1 min-w-0 min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100"
               />
               <button
@@ -317,7 +315,7 @@ export function SmartMultiSelect({
   disabled = false,
   className = '',
   onCreateOption,
-  createPlaceholder = 'افزودن مورد جدید...',
+  createPlaceholder = '',
   createButtonLabel = 'افزودن',
 }: SmartMultiSelectProps) {
   const [open, setOpen] = useState(false);
@@ -476,7 +474,6 @@ export function SmartMultiSelect({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="جست‌وجو..."
                 className="w-full min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pr-9 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600 dark:focus:border-blue-400"
               />
             </div>
@@ -557,7 +554,6 @@ export function SmartMultiSelect({
                     handleCreate();
                   }
                 }}
-                placeholder={createPlaceholder}
                 className="flex-1 min-w-0 min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100"
               />
               <button

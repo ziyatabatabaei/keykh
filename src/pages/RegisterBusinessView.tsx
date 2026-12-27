@@ -266,7 +266,6 @@ export function RegisterBusinessView({
                         value={ownerName}
                         onChange={(e) => setOwnerName(e.target.value)}
                         autoComplete="name"
-                        placeholder="مثلاً علی رضایی"
                         className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
                       />
                     </div>
@@ -276,7 +275,6 @@ export function RegisterBusinessView({
                       required
                       value={phone}
                       onChange={setPhone}
-                      placeholder="09123456789"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -288,7 +286,6 @@ export function RegisterBusinessView({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       autoComplete="new-password"
-                      placeholder="رمز عبور اختصاصی خود را بنویسید"
                       dir="ltr"
                       className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
                     />
@@ -307,7 +304,6 @@ export function RegisterBusinessView({
                         type="text"
                         value={businessName}
                         onChange={(e) => setBusinessName(e.target.value)}
-                        placeholder="مثلاً آرایشگاه مدرن آرش"
                         className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
                       />
                     </div>
@@ -336,7 +332,6 @@ export function RegisterBusinessView({
                         type="text"
                         value={businessSlug}
                         onChange={(e) => setBusinessSlug(sanitizeSlugValue(e.target.value))}
-                        placeholder="arash-studio"
                         className="flex-1 bg-transparent px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none"
                       />
                       <span className="px-3 py-2.5 text-xs text-slate-500 border-l border-slate-200 dark:border-slate-700 font-mono-num">
@@ -391,7 +386,6 @@ export function RegisterBusinessView({
                         type="text"
                         value={neighborhood}
                         onChange={(e) => setNeighborhood(e.target.value)}
-                        placeholder="مثلاً ونک"
                         className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
                       />
                     </div>

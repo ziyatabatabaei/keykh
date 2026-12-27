@@ -867,7 +867,6 @@ export function AdminPanelView({
                         required
                         value={newPlanName}
                         onChange={(e) => setNewPlanName(e.target.value)}
-                        placeholder="مثلاً: سازمانی یا وی‌آی‌پی"
                         className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                       />
                       <span className="block text-[11px] text-slate-500 dark:text-slate-400">
@@ -879,7 +878,6 @@ export function AdminPanelView({
                       min={0}
                       value={newPlanPrice}
                       onValueChange={(digits) => setNewPlanPrice(digits)}
-                      placeholder="۴۹۰,۰۰۰"
                       helperText="برای پلن رایگان عدد ۰ وارد کنید"
                     />
                     <div className="space-y-1">
@@ -890,7 +888,6 @@ export function AdminPanelView({
                         type="text"
                         value={newPlanAudience}
                         onChange={(e) => setNewPlanAudience(e.target.value)}
-                        placeholder="مثلاً: کلینیک‌ها و مجموعه‌های چندشعبه‌ای"
                         className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                       />
                       <span className="block text-[11px] text-slate-500 dark:text-slate-400">
@@ -907,7 +904,6 @@ export function AdminPanelView({
                         type="text"
                         value={newPlanBadge}
                         onChange={(e) => setNewPlanBadge(e.target.value)}
-                        placeholder="مثلاً: پرفروش"
                         className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                       />
                     </div>
@@ -916,7 +912,6 @@ export function AdminPanelView({
                       min={1}
                       value={newPlanOrder}
                       onValueChange={(next) => setNewPlanOrder(next)}
-                      placeholder={toPersianDigits(db.plans.length + 1)}
                     />
                     <NumericInput
                       label="سقف خدمات (-۱ = نامحدود)"
@@ -946,7 +941,6 @@ export function AdminPanelView({
                       rows={2}
                       value={newPlanHighlights}
                       onChange={(e) => setNewPlanHighlights(e.target.value)}
-                      placeholder="ثبت تا ۲۰ خدمت و پکیج تخصصی&#10;درگاه رزرو آنلاین با محاسبه خودکار بیعانه"
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                     />
                   </div>
@@ -1140,7 +1134,6 @@ export function AdminPanelView({
                               type="text"
                               value={plan.audience ?? ''}
                               onChange={(e) => onUpdatePlan({ ...plan, audience: e.target.value })}
-                              placeholder="مثلاً: مناسب سالن‌ها و مجموعه‌های پرمراجعه"
                               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                             />
                           </div>
@@ -1157,7 +1150,6 @@ export function AdminPanelView({
                                   badgeText: e.target.value.trim() ? e.target.value : undefined,
                                 })
                               }
-                              placeholder="مثلاً: پرفروش / اقتصادی"
                               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                             />
                           </div>
@@ -1171,7 +1163,6 @@ export function AdminPanelView({
                                 displayOrder: str === '' ? undefined : Math.max(1, num),
                               })
                             }
-                            placeholder="۱، ۲، ۳..."
                           />
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 items-center">
@@ -1231,7 +1222,6 @@ export function AdminPanelView({
                                 customHighlightBullets: bullets.length > 0 ? bullets : undefined,
                               });
                             }}
-                            placeholder="اگر پر شود، جایگزین لیست خودکار امکانات در کارت صفحه تعرفه‌ها می‌شود..."
                             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                           />
                           <span className="block text-[11px] text-slate-500 dark:text-slate-400">
@@ -1322,7 +1312,6 @@ export function AdminPanelView({
                     type="text"
                     value={newMenuLabel}
                     onChange={(e) => setNewMenuLabel(e.target.value)}
-                    placeholder="مثال: مجله آموزشی"
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                   />
                 </div>
@@ -1354,7 +1343,6 @@ export function AdminPanelView({
                     dir="ltr"
                     value={newMenuTarget}
                     onChange={(e) => setNewMenuTarget(e.target.value)}
-                    placeholder="about / contact / plans"
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
                   />
                 </div>
@@ -1393,7 +1381,6 @@ export function AdminPanelView({
                       dir="ltr"
                       value={newMenuCustomIconUrl}
                       onChange={(e) => setNewMenuCustomIconUrl(e.target.value)}
-                      placeholder="/icon.svg یا https://.../favicon.png"
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
                     />
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1433,7 +1420,6 @@ export function AdminPanelView({
                                       label: e.target.value,
                                     })
                                   }
-                                  placeholder="مثال: تعرفه‌ها"
                                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100"
                                 />
                               </div>
@@ -1476,7 +1462,6 @@ export function AdminPanelView({
                                       target: e.target.value,
                                     })
                                   }
-                                  placeholder="plans / about"
                                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-mono-num text-slate-900 dark:text-slate-100"
                                 />
                               </div>
@@ -1518,7 +1503,6 @@ export function AdminPanelView({
                                       customIconUrl: e.target.value,
                                     })
                                   }
-                                  placeholder="/icon.svg یا https://.../favicon.png"
                                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-mono-num text-slate-900 dark:text-slate-100"
                                 />
                               </div>
@@ -1679,7 +1663,6 @@ export function AdminPanelView({
                                 [menu.id]: { ...subDraft, label: e.target.value },
                               }))
                             }
-                            placeholder="مثلاً: قوانین رزرو"
                             className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
                           />
                         </div>
@@ -1696,7 +1679,6 @@ export function AdminPanelView({
                                 [menu.id]: { ...subDraft, description: e.target.value },
                               }))
                             }
-                            placeholder="نمایش زیر لینک در منوی کشویی..."
                             className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
                           />
                         </div>
@@ -1714,7 +1696,6 @@ export function AdminPanelView({
                                 [menu.id]: { ...subDraft, target: e.target.value },
                               }))
                             }
-                            placeholder="plans / cat-cafe"
                             className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-mono-num text-slate-900 dark:text-slate-100"
                           />
                         </div>
@@ -1792,7 +1773,6 @@ export function AdminPanelView({
                       dir="ltr"
                       value={featKey}
                       onChange={(e) => setFeatKey(e.target.value)}
-                      placeholder="discount_codes"
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
                     />
                     <span className="block text-[11px] text-slate-500 dark:text-slate-400">
@@ -1807,7 +1787,6 @@ export function AdminPanelView({
                       type="text"
                       value={featName}
                       onChange={(e) => setFeatName(e.target.value)}
-                      placeholder="کدهای تخفیف اختصاصی"
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                     />
                     <span className="block text-[11px] text-slate-500 dark:text-slate-400">
@@ -1841,7 +1820,6 @@ export function AdminPanelView({
                     type="text"
                     value={featDesc}
                     onChange={(e) => setFeatDesc(e.target.value)}
-                    placeholder="مثلاً: صدور کد تخفیف درصدی و مناسبتی برای مشتریان بازگشتی..."
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                   />
                 </div>
@@ -1971,7 +1949,6 @@ export function AdminPanelView({
                       type="text"
                       value={tenantSearch}
                       onChange={(e) => setTenantSearch(e.target.value)}
-                      placeholder="جستجو با نام، اسلاگ، مالک، موبایل یا شهر..."
                       className="w-full min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pr-9 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-blue-400 focus:outline-none"
                     />
                   </div>
@@ -2250,7 +2227,6 @@ export function AdminPanelView({
                                           label={field.label}
                                           min={-1}
                                           value={val !== undefined ? val : ''}
-                                          placeholder="مطابق پلن"
                                           onValueChange={(str, num) => {
                                             if (str === '-') return;
                                             const nextLimits: Partial<PlanLimits> = {
@@ -2335,7 +2311,6 @@ export function AdminPanelView({
                       type="text"
                       value={catName}
                       onChange={(e) => setCatName(e.target.value)}
-                      placeholder="مثال: کلینیک دندان‌پزشکی"
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                     />
                   </div>
@@ -2348,7 +2323,6 @@ export function AdminPanelView({
                       dir="ltr"
                       value={catSlug}
                       onChange={(e) => setCatSlug(e.target.value)}
-                      placeholder="dental"
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
                     />
                   </div>
@@ -2371,7 +2345,6 @@ export function AdminPanelView({
                       type="text"
                       value={catBookingNoun}
                       onChange={(e) => setCatBookingNoun(e.target.value)}
-                      placeholder="مثلاً: رزرو"
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                     />
                   </div>
@@ -2383,7 +2356,6 @@ export function AdminPanelView({
                       type="text"
                       value={catBookingVerb}
                       onChange={(e) => setCatBookingVerb(e.target.value)}
-                      placeholder="رزرو نوبت یا رزرو میز"
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                     />
                   </div>
@@ -2641,7 +2613,6 @@ export function AdminPanelView({
                         type="search"
                         value={userSearch}
                         onChange={(e) => setUserSearch(e.target.value)}
-                        placeholder="جستجو بر اساس نام، شماره موبایل، ایمیل یا شهر..."
                         aria-label="جستجوی کاربر"
                         className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pr-9 pl-8 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
                       />
@@ -2991,7 +2962,6 @@ export function AdminPanelView({
                             onChange={(e) =>
                               setAdminReplyDrafts((prev) => ({ ...prev, [tk.id]: e.target.value }))
                             }
-                            placeholder="پاسخ رسمی پشتیبانی را بنویسید..."
                             className="flex-1 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100"
                           />
                           <button
@@ -3105,7 +3075,6 @@ export function AdminPanelView({
                 label="ایمیل (اختیاری)"
                 value={editUserEmail}
                 onChange={setEditUserEmail}
-                placeholder="user@example.com"
               />
 
               <div className="space-y-1">
@@ -3116,7 +3085,6 @@ export function AdminPanelView({
                   type="text"
                   value={editUserCity}
                   onChange={(e) => setEditUserCity(e.target.value)}
-                  placeholder="مثلاً تهران"
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -3167,7 +3135,6 @@ export function AdminPanelView({
                   type="text"
                   value={editUserSpecialty}
                   onChange={(e) => setEditUserSpecialty(e.target.value)}
-                  placeholder="مثلاً مدیر مجموعه یا مشتری ویژه"
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -3193,7 +3160,6 @@ export function AdminPanelView({
                   dir="ltr"
                   value={editUserNewPassword}
                   onChange={(e) => setEditUserNewPassword(e.target.value)}
-                  placeholder="در صورت خالی گذاشتن، رمز فعلی تغییر نمی‌کند (حداقل ۶ کاراکتر)"
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -3209,7 +3175,6 @@ export function AdminPanelView({
                   rows={2}
                   value={editUserAdminNote}
                   onChange={(e) => setEditUserAdminNote(e.target.value)}
-                  placeholder="مثلاً پیگیری پشتیبانی، وضعیت احراز هویت یا تذکر مدیریتی..."
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                 />
               </div>

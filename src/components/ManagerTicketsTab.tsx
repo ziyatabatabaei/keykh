@@ -116,7 +116,6 @@ export function ManagerTicketsTab({
                 setTicketSubject(e.target.value);
                 if (ticketError) setTicketError(null);
               }}
-              placeholder="مثال: راهنمایی فعال‌سازی درگاه یا تقویم"
               className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -163,7 +162,6 @@ export function ManagerTicketsTab({
               setTicketMessage(e.target.value);
               if (ticketError) setTicketError(null);
             }}
-            placeholder="جزئیات درخواست یا مشکل خود را بنویسید..."
             className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100"
           />
         </div>
@@ -269,7 +267,6 @@ export function ManagerTicketsTab({
                           [ticket.id]: e.target.value,
                         }))
                       }
-                      placeholder="پاسخ یا توضیح تکمیلی خود را بنویسید..."
                       className="flex-1 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100"
                     />
                     <button

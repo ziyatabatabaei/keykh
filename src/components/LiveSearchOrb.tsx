@@ -20,7 +20,7 @@ export function LiveSearchOrb({
   value,
   onChange,
   resultCount,
-  placeholder = 'نام مجموعه، خدمت یا محله...',
+  placeholder = '',
   className = '',
 }: LiveSearchOrbProps) {
   const [focused, setFocused] = useState(false);

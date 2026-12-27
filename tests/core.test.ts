@@ -6298,6 +6298,40 @@ test('Phase 39: extended Admin business insights (retention, peak schedule, top 
   assert.ok(modalSrc.includes('نزدیک سقف سهمیه'));
 });
 
+test('Phase 40: zero hardcoded input placeholders and zero example.com references in UI', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const offenders: string[] = [];
+  const exampleHits: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(tsx|ts)$/.test(entry.name)) {
+        const text = fs.readFileSync(full, 'utf8');
+        const rel = path.relative(process.cwd(), full);
+        if (entry.name.endsWith('.tsx')) {
+          const matches = text.match(/placeholder\s*=\s*(?:"[^"]+"|'[^']+'|\{[^}]+\})/g) ?? [];
+          for (const m of matches) {
+            if (m.replace(/\s+/g, '') === 'placeholder={placeholder}') continue;
+            // Allow dropdown button default labels inside SmartSelectField
+            if (rel.endsWith('SmartSelectField.tsx') && (m.includes('انتخاب کنید') || m.includes('انتخاب موارد'))) {
+              continue;
+            }
+            offenders.push(`${rel}: ${m}`);
+          }
+        }
+        if (/example\.com/i.test(text)) {
+          exampleHits.push(rel);
+        }
+      }
+    }
+  };
+  walk(path.resolve(process.cwd(), 'src'));
+  assert.deepEqual(offenders, [], `Found remaining hardcoded placeholders: ${offenders.join(', ')}`);
+  assert.deepEqual(exampleHits, [], `Found remaining example.com references: ${exampleHits.join(', ')}`);
+});
+
 
 
 

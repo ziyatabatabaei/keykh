@@ -442,7 +442,6 @@ export function SmsMarketingTab({
                 setLoyalty((prev) => ({ ...prev, rewardTitle: e.target.value }));
                 setSavedNotice(false);
               }}
-              placeholder="مثلاً ۲۰٪ تخفیف نوبت بعدی"
               className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
             />
           </div>

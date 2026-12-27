@@ -309,7 +309,6 @@ export function BusinessesDirectoryView({
             value={query}
             onChange={setQuery}
             resultCount={pagedTenants.total}
-            placeholder="نام مجموعه، خدمت یا محله..."
             className="flex-1 min-w-0 md:col-span-5"
           />
 

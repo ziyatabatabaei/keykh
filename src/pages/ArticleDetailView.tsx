@@ -374,7 +374,6 @@ export function ArticleDetailView({
                   type="text"
                   value={authorName}
                   onChange={(e) => setAuthorName(e.target.value)}
-                  placeholder="مثلاً علی رضایی"
                   className="w-full sm:max-w-xs min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -387,7 +386,6 @@ export function ArticleDetailView({
                 rows={3}
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
-                placeholder="تجربه یا سوال خودتان را بنویسید..."
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100"
               />
             </div>

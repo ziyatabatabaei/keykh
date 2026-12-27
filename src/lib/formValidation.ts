@@ -135,7 +135,7 @@ export function validateStrictEmail(
   if (!emailRegex.test(normalized)) {
     return {
       valid: false,
-      error: 'لطفاً یک ایمیل معتبر انگلیسی وارد کنید (مثلاً name@example.com).',
+      error: 'لطفاً یک ایمیل معتبر انگلیسی وارد کنید.',
       normalized,
     };
   }
@@ -198,11 +198,11 @@ export function validateStrictUrl(
     const candidate = /^https?:\/\//i.test(normalized) ? normalized : `https://${normalized}`;
     const parsed = new URL(candidate);
     if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname.includes('.')) {
-      return { valid: false, error: 'نشانی سایت معتبر نیست (مثال: https://example.com).', normalized };
+      return { valid: false, error: 'نشانی سایت معتبر نیست.', normalized };
     }
     return { valid: true, normalized: /^https?:\/\//i.test(normalized) ? normalized : candidate };
   } catch {
-    return { valid: false, error: 'نشانی سایت معتبر نیست (مثال: https://example.com).', normalized };
+    return { valid: false, error: 'نشانی سایت معتبر نیست.', normalized };
   }
 }
 

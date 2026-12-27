@@ -35,7 +35,7 @@ export function RhythmicPhoneInput({
   label,
   value,
   onChange,
-  placeholder = '09123456789',
+  placeholder = '',
   autoComplete = 'tel',
   allowEmail = false,
   disabled = false,

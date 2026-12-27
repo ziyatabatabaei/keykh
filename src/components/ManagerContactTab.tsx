@@ -57,7 +57,6 @@ export function ManagerContactTab({
             value={currentDraft.phone}
             dir="ltr"
             onChange={(e) => setProfileDraft({ ...currentDraft, phone: e.target.value })}
-            placeholder="021-88991122"
             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
           />
           <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
@@ -76,7 +75,6 @@ export function ManagerContactTab({
             onChange={(e) =>
               setProfileDraft({ ...currentDraft, instagram: e.target.value })
             }
-            placeholder="@salon.ziba"
             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
           />
           <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
@@ -131,7 +129,6 @@ export function ManagerContactTab({
             type="text"
             value={newChannelLabel}
             onChange={(e) => setNewChannelLabel(e.target.value)}
-            placeholder="عنوان (مثلاً پشتیبانی ایتا)"
             className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
           />
           <div className="flex gap-2">
@@ -139,7 +136,6 @@ export function ManagerContactTab({
               type="text"
               value={newChannelUrl}
               onChange={(e) => setNewChannelUrl(e.target.value)}
-              placeholder="لینک (https://...)"
               dir="ltr"
               className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
             />

@@ -376,7 +376,6 @@ export function AdminMenusAndRoadmapEditor({
               type="text"
               value={newMobLabel}
               onChange={(e) => setNewMobLabel(e.target.value)}
-              placeholder="مثال: تعرفه‌ها"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -416,7 +415,6 @@ export function AdminMenusAndRoadmapEditor({
               dir="ltr"
               value={newMobTarget}
               onChange={(e) => setNewMobTarget(e.target.value)}
-              placeholder="home / businesses / plans / kk-nearby-map"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -439,7 +437,6 @@ export function AdminMenusAndRoadmapEditor({
                 dir="ltr"
                 value={newMobCustomIconUrl}
                 onChange={(e) => setNewMobCustomIconUrl(e.target.value)}
-                placeholder="/icon.svg یا https://.../favicon.png"
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-mono-num text-slate-900 dark:text-slate-100"
               />
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -550,7 +547,6 @@ export function AdminMenusAndRoadmapEditor({
                             customIconUrl: e.target.value,
                           })
                         }
-                        placeholder="/icon.svg"
                         className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono-num text-slate-900 dark:text-slate-100"
                       />
                     </div>
@@ -767,7 +763,6 @@ export function AdminMenusAndRoadmapEditor({
               onChange={(e) =>
                 commitRoadmap({ ...roadmap, outcomeCtaLabel: e.target.value })
               }
-              placeholder="مشاهده کسب‌وکارها و رزرو نوبت"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -809,7 +804,6 @@ export function AdminMenusAndRoadmapEditor({
               type="text"
               value={newStepNumber}
               onChange={(e) => setNewStepNumber(e.target.value)}
-              placeholder="۰۵"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-sm text-center text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -821,7 +815,6 @@ export function AdminMenusAndRoadmapEditor({
               type="text"
               value={newStepTitle}
               onChange={(e) => setNewStepTitle(e.target.value)}
-              placeholder="مثال: ثبت نظر و امتیاز"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -833,7 +826,6 @@ export function AdminMenusAndRoadmapEditor({
               type="text"
               value={newStepDesc}
               onChange={(e) => setNewStepDesc(e.target.value)}
-              placeholder="بعد از اتمام نوبت، تجربه‌ات را برای بقیه بنویس."
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>

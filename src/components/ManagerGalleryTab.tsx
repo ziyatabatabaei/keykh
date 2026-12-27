@@ -310,7 +310,6 @@ export function ManagerGalleryTab({
                   type="text"
                   value={albumTitleDraft}
                   onChange={(e) => setAlbumTitleDraft(e.target.value)}
-                  placeholder="مثال: فضای اصلی یا اتاق VIP"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -322,7 +321,6 @@ export function ManagerGalleryTab({
                   type="text"
                   value={albumDescDraft}
                   onChange={(e) => setAlbumDescDraft(e.target.value)}
-                  placeholder="مثال: آشنایی با دکوراسیون و امکانات"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -541,11 +539,6 @@ export function ManagerGalleryTab({
                 type="text"
                 value={galTitle}
                 onChange={(e) => setGalTitle(e.target.value)}
-                placeholder={
-                  galType === 'portfolio'
-                    ? 'مثال: استایل فید کلاسیک با ریش‌تراش'
-                    : 'مثال: نمای سالن اصلی و میزهای نورگیر'
-                }
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -557,7 +550,6 @@ export function ManagerGalleryTab({
                 type="text"
                 value={galCaption}
                 onChange={(e) => setGalCaption(e.target.value)}
-                placeholder="توضیح کوتاه درباره اجرا یا امکانات فضا..."
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>

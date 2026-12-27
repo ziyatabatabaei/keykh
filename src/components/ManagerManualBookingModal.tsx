@@ -283,7 +283,6 @@ export function ManagerManualBookingModal({
                       type="search"
                       value={manualCustSearch}
                       onChange={(e) => setManualCustSearch(e.target.value)}
-                      placeholder="جستجوی نام یا موبایل مشتری قبلی..."
                       className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
                     />
                   </div>
@@ -331,7 +330,6 @@ export function ManagerManualBookingModal({
                       setManualCustName(e.target.value);
                       setManualError(null);
                     }}
-                    placeholder="مثال: علی رضایی"
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100"
                   />
                 </div>
@@ -348,7 +346,6 @@ export function ManagerManualBookingModal({
                       setManualCustPhone(e.target.value);
                       setManualError(null);
                     }}
-                    placeholder="09120000000"
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm font-mono-num text-slate-900 dark:text-slate-100"
                   />
                 </div>
@@ -556,7 +553,6 @@ export function ManagerManualBookingModal({
                   type="text"
                   value={manualNote}
                   onChange={(e) => setManualNote(e.target.value)}
-                  placeholder="توضیح یا درخواست ویژه مشتری..."
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-xs text-slate-900 dark:text-slate-100"
                 />
               </div>

@@ -309,7 +309,6 @@ export function ContactView({
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="مثلاً: سارا محمدی"
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-700 dark:focus:border-teal-400"
                 />
               </label>
@@ -320,7 +319,6 @@ export function ContactView({
                 required
                 value={phone}
                 onChange={setPhone}
-                placeholder="09123456789"
                 helperText="برای پاسخ‌گویی سریع تیم پشتیبانی وارد کنید."
               />
             </div>
@@ -331,7 +329,6 @@ export function ContactView({
                 label="ایمیل (اختیاری)"
                 value={email}
                 onChange={setEmail}
-                placeholder="name@example.com"
               />
 
               <label className="block space-y-1.5">
@@ -342,7 +339,6 @@ export function ContactView({
                   type="text"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder="مثلاً: همکاری کسب‌وکار یا سوال درباره پلن"
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-700 dark:focus:border-teal-400"
                 />
               </label>
@@ -356,7 +352,6 @@ export function ContactView({
                 rows={4}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="توضیحات یا سوال خود را بنویسید..."
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs sm:text-sm leading-6 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-700 dark:focus:border-teal-400"
               />
               <span className="block text-[11px] text-slate-500 dark:text-slate-400">

@@ -142,7 +142,6 @@ export function GlobalSearchModal({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="جستجوی سریع کسب‌وکار، صنف، شهر، محله یا خدمت..."
             aria-label="عبارت جستجو"
             className="flex-1 min-w-0 bg-transparent text-sm sm:text-base font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none py-1.5"
           />

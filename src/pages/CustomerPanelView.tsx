@@ -794,7 +794,6 @@ export function CustomerPanelView({
                 type="text"
                 value={nameDraft}
                 onChange={(e) => setNameDraft(e.target.value)}
-                placeholder="مثال: سارا احمدی"
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -807,7 +806,6 @@ export function CustomerPanelView({
               required
               value={phoneDraft}
               onChange={setPhoneDraft}
-              placeholder="09120000000"
               helperText="برای ارسال یادآور پیامکی و هماهنگی تغییرات نوبت."
             />
             <ValidatedInput
@@ -815,7 +813,6 @@ export function CustomerPanelView({
               label="ایمیل (اختیاری)"
               value={emailDraft}
               onChange={setEmailDraft}
-              placeholder="you@example.com"
               helperText="برای دریافت رسید و اطلاع‌رسانی تغییر وضعیت رزرو."
             />
             <div className="space-y-1">
@@ -826,7 +823,6 @@ export function CustomerPanelView({
                 type="text"
                 value={cityDraft}
                 onChange={(e) => setCityDraft(e.target.value)}
-                placeholder="مثال: تهران"
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -841,7 +837,6 @@ export function CustomerPanelView({
                 type="text"
                 value={birthDateDraft}
                 onChange={(e) => setBirthDateDraft(e.target.value)}
-                placeholder="مثال: ۱۳۷۶/۰۴/۱۵"
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -856,7 +851,6 @@ export function CustomerPanelView({
                 type="text"
                 value={bioDraft}
                 onChange={(e) => setBioDraft(e.target.value)}
-                placeholder="مثال: ترجیح می‌دهم نوبت‌های عصر رزرو کنم"
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -934,7 +928,6 @@ export function CustomerPanelView({
                   type="search"
                   value={quickFavSearch}
                   onChange={(e) => setQuickFavSearch(e.target.value)}
-                  placeholder="جستجو بین محبوب‌ها و شهرها..."
                   aria-label="جستجو در کسب‌وکارهای سریع و محبوب من"
                   className="w-full min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-8 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
                 />
@@ -1587,7 +1580,6 @@ export function CustomerPanelView({
                             rows={2}
                             value={custMessageDraft}
                             onChange={(e) => setCustMessageDraft(e.target.value)}
-                            placeholder="پیام خود برای مدیر کسب‌وکار درباره این رزرو را بنویسید..."
                             className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600"
                           />
                           <button
@@ -1880,7 +1872,6 @@ export function CustomerPanelView({
             onChange={(e) => setCommentDraft(e.target.value)}
             rows={2}
             maxLength={500}
-            placeholder="تجربه واقعی خود را از این نوبت بنویسید..."
             className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100"
           />
 

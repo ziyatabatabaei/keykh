@@ -213,7 +213,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
         id: 'u-customer-1',
         name: 'سارا محمدی',
         phone: '09123456789',
-        email: 'sara@example.com',
+        email: 'sara@keykhalie.ir',
         avatarImage: GENERATED_IMAGES.beauty,
         city: 'تهران',
         birthDate: '۱۳۷۵/۰۴/۱۸',
