@@ -10,6 +10,7 @@ import {
 import { AppView, HomeSectionConfig, HomeSectionId, KeyKhalieDatabase, User } from '@/src/types/contracts';
 import { LiveBookingScene } from '@/src/components/LiveBookingScene';
 import { HomeDiscoveryDeck } from '@/src/components/HomeDiscoveryDeck';
+import { HomePersonalActivityStrip } from '@/src/components/HomePersonalActivityStrip';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { PageSkeleton } from '@/src/components/PageSkeleton';
 
@@ -541,9 +542,6 @@ export function HomeView({
       db={db}
       businessCountByCategory={businessCountByCategory}
       locationLabel={locationLabel}
-      currentUser={currentUser}
-      recentTenantSlugs={recentTenantSlugs}
-      onOpenCustomerAppointment={onOpenCustomerAppointment}
       onOpenSearch={onOpenGlobalSearch}
       onOpenLocationModal={onOpenLocationModal}
       onOpenBusinesses={onOpenBusinesses}
@@ -553,6 +551,13 @@ export function HomeView({
 
   return (
     <div ref={containerRef} className="flex flex-col">
+      <HomePersonalActivityStrip
+        db={db}
+        currentUser={currentUser}
+        recentTenantSlugs={recentTenantSlugs}
+        onOpenCustomerAppointment={onOpenCustomerAppointment}
+        onOpenTenant={onOpenTenant}
+      />
       {!hasHeroSection && (
         <div key="discovery-deck" data-section="discovery_deck">
           {discoveryDeckNode}

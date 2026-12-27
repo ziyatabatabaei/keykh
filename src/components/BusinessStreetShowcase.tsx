@@ -677,34 +677,6 @@ export function BusinessStreetShowcase({
   const [canMoveRight, setCanMoveRight] = useState(false);
   const [showScrollGuide, setShowScrollGuide] = useState(false);
   const [stageNearViewport, setStageNearViewport] = useState(false);
-  const [mobile3dOptIn, setMobile3dOptIn] = useState(true);
-  const [isLightweightMobile, setIsLightweightMobile] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const narrow = typeof window.innerWidth === 'number' && window.innerWidth < 768;
-    const nav = navigator as Navigator & {
-      deviceMemory?: number;
-      connection?: { saveData?: boolean };
-    };
-    const lowMem = typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 2;
-    const saveData = Boolean(nav.connection?.saveData);
-    return narrow || lowMem || saveData;
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const updateViewportWeight = () => {
-      const narrow = window.innerWidth < 768;
-      const nav = navigator as Navigator & {
-        deviceMemory?: number;
-        connection?: { saveData?: boolean };
-      };
-      const lowMem = typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 2;
-      const saveData = Boolean(nav.connection?.saveData);
-      setIsLightweightMobile(narrow || lowMem || saveData);
-    };
-    window.addEventListener('resize', updateViewportWeight, { passive: true });
-    return () => window.removeEventListener('resize', updateViewportWeight);
-  }, []);
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -1642,24 +1614,6 @@ export function BusinessStreetShowcase({
                 <ChevronLeft className="w-4 h-4" />
               </button>
             </div>
-
-            {isLightweightMobile && !prefersReducedRef.current && (
-              <button
-                type="button"
-                onClick={() => {
-                  playUiSound('switch');
-                  setMobile3dOptIn((v) => !v);
-                }}
-                aria-pressed={mobile3dOptIn}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
-                  mobile3dOptIn
-                    ? 'border-teal-700 bg-teal-50 text-teal-800 dark:border-blue-400 dark:bg-blue-950/50 dark:text-blue-200'
-                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200'
-                }`}
-              >
-                <span>{mobile3dOptIn ? 'حالت سبک موبایل' : 'کاراکتر ۳بعدی'}</span>
-              </button>
-            )}
           </div>
         )}
       </div>
@@ -1938,14 +1892,14 @@ export function BusinessStreetShowcase({
           </div>
         </div>
 
-        {/* Plane 4 Foreground Actor: High-Detail 3D Pedestrian on desktop, lightweight crisp vector guide on mobile/reduced-motion */}
+        {/* Plane 4 Foreground Actor: High-Detail 3D Pedestrian on all devices */}
         <div
           ref={pedestrianWrapRef}
           aria-hidden="true"
           style={{ left: '0px', transform: 'translate3d(0px, 0, 0)' }}
           className="pointer-events-none absolute bottom-[14px] sm:bottom-[18px] lg:bottom-[22px] z-40 w-[104px] h-[130px] sm:w-[120px] sm:h-[150px] lg:w-[144px] lg:h-[176px] will-change-transform"
         >
-          {stageNearViewport && (!isLightweightMobile || mobile3dOptIn) && !prefersReducedRef.current ? (
+          {stageNearViewport ? (
             <ErrorBoundary variant="inline" boundaryName="StreetPedestrian3D" fallback={null}>
               <Suspense fallback={null}>
                 <StreetPedestrian3D
@@ -1958,21 +1912,6 @@ export function BusinessStreetShowcase({
                 />
               </Suspense>
             </ErrorBoundary>
-          ) : stageNearViewport ? (
-            <div className="w-full h-full flex items-end justify-center pb-2">
-              <svg
-                viewBox="0 0 64 96"
-                className="w-16 h-24 drop-shadow-md transition-transform duration-300"
-                style={{ transform: walkHeading > 0 ? 'scaleX(-1)' : undefined }}
-              >
-                <ellipse cx="32" cy="91" rx="16" ry="3.5" fill="rgba(15,23,42,0.32)" />
-                <circle cx="32" cy="18" r="8.5" fill="#f1c29b" stroke="#0f172a" strokeWidth="1.5" />
-                <path d="M24 16c0-5.5 4-9 8.5-9 4.5 0 7.8 3.2 8 8.2-2.2-2-6.5-2.6-10.5-1.5-2.2.6-4.1 1.5-6 2.3z" fill="#1e293b" />
-                <rect x="23" y="29" width="18" height="28" rx="6" fill={isNight ? '#3b82f6' : '#0f766e'} />
-                <path d="M26 57l-4 28M38 57l4 28" stroke="#1e293b" strokeWidth="5.5" strokeLinecap="round" />
-                <path d="M23 33l-7 18M41 33l7 16" stroke={isNight ? '#60a5fa' : '#0d9488'} strokeWidth="4.5" strokeLinecap="round" />
-              </svg>
-            </div>
           ) : null}
         </div>
 

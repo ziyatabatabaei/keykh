@@ -17,7 +17,6 @@ import {
 import { FeatureSceneId, PLATFORM_FEATURE_TABS } from '@/src/data/landingContent';
 import { toPersianDigits } from '@/src/lib/booking';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
-import { playUiSound } from '@/src/lib/soundEffects';
 
 interface FeaturesTabShowcaseProps {
   title?: string;
@@ -165,22 +164,17 @@ function CalendarStage() {
         {days.map((d, i) => {
           const active = i === dayIdx;
           return (
-            <button
+            <div
               key={d.short}
-              type="button"
-              onClick={() => {
-                playUiSound('tap');
-                setDayIdx(i);
-              }}
-              className={`rounded-xl py-2.5 flex flex-col items-center gap-1 text-xs font-bold transition-all duration-300 cursor-pointer ${
+              className={`rounded-xl py-2.5 flex flex-col items-center gap-1 text-xs font-bold transition-all duration-300 ${
                 active
                   ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 scale-105 shadow-sm'
-                  : 'bg-slate-100/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                  : 'bg-slate-100/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200'
               }`}
             >
               <span>{d.short}</span>
               <span className="text-[10px] opacity-85 tabular-nums">{toPersianDigits(d.count)}</span>
-            </button>
+            </div>
           );
         })}
       </div>
@@ -366,34 +360,24 @@ function AnalyticsAccountingStage() {
     <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 overflow-hidden flex flex-col justify-between gap-3">
       <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
         <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
-          <button
-            type="button"
-            onClick={() => {
-              playUiSound('switch');
-              setPeriod('week');
-            }}
-            className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+          <span
+            className={`px-2.5 py-1 rounded-md transition-colors ${
               period === 'week'
                 ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
             هفتگی
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playUiSound('switch');
-              setPeriod('month');
-            }}
-            className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+          </span>
+          <span
+            className={`px-2.5 py-1 rounded-md transition-colors ${
               period === 'month'
                 ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
             ماهانه
-          </button>
+          </span>
         </div>
 
         <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-700 dark:text-emerald-300 tabular-nums">
@@ -645,7 +629,7 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
   const [cycleKey, setCycleKey] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const tabListRef = useRef<HTMLDivElement>(null);
-  const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const tabButtonRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === activeId));
   const activeTab = tabs[activeIndex] ?? tabs[0];
@@ -732,35 +716,27 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
 
       {/* Unified Single Box containing both the 7-tab selector and the live animated stage */}
       <div className="kk-surface rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
-        {/* Single hairline-divided tab list inside the unified box */}
+        {/* Non-interactive auto-cycling showcase guide list inside the unified box */}
         <div
           ref={tabListRef}
-          className="lg:col-span-4 flex flex-row lg:flex-col overflow-x-auto lg:overflow-visible kk-scrollbar-none border-b lg:border-b-0 lg:border-l border-slate-200 dark:border-slate-800 divide-x divide-x-reverse lg:divide-x-0 lg:divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900 w-full"
-          role="tablist"
-          aria-label="ویژگی‌های پلتفرم"
+          className="lg:col-span-4 flex flex-row lg:flex-col overflow-x-auto lg:overflow-visible kk-scrollbar-none border-b lg:border-b-0 lg:border-l border-slate-200 dark:border-slate-800 divide-x divide-x-reverse lg:divide-x-0 lg:divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900 w-full select-none"
+          aria-label="فهرست ویژگی‌های نمایش‌داده‌شده"
         >
           {tabs.map((tab) => {
             const isActive = tab.id === activeTab.id;
             const TabIcon = SCENE_ICONS[tab.sceneId];
 
             return (
-              <button
+              <div
                 key={tab.id}
                 ref={(node) => {
                   tabButtonRefs.current[tab.id] = node;
                 }}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => {
-                  playUiSound('tap');
-                  setActiveId(tab.id);
-                  setCycleKey((k) => k + 1);
-                }}
-                className={`relative shrink-0 whitespace-nowrap lg:whitespace-normal lg:min-w-0 lg:w-full lg:flex-1 text-right px-4 py-3.5 transition-colors duration-200 cursor-pointer flex items-center gap-2 overflow-hidden ${
+                aria-current={isActive ? 'step' : undefined}
+                className={`relative shrink-0 whitespace-nowrap lg:whitespace-normal lg:min-w-0 lg:w-full lg:flex-1 text-right px-4 py-3.5 transition-colors duration-200 flex items-center gap-2 overflow-hidden pointer-events-none ${
                   isActive
                     ? 'bg-teal-50/90 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                    : 'text-slate-700 dark:text-slate-300'
                 }`}
               >
                 <TabIcon
@@ -796,13 +772,13 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
                     style={{ animationDuration: '4200ms' }}
                   />
                 )}
-              </button>
+              </div>
             );
           })}
         </div>
 
-        {/* Fixed-height Interactive Animation Stage prevents vertical layout jump between scenes */}
-        <div className="lg:col-span-8 bg-slate-50/85 dark:bg-slate-950/55 px-4 sm:px-8 py-4 flex flex-col justify-between gap-3 h-[438px] sm:h-[448px] lg:h-[456px] overflow-hidden">
+        {/* Fixed-height Explanatory Animation Stage (non-interactive showcase, zero layout jump) */}
+        <div className="lg:col-span-8 bg-slate-50/85 dark:bg-slate-950/55 px-4 sm:px-8 py-4 flex flex-col justify-between gap-3 h-[438px] sm:h-[448px] lg:h-[456px] overflow-hidden select-none pointer-events-none">
           <div className="h-[34px] sm:h-[22px] shrink-0 flex items-center justify-center">
             {activeTab.description && (
               <p className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 text-center line-clamp-2 sm:line-clamp-1">

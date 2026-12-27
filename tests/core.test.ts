@@ -5849,15 +5849,16 @@ test('Phase 33: strict field validation, formatted 3-digit price captions, WebOT
   }
 });
 
-test('Phase 34: mobile lightweight 3D gating, one-tap nearest booking slot & manager simpleNavMode progressive disclosure', async () => {
+test('Phase 34: always-on 3D pedestrian, one-tap nearest booking slot & manager simpleNavMode progressive disclosure', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
   const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
-  assert.ok(streetSrc.includes('isLightweightMobile'));
-  assert.ok(streetSrc.includes('mobile3dOptIn'));
-  assert.ok(streetSrc.includes('کاراکتر ۳بعدی'));
+  assert.ok(!streetSrc.includes('isLightweightMobile'));
+  assert.ok(!streetSrc.includes('mobile3dOptIn'));
+  assert.ok(!streetSrc.includes('حالت سبک موبایل'));
+  assert.ok(streetSrc.includes('<StreetPedestrian3D'));
 
   const tenantSrc = read('src/pages/TenantProfileView.tsx');
   assert.ok(tenantSrc.includes('firstAvailableSlot'));
@@ -6438,36 +6439,47 @@ test('Phase 43: zero-jump hero/features animation stages, top_rated & offersOnly
   assert.ok(dirSrc.includes('تخفیف‌دار'));
 });
 
-test('Phase 44: always-on 3D pedestrian, tactile unboxed animations, search pill overflow fix, newest rail, personal activity strip, and scrollable cities affordances', async () => {
+test('Phase 44: always-on 3D pedestrian, non-interactive showcase animations, top personal activity strip, newest registered heading, search pill fix, and scrollable cities affordances', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
   const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
-  assert.ok(
-    streetSrc.includes('const [mobile3dOptIn, setMobile3dOptIn] = useState(true);'),
-    'Street 3D pedestrian must default to visible on all devices',
-  );
+  assert.ok(!streetSrc.includes('isLightweightMobile'));
+  assert.ok(!streetSrc.includes('mobile3dOptIn'));
+  assert.ok(!streetSrc.includes('حالت سبک موبایل'));
+  assert.ok(streetSrc.includes('<StreetPedestrian3D'));
 
   const liveScene = read('src/components/LiveBookingScene.tsx');
   assert.ok(liveScene.includes('h-[346px] sm:h-[354px] overflow-hidden'));
-  assert.ok(liveScene.includes('playUiSound('));
+  assert.ok(liveScene.includes('pointer-events-none'));
+  assert.ok(!liveScene.includes('onClick='));
+  assert.ok(!liveScene.includes('playUiSound'));
 
   const featuresSrc = read('src/components/FeaturesTabShowcase.tsx');
-  assert.ok(featuresSrc.includes('playUiSound('));
+  assert.ok(featuresSrc.includes('pointer-events-none'));
+  assert.ok(!featuresSrc.includes('onClick='));
+  assert.ok(!featuresSrc.includes('playUiSound'));
 
   const deckSrc = read('src/components/HomeDiscoveryDeck.tsx');
   assert.ok(deckSrc.includes('w-full max-w-full min-w-0 flex items-stretch'));
   assert.ok(deckSrc.includes('kk-btn-beam flex-1 min-w-0 overflow-hidden'));
-  assert.ok(deckSrc.includes('جدیدترین‌ها'));
+  assert.ok(deckSrc.includes('جدیدترین کسب‌وکارهای ثبت‌شده'));
   assert.ok(!deckSrc.includes('منتخب نزدیک‌تر به شما'));
   assert.ok(deckSrc.includes('Date.parse(tenant.createdAt'));
-  assert.ok(deckSrc.includes('نوبت بعدی من'));
-  assert.ok(deckSrc.includes('آخرین بازدیدهای شما'));
-  assert.ok(deckSrc.includes('currentUser && (nextAppointment || recentTenants.length > 0)'));
   assert.ok(deckSrc.includes('ChevronLeft') && deckSrc.includes('ChevronRight'));
   assert.ok(deckSrc.includes('برای دیدن همه بکشید'));
   assert.ok(deckSrc.includes('bg-gradient-to-l') && deckSrc.includes('bg-gradient-to-r'));
+
+  const activitySrc = read('src/components/HomePersonalActivityStrip.tsx');
+  assert.ok(activitySrc.includes('نوبت بعدی من'));
+  assert.ok(activitySrc.includes('آخرین بازدیدهای شما'));
+  assert.ok(activitySrc.includes('!currentUser || (!nextAppointment && recentTenants.length === 0)'));
+
+  const homeSrc = read('src/pages/HomeView.tsx');
+  const stripIdx = homeSrc.indexOf('<HomePersonalActivityStrip');
+  const sectionsIdx = homeSrc.indexOf('activeSections.map(');
+  assert.ok(stripIdx > 0 && sectionsIdx > stripIdx, 'Personal activity strip must render at the very top of HomeView');
 
   const appSrc = read('src/App.tsx');
   assert.ok(appSrc.includes('kk_recent_tenants_v1'));
