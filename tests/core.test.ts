@@ -5820,7 +5820,23 @@ test('Phase 33: strict field validation, formatted 3-digit price captions, WebOT
   assert.ok(homeSrc.includes("import('gsap')") && homeSrc.includes('AnimatedBookingBoard'));
   const streetSrc = read('src/components/BusinessStreetShowcase.tsx');
   assert.ok(streetSrc.includes('stageNearViewport') && streetSrc.includes('IntersectionObserver'));
+
+  // 5. Updated AGENTS.md single-source-of-truth rules alignment
+  const agentsMd = read('AGENTS.md');
+  for (const needle of [
+    'SmartSelect',
+    'FieldInfoPopover',
+    'ValidatedInputs',
+    'llms.txt',
+    'BreadcrumbTrail',
+    'Next.js SSR',
+    'defaults.ts',
+    'paginated/filtered',
+  ]) {
+    assert.ok(agentsMd.includes(needle), `AGENTS.md must document ${needle}`);
+  }
 });
+
 
 
 
