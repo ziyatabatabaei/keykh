@@ -21,6 +21,9 @@ import {
   LocationFilter,
 } from '@/src/lib/geo';
 import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
+import { queryTenantsPage } from '@/src/lib/apiClient';
+
+const DIRECTORY_PAGE_SIZE = 12;
 
 interface BusinessesDirectoryViewProps {
   db: KeyKhalieDatabase;
@@ -63,8 +66,22 @@ export function BusinessesDirectoryView({
   );
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [mobileCategoryOpen, setMobileCategoryOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState<number>(DIRECTORY_PAGE_SIZE);
 
   const prevLocationFilterRef = useRef<LocationFilter | null>(initialLocationFilter);
+
+  useEffect(() => {
+    setVisibleCount(DIRECTORY_PAGE_SIZE);
+  }, [
+    selectedCategoryId,
+    selectedProvince,
+    selectedCity,
+    openOnly,
+    query,
+    sortMode,
+    initialLocationFilter?.center?.lat,
+    initialLocationFilter?.center?.lng,
+  ]);
 
   useEffect(() => {
     setSelectedCategoryId(initialCategoryId || 'all');
@@ -147,90 +164,66 @@ export function BusinessesDirectoryView({
     return `امروز ${toPersianDigits(day.startTime)} تا ${toPersianDigits(day.endTime)}`;
   };
 
+  const pagedTenants = useMemo(
+    () =>
+      queryTenantsPage(db, {
+        page: 1,
+        pageSize: visibleCount,
+        categoryId: selectedCategoryId,
+        province: selectedProvince,
+        city: selectedCity,
+        query,
+        openOnly,
+        sortMode,
+        center: initialLocationFilter?.center ?? null,
+        todayDayIndex: todayIranDayIndex,
+      }),
+    [
+      db,
+      visibleCount,
+      selectedCategoryId,
+      selectedProvince,
+      selectedCity,
+      query,
+      openOnly,
+      sortMode,
+      initialLocationFilter,
+      todayIranDayIndex,
+    ],
+  );
+
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
     const categoryById = new Map(db.categories.map((c) => [c.id, c]));
-    const activeServicesByTenant = new Map<string, { count: number; searchNames: string }>();
+    const activeServicesByTenant = new Map<string, number>();
 
     for (const s of db.services) {
       if (!s.isActive) continue;
-      const existing = activeServicesByTenant.get(s.tenantId);
-      if (existing) {
-        existing.count += 1;
-        existing.searchNames += ` ${s.name.toLowerCase()}`;
-      } else {
-        activeServicesByTenant.set(s.tenantId, {
-          count: 1,
-          searchNames: s.name.toLowerCase(),
-        });
-      }
+      activeServicesByTenant.set(
+        s.tenantId,
+        (activeServicesByTenant.get(s.tenantId) ?? 0) + 1,
+      );
     }
 
-    const list = db.tenants
-      .filter((t) => t.isActive)
-      .filter((t) => selectedCategoryId === 'all' || t.categoryId === selectedCategoryId)
-      .filter((t) => selectedProvince === 'all' || t.province === selectedProvince)
-      .filter((t) => selectedCity === 'all' || t.city === selectedCity)
-      .filter((t) => !openOnly || isTenantOpenToday(t))
-      .filter((t) => {
-        if (!q) return true;
-        const cat = categoryById.get(t.categoryId);
-        const svcMeta = activeServicesByTenant.get(t.id);
-        return (
-          t.name.toLowerCase().includes(q) ||
-          t.tagline.toLowerCase().includes(q) ||
-          t.neighborhood.toLowerCase().includes(q) ||
-          t.city.toLowerCase().includes(q) ||
-          (t.province?.toLowerCase().includes(q) ?? false) ||
-          t.address.toLowerCase().includes(q) ||
-          (cat?.name.toLowerCase().includes(q) ?? false) ||
-          (svcMeta?.searchNames.includes(q) ?? false)
-        );
-      })
-      .map((tenant) => {
-        const svcMeta = activeServicesByTenant.get(tenant.id);
-        const category = categoryById.get(tenant.categoryId);
-        const distanceKm =
-          initialLocationFilter?.center &&
-          typeof tenant.lat === 'number' &&
-          typeof tenant.lng === 'number'
-            ? calculateDistanceKm(initialLocationFilter.center, {
-                lat: tenant.lat,
-                lng: tenant.lng,
-              })
-            : null;
-        return {
-          tenant,
-          category,
-          serviceCount: svcMeta?.count ?? 0,
-          distanceKm,
-          isOpenToday: isTenantOpenToday(tenant),
-        };
-      });
-
-    if (sortMode === 'services') {
-      return [...list].sort((a, b) => b.serviceCount - a.serviceCount);
-    }
-    if (sortMode === 'nearest') {
-      return [...list].sort((a, b) => {
-        if (a.distanceKm === null && b.distanceKm === null) return 0;
-        if (a.distanceKm === null) return 1;
-        if (b.distanceKm === null) return -1;
-        return a.distanceKm - b.distanceKm;
-      });
-    }
-    return list;
-  }, [
-    db,
-    selectedCategoryId,
-    selectedProvince,
-    selectedCity,
-    openOnly,
-    query,
-    sortMode,
-    initialLocationFilter,
-    todayIranDayIndex,
-  ]);
+    return pagedTenants.items.map((tenant) => {
+      const category = categoryById.get(tenant.categoryId);
+      const distanceKm =
+        initialLocationFilter?.center &&
+        typeof tenant.lat === 'number' &&
+        typeof tenant.lng === 'number'
+          ? calculateDistanceKm(initialLocationFilter.center, {
+              lat: tenant.lat,
+              lng: tenant.lng,
+            })
+          : null;
+      return {
+        tenant,
+        category,
+        serviceCount: activeServicesByTenant.get(tenant.id) ?? 0,
+        distanceKm,
+        isOpenToday: isTenantOpenToday(tenant),
+      };
+    });
+  }, [db.categories, db.services, pagedTenants.items, initialLocationFilter, todayIranDayIndex]);
 
   const activeExtraFilterCount =
     (selectedProvince !== 'all' ? 1 : 0) +
@@ -314,7 +307,7 @@ export function BusinessesDirectoryView({
           <LiveSearchOrb
             value={query}
             onChange={setQuery}
-            resultCount={results.length}
+            resultCount={pagedTenants.total}
             placeholder="نام مجموعه، خدمت یا محله..."
             className="flex-1 min-w-0 md:col-span-5"
           />
@@ -661,12 +654,17 @@ export function BusinessesDirectoryView({
       <div className="flex items-center justify-between text-xs">
         <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
           <SlidersHorizontal className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
-          <span>{toPersianDigits(results.length)} کسب‌وکار پیدا شد</span>
+          <span>{toPersianDigits(pagedTenants.total)} کسب‌وکار پیدا شد</span>
         </span>
+        {pagedTenants.total > DIRECTORY_PAGE_SIZE && (
+          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 tabular-nums">
+            نمایش {toPersianDigits(results.length)} از {toPersianDigits(pagedTenants.total)}
+          </span>
+        )}
       </div>
 
       {/* Directory Grid */}
-      {results.length === 0 ? (
+      {pagedTenants.total === 0 ? (
         <div className="kk-surface rounded-2xl border-dashed py-16 px-6 text-center space-y-3">
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
             با این فیلترها کسب‌وکاری پیدا نشد
@@ -774,6 +772,23 @@ export function BusinessesDirectoryView({
               </article>
             );
           })}
+        </div>
+      )}
+
+      {pagedTenants.hasMore && (
+        <div className="flex flex-col items-center gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => prev + DIRECTORY_PAGE_SIZE)}
+            className="min-h-[42px] inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-600 dark:hover:border-teal-400 px-5 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer transition-colors"
+          >
+            <span>
+              نمایش {toPersianDigits(Math.min(DIRECTORY_PAGE_SIZE, pagedTenants.total - results.length))} کسب‌وکار بیشتر
+            </span>
+            <span className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
+              ({toPersianDigits(pagedTenants.total - results.length)} باقی‌مانده)
+            </span>
+          </button>
         </div>
       )}
     </div>

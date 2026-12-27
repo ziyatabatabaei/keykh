@@ -28,6 +28,7 @@ import {
   WorkingDay,
 } from '@/src/types/contracts';
 import { normalizeProfileSectionOrder } from '@/src/lib/profileLayout';
+import { calculateDistanceKm } from './geo';
 import { getPublicUseNextBff } from './env';
 import { isProductionMode, resolveAppRuntimeMode } from './runtimeMode';
 import {
@@ -196,6 +197,177 @@ export interface RescheduleAppointmentRequest {
   resourceName?: string;
 }
 
+export interface PaginatedResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
+export interface TenantsPageQuery {
+  page?: number;
+  pageSize?: number;
+  categoryId?: string;
+  province?: string;
+  city?: string;
+  query?: string;
+  openOnly?: boolean;
+  sortMode?: 'recommended' | 'services' | 'nearest';
+  center?: { lat: number; lng: number } | null;
+  todayDayIndex?: number;
+}
+
+export interface AppointmentsPageQuery {
+  page?: number;
+  pageSize?: number;
+  tenantId?: string;
+  customerId?: string;
+  customerPhone?: string;
+  status?: AppointmentStatus | 'all';
+  date?: string;
+  search?: string;
+}
+
+function resolveTodayIranDayIndex(override?: number): number {
+  if (typeof override === 'number' && override >= 0 && override <= 6) {
+    return override;
+  }
+  const jsDay = new Date().getDay();
+  return jsDay === 6 ? 0 : jsDay + 1;
+}
+
+export function queryTenantsPage(
+  db: KeyKhalieDatabase,
+  query: TenantsPageQuery = {},
+): PaginatedResult<Tenant> {
+  const page = Math.max(1, Math.floor(query.page ?? 1));
+  const pageSize = Math.max(1, Math.min(100, Math.floor(query.pageSize ?? 12)));
+  const q = (query.query ?? '').trim().toLowerCase();
+  const todayIndex = resolveTodayIranDayIndex(query.todayDayIndex);
+
+  const categoryById = new Map(db.categories.map((c) => [c.id, c]));
+  const serviceMetaByTenant = new Map<string, { count: number; searchText: string }>();
+  for (const s of db.services) {
+    if (!s.isActive) continue;
+    const prev = serviceMetaByTenant.get(s.tenantId);
+    if (prev) {
+      prev.count += 1;
+      prev.searchText += ` ${s.name.toLowerCase()}`;
+    } else {
+      serviceMetaByTenant.set(s.tenantId, {
+        count: 1,
+        searchText: s.name.toLowerCase(),
+      });
+    }
+  }
+
+  let filtered = db.tenants
+    .filter((t) => t.isActive)
+    .filter((t) => !query.categoryId || query.categoryId === 'all' || t.categoryId === query.categoryId)
+    .filter((t) => !query.province || query.province === 'all' || t.province === query.province)
+    .filter((t) => !query.city || query.city === 'all' || t.city === query.city)
+    .filter(
+      (t) =>
+        !query.openOnly ||
+        t.workingDays.some((d) => d.dayIndex === todayIndex && d.isOpen),
+    )
+    .filter((t) => {
+      if (!q) return true;
+      const cat = categoryById.get(t.categoryId);
+      const svcMeta = serviceMetaByTenant.get(t.id);
+      return (
+        t.name.toLowerCase().includes(q) ||
+        t.tagline.toLowerCase().includes(q) ||
+        t.neighborhood.toLowerCase().includes(q) ||
+        t.city.toLowerCase().includes(q) ||
+        (t.province?.toLowerCase().includes(q) ?? false) ||
+        t.address.toLowerCase().includes(q) ||
+        (cat?.name.toLowerCase().includes(q) ?? false) ||
+        (svcMeta?.searchText.includes(q) ?? false)
+      );
+    });
+
+  if (query.sortMode === 'services') {
+    filtered = [...filtered].sort(
+      (a, b) =>
+        (serviceMetaByTenant.get(b.id)?.count ?? 0) -
+        (serviceMetaByTenant.get(a.id)?.count ?? 0),
+    );
+  } else if (query.sortMode === 'nearest' && query.center) {
+    const center = query.center;
+    filtered = [...filtered].sort((a, b) => {
+      const distA =
+        typeof a.lat === 'number' && typeof a.lng === 'number'
+          ? calculateDistanceKm(center, { lat: a.lat, lng: a.lng })
+          : Number.POSITIVE_INFINITY;
+      const distB =
+        typeof b.lat === 'number' && typeof b.lng === 'number'
+          ? calculateDistanceKm(center, { lat: b.lat, lng: b.lng })
+          : Number.POSITIVE_INFINITY;
+      return distA - distB;
+    });
+  }
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * pageSize;
+  const items = filtered.slice(start, start + pageSize);
+
+  return {
+    items,
+    total,
+    page: safePage,
+    pageSize,
+    totalPages,
+    hasMore: start + items.length < total,
+  };
+}
+
+export function queryAppointmentsPage(
+  db: KeyKhalieDatabase,
+  query: AppointmentsPageQuery = {},
+): PaginatedResult<Appointment> {
+  const page = Math.max(1, Math.floor(query.page ?? 1));
+  const pageSize = Math.max(1, Math.min(100, Math.floor(query.pageSize ?? 20)));
+  const q = (query.search ?? '').trim().toLowerCase();
+
+  const filtered = db.appointments
+    .filter((a) => !query.tenantId || a.tenantId === query.tenantId)
+    .filter((a) => !query.customerId || a.customerId === query.customerId)
+    .filter((a) => !query.customerPhone || a.customerPhone === query.customerPhone)
+    .filter((a) => !query.status || query.status === 'all' || a.status === query.status)
+    .filter((a) => !query.date || a.date === query.date)
+    .filter((a) => {
+      if (!q) return true;
+      return (
+        a.customerName.toLowerCase().includes(q) ||
+        a.customerPhone.toLowerCase().includes(q) ||
+        a.trackingCode.toLowerCase().includes(q) ||
+        a.serviceName.toLowerCase().includes(q)
+      );
+    })
+    .slice()
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * pageSize;
+  const items = filtered.slice(start, start + pageSize);
+
+  return {
+    items,
+    total,
+    page: safePage,
+    pageSize,
+    totalPages,
+    hasMore: start + items.length < total,
+  };
+}
+
 /**
  * API-first transport boundary for KeyKhalie frontend.
  * Pages & App state call this adapter rather than coupling directly to storage engines.
@@ -203,6 +375,45 @@ export interface RescheduleAppointmentRequest {
 export const apiClient = {
   getConfig(): ApiClientConfig {
     return resolveApiDriverConfig();
+  },
+
+  async fetchTenantsPage(
+    query: TenantsPageQuery = {},
+    signal?: AbortSignal,
+  ): Promise<PaginatedResult<Tenant>> {
+    if (!isWordPressApiEnabled()) {
+      return queryTenantsPage(loadDatabase(), query);
+    }
+
+    const params = new URLSearchParams();
+    params.set('page', String(Math.max(1, query.page ?? 1)));
+    params.set('pageSize', String(Math.max(1, query.pageSize ?? 12)));
+    if (query.categoryId && query.categoryId !== 'all') params.set('categoryId', query.categoryId);
+    if (query.province && query.province !== 'all') params.set('province', query.province);
+    if (query.city && query.city !== 'all') params.set('city', query.city);
+    if (query.query?.trim()) params.set('q', query.query.trim());
+    if (query.openOnly) params.set('openOnly', '1');
+    if (query.sortMode && query.sortMode !== 'recommended') params.set('sort', query.sortMode);
+
+    const raw = await requestJson<PaginatedResult<Tenant> | Tenant[]>(
+      `/tenants?${params.toString()}`,
+      { method: 'GET', signal },
+    );
+    if (Array.isArray(raw)) {
+      const pageSize = Math.max(1, query.pageSize ?? 12);
+      const page = Math.max(1, query.page ?? 1);
+      const start = (page - 1) * pageSize;
+      const items = raw.slice(start, start + pageSize);
+      return {
+        items,
+        total: raw.length,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(raw.length / pageSize)),
+        hasMore: start + items.length < raw.length,
+      };
+    }
+    return raw;
   },
 
   async fetchBootstrap(signal?: AbortSignal): Promise<{
@@ -473,6 +684,45 @@ export const apiClient = {
   async fetchAppointments(): Promise<Appointment[] | null> {
     if (!isWordPressApiEnabled()) return null;
     return requestJson<Appointment[]>('/appointments', { method: 'GET' });
+  },
+
+  async fetchAppointmentsPage(
+    query: AppointmentsPageQuery = {},
+    signal?: AbortSignal,
+  ): Promise<PaginatedResult<Appointment>> {
+    if (!isWordPressApiEnabled()) {
+      return queryAppointmentsPage(loadDatabase(), query);
+    }
+
+    const params = new URLSearchParams();
+    params.set('page', String(Math.max(1, query.page ?? 1)));
+    params.set('pageSize', String(Math.max(1, query.pageSize ?? 20)));
+    if (query.tenantId) params.set('tenantId', query.tenantId);
+    if (query.customerId) params.set('customerId', query.customerId);
+    if (query.customerPhone) params.set('customerPhone', query.customerPhone);
+    if (query.status && query.status !== 'all') params.set('status', query.status);
+    if (query.date) params.set('date', query.date);
+    if (query.search?.trim()) params.set('q', query.search.trim());
+
+    const raw = await requestJson<PaginatedResult<Appointment> | Appointment[]>(
+      `/appointments?${params.toString()}`,
+      { method: 'GET', signal },
+    );
+    if (Array.isArray(raw)) {
+      const pageSize = Math.max(1, query.pageSize ?? 20);
+      const page = Math.max(1, query.page ?? 1);
+      const start = (page - 1) * pageSize;
+      const items = raw.slice(start, start + pageSize);
+      return {
+        items,
+        total: raw.length,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(raw.length / pageSize)),
+        hasMore: start + items.length < raw.length,
+      };
+    }
+    return raw;
   },
 
   async fetchTickets(): Promise<SupportTicket[] | null> {

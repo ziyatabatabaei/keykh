@@ -1629,7 +1629,7 @@ test('Phase 3.4 & 3.5: contact manager tab, widened headings, locked Option 2 st
   assert.ok(read('src/pages/ContactView.tsx').includes('flex-1 min-w-0') || read('src/pages/ContactView.tsx').includes('max-w-3xl'));
 
   // 2) Dedicated Manager Panel contact tab (`راه‌های ارتباطی`) with phone, Instagram, and customChannels
-  const mgrTsx = read('src/pages/ManagerPanelView.tsx');
+  const mgrTsx = read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerContactTab.tsx');
   assert.ok(mgrTsx.includes("| 'contact'"));
   assert.ok(mgrTsx.includes("label: 'راه‌های ارتباطی'"));
   assert.ok(mgrTsx.includes("tab === 'contact' && currentDraft"));
@@ -2481,7 +2481,8 @@ test('Phase 5: visual overhaul, separated portfolio/gallery, extended profiles, 
   assert.ok(customerSrc.includes('avatarImage'));
   assert.ok(customerSrc.includes('birthDate'));
 
-  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  const managerSrc =
+    read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerAccountTab.tsx');
   assert.ok(managerSrc.includes('مدیریت سریع امروز'));
   assert.ok(managerSrc.includes('onCreateManualAppointment'));
   assert.ok(managerSrc.includes('manualBookingOpen'));
@@ -2494,7 +2495,7 @@ test('Phase 5: visual overhaul, separated portfolio/gallery, extended profiles, 
   assert.ok(mobileBarSrc.includes('برنامه امروز'));
   assert.ok(mobileBarSrc.includes('نوبت‌های من'));
 
-  const adminSrc = read('src/pages/AdminPanelView.tsx');
+  const adminSrc = read('src/pages/AdminPanelView.tsx') + '\n' + read('src/components/AdminCmsTab.tsx');
   assert.ok(adminSrc.includes('onCreatePlan'));
   assert.ok(adminSrc.includes('onDeletePlan'));
   assert.ok(adminSrc.includes('+ افزودن پلن جدید'));
@@ -2554,7 +2555,7 @@ test('Phase 7: MobilePanelNav, editable header CTA targets, admin user editor, c
   const path = await import('node:path');
   const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
-  const adminSrc = read('src/pages/AdminPanelView.tsx');
+  const adminSrc = read('src/pages/AdminPanelView.tsx') + '\n' + read('src/components/AdminCmsTab.tsx');
   assert.ok(adminSrc.includes('MobilePanelNav'));
   assert.ok(adminSrc.includes('primaryCtaAction'));
   assert.ok(adminSrc.includes('primaryCtaTarget'));
@@ -3113,7 +3114,8 @@ test('Phase 21: Liquid Glass exclusive mobile dock, global instant scroll-to-top
   assert.ok(!labSrc.includes('max-w-[116px]'));
   assert.ok(labSrc.includes('break-words'));
 
-  const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  const mgrSrc =
+    read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerManualBookingModal.tsx');
   assert.ok(mgrSrc.includes('startEditService'));
   assert.ok(mgrSrc.includes('serviceFormRef'));
   assert.ok(mgrSrc.includes('grid grid-cols-1 sm:grid-cols-3 gap-2.5'));
@@ -4044,8 +4046,8 @@ test('T-04B SEO & Canonical: enforces noindex on missing entities/404, aligns su
     'https://keykhalie.ir/business/barber',
   );
 
-  // 3) App.tsx preserves query & hash on initial replaceState and removes stale canonical on 404
-  const appTsx = read('src/App.tsx');
+  // 3) App.tsx preserves query & hash on initial replaceState and useDocumentSeoSync removes stale canonical on 404
+  const appTsx = read('src/App.tsx') + '\n' + read('src/hooks/useDocumentSeoSync.ts');
   assert.ok(appTsx.includes('window.location.search}${window.location.hash}'));
   assert.ok(appTsx.includes('existingCanonical.remove()'));
 
@@ -5857,6 +5859,94 @@ test('Phase 34: mobile lightweight 3D gating, one-tap nearest booking slot & man
   assert.ok(mgrSrc.includes('نمای ساده'));
   assert.ok(read('src/components/MobilePanelNav.tsx').includes('ارتقای پلن'));
 });
+
+test('Phase 35: paginated/filtered query layer, directory progressive loading & modular split of App/Admin/Manager', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { apiClient, queryTenantsPage, queryAppointmentsPage } = await import('../src/lib/apiClient');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const db = createSeedDatabase();
+
+  // 1. Paginated & filterable tenant directory queries
+  const page1 = queryTenantsPage(db, { page: 1, pageSize: 2 });
+  assert.equal(page1.items.length, Math.min(2, page1.total));
+  assert.equal(page1.page, 1);
+  assert.equal(page1.pageSize, 2);
+  assert.equal(page1.totalPages, Math.max(1, Math.ceil(page1.total / 2)));
+  assert.equal(page1.hasMore, page1.total > 2);
+
+  const page2 = queryTenantsPage(db, { page: 2, pageSize: 2 });
+  if (page1.hasMore) {
+    assert.notEqual(page2.items[0]?.id, page1.items[0]?.id);
+  }
+
+  const firstActiveTenant = db.tenants.find((t) => t.isActive);
+  assert.ok(firstActiveTenant);
+  const byCategory = queryTenantsPage(db, { categoryId: firstActiveTenant.categoryId, pageSize: 20 });
+  assert.ok(byCategory.items.length >= 1);
+  assert.ok(byCategory.items.every((t) => t.categoryId === firstActiveTenant.categoryId));
+
+  const firstService = db.services.find((s) => s.isActive && s.tenantId === firstActiveTenant.id);
+  if (firstService) {
+    const byServiceQuery = queryTenantsPage(db, { query: firstService.name, pageSize: 20 });
+    assert.ok(byServiceQuery.items.some((t) => t.id === firstActiveTenant.id));
+  }
+
+  const byServicesSort = queryTenantsPage(db, { sortMode: 'services', pageSize: 20 });
+  assert.equal(byServicesSort.total, db.tenants.filter((t) => t.isActive).length);
+
+  // 2. Paginated & filterable appointments queries + preview-sandbox apiClient adapters
+  const firstAppt = db.appointments[0];
+  assert.ok(firstAppt);
+  const apptsByTenant = queryAppointmentsPage(db, {
+    tenantId: firstAppt.tenantId,
+    page: 1,
+    pageSize: 3,
+  });
+  assert.ok(apptsByTenant.items.length >= 1);
+  assert.ok(apptsByTenant.items.every((a) => a.tenantId === firstAppt.tenantId));
+  const apptsBySearch = queryAppointmentsPage(db, {
+    tenantId: firstAppt.tenantId,
+    search: firstAppt.trackingCode,
+  });
+  assert.ok(apptsBySearch.items.some((a) => a.id === firstAppt.id));
+
+  const sandboxTenantsPage = await apiClient.fetchTenantsPage({ page: 1, pageSize: 4 });
+  assert.ok(Array.isArray(sandboxTenantsPage.items) && sandboxTenantsPage.pageSize === 4);
+  const sandboxApptsPage = await apiClient.fetchAppointmentsPage({ page: 1, pageSize: 5 });
+  assert.ok(Array.isArray(sandboxApptsPage.items) && sandboxApptsPage.pageSize === 5);
+
+  // 3. BusinessesDirectoryView uses paginated query & load-more progressive disclosure
+  const dirSrc = read('src/pages/BusinessesDirectoryView.tsx');
+  assert.ok(dirSrc.includes('queryTenantsPage'));
+  assert.ok(dirSrc.includes('DIRECTORY_PAGE_SIZE'));
+  assert.ok(dirSrc.includes('hasMore'));
+
+  // 4. Incremental God-file extractions exist and are wired via hook / lazy Suspense
+  for (const rel of [
+    'src/hooks/useDocumentSeoSync.ts',
+    'src/components/AdminCmsTab.tsx',
+    'src/components/ManagerAccountTab.tsx',
+    'src/components/ManagerTicketsTab.tsx',
+    'src/components/ManagerContactTab.tsx',
+    'src/components/ManagerManualBookingModal.tsx',
+  ]) {
+    assert.ok(fs.existsSync(path.resolve(process.cwd(), rel)), `${rel} must exist`);
+  }
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('useDocumentSeoSync'));
+  const adminSrc = read('src/pages/AdminPanelView.tsx');
+  assert.ok(adminSrc.includes('AdminCmsTab'));
+  const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(
+    mgrSrc.includes('ManagerAccountTab') &&
+      mgrSrc.includes('ManagerTicketsTab') &&
+      mgrSrc.includes('ManagerContactTab') &&
+      mgrSrc.includes('ManagerManualBookingModal'),
+  );
+});
+
 
 
 
