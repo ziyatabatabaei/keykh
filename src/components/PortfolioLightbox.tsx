@@ -134,13 +134,21 @@ export function PortfolioLightbox({
 
           {/* Image viewer with swipe + arrow controls */}
           <div
-            className="relative bg-slate-950 flex items-center justify-center overflow-hidden select-none min-h-[240px] max-h-[56dvh] touch-pan-y"
+            className="relative bg-slate-950 flex items-center justify-center overflow-hidden select-none h-[52vh] sm:h-[460px] touch-pan-y"
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
           >
+            <div className="absolute inset-0 overflow-hidden opacity-35 blur-2xl scale-125 pointer-events-none flex items-center justify-center">
+              <SafeImage
+                src={current.imageUrl}
+                alt=""
+                className="w-full h-full object-cover"
+              />
+            </div>
             <div
-              className="w-full h-full flex items-center justify-center transition-transform duration-150 ease-out"
+              key={current.id}
+              className="relative z-10 w-full h-full flex items-center justify-center p-2 animate-[kk-gallery-fade-zoom_350ms_cubic-bezier(0.22,1,0.36,1)] transition-transform duration-150 ease-out"
               style={{
                 transform: dragOffsetX ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
               }}
@@ -148,7 +156,7 @@ export function PortfolioLightbox({
               <SafeImage
                 src={current.imageUrl}
                 alt={`${current.title} — نمونه‌کار ${businessName}`}
-                className="w-full max-h-[56dvh] object-contain"
+                className="max-w-full max-h-[52vh] sm:max-h-[440px] object-contain rounded-xl shadow-lg"
                 fallbackLabel={current.title}
               />
             </div>
