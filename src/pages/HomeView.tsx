@@ -226,103 +226,114 @@ export function HomeView({
 
   const sectionsMap: Record<HomeSectionId, React.ReactNode> = {
     hero: (
-      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-2 sm:pt-6 lg:pt-6 pb-2 lg:pb-4">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-7 lg:gap-10 items-center">
-          <div className="lg:col-span-6 space-y-3 sm:space-y-5 lg:space-y-6">
-            <div className="space-y-2.5 sm:space-y-4">
-              <div className="kk-hero-stagger inline-flex items-center gap-1.5 text-[11px] sm:text-sm font-semibold text-teal-800 dark:text-teal-300 whitespace-nowrap max-w-full overflow-hidden">
-                <span className="h-2 w-2 rounded-full bg-teal-700 dark:bg-teal-400 shrink-0" aria-hidden="true" />
-                <span className="shrink-0">{homeText.heroKickerPrefix}</span>
-                <span
-                  key={heroWhispers[activeWhisperIdx]}
-                  className="kk-word-enter text-slate-900 dark:text-slate-50 underline decoration-teal-700/50 dark:decoration-teal-400/60 decoration-2 underline-offset-4 truncate"
+      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-1.5 sm:pt-3 lg:pt-6 pb-0 lg:pb-4">
+        <div className="relative rounded-3xl lg:rounded-none border border-teal-800/15 dark:border-blue-400/20 lg:border-0 bg-gradient-to-br from-teal-700/[0.08] via-white to-emerald-500/[0.07] dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/65 lg:bg-none lg:from-transparent lg:via-transparent lg:to-transparent px-4 sm:px-6 lg:px-0 pt-4 pb-9 sm:pt-5 sm:pb-10 lg:p-0 overflow-hidden lg:overflow-visible shadow-xs lg:shadow-none">
+          <div
+            aria-hidden="true"
+            className="lg:hidden pointer-events-none absolute -top-12 -left-10 w-36 h-36 rounded-full bg-teal-600/14 dark:bg-blue-500/18 blur-2xl"
+          />
+          <div
+            aria-hidden="true"
+            className="lg:hidden pointer-events-none absolute -bottom-10 -right-8 w-32 h-32 rounded-full bg-emerald-500/12 dark:bg-teal-500/12 blur-2xl"
+          />
+
+          <div className="relative w-full grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-7 lg:gap-10 items-center">
+            <div className="lg:col-span-6 space-y-3 sm:space-y-4 lg:space-y-6">
+              <div className="space-y-2 sm:space-y-3.5">
+                <div className="kk-hero-stagger inline-flex items-center gap-1.5 text-[11px] sm:text-sm font-semibold text-teal-800 dark:text-teal-300 whitespace-nowrap max-w-full overflow-hidden">
+                  <span className="h-2 w-2 rounded-full bg-teal-700 dark:bg-teal-400 shrink-0" aria-hidden="true" />
+                  <span className="shrink-0">{homeText.heroKickerPrefix}</span>
+                  <span
+                    key={heroWhispers[activeWhisperIdx]}
+                    className="kk-word-enter text-slate-900 dark:text-slate-50 underline decoration-teal-700/50 dark:decoration-teal-400/60 decoration-2 underline-offset-4 truncate"
+                  >
+                    {heroWhispers[activeWhisperIdx]}
+                  </span>
+                </div>
+
+                <h1
+                  className="kk-hero-stagger font-black text-slate-900 dark:text-slate-50 leading-[1.28] tracking-tight text-balance"
+                  style={{ fontSize: 'clamp(1.25rem, 2.5vw, 2.75rem)' }}
                 >
-                  {heroWhispers[activeWhisperIdx]}
-                </span>
+                  <span className="kk-hero-blur-line block sm:whitespace-nowrap">{homeText.heroTitleLine1}</span>
+                  <span
+                    className="kk-hero-blur-line kk-title-accent block sm:whitespace-nowrap text-teal-700 dark:text-teal-400 mt-0.5"
+                    style={{ animationDelay: '90ms' }}
+                  >
+                    {homeText.heroTitleAccent}
+                  </span>
+                </h1>
+
+                <p className="kk-hero-stagger text-xs sm:text-sm lg:text-base leading-5 sm:leading-7 lg:leading-8 text-slate-700 dark:text-slate-300 max-w-2xl line-clamp-1 sm:line-clamp-2 lg:line-clamp-none kk-prose-justify">
+                  {homeText.heroSubtitle}
+                </p>
               </div>
 
-              <h1
-                className="kk-hero-stagger font-black text-slate-900 dark:text-slate-50 leading-[1.3] tracking-tight text-balance"
-                style={{ fontSize: 'clamp(1.35rem, 2.5vw, 2.75rem)' }}
-              >
-                <span className="kk-hero-blur-line block sm:whitespace-nowrap">{homeText.heroTitleLine1}</span>
-                <span
-                  className="kk-hero-blur-line kk-title-accent block sm:whitespace-nowrap text-teal-700 dark:text-teal-400 mt-0.5"
-                  style={{ animationDelay: '90ms' }}
+              <div className="kk-hero-stagger flex flex-wrap items-center gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  onPointerMove={magneticCta.onPointerMove}
+                  onPointerLeave={magneticCta.onPointerLeave}
+                  onClick={() => {
+                    playUiSound('tap');
+                    onOpenBusinesses();
+                  }}
+                  className="kk-btn-sweep kk-btn-beam kk-tactile kk-magnetic-cta min-h-[42px] sm:min-h-[44px] inline-flex items-center gap-1.5 sm:gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-4 sm:px-6 py-2 sm:py-3.5 text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
                 >
-                  {homeText.heroTitleAccent}
-                </span>
-              </h1>
+                  <span>{homeText.heroPrimaryBtn}</span>
+                  <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 kk-arrow-glide" />
+                </button>
 
-              <p className="kk-hero-stagger text-xs sm:text-base leading-6 sm:leading-8 text-slate-700 dark:text-slate-300 max-w-2xl kk-prose-justify">
-                {homeText.heroSubtitle}
-              </p>
-            </div>
-
-            <div className="kk-hero-stagger flex flex-wrap items-center gap-2.5 sm:gap-3">
-              <button
-                type="button"
-                onPointerMove={magneticCta.onPointerMove}
-                onPointerLeave={magneticCta.onPointerLeave}
-                onClick={() => {
-                  playUiSound('tap');
-                  onOpenBusinesses();
-                }}
-                className="kk-btn-sweep kk-btn-beam kk-tactile kk-magnetic-cta min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-5 sm:px-6 py-2.5 sm:py-3.5 text-sm font-bold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
-              >
-                <span>{homeText.heroPrimaryBtn}</span>
-                <ArrowLeft className="w-4 h-4 kk-arrow-glide" />
-              </button>
-
-              <button
-                type="button"
-                onPointerMove={magneticCta.onPointerMove}
-                onPointerLeave={magneticCta.onPointerLeave}
-                onClick={() => {
-                  playUiSound('tap');
-                  onNavigate('register-business');
-                }}
-                className="kk-btn-sweep kk-tactile kk-magnetic-cta min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-teal-700/70 dark:hover:border-teal-400/70 text-slate-900 dark:text-slate-100 px-4 sm:px-5 py-2.5 sm:py-3.5 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
-              >
-                {homeText.heroSecondaryBtn}
-              </button>
-            </div>
-
-            <div className="hidden lg:grid kk-hero-stagger grid-cols-3 gap-4 pt-4 border-t border-slate-300/70 dark:border-slate-700/70">
-              <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
-                  <MapPin className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" strokeWidth={2} />
-                  <span>جستجو روی نقشه و محله</span>
-                </div>
-                <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 text-pretty">
-                  نزدیک‌ترین مرکز آزاد را سریع پیدا کن
-                </p>
+                <button
+                  type="button"
+                  onPointerMove={magneticCta.onPointerMove}
+                  onPointerLeave={magneticCta.onPointerLeave}
+                  onClick={() => {
+                    playUiSound('tap');
+                    onNavigate('register-business');
+                  }}
+                  className="kk-btn-sweep kk-tactile kk-magnetic-cta min-h-[42px] sm:min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white/90 dark:bg-slate-900/90 lg:bg-white lg:dark:bg-slate-900 hover:border-teal-700/70 dark:hover:border-teal-400/70 text-slate-900 dark:text-slate-100 px-3.5 sm:px-5 py-2 sm:py-3.5 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+                >
+                  {homeText.heroSecondaryBtn}
+                </button>
               </div>
 
-              <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
-                  <BellRing className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" strokeWidth={2} />
-                  <span>یادآور خودکار نوبت</span>
+              <div className="hidden lg:grid kk-hero-stagger grid-cols-3 gap-4 pt-4 border-t border-slate-300/70 dark:border-slate-700/70">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
+                    <MapPin className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" strokeWidth={2} />
+                    <span>جستجو روی نقشه و محله</span>
+                  </div>
+                  <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 text-pretty">
+                    نزدیک‌ترین مرکز آزاد را سریع پیدا کن
+                  </p>
                 </div>
-                <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 text-pretty">
-                  پیامک تایید و یادآوری پیش از نوبت
-                </p>
-              </div>
 
-              <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
-                  <Headphones className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" strokeWidth={2} />
-                  <span>رزرو ۲۴ساعته و پشتیبانی</span>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
+                    <BellRing className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" strokeWidth={2} />
+                    <span>یادآور خودکار نوبت</span>
+                  </div>
+                  <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 text-pretty">
+                    پیامک تایید و یادآوری پیش از نوبت
+                  </p>
                 </div>
-                <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 text-pretty">
-                  ثبت آنی در تمام ساعات با پشتیبانی
-                </p>
+
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
+                    <Headphones className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" strokeWidth={2} />
+                    <span>رزرو ۲۴ساعته و پشتیبانی</span>
+                  </div>
+                  <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 text-pretty">
+                    ثبت آنی در تمام ساعات با پشتیبانی
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="lg:col-span-6 kk-hero-stagger pt-1 pb-2 sm:py-6">
-            <LiveBookingScene />
+            <div className="hidden lg:block lg:col-span-6 kk-hero-stagger py-6">
+              <LiveBookingScene />
+            </div>
           </div>
         </div>
       </section>
@@ -542,6 +553,7 @@ export function HomeView({
       db={db}
       businessCountByCategory={businessCountByCategory}
       locationLabel={locationLabel}
+      floatingUnderHero={hasHeroSection}
       onOpenSearch={onOpenGlobalSearch}
       onOpenLocationModal={onOpenLocationModal}
       onOpenBusinesses={onOpenBusinesses}
@@ -570,7 +582,7 @@ export function HomeView({
           : idx === 0
             ? ''
             : sec.id === 'map_directory' && activeSections[idx - 1]?.id === 'hero'
-              ? 'mt-4 sm:mt-6 lg:mt-6'
+              ? 'mt-5 sm:mt-6 lg:mt-6'
               : 'mt-14 lg:mt-20 empty:hidden';
 
         if (isHero) {
@@ -582,9 +594,12 @@ export function HomeView({
               <div
                 key="discovery-deck"
                 data-section="discovery_deck"
-                className="mt-3 sm:mt-4 lg:mt-2"
+                className="relative z-20 -mt-6 sm:-mt-7 lg:mt-2"
               >
                 {discoveryDeckNode}
+              </div>
+              <div className="lg:hidden max-w-7xl mx-auto w-full px-4 sm:px-6 mt-5">
+                <LiveBookingScene compact />
               </div>
             </div>
           );

@@ -35,6 +35,7 @@ interface HomeDiscoveryDeckProps {
   db: KeyKhalieDatabase;
   businessCountByCategory: Record<string, number>;
   locationLabel?: string | null;
+  floatingUnderHero?: boolean;
   onOpenSearch?: () => void;
   onOpenLocationModal: () => void;
   onOpenBusinesses: (opts?: {
@@ -98,6 +99,7 @@ export function HomeDiscoveryDeck({
   db,
   businessCountByCategory,
   locationLabel,
+  floatingUnderHero = false,
   onOpenSearch,
   onOpenLocationModal,
   onOpenBusinesses,
@@ -270,10 +272,16 @@ export function HomeDiscoveryDeck({
   return (
     <section
       aria-label="جستجو و کشف سریع کسب‌وکارها"
-      className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-2 sm:pt-4 lg:pt-6 pb-2 lg:pb-4 space-y-6 lg:space-y-8"
+      className={`max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 ${
+        floatingUnderHero ? 'pt-0 lg:pt-6' : 'pt-2 sm:pt-4 lg:pt-6'
+      } pb-2 lg:pb-4 space-y-5 sm:space-y-6 lg:space-y-8`}
     >
-      {/* 1. App-Style Search Pill Trigger (Jajiga / Jabama ergonomics — strict min-w-0 & overflow-hidden so location button never clips) */}
-      <div className="w-full max-w-full min-w-0 flex items-stretch gap-2 sm:gap-2.5">
+      {/* 1. App-Style Search Pill Trigger (Jajiga / Jabama ergonomics — floats cleanly on Hero edge on mobile) */}
+      <div
+        className={`w-full max-w-full min-w-0 flex items-stretch gap-2 sm:gap-2.5 ${
+          floatingUnderHero ? 'px-1.5 sm:px-2 lg:px-0' : ''
+        }`}
+      >
         <button
           type="button"
           onClick={() => {
@@ -281,7 +289,11 @@ export function HomeDiscoveryDeck({
             if (onOpenSearch) onOpenSearch();
             else onOpenBusinesses();
           }}
-          className="kk-btn-beam flex-1 min-w-0 overflow-hidden min-h-[52px] sm:min-h-[56px] rounded-2xl border border-slate-300/90 dark:border-slate-700/90 bg-white dark:bg-slate-900 px-3.5 sm:px-5 flex items-center justify-between gap-2.5 sm:gap-3 text-right shadow-sm active:scale-[0.99] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
+          className={`kk-btn-beam flex-1 min-w-0 overflow-hidden min-h-[52px] sm:min-h-[56px] rounded-2xl border border-slate-300/90 dark:border-slate-700/90 px-3.5 sm:px-5 flex items-center justify-between gap-2.5 sm:gap-3 text-right active:scale-[0.99] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400 ${
+            floatingUnderHero
+              ? 'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-[0_14px_30px_-14px_rgba(15,23,42,0.24)] dark:shadow-[0_16px_34px_-14px_rgba(0,0,0,0.72)] lg:shadow-sm lg:bg-white lg:dark:bg-slate-900'
+              : 'bg-white dark:bg-slate-900 shadow-sm'
+          }`}
         >
           <span className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <Search className="w-5 h-5 text-teal-700 dark:text-blue-400 shrink-0" strokeWidth={2.2} />
@@ -306,7 +318,11 @@ export function HomeDiscoveryDeck({
             onOpenLocationModal();
           }}
           aria-label={locationLabel ? `تغییر محدوده مکانی: ${locationLabel}` : 'انتخاب شهر و محله'}
-          className="min-h-[52px] sm:min-h-[56px] w-[52px] sm:w-auto sm:px-4 rounded-2xl border border-slate-300/90 dark:border-slate-700/90 bg-white dark:bg-slate-900 hover:border-teal-700/60 dark:hover:border-blue-400/60 text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.97] transition-transform cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
+          className={`min-h-[52px] sm:min-h-[56px] w-[52px] sm:w-auto sm:px-4 rounded-2xl border border-slate-300/90 dark:border-slate-700/90 hover:border-teal-700/60 dark:hover:border-blue-400/60 text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400 ${
+            floatingUnderHero
+              ? 'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-[0_14px_30px_-14px_rgba(15,23,42,0.24)] dark:shadow-[0_16px_34px_-14px_rgba(0,0,0,0.72)] lg:shadow-sm lg:bg-white lg:dark:bg-slate-900'
+              : 'bg-white dark:bg-slate-900 shadow-sm'
+          }`}
         >
           <MapPin className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0" />
           <span className="hidden sm:inline text-xs font-bold whitespace-nowrap max-w-[110px] truncate">

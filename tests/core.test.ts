@@ -6452,6 +6452,8 @@ test('Phase 44: always-on 3D pedestrian, non-interactive showcase animations, to
 
   const liveScene = read('src/components/LiveBookingScene.tsx');
   assert.ok(liveScene.includes('h-[346px] sm:h-[354px] overflow-hidden'));
+  assert.ok(liveScene.includes('compact = false'));
+  assert.ok(liveScene.includes('h-[112px] overflow-hidden'));
   assert.ok(liveScene.includes('pointer-events-none'));
   assert.ok(!liveScene.includes('onClick='));
   assert.ok(!liveScene.includes('playUiSound'));
@@ -6462,6 +6464,7 @@ test('Phase 44: always-on 3D pedestrian, non-interactive showcase animations, to
   assert.ok(!featuresSrc.includes('playUiSound'));
 
   const deckSrc = read('src/components/HomeDiscoveryDeck.tsx');
+  assert.ok(deckSrc.includes('floatingUnderHero'));
   assert.ok(deckSrc.includes('w-full max-w-full min-w-0 flex items-stretch'));
   assert.ok(deckSrc.includes('kk-btn-beam flex-1 min-w-0 overflow-hidden'));
   assert.ok(deckSrc.includes('جدیدترین کسب‌وکارهای ثبت‌شده'));
@@ -6480,6 +6483,10 @@ test('Phase 44: always-on 3D pedestrian, non-interactive showcase animations, to
   const stripIdx = homeSrc.indexOf('<HomePersonalActivityStrip');
   const sectionsIdx = homeSrc.indexOf('activeSections.map(');
   assert.ok(stripIdx > 0 && sectionsIdx > stripIdx, 'Personal activity strip must render at the very top of HomeView');
+  assert.ok(homeSrc.includes('-mt-6 sm:-mt-7 lg:mt-2'));
+  assert.ok(homeSrc.includes('floatingUnderHero={hasHeroSection}'));
+  assert.ok(homeSrc.includes('<LiveBookingScene compact />'));
+  assert.ok(homeSrc.includes('hidden lg:block lg:col-span-6 kk-hero-stagger py-6'));
 
   const appSrc = read('src/App.tsx');
   assert.ok(appSrc.includes('kk_recent_tenants_v1'));
