@@ -128,8 +128,8 @@ interface AdminPanelViewProps {
   onAddCategory: (cat: Omit<BusinessCategory, 'id'>) => void;
   onUpdateCategory?: (
     catId: string,
-    patch: Partial<Pick<BusinessCategory, 'bookingNoun' | 'bookingVerb' | 'serviceLabel' | 'name' | 'shortName'>>,
-  ) => void;
+    patch: Partial<Omit<BusinessCategory, 'id'>>,
+  ) => { error?: string } | void;
   onToggleCategoryActive: (catId: string) => void;
   onUpdateCategoryImage: (catId: string, streetImage: string | undefined) => void;
   onToggleGlobalFeature: (featureKey: string) => void;
@@ -241,6 +241,7 @@ export const AdminPanelView = memo(function AdminPanelView({
   const [tenantSort, setTenantSort] = useState<'newest' | 'bookings' | 'storage' | 'revenue'>('newest');
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [isEditingUserOpen, setIsEditingUserOpen] = useState(false);
+  const [isEditingCategoryOpen, setIsEditingCategoryOpen] = useState(false);
 
   // New Subscription Plan form state
   const [newPlanOpen, setNewPlanOpen] = useState(false);
@@ -340,7 +341,9 @@ export const AdminPanelView = memo(function AdminPanelView({
       parentTabs: adminTabIds,
       activeParentTab: tab,
       onChangeParentTab: setTab,
-      disabled: Boolean(isEditingUserOpen || confirmDialog || insightsTenantId),
+      disabled: Boolean(
+        isEditingUserOpen || isEditingCategoryOpen || confirmDialog || insightsTenantId,
+      ),
     });
 
   const insightsTenant = insightsTenantId
@@ -1949,6 +1952,7 @@ export const AdminPanelView = memo(function AdminPanelView({
                 onToggleCategoryActive={onToggleCategoryActive}
                 onUpdateCategoryImage={onUpdateCategoryImage}
                 setConfirmDialog={setConfirmDialog}
+                onEditModalOpenChange={setIsEditingCategoryOpen}
               />
             </Suspense>
           )}

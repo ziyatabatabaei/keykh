@@ -2,6 +2,7 @@ import { canUserManageTenant } from '@/src/lib/access';
 import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
 import { toPersianDigits } from '@/src/lib/booking';
 import { hashPassword } from '@/src/lib/crypto';
+import { validateStrictSlug } from '@/src/lib/formValidation';
 import { generateTicketCode, validateTicketInput, validateTicketReply } from '@/src/lib/tickets';
 import type { ToastType } from '@/src/components/ToastHost';
 import type {
@@ -134,37 +135,126 @@ export function useAdminActions({
 
   const handleAddCategory = (cat: Omit<BusinessCategory, 'id'>) => {
     if (currentUser?.role !== 'admin') return;
-    if (db.categories.some((c) => c.slug === cat.slug)) {
+    const slugCheck = validateStrictSlug(cat.slug, { required: true, minLength: 2 });
+    if (!slugCheck.valid) {
+      pushToast(slugCheck.error || 'اسلاگ انگلیسی معتبر نیست.', 'error');
+      return;
+    }
+    if (db.categories.some((c) => c.slug === slugCheck.normalized)) {
       pushToast('این اسلاگ دسته‌بندی قبلاً وجود دارد.', 'error');
       return;
     }
+    const created: BusinessCategory = {
+      ...cat,
+      name: cat.name.trim(),
+      shortName: cat.shortName?.trim() || undefined,
+      slug: slugCheck.normalized,
+      description: cat.description.trim() || `خدمات تخصصی ${cat.name.trim()}`,
+      serviceLabel: cat.serviceLabel.trim() || 'خدمت',
+      bookingNoun: cat.bookingNoun?.trim() || 'نوبت',
+      bookingVerb: cat.bookingVerb.trim() || 'رزرو نوبت',
+      id: `cat-${Date.now()}`,
+    };
+    const nextCategories = [...db.categories, created];
     updateDb((prev) => ({
       ...prev,
-      categories: [...prev.categories, { ...cat, id: `cat-${Date.now()}` }],
+      categories: [...prev.categories, created],
     }));
-    pushToast(`دسته‌بندی «${cat.name}» اضافه شد.`);
+    if (isWordPressApiEnabled()) {
+      void apiClient.updateCategories(nextCategories).catch(() => undefined);
+    }
+    pushToast(`دسته‌بندی «${created.name}» اضافه شد.`);
   };
 
   const handleToggleCategoryActive = (catId: string) => {
     if (currentUser?.role !== 'admin') return;
+    const nextCategories = db.categories.map((c) =>
+      c.id === catId ? { ...c, isActive: !c.isActive } : c,
+    );
     updateDb((prev) => ({
       ...prev,
       categories: prev.categories.map((c) =>
         c.id === catId ? { ...c, isActive: !c.isActive } : c,
       ),
     }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.updateCategories(nextCategories).catch(() => undefined);
+    }
   };
 
   const handleUpdateCategory = (
     catId: string,
-    patch: Partial<Pick<BusinessCategory, 'bookingNoun' | 'bookingVerb' | 'serviceLabel' | 'name' | 'shortName'>>,
-  ) => {
-    if (currentUser?.role !== 'admin') return;
+    patch: Partial<Omit<BusinessCategory, 'id'>>,
+  ): { error?: string } => {
+    if (currentUser?.role !== 'admin') {
+      return { error: 'فقط ادمین کل مجاز به ویرایش دسته‌بندی است.' };
+    }
+    const existing = db.categories.find((c) => c.id === catId);
+    if (!existing) {
+      return { error: 'دسته‌بندی مورد نظر یافت نشد.' };
+    }
+
+    let normalizedName = existing.name;
+    if (patch.name !== undefined) {
+      normalizedName = patch.name.trim();
+      if (normalizedName.length < 2) {
+        return { error: 'نام دسته‌بندی باید حداقل ۲ کاراکتر باشد.' };
+      }
+    }
+
+    let normalizedSlug = existing.slug;
+    if (patch.slug !== undefined) {
+      const slugCheck = validateStrictSlug(patch.slug, { required: true, minLength: 2 });
+      if (!slugCheck.valid) {
+        return { error: slugCheck.error || 'اسلاگ انگلیسی معتبر نیست.' };
+      }
+      normalizedSlug = slugCheck.normalized;
+      if (db.categories.some((c) => c.id !== catId && c.slug === normalizedSlug)) {
+        return { error: 'این اسلاگ قبلاً برای دسته‌بندی دیگری ثبت شده است.' };
+      }
+    }
+
+    const normalizedPatch: Partial<BusinessCategory> = {
+      ...patch,
+      ...(patch.name !== undefined ? { name: normalizedName } : {}),
+      ...(patch.slug !== undefined ? { slug: normalizedSlug } : {}),
+      ...(patch.shortName !== undefined
+        ? { shortName: patch.shortName.trim() || undefined }
+        : {}),
+      ...(patch.description !== undefined
+        ? { description: patch.description.trim() }
+        : {}),
+      ...(patch.serviceLabel !== undefined
+        ? { serviceLabel: patch.serviceLabel.trim() || existing.serviceLabel }
+        : {}),
+      ...(patch.bookingNoun !== undefined
+        ? { bookingNoun: patch.bookingNoun.trim() || 'نوبت' }
+        : {}),
+      ...(patch.bookingVerb !== undefined
+        ? { bookingVerb: patch.bookingVerb.trim() || existing.bookingVerb }
+        : {}),
+      ...(patch.coverImage !== undefined
+        ? { coverImage: patch.coverImage.trim() || existing.coverImage }
+        : {}),
+      ...('streetImage' in patch
+        ? { streetImage: patch.streetImage?.trim() || undefined }
+        : {}),
+    };
+
+    const nextCategories = db.categories.map((c) =>
+      c.id === catId ? { ...c, ...normalizedPatch } : c,
+    );
     updateDb((prev) => ({
       ...prev,
-      categories: prev.categories.map((c) => (c.id === catId ? { ...c, ...patch } : c)),
+      categories: prev.categories.map((c) =>
+        c.id === catId ? { ...c, ...normalizedPatch } : c,
+      ),
     }));
-    pushToast('واژگان و اطلاعات صنف ذخیره شد.');
+    if (isWordPressApiEnabled()) {
+      void apiClient.updateCategories(nextCategories).catch(() => undefined);
+    }
+    pushToast(`دسته‌بندی «${normalizedName}» با موفقیت به‌روزرسانی شد.`);
+    return {};
   };
 
   const handleUpdateCategoryImage = (
@@ -172,6 +262,15 @@ export function useAdminActions({
     streetImage: string | undefined,
   ) => {
     if (currentUser?.role !== 'admin') return;
+    const nextCategories = db.categories.map((c) =>
+      c.id === catId
+        ? {
+            ...c,
+            streetImage,
+            ...(streetImage ? { coverImage: streetImage } : {}),
+          }
+        : c,
+    );
     updateDb((prev) => ({
       ...prev,
       categories: prev.categories.map((c) =>
@@ -184,6 +283,9 @@ export function useAdminActions({
           : c,
       ),
     }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.updateCategories(nextCategories).catch(() => undefined);
+    }
     pushToast(
       streetImage
         ? 'تصویر ویترین دسته‌بندی با موفقیت ذخیره شد.'

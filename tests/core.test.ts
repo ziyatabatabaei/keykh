@@ -6965,8 +6965,10 @@ test('Phase 54: single-line category shortName, tactile icon squircles, alternat
   assert.ok(wpSyncSrc.includes("'shortName' => 'تعمیرگاه'"));
 
   const adminCatSrc = read('src/components/AdminCategoriesTab.tsx');
-  assert.ok(adminCatSrc.includes('shortNameDrafts'));
+  const adminCatModalSrc = read('src/components/AdminCategoryEditModal.tsx');
+  assert.ok(adminCatSrc.includes('AdminCategoryEditModal'));
   assert.ok(adminCatSrc.includes('نام کوتاه نمایشی'));
+  assert.ok(adminCatModalSrc.includes('نام کوتاه زیر آیکون'));
   assert.ok(!/<select[\s>]/.test(adminCatSrc));
   assert.ok(!/placeholder\s*=/.test(adminCatSrc));
 
@@ -7008,3 +7010,67 @@ test('Phase 54: single-line category shortName, tactile icon squircles, alternat
   assert.equal(resolveCategoryShortName({ name: 'سالن تخصصی عروس', shortName: 'عروس' }), 'عروس');
   assert.equal(resolveCategoryShortName({ name: 'کارواش و دیتیلینگ' }), 'کارواش');
 });
+
+test('Phase 55: full-field compact AdminCategoryEditModal, clean responsive AdminCategoriesTab, full patch validation & WP category sync', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Lazy memoized AdminCategoryEditModal covers every BusinessCategory field cleanly
+  const modalSrc = read('src/components/AdminCategoryEditModal.tsx');
+  assert.ok(modalSrc.includes('= memo('), 'AdminCategoryEditModal must be wrapped in React.memo');
+  assert.ok(modalSrc.includes('<MotionPortalModal'), 'AdminCategoryEditModal must render inside MotionPortalModal');
+  assert.ok(!/<select[\s>]/.test(modalSrc), 'AdminCategoryEditModal must not use native <select>');
+  assert.ok(!/placeholder\s*=/.test(modalSrc), 'AdminCategoryEditModal must not use placeholder attributes');
+  assert.ok(!/\b(truncate|line-clamp-\d+)\b/.test(modalSrc), 'AdminCategoryEditModal must not truncate copy or titles');
+  assert.ok(modalSrc.includes('CATEGORY_THEME_OPTIONS'));
+  assert.ok(modalSrc.includes('ValidatedInput'));
+  for (const field of [
+    'name',
+    'shortName',
+    'slug',
+    'description',
+    'themePreset',
+    'serviceLabel',
+    'bookingNoun',
+    'bookingVerb',
+    'coverImage',
+    'streetImage',
+    'isActive',
+  ]) {
+    assert.ok(modalSrc.includes(field), `AdminCategoryEditModal must support editing ${field}`);
+  }
+
+  // 2) defaults.ts exposes all 8 ThemePresetId options including clinic & sports
+  const { CATEGORY_THEME_OPTIONS } = await import('../src/data/defaults');
+  const presetValues = CATEGORY_THEME_OPTIONS.map((o) => o.value);
+  for (const requiredPreset of ['neutral', 'barber', 'beauty', 'gamenet', 'mechanic', 'cafe', 'clinic', 'sports'] as const) {
+    assert.ok(presetValues.includes(requiredPreset), `CATEGORY_THEME_OPTIONS missing ${requiredPreset}`);
+  }
+
+  // 3) AdminCategoriesTab is compact, lazy-loads AdminCategoryEditModal, and removes cluttered inline row drafts
+  const tabSrc = read('src/components/AdminCategoriesTab.tsx');
+  assert.ok(tabSrc.includes('= memo('));
+  assert.ok(tabSrc.includes('const AdminCategoryEditModal = lazy('), 'AdminCategoriesTab must lazy-load AdminCategoryEditModal');
+  assert.ok(!tabSrc.includes('shortNameDrafts'), 'AdminCategoriesTab must not retain cluttered inline row shortNameDrafts');
+  assert.ok(tabSrc.includes('ویرایش کامل'));
+  assert.ok(tabSrc.includes('kk-surface'));
+  assert.ok(!/<select[\s>]/.test(tabSrc));
+  assert.ok(!/placeholder\s*=/.test(tabSrc));
+  assert.ok(!/\b(truncate|line-clamp-\d+)\b/.test(tabSrc));
+
+  // 4) useAdminActions, AdminPanelView & WP REST API keep full patch validation & sync parity
+  const actionsSrc = read('src/hooks/useAdminActions.ts');
+  assert.ok(actionsSrc.includes("Partial<Omit<BusinessCategory, 'id'>>"));
+  assert.ok(actionsSrc.includes('validateStrictSlug'));
+  assert.ok(actionsSrc.includes('apiClient.updateCategories(nextCategories)'));
+
+  const panelSrc = read('src/pages/AdminPanelView.tsx');
+  assert.ok(panelSrc.includes('isEditingCategoryOpen'));
+  assert.ok(panelSrc.includes('onEditModalOpenChange={setIsEditingCategoryOpen}'));
+
+  const wpRestSrc = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(wpRestSrc.includes('handle_update_categories'));
+  assert.ok(wpRestSrc.includes('sanitize_recursive_text'));
+});
+

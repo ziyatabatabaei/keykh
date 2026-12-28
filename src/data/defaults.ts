@@ -1,4 +1,15 @@
-import { NavMenuItem, WorkingDay } from '@/src/types/contracts';
+import { NavMenuItem, ThemePresetId, WorkingDay } from '@/src/types/contracts';
+
+export const CATEGORY_THEME_OPTIONS: { value: ThemePresetId; label: string }[] = [
+  { value: 'neutral', label: 'عمومی مینیمال (Neutral)' },
+  { value: 'barber', label: 'آرایشگاه مردانه (Barber)' },
+  { value: 'beauty', label: 'سالن زیبایی (Beauty)' },
+  { value: 'gamenet', label: 'گیم‌نت و سرگرمی (GameNet)' },
+  { value: 'mechanic', label: 'تعمیرگاه و اتوسرویس (Mechanic)' },
+  { value: 'cafe', label: 'کافه و رستوران (Cafe)' },
+  { value: 'clinic', label: 'کلینیک و پزشکی (Clinic)' },
+  { value: 'sports', label: 'ورزشی و فضای اشتراکی (Sports)' },
+];
 
 export const GENERATED_IMAGES = {
   heroStudio: '/images/hero-studio.webp',
