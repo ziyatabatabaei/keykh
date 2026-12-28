@@ -6530,3 +6530,42 @@ test('Phase 45: portaled safe-area mobile drawer, zero text clipping across home
   assert.ok(streetSrc.includes('w-full flex lg:hidden flex-wrap items-center justify-between'));
 });
 
+test('Phase 46: scroll threshold state, debounced DB save with lifecycle flush, idle chunk prefetch, offscreen animation pausing, O(1) alert maps & lighter mobile blur', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('useMemo'));
+  assert.ok(!appSrc.includes('const [scrollY, setScrollY] = useState'), 'App must not re-render whole tree on every scroll pixel');
+  assert.ok(appSrc.includes('const [isScrolled, setIsScrolled] = useState<boolean>'));
+  assert.ok(appSrc.includes('pendingDbSaveRef'));
+  assert.ok(appSrc.includes("window.addEventListener('pagehide', flushPendingSave)"));
+  assert.ok(appSrc.includes("document.addEventListener('visibilitychange', onVisibilityChange)"));
+  assert.ok(appSrc.includes("void import('@/src/components/AuthModal')"));
+  assert.ok(appSrc.includes("void import('@/src/components/BookingAlertsDrawer')"));
+  assert.ok(appSrc.includes("void import('@/src/components/GlobalSearchModal')"));
+  assert.ok(appSrc.includes('const activeUnreadAlerts = useMemo('));
+  assert.ok(appSrc.includes('const activeTenantContact: TenantFloatingContactContext | undefined = useMemo('));
+
+  for (const rel of [
+    'src/components/LiveBookingScene.tsx',
+    'src/components/FeaturesTabShowcase.tsx',
+    'src/components/AnimatedBookingBoard.tsx',
+  ]) {
+    const src = read(rel);
+    assert.ok(src.includes('IntersectionObserver'), `${rel} must pause offscreen timers/tweens via IntersectionObserver`);
+  }
+
+  const alertsSrc = read('src/components/BookingAlertsDrawer.tsx');
+  assert.ok(alertsSrc.includes('appointmentsById'));
+  assert.ok(alertsSrc.includes('tenantsById'));
+  assert.ok(alertsSrc.includes('backdrop-blur-none sm:backdrop-blur-xs'));
+
+  const authSrc = read('src/components/AuthModal.tsx');
+  assert.ok(authSrc.includes('const previewAccounts = useMemo('));
+  assert.ok(authSrc.includes('backdrop-blur-none sm:backdrop-blur-xs'));
+
+  const cssSrc = read('src/index.css');
+  assert.ok(cssSrc.includes('backdrop-filter: blur(12px) saturate(1.35);'));
+});

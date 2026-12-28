@@ -627,6 +627,8 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
   const tabs = useMemo(() => PLATFORM_FEATURE_TABS.filter((t) => t.enabled), []);
   const [activeId, setActiveId] = useState<string>(tabs[0]?.id ?? '');
   const [cycleKey, setCycleKey] = useState(0);
+  const [isInView, setIsInView] = useState(true);
+  const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const tabListRef = useRef<HTMLDivElement>(null);
   const tabButtonRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -635,7 +637,20 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
   const activeTab = tabs[activeIndex] ?? tabs[0];
 
   useEffect(() => {
-    if (tabs.length <= 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setIsInView(entries.some((entry) => entry.isIntersecting));
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!isInView || tabs.length <= 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const timer = window.setInterval(() => {
       if (document.hidden) return;
@@ -647,10 +662,10 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
     }, 4200);
 
     return () => window.clearInterval(timer);
-  }, [tabs]);
+  }, [isInView, tabs]);
 
   useEffect(() => {
-    if (!stageRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!isInView || !stageRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ctx = gsap.context(() => {
       if (!stageRef.current) return;
       gsap.fromTo(
@@ -699,7 +714,7 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
   const activeStyle = TOPIC_STYLES.teal;
 
   return (
-    <section id="kk-features-showcase" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+    <section ref={sectionRef} id="kk-features-showcase" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
       <div className="kk-reveal flex items-center gap-2.5">
         <Layers className="w-5 h-5 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
         <div className="space-y-0.5">

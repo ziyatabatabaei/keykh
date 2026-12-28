@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, CalendarCheck, Check, Clock, ShieldCheck, Sparkles } from 'lucide-react';
 import { toPersianDigits } from '@/src/lib/booking';
 
@@ -82,8 +82,23 @@ const PIPELINE_STEPS = [
  * paired with KeyKhalie's own clear messaging.
  */
 export function AnimatedBookingBoard({ onOpenBusinesses }: AnimatedBookingBoardProps) {
+  const sectionRef = useRef<HTMLElement>(null);
   const [storyIdx, setStoryIdx] = useState(0);
   const [phase, setPhase] = useState<0 | 1 | 2>(0);
+  const [isInView, setIsInView] = useState(true);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setIsInView(entries.some((entry) => entry.isIntersecting));
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const prefersReduced =
@@ -93,8 +108,10 @@ export function AnimatedBookingBoard({ onOpenBusinesses }: AnimatedBookingBoardP
       setPhase(2);
       return;
     }
+    if (!isInView) return;
 
     const phaseTimer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setPhase((prev) => {
         if (prev === 2) {
           setStoryIdx((s) => (s + 1) % BOOKING_STORIES.length);
@@ -105,7 +122,7 @@ export function AnimatedBookingBoard({ onOpenBusinesses }: AnimatedBookingBoardP
     }, 1550);
 
     return () => window.clearInterval(phaseTimer);
-  }, []);
+  }, [isInView]);
 
   const current = BOOKING_STORIES[storyIdx];
   const radius = 26;
@@ -114,6 +131,7 @@ export function AnimatedBookingBoard({ onOpenBusinesses }: AnimatedBookingBoardP
 
   return (
     <section
+      ref={sectionRef}
       id="kk-live-board"
       aria-label="فرآیند زنده رزرو آنلاین نوبت"
       className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8"

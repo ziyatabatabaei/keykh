@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { installAudioAutoUnlock, playUiSound } from '@/src/lib/soundEffects';
 import { MotionRoot } from '@/src/components/MotionPrimitives';
@@ -254,7 +254,9 @@ export default function App() {
     message?: string;
   }>({ isOpen: false, mode: 'login' });
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [scrollY, setScrollY] = useState(0);
+  const [isScrolled, setIsScrolled] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? (window.scrollY || 0) > 12 : false,
+  );
   const [directoryCategoryId, setDirectoryCategoryId] = useState<string>(() => {
     if (initialRoute.view === 'businesses' && initialRoute.categorySlug) {
       return (
@@ -345,15 +347,19 @@ export default function App() {
 
   useEffect(() => {
     let ticking = false;
+    const syncScroll = () => {
+      const next = (window.scrollY || 0) > 12;
+      setIsScrolled((prev) => (prev === next ? prev : next));
+    };
     const onScroll = () => {
       if (ticking) return;
       ticking = true;
       window.requestAnimationFrame(() => {
-        setScrollY(window.scrollY || 0);
+        syncScroll();
         ticking = false;
       });
     };
-    onScroll();
+    syncScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
@@ -396,23 +402,61 @@ export default function App() {
     };
   }, [activeView, activeTenantSlug, managerActiveTenantId, currentUserId, db.tenants, db.categories, db.users, theme]);
 
+  const latestDbRef = useRef(db);
+  latestDbRef.current = db;
+  const hasMountedDbRef = useRef(false);
+  const pendingDbSaveRef = useRef(false);
+
   useEffect(() => {
     if (!isSandboxRuntime) return;
-    saveDatabase(db);
+    if (!hasMountedDbRef.current) {
+      hasMountedDbRef.current = true;
+      return;
+    }
+    pendingDbSaveRef.current = true;
+    const timer = window.setTimeout(() => {
+      pendingDbSaveRef.current = false;
+      saveDatabase(latestDbRef.current);
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [db, isSandboxRuntime]);
+
+  useEffect(() => {
+    if (!isSandboxRuntime || typeof window === 'undefined') return;
+    const flushPendingSave = () => {
+      if (!pendingDbSaveRef.current) return;
+      pendingDbSaveRef.current = false;
+      saveDatabase(latestDbRef.current);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushPendingSave();
+    };
+    window.addEventListener('pagehide', flushPendingSave);
+    window.addEventListener('beforeunload', flushPendingSave);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      flushPendingSave();
+      window.removeEventListener('pagehide', flushPendingSave);
+      window.removeEventListener('beforeunload', flushPendingSave);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [isSandboxRuntime]);
 
   useEffect(() => {
     if (!isSandboxRuntime) return;
     saveSessionUserId(currentUserId);
   }, [currentUserId, isSandboxRuntime]);
 
-  // Keep a lightweight offline snapshot of the signed-in customer's latest appointments & tracking codes
+  // Keep a lightweight offline snapshot of the signed-in customer's latest appointments without blocking login paint
   useEffect(() => {
     if (!currentUserId) return;
-    cacheCustomerAppointments(currentUserId, db.appointments, (tenantId) => {
-      const found = db.tenants.find((t) => t.id === tenantId);
-      return found ? { name: found.name, slug: found.slug } : undefined;
-    });
+    const timer = window.setTimeout(() => {
+      cacheCustomerAppointments(currentUserId, db.appointments, (tenantId) => {
+        const found = db.tenants.find((t) => t.id === tenantId);
+        return found ? { name: found.name, slug: found.slug } : undefined;
+      });
+    }, 120);
+    return () => window.clearTimeout(timer);
   }, [currentUserId, db.appointments, db.tenants]);
 
   useEffect(() => {
@@ -453,6 +497,10 @@ export default function App() {
     if (conn?.saveData) return;
 
     const prefetchRoutes = () => {
+      void import('@/src/components/AuthModal');
+      void import('@/src/components/BookingAlertsDrawer');
+      void import('@/src/components/GlobalSearchModal');
+      void import('@/src/components/LocationSearchModal');
       void import('@/src/pages/BusinessesDirectoryView');
       void import('@/src/pages/TenantProfileView');
       void import('@/src/pages/PlansView');
@@ -3246,103 +3294,117 @@ export default function App() {
     pushToast('داده‌های نمونه به حالت اولیه بازگردانده شدند.', 'info');
   };
 
-  const isScrolled = scrollY > 12;
-  const activeCustomPage = (db.siteConfig?.customPages ?? []).find(
-    (p) => p.slug === activeCustomPageSlug,
+  const activeCustomPage = useMemo(
+    () => (db.siteConfig?.customPages ?? []).find((p) => p.slug === activeCustomPageSlug),
+    [db.siteConfig?.customPages, activeCustomPageSlug],
   );
-  const activeTenant =
-    activeView === 'tenant'
-      ? db.tenants.find((t) => t.slug === activeTenantSlug)
-      : undefined;
-  const activeTenantCategory = activeTenant
-    ? db.categories.find((c) => c.id === activeTenant.categoryId)
-    : undefined;
-  const activeTenantAccentHex = activeTenant
-    ? resolveTenantAccentHex(
-        activeTenant.accentOverride,
-        activeTenant.themePresetOverride,
-        activeTenantCategory?.themePreset,
-      )
-    : undefined;
-  const activeTenantContact: TenantFloatingContactContext | undefined = activeTenant
-    ? (() => {
-        const allowContact =
-          Boolean(activeTenant.visibleSections?.showContact) &&
-          hasFeature(db, activeTenant, 'direct_contact');
-        const list: TenantFloatingChannel[] = [];
-        if (allowContact) {
-          if (activeTenant.phone) {
-            list.push({
-              id: 'tenant-phone',
-              type: 'phone',
-              label: 'تماس مستقیم',
-              href: `tel:${activeTenant.phone.replace(/[^\d+]/g, '')}`,
-            });
-          }
-          const igHandle = normalizeInstagramHandle(activeTenant.instagram);
-          if (igHandle) {
-            list.push({
-              id: 'tenant-instagram',
-              type: 'instagram',
-              label: 'اینستاگرام',
-              href: `https://instagram.com/${igHandle}`,
-              external: true,
-            });
-          }
-          (activeTenant.customChannels ?? []).forEach((ch) => {
-            const safeUrl = typeof ch.url === 'string' ? ch.url.trim() : '';
-            if (!safeUrl || !/^https?:\/\/\S+$/i.test(safeUrl)) return;
-            const channelType: TenantFloatingChannel['type'] =
-              ch.platform === 'instagram'
-                ? 'instagram'
-                : ch.platform === 'whatsapp'
-                  ? 'whatsapp'
-                  : ch.platform === 'telegram'
-                    ? 'telegram'
-                    : 'link';
-            list.push({
-              id: `tenant-ch-${ch.id}`,
-              type: channelType,
-              label: ch.label || 'ارتباط آنلاین',
-              href: ch.url,
-              external: true,
-            });
-          });
-          if (typeof activeTenant.lat === 'number' && typeof activeTenant.lng === 'number') {
-            list.push({
-              id: 'tenant-directions',
-              type: 'navigation',
-              label: 'مسیریابی روی نقشه',
-              href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${activeTenant.lat},${activeTenant.lng}`)}`,
-              external: true,
-            });
-          }
-        }
-        return { name: activeTenant.name, channels: list };
-      })()
-    : undefined;
-
-  const activeUnreadAlerts =
-    currentUser?.role === 'manager' && currentUser.tenantId
-      ? db.notifications.filter(
-          (n) =>
-            n.recipientRole === 'manager' &&
-            n.tenantId === currentUser.tenantId &&
-            n.isRead === false,
-        )
-      : currentUser?.role === 'customer'
-        ? db.notifications.filter(
-            (n) =>
-              n.recipientRole === 'customer' &&
-              n.isRead === false &&
-              (n.recipientUserId === currentUser.id ||
-                (Boolean(currentUser.phone) && n.recipientPhone === currentUser.phone)),
+  const activeTenant = useMemo(
+    () =>
+      activeView === 'tenant'
+        ? db.tenants.find((t) => t.slug === activeTenantSlug)
+        : undefined,
+    [activeView, db.tenants, activeTenantSlug],
+  );
+  const activeTenantCategory = useMemo(
+    () =>
+      activeTenant
+        ? db.categories.find((c) => c.id === activeTenant.categoryId)
+        : undefined,
+    [activeTenant, db.categories],
+  );
+  const activeTenantAccentHex = useMemo(
+    () =>
+      activeTenant
+        ? resolveTenantAccentHex(
+            activeTenant.accentOverride,
+            activeTenant.themePresetOverride,
+            activeTenantCategory?.themePreset,
           )
-        : [];
-  const unreadAlertsSig = activeUnreadAlerts
-    .map((n) => n.id)
-    .sort()
-    .join('|');
+        : undefined,
+    [activeTenant, activeTenantCategory?.themePreset],
+  );
+  const activeTenantContact: TenantFloatingContactContext | undefined = useMemo(() => {
+    if (!activeTenant) return undefined;
+    const allowContact =
+      Boolean(activeTenant.visibleSections?.showContact) &&
+      hasFeature(db, activeTenant, 'direct_contact');
+    const list: TenantFloatingChannel[] = [];
+    if (allowContact) {
+      if (activeTenant.phone) {
+        list.push({
+          id: 'tenant-phone',
+          type: 'phone',
+          label: 'تماس مستقیم',
+          href: `tel:${activeTenant.phone.replace(/[^\d+]/g, '')}`,
+        });
+      }
+      const igHandle = normalizeInstagramHandle(activeTenant.instagram);
+      if (igHandle) {
+        list.push({
+          id: 'tenant-instagram',
+          type: 'instagram',
+          label: 'اینستاگرام',
+          href: `https://instagram.com/${igHandle}`,
+          external: true,
+        });
+      }
+      (activeTenant.customChannels ?? []).forEach((ch) => {
+        const safeUrl = typeof ch.url === 'string' ? ch.url.trim() : '';
+        if (!safeUrl || !/^https?:\/\/\S+$/i.test(safeUrl)) return;
+        const channelType: TenantFloatingChannel['type'] =
+          ch.platform === 'instagram'
+            ? 'instagram'
+            : ch.platform === 'whatsapp'
+              ? 'whatsapp'
+              : ch.platform === 'telegram'
+                ? 'telegram'
+                : 'link';
+        list.push({
+          id: `tenant-ch-${ch.id}`,
+          type: channelType,
+          label: ch.label || 'ارتباط آنلاین',
+          href: ch.url,
+          external: true,
+        });
+      });
+      if (typeof activeTenant.lat === 'number' && typeof activeTenant.lng === 'number') {
+        list.push({
+          id: 'tenant-directions',
+          type: 'navigation',
+          label: 'مسیریابی روی نقشه',
+          href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${activeTenant.lat},${activeTenant.lng}`)}`,
+          external: true,
+        });
+      }
+    }
+    return { name: activeTenant.name, channels: list };
+  }, [activeTenant, db]);
+
+  const activeUnreadAlerts = useMemo(() => {
+    if (currentUser?.role === 'manager' && currentUser.tenantId) {
+      return db.notifications.filter(
+        (n) =>
+          n.recipientRole === 'manager' &&
+          n.tenantId === currentUser.tenantId &&
+          n.isRead === false,
+      );
+    }
+    if (currentUser?.role === 'customer') {
+      return db.notifications.filter(
+        (n) =>
+          n.recipientRole === 'customer' &&
+          n.isRead === false &&
+          (n.recipientUserId === currentUser.id ||
+            (Boolean(currentUser.phone) && n.recipientPhone === currentUser.phone)),
+      );
+    }
+    return [];
+  }, [currentUser?.id, currentUser?.phone, currentUser?.role, currentUser?.tenantId, db.notifications]);
+
+  const unreadAlertsSig = useMemo(
+    () => activeUnreadAlerts.map((n) => n.id).sort().join('|'),
+    [activeUnreadAlerts],
+  );
   const openAlertsOnCenterTap = Boolean(
     unreadAlertsSig &&
       snoozedAlertSig !== unreadAlertsSig &&

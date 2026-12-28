@@ -152,11 +152,27 @@ export function LiveBookingScene({ compact = false }: LiveBookingSceneProps = {}
 
   const [scenarioIdx, setScenarioIdx] = useState(0);
   const [phase, setPhase] = useState<BookingPhase>(0);
+  const [isInView, setIsInView] = useState(true);
 
   const scenario = SCENARIOS[scenarioIdx];
   const scenarioStyle = TOPIC_STYLES.teal;
 
   useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.some((entry) => entry.isIntersecting);
+        setIsInView(visible);
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [compact]);
+
+  useEffect(() => {
+    if (!isInView) return;
     const durations: Record<BookingPhase, number> = {
       0: 1550,
       1: 1700,
@@ -165,6 +181,7 @@ export function LiveBookingScene({ compact = false }: LiveBookingSceneProps = {}
     };
 
     const timer = window.setTimeout(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setPhase((prev) => {
         if (prev < 3) return (prev + 1) as BookingPhase;
         setScenarioIdx((s) => (s + 1) % SCENARIOS.length);
@@ -173,10 +190,10 @@ export function LiveBookingScene({ compact = false }: LiveBookingSceneProps = {}
     }, durations[phase]);
 
     return () => window.clearTimeout(timer);
-  }, [phase]);
+  }, [phase, isInView]);
 
   useEffect(() => {
-    if (compact) return;
+    if (compact || !isInView) return;
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const pointer = pointerRef.current;
     const container = rootRef.current;
@@ -233,6 +250,7 @@ export function LiveBookingScene({ compact = false }: LiveBookingSceneProps = {}
   if (compact) {
     return (
       <div
+        ref={rootRef}
         className="relative w-full select-none pointer-events-none"
         aria-label="پیش‌نمایش نمایشی نحوه رزرو نوبت در کی خالیه"
       >

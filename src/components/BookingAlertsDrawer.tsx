@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   Bell,
   CalendarCheck,
@@ -76,9 +77,20 @@ export function BookingAlertsDrawer({
   onMarkAllRead,
   onViewAll,
 }: BookingAlertsDrawerProps) {
-  const sortedAlerts = isOpen
-    ? [...alerts].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    : [];
+  const sortedAlerts = useMemo(
+    () => (isOpen ? [...alerts].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : []),
+    [alerts, isOpen],
+  );
+
+  const appointmentsById = useMemo(
+    () => new Map(appointments.map((a) => [a.id, a])),
+    [appointments],
+  );
+
+  const tenantsById = useMemo(
+    () => new Map(tenants.map((t) => [t.id, t])),
+    [tenants],
+  );
 
   return (
     <MotionPortalModal
@@ -88,7 +100,7 @@ export function BookingAlertsDrawer({
       openSound="notification"
       closeSound="drawer-close"
       ariaLabel="مرکز اعلان‌های رزرو"
-      backdropClassName="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
+      backdropClassName="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/70 backdrop-blur-none sm:backdrop-blur-xs"
       panelClassName="w-full sm:max-w-md max-h-[85vh] flex flex-col rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
     >
       {/* Header */}
@@ -137,8 +149,8 @@ export function BookingAlertsDrawer({
             </div>
           ) : (
             sortedAlerts.map((alert) => {
-              const appt = appointments.find((a) => a.id === alert.appointmentId);
-              const tenant = tenants.find((t) => t.id === alert.tenantId);
+              const appt = alert.appointmentId ? appointmentsById.get(alert.appointmentId) : undefined;
+              const tenant = alert.tenantId ? tenantsById.get(alert.tenantId) : undefined;
               const meta = getAlertMeta(alert.type, role);
               const title =
                 role === 'manager'

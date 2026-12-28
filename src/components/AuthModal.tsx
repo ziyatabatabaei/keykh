@@ -232,22 +232,29 @@ export function AuthModal({
   const operatorBadge = useMemo(() => detectIranOperator(phone), [phone]);
   const pwStrength = useMemo(() => evaluatePasswordStrength(password), [password]);
 
-  const canClaimInitialAdmin =
-    isPreviewSandbox &&
-    Boolean(onClaimAdmin) &&
-    !users.some((u) => u.role === 'admin' && !u.id.startsWith('u-admin'));
+  const canClaimInitialAdmin = useMemo(
+    () =>
+      isPreviewSandbox &&
+      Boolean(onClaimAdmin) &&
+      !users.some((u) => u.role === 'admin' && !u.id.startsWith('u-admin')),
+    [isPreviewSandbox, onClaimAdmin, users],
+  );
 
-  const previewAccounts = isPreviewSandbox
-    ? users.map((u) => ({
-        user: u,
-        roleLabel:
-          u.role === 'admin'
-            ? 'ادمین کل'
-            : u.role === 'manager'
-              ? 'مدیر کسب‌وکار'
-              : 'مشتری',
-      }))
-    : [];
+  const previewAccounts = useMemo(
+    () =>
+      isPreviewSandbox
+        ? users.map((u) => ({
+            user: u,
+            roleLabel:
+              u.role === 'admin'
+                ? 'ادمین کل'
+                : u.role === 'manager'
+                  ? 'مدیر کسب‌وکار'
+                  : 'مشتری',
+          }))
+        : [],
+    [isPreviewSandbox, users],
+  );
 
   const handleCloseModal = () => {
     playUiSound('close');
@@ -641,7 +648,7 @@ export function AuthModal({
       isOpen={isOpen}
       onClose={onClose}
       ariaLabel="ورود و ثبت‌نام در کی خالیه"
-      backdropClassName="kk-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-3 sm:p-4"
+      backdropClassName="kk-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/72 backdrop-blur-none sm:backdrop-blur-xs p-3 sm:p-4"
       panelClassName="kk-auth-aura-frame w-full max-w-[392px] sm:max-w-[440px] md:max-w-3xl max-h-[86dvh] sm:max-h-[90vh] flex flex-col"
       variant="modal"
     >

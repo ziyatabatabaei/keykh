@@ -171,6 +171,11 @@ html.dark {
   textarea {
     font-size: 16px !important;
   }
+
+  .kk-liquid-glass-dock {
+    backdrop-filter: blur(12px) saturate(1.35);
+    -webkit-backdrop-filter: blur(12px) saturate(1.35);
+  }
 }
 
 /* Unified surface & unmistakable Light/Dark borders */
