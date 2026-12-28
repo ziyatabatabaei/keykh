@@ -1,29 +1,23 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  Bell,
   Building2,
   Check,
   ExternalLink,
   Eye,
   FileEdit,
   HardDrive,
-  ImagePlus,
   Layers,
   LayoutDashboard,
   LifeBuoy,
   ListTree,
   Pencil,
   Plus,
-  RotateCcw,
   Search,
-  Send,
   ShieldCheck,
   Sliders,
   Tag,
   Trash2,
-  Upload,
   Users,
-  Wand2,
   X,
 } from 'lucide-react';
 import {
@@ -36,7 +30,6 @@ import {
   PlanLimits,
   SiteConfig,
   SubscriptionPlan,
-  ThemePresetId,
   TicketStatus,
   User,
   UserRole,
@@ -44,21 +37,8 @@ import {
 import { MENU_ICON_OPTIONS } from '@/src/lib/categoryDecor';
 import { renderMenuGlyph } from '@/src/components/MobileBottomTabBar';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
-import {
-  getTicketCategoryLabel,
-  getTicketPriorityMeta,
-  getTicketStatusMeta,
-  validateTicketReply,
-} from '@/src/lib/tickets';
-import { STREET_IMAGES } from '@/src/data/defaults';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
-import {
-  generateArchitecturalStorefrontWebP,
-  processCategoryUploadFile,
-  resolveCategoryStreetImage,
-} from '@/src/lib/categoryImage';
-import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
-import { formatJalaliDate, formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
+import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { formatLimitValue } from '@/src/lib/access';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
 
@@ -82,6 +62,26 @@ const AdminTenantInsightsModal = lazy(() =>
     default: m.AdminTenantInsightsModal,
   })),
 );
+const AdminCatalogTab = lazy(() =>
+  import('@/src/components/AdminCatalogTab').then((m) => ({
+    default: m.AdminCatalogTab,
+  })),
+);
+const AdminCategoriesTab = lazy(() =>
+  import('@/src/components/AdminCategoriesTab').then((m) => ({
+    default: m.AdminCategoriesTab,
+  })),
+);
+const AdminTicketsTab = lazy(() =>
+  import('@/src/components/AdminTicketsTab').then((m) => ({
+    default: m.AdminTicketsTab,
+  })),
+);
+const AdminUsersTab = lazy(() =>
+  import('@/src/components/AdminUsersTab').then((m) => ({
+    default: m.AdminUsersTab,
+  })),
+);
 import { MobilePanelNav } from '@/src/components/MobilePanelNav';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import { SmartSelect } from '@/src/components/SmartSelectField';
@@ -93,7 +93,6 @@ import {
 import {
   FormattedPriceInput,
   NumericInput,
-  ValidatedInput,
 } from '@/src/components/ValidatedInputs';
 import { playUiSound } from '@/src/lib/soundEffects';
 import {
@@ -240,95 +239,8 @@ export function AdminPanelView({
   const [tenantStatusFilter, setTenantStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [tenantPlanFilter, setTenantPlanFilter] = useState<string>('all');
   const [tenantSort, setTenantSort] = useState<'newest' | 'bookings' | 'storage' | 'revenue'>('newest');
-  const [ticketStatusFilter, setTicketStatusFilter] = useState<'all' | TicketStatus>('all');
-  const [adminReplyDrafts, setAdminReplyDrafts] = useState<Record<string, string>>({});
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
-
-  // User management filters & full edit modal state
-  const [userSearch, setUserSearch] = useState('');
-  const [userRoleFilter, setUserRoleFilter] = useState<'all' | UserRole>('all');
-  const [userStatusFilter, setUserStatusFilter] = useState<'all' | 'active' | 'disabled'>('all');
-  const [editingUser, setEditingUser] = useState<User | null>(null);
-  const [editUserName, setEditUserName] = useState('');
-  const [editUserPhone, setEditUserPhone] = useState('');
-  const [editUserEmail, setEditUserEmail] = useState('');
-  const [editUserCity, setEditUserCity] = useState('');
-  const [editUserBio, setEditUserBio] = useState('');
-  const [editUserSpecialty, setEditUserSpecialty] = useState('');
-  const [editUserRole, setEditUserRole] = useState<UserRole>('customer');
-  const [editUserTenantId, setEditUserTenantId] = useState('');
-  const [editUserDisabled, setEditUserDisabled] = useState(false);
-  const [editUserAdminNote, setEditUserAdminNote] = useState('');
-  const [editUserNewPassword, setEditUserNewPassword] = useState('');
-  const [editUserError, setEditUserError] = useState('');
-  const [editUserSaving, setEditUserSaving] = useState(false);
-
-  const openEditUserModal = (target: User) => {
-    setEditingUser(target);
-    setEditUserName(target.name);
-    setEditUserPhone(target.phone);
-    setEditUserEmail(target.email ?? '');
-    setEditUserCity(target.city ?? '');
-    setEditUserBio(target.bio ?? '');
-    setEditUserSpecialty(target.specialtyTitle ?? '');
-    setEditUserRole(target.role);
-    setEditUserTenantId(target.tenantId ?? '');
-    setEditUserDisabled(Boolean(target.isDisabled));
-    setEditUserAdminNote(target.adminNote ?? '');
-    setEditUserNewPassword('');
-    setEditUserError('');
-  };
-
-  const handleSaveEditedUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingUser || !onAdminUpdateUser || editUserSaving) return;
-    setEditUserError('');
-    setEditUserSaving(true);
-    try {
-      const res = await onAdminUpdateUser(editingUser.id, {
-        name: editUserName,
-        phone: editUserPhone,
-        email: editUserEmail || undefined,
-        city: editUserCity || undefined,
-        bio: editUserBio || undefined,
-        specialtyTitle: editUserSpecialty || undefined,
-        role: editUserRole,
-        tenantId: editUserRole === 'manager' ? editUserTenantId || undefined : undefined,
-        isDisabled: editUserDisabled,
-        adminNote: editUserAdminNote || undefined,
-        newPassword: editUserNewPassword || undefined,
-      });
-      if (res.error) {
-        setEditUserError(res.error);
-        return;
-      }
-      setEditingUser(null);
-    } finally {
-      setEditUserSaving(false);
-    }
-  };
-
-  // New Category form
-  const [catName, setCatName] = useState('');
-  const [catSlug, setCatSlug] = useState('');
-  const [catServiceLabel, setCatServiceLabel] = useState('خدمت');
-  const [catBookingNoun, setCatBookingNoun] = useState('نوبت');
-  const [catBookingVerb, setCatBookingVerb] = useState('رزرو نوبت');
-  const [catTheme, setCatTheme] = useState<ThemePresetId>('neutral');
-  const [catImageDraft, setCatImageDraft] = useState<string>('');
-  const [catVariantSeed, setCatVariantSeed] = useState(0);
-  const [catImageError, setCatImageError] = useState<string | null>(null);
-  const [catUploadBusy, setCatUploadBusy] = useState(false);
-  const draftUploadInputRef = useRef<HTMLInputElement>(null);
-  const [rowImageTargetId, setRowImageTargetId] = useState<string | null>(null);
-  const [rowVariantByCat, setRowVariantByCat] = useState<Record<string, number>>({});
-  const rowUploadInputRef = useRef<HTMLInputElement>(null);
-
-  // New Feature Catalog item form
-  const [featKey, setFeatKey] = useState('');
-  const [featName, setFeatName] = useState('');
-  const [featDesc, setFeatDesc] = useState('');
-  const [featGroup, setFeatGroup] = useState<FeatureCatalogItem['group']>('growth');
+  const [isEditingUserOpen, setIsEditingUserOpen] = useState(false);
 
   // New Subscription Plan form state
   const [newPlanOpen, setNewPlanOpen] = useState(false);
@@ -428,123 +340,12 @@ export function AdminPanelView({
       parentTabs: adminTabIds,
       activeParentTab: tab,
       onChangeParentTab: setTab,
-      disabled: Boolean(editingUser || confirmDialog || insightsTenantId),
+      disabled: Boolean(isEditingUserOpen || confirmDialog || insightsTenantId),
     });
 
   const insightsTenant = insightsTenantId
     ? db.tenants.find((t) => t.id === insightsTenantId) ?? null
     : null;
-
-  const handleGenerateDraftImage = () => {
-    setCatImageError(null);
-    const nextVariant = catVariantSeed + 1;
-    setCatVariantSeed(nextVariant);
-    const generated = generateArchitecturalStorefrontWebP({
-      name: catName.trim() || 'کسب‌وکار جدید',
-      slug: catSlug.trim() || 'custom-category',
-      themePreset: catTheme,
-      variantIndex: nextVariant,
-    });
-    if (generated) {
-      setCatImageDraft(generated);
-    }
-  };
-
-  const handleDraftUploadChange = async (
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setCatImageError(null);
-    setCatUploadBusy(true);
-    try {
-      const dataUrl = await processCategoryUploadFile(file);
-      setCatImageDraft(dataUrl);
-    } catch (err) {
-      setCatImageError(
-        err instanceof Error ? err.message : 'آپلود تصویر انجام نشد.',
-      );
-    } finally {
-      setCatUploadBusy(false);
-    }
-  };
-
-  const handleRowUploadChange = async (
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    const targetId = rowImageTargetId;
-    setRowImageTargetId(null);
-    if (!file || !targetId) return;
-    setCatImageError(null);
-    setCatUploadBusy(true);
-    try {
-      const dataUrl = await processCategoryUploadFile(file);
-      onUpdateCategoryImage(targetId, dataUrl);
-    } catch (err) {
-      setCatImageError(
-        err instanceof Error ? err.message : 'آپلود تصویر انجام نشد.',
-      );
-    } finally {
-      setCatUploadBusy(false);
-    }
-  };
-
-  const handleAddCatSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!catName.trim() || !catSlug.trim()) return;
-    const cleanedSlug = catSlug
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9-]/g, '');
-    if (!cleanedSlug) return;
-
-    const finalStreetImage =
-      catImageDraft ||
-      generateArchitecturalStorefrontWebP({
-        name: catName.trim(),
-        slug: cleanedSlug,
-        themePreset: catTheme,
-        variantIndex: catVariantSeed,
-      });
-
-    onAddCategory({
-      name: catName.trim(),
-      slug: cleanedSlug,
-      description: `خدمات تخصصی ${catName.trim()}`,
-      themePreset: catTheme,
-      serviceLabel: catServiceLabel.trim() || 'خدمت',
-      bookingNoun: catBookingNoun.trim() || 'نوبت',
-      bookingVerb: catBookingVerb.trim() || 'رزرو نوبت',
-      coverImage: finalStreetImage || db.categories[0]?.coverImage || '',
-      streetImage: finalStreetImage || undefined,
-      isActive: true,
-    });
-    setCatName('');
-    setCatSlug('');
-    setCatBookingNoun('نوبت');
-    setCatImageDraft('');
-    setCatVariantSeed(0);
-    setCatImageError(null);
-  };
-
-  const handleAddFeatSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanedKey = featKey.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
-    if (!cleanedKey || !featName.trim()) return;
-    onAddFeatureCatalogItem({
-      key: cleanedKey,
-      name: featName.trim(),
-      description: featDesc.trim() || 'قابلیت اضافه‌شده به کاتالوگ مرکزی پلتفرم',
-      group: featGroup,
-      globallyEnabled: true,
-    });
-    setFeatKey('');
-    setFeatName('');
-    setFeatDesc('');
-  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
@@ -1745,137 +1546,14 @@ export function AdminPanelView({
           )}
 
           {tab === 'catalog' && (
-            <div key="admin-catalog" className="space-y-6 kk-tab-panel-enter">
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                  کاتالوگ مرکزی امکانات (Feature Catalog)
-                </h1>
-                <FieldInfoPopover
-                  title="کاتالوگ امکانات"
-                  description="هر قابلیت جدیدی که اینجا اضافه کنید، بدون نیاز به تغییر کد، به‌صورت خودکار وارد ماتریس پلن‌ها می‌شود."
-                />
-              </div>
-
-              <form
-                onSubmit={handleAddFeatSubmit}
-                className="kk-surface rounded-2xl p-6 space-y-4"
-              >
-                <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  ثبت قابلیت جدید در سیستم
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      کلید سیستمی قابلیت (انگلیسی)
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={featKey}
-                      onChange={(e) => setFeatKey(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
-                    />
-                    <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                      فقط حروف انگلیسی کوچک و زیرخط (مثل vip_club)
-                    </span>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      عنوان فارسی قابلیت
-                    </label>
-                    <input
-                      type="text"
-                      value={featName}
-                      onChange={(e) => setFeatName(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                    />
-                    <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                      در کارت تعرفه‌ها و پنل مدیران نمایش داده می‌شود
-                    </span>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      گروه دسته‌بندی قابلیت
-                    </label>
-                    <SmartSelect
-                      value={featGroup}
-                      title="گروه دسته‌بندی قابلیت"
-                      onChange={(val) =>
-                        setFeatGroup(val as FeatureCatalogItem['group'])
-                      }
-                      options={[
-                        { value: 'profile', label: 'پروفایل' },
-                        { value: 'booking', label: 'رزرو و پرداخت' },
-                        { value: 'growth', label: 'رشد و بازاریابی' },
-                        { value: 'branding', label: 'برندسازی' },
-                      ]}
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    توضیح کاربرد قابلیت برای مدیران
-                  </label>
-                  <input
-                    type="text"
-                    value={featDesc}
-                    onChange={(e) => setFeatDesc(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-semibold cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>افزودن به کاتالوگ</span>
-                </button>
-              </form>
-
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
-                {db.featureCatalog.map((feat) => (
-                  <div
-                    key={feat.key}
-                    className="p-5 flex flex-wrap items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                          {feat.name}
-                        </span>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num">
-                          {feat.key}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {feat.description}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setConfirmDialog({
-                          title: feat.globallyEnabled ? 'غیرفعال‌سازی سراسری قابلیت' : 'فعال‌سازی سراسری قابلیت',
-                          message: feat.globallyEnabled
-                            ? `قابلیت «${feat.name}» برای تمام کسب‌وکارها خاموش می‌شود. ادامه می‌دهید؟`
-                            : `قابلیت «${feat.name}» در کل سیستم فعال می‌شود. ادامه می‌دهید؟`,
-                          confirmLabel: feat.globallyEnabled ? 'خاموش کردن' : 'فعال‌سازی',
-                          tone: feat.globallyEnabled ? 'danger' : 'default',
-                          onConfirm: () => onToggleGlobalFeature(feat.key),
-                        })
-                      }
-                      className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-                        feat.globallyEnabled
-                          ? 'border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/25'
-                          : 'border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 bg-rose-50/60 dark:bg-rose-950/25'
-                      }`}
-                    >
-                      {feat.globallyEnabled ? 'فعال در کل سیستم' : 'خاموش سراسری'}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-56 animate-pulse" />}>
+              <AdminCatalogTab
+                featureCatalog={db.featureCatalog}
+                onAddFeatureCatalogItem={onAddFeatureCatalogItem}
+                onToggleGlobalFeature={onToggleGlobalFeature}
+                setConfirmDialog={setConfirmDialog}
+              />
+            </Suspense>
           )}
 
           {tab === 'tenants' && (() => {
@@ -2263,577 +1941,30 @@ export function AdminPanelView({
           })()}
 
           {tab === 'categories' && (
-            <div key="admin-categories" className="space-y-6 kk-tab-panel-enter">
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                  مدیریت دسته‌بندی‌های شغلی و تصاویر خیابان
-                </h1>
-                <FieldInfoPopover
-                  title="دسته‌بندی‌های شغلی"
-                  description="صنف جدید اضافه کنید؛ با کلیک یک دکمه تصویر ویترین مربعی بسازید یا تصویر دلخواهتان را قرار دهید تا مستقیم در بخش خیابان صفحه اصلی نمایش داده شود."
-                />
-              </div>
-
-              {catImageError && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-xs font-medium text-rose-800 dark:text-rose-200"
-                >
-                  {catImageError}
-                </div>
-              )}
-
-              <input
-                ref={draftUploadInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={handleDraftUploadChange}
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-56 animate-pulse" />}>
+              <AdminCategoriesTab
+                categories={db.categories}
+                onAddCategory={onAddCategory}
+                onUpdateCategory={onUpdateCategory}
+                onToggleCategoryActive={onToggleCategoryActive}
+                onUpdateCategoryImage={onUpdateCategoryImage}
+                setConfirmDialog={setConfirmDialog}
               />
-              <input
-                ref={rowUploadInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={handleRowUploadChange}
-              />
-
-              <form
-                onSubmit={handleAddCatSubmit}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-col lg:flex-row gap-6 items-start"
-              >
-                <div className="flex-1 w-full grid grid-cols-2 gap-3 sm:gap-3.5">
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                      نام صنف
-                    </label>
-                    <input
-                      type="text"
-                      value={catName}
-                      onChange={(e) => setCatName(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                      اسلاگ انگلیسی
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={catSlug}
-                      onChange={(e) => setCatSlug(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm font-mono-num text-slate-900 dark:text-slate-100"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                      عنوان خدمت
-                    </label>
-                    <input
-                      type="text"
-                      value={catServiceLabel}
-                      onChange={(e) => setCatServiceLabel(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                      واژه اصلی (نوبت / رزرو / پذیرش)
-                    </label>
-                    <input
-                      type="text"
-                      value={catBookingNoun}
-                      onChange={(e) => setCatBookingNoun(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                      فعل دکمه رزرو
-                    </label>
-                    <input
-                      type="text"
-                      value={catBookingVerb}
-                      onChange={(e) => setCatBookingVerb(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                      تم بصری
-                    </label>
-                    <SmartSelect
-                      searchable
-                      value={catTheme}
-                      title="انتخاب تم بصری دسته‌بندی"
-                      onChange={(val) => setCatTheme(val as ThemePresetId)}
-                      options={[
-                        { value: 'neutral', label: 'عمومی مینیمال' },
-                        { value: 'barber', label: 'آرایشگاه مردانه' },
-                        { value: 'beauty', label: 'سالن زیبایی' },
-                        { value: 'gamenet', label: 'گیم‌نت' },
-                        { value: 'mechanic', label: 'تعمیرگاه' },
-                        { value: 'cafe', label: 'کافه' },
-                      ]}
-                    />
-                  </div>
-
-                  <div className="flex items-end">
-                    <button
-                      type="submit"
-                      className="w-full rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 py-2.5 px-4 text-xs font-bold cursor-pointer min-h-[40px]"
-                    >
-                      افزودن دسته‌بندی به خیابان و سایت
-                    </button>
-                  </div>
-                </div>
-
-                {/* Live square 1:1 storefront builder & uploader */}
-                <div className="w-full lg:w-64 shrink-0 flex flex-row lg:flex-col items-center gap-4 pt-1 lg:pt-0 lg:border-r lg:border-slate-200 dark:lg:border-slate-800 lg:pr-6">
-                  <div className="relative w-32 h-32 sm:w-36 sm:h-36 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 shrink-0">
-                    {catImageDraft ? (
-                      <>
-                        <SafeImage
-                          src={catImageDraft}
-                          alt={catName || 'پیش‌نمایش ویترین'}
-                          className="w-full h-full object-cover object-bottom"
-                        />
-                        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent px-2.5 pt-6 pb-2">
-                          <div className="text-[11px] font-bold text-white truncate">
-                            {catName.trim() || 'نام دسته‌بندی'}
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 px-3 text-center text-slate-500 dark:text-slate-400">
-                        <ImagePlus className="w-6 h-6 opacity-70" />
-                        <span className="text-[11px] leading-4">
-                          پیش‌نمایش مربعی ویترین
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex-1 w-full space-y-2">
-                    <button
-                      type="button"
-                      onClick={handleGenerateDraftImage}
-                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 px-3 py-2 text-xs font-semibold cursor-pointer min-h-[36px]"
-                    >
-                      <Wand2 className="w-3.5 h-3.5" />
-                      <span>
-                        {catImageDraft ? 'طراحی مجدد تصویر ویترین' : 'ساخت تصویر ویترین'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={catUploadBusy}
-                      onClick={() => draftUploadInputRef.current?.click()}
-                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 px-3 py-2 text-xs font-semibold cursor-pointer min-h-[36px] disabled:opacity-50"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{catUploadBusy ? 'در حال پردازش...' : 'آپلود تصویر دلخواه'}</span>
-                    </button>
-
-                    {catImageDraft && (
-                      <button
-                        type="button"
-                        onClick={() => setCatImageDraft('')}
-                        className="w-full text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer py-0.5"
-                      >
-                        حذف پیش‌نمایش
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </form>
-
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
-                {db.categories.map((cat) => {
-                  const thumbSrc = resolveCategoryStreetImage(cat, STREET_IMAGES);
-                  return (
-                    <div
-                      key={cat.id}
-                      className="p-4 flex flex-wrap items-center justify-between gap-4"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 shrink-0">
-                          <SafeImage
-                            src={thumbSrc}
-                            alt={cat.name}
-                            className="w-full h-full object-cover object-bottom"
-                            fallbackLabel={cat.name}
-                          />
-                        </div>
-                        <div className="min-w-0 space-y-1">
-                          <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                            {cat.name}
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                            اسلاگ: {cat.slug} · خدمت: {cat.serviceLabel} · واژه: {cat.bookingNoun ?? 'نوبت'} · دکمه: {cat.bookingVerb}
-                          </div>
-                          {onUpdateCategory && (
-                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
-                              <span className="text-slate-500 dark:text-slate-400">واژه نمایشی:</span>
-                              {(['نوبت', 'رزرو', 'پذیرش'] as const).map((nounOption) => (
-                                <button
-                                  key={nounOption}
-                                  type="button"
-                                  onClick={() => onUpdateCategory(cat.id, { bookingNoun: nounOption })}
-                                  className={`rounded-md border px-2 py-0.5 font-semibold cursor-pointer ${
-                                    (cat.bookingNoun ?? 'نوبت') === nounOption
-                                      ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950/50 dark:text-teal-300'
-                                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
-                                  }`}
-                                >
-                                  {nounOption}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const nextVar = (rowVariantByCat[cat.id] ?? 0) + 1;
-                            setRowVariantByCat((prev) => ({ ...prev, [cat.id]: nextVar }));
-                            const img = generateArchitecturalStorefrontWebP({
-                              name: cat.name,
-                              slug: cat.slug,
-                              themePreset: cat.themePreset,
-                              variantIndex: nextVar,
-                            });
-                            if (img) onUpdateCategoryImage(cat.id, img);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                        >
-                          <Wand2 className="w-3 h-3 text-teal-600 dark:text-teal-400" />
-                          <span>ساخت تصویر جدید</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRowImageTargetId(cat.id);
-                            rowUploadInputRef.current?.click();
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                        >
-                          <Upload className="w-3 h-3" />
-                          <span>آپلود عکس</span>
-                        </button>
-
-                        {cat.streetImage && STREET_IMAGES[cat.slug as keyof typeof STREET_IMAGES] && (
-                          <button
-                            type="button"
-                            onClick={() => onUpdateCategoryImage(cat.id, undefined)}
-                            title="بازگردانی تصویر پیش‌فرض خیابان"
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            <span>پیش‌فرض</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setConfirmDialog({
-                              title: cat.isActive ? 'مخفی کردن صنف' : 'فعال‌سازی صنف',
-                              message: cat.isActive
-                                ? `صنف «${cat.name}» در فهرست عمومی مخفی می‌شود. ادامه می‌دهید؟`
-                                : `صنف «${cat.name}» دوباره نمایش داده می‌شود. ادامه می‌دهید؟`,
-                              confirmLabel: cat.isActive ? 'مخفی کردن' : 'فعال‌سازی',
-                              tone: cat.isActive ? 'danger' : 'default',
-                              onConfirm: () => onToggleCategoryActive(cat.id),
-                            })
-                          }
-                          className={`text-xs font-semibold cursor-pointer px-2 py-1 ${
-                            cat.isActive
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-rose-600 dark:text-rose-400'
-                          }`}
-                        >
-                          {cat.isActive ? 'فعال (مخفی کردن)' : 'غیرفعال (فعال‌سازی)'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            </Suspense>
           )}
 
-          {tab === 'users' && (() => {
-            const q = userSearch.trim().toLowerCase();
-            const qDigits = userSearch.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim();
-            const filteredUsers = db.users.filter((u) => {
-              if (userRoleFilter !== 'all' && u.role !== userRoleFilter) return false;
-              if (userStatusFilter === 'active' && u.isDisabled) return false;
-              if (userStatusFilter === 'disabled' && !u.isDisabled) return false;
-              if (!q) return true;
-              return (
-                u.name.toLowerCase().includes(q) ||
-                u.phone.includes(qDigits) ||
-                (u.email?.toLowerCase().includes(q) ?? false) ||
-                (u.city?.toLowerCase().includes(q) ?? false)
-              );
-            });
-            const roleLabel = (r: UserRole) =>
-              r === 'admin' ? 'ادمین کل' : r === 'manager' ? 'مدیر کسب‌وکار' : 'مشتری';
-            const getUserBookingCount = (u: User) =>
-              db.appointments.filter((a) => a.customerId === u.id || a.customerPhone === u.phone).length;
-            const getTenantName = (tenantId?: string) =>
-              tenantId ? db.tenants.find((t) => t.id === tenantId)?.name : undefined;
-
-            return (
-              <div key="admin-users" className="space-y-8 kk-tab-panel-enter">
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-end justify-between gap-3">
-                    <div className="space-y-1">
-                      <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
-                        مدیریت کاربران ثبت‌شده ({toPersianDigits(filteredUsers.length)} از {toPersianDigits(db.users.length)})
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        اطلاعات هویتی، نقش، کسب‌وکار متصل، وضعیت فعال/غیرفعال و رمز عبور کاربران را به‌صورت کامل ویرایش کنید.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Search & filters */}
-                  <div className="kk-surface rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
-                    <div className="sm:col-span-6 relative">
-                      <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="search"
-                        value={userSearch}
-                        onChange={(e) => setUserSearch(e.target.value)}
-                        aria-label="جستجوی کاربر"
-                        className="w-full min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pr-9 pl-8 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
-                      />
-                      {userSearch && (
-                        <button
-                          type="button"
-                          onClick={() => setUserSearch('')}
-                          aria-label="پاک‌کردن جستجو"
-                          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="sm:col-span-3">
-                      <SmartSelect
-                        value={userRoleFilter}
-                        ariaLabel="فیلتر نقش کاربری"
-                        title="فیلتر نقش کاربری"
-                        onChange={(val) => setUserRoleFilter(val as 'all' | UserRole)}
-                        options={[
-                          { value: 'all', label: 'همه نقش‌ها' },
-                          { value: 'customer', label: 'مشتری' },
-                          { value: 'manager', label: 'مدیر کسب‌وکار' },
-                          { value: 'admin', label: 'ادمین کل' },
-                        ]}
-                      />
-                    </div>
-                    <div className="sm:col-span-3">
-                      <SmartSelect
-                        value={userStatusFilter}
-                        ariaLabel="فیلتر وضعیت حساب"
-                        title="فیلتر وضعیت حساب"
-                        onChange={(val) =>
-                          setUserStatusFilter(val as 'all' | 'active' | 'disabled')
-                        }
-                        options={[
-                          { value: 'all', label: 'همه وضعیت‌ها' },
-                          { value: 'active', label: 'فقط فعال' },
-                          { value: 'disabled', label: 'فقط غیرفعال / مسدود' },
-                        ]}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Mobile cards */}
-                  <div className="md:hidden kk-surface rounded-2xl divide-y divide-slate-200/80 dark:divide-slate-800 overflow-hidden">
-                    {filteredUsers.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                        کاربری مطابق فیلترهای انتخابی یافت نشد.
-                      </div>
-                    ) : (
-                      filteredUsers.map((u) => {
-                        const linkedName = getTenantName(u.tenantId);
-                        const bookingCount = getUserBookingCount(u);
-                        return (
-                          <div key={`mob-u-${u.id}`} className="p-4 space-y-2.5">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0 space-y-0.5">
-                                <div className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
-                                  {u.name}
-                                </div>
-                                <div className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400">
-                                  {u.phone}{u.email ? ` · ${u.email}` : ''}
-                                </div>
-                              </div>
-                              <span
-                                className={`text-[11px] font-bold shrink-0 ${
-                                  u.isDisabled
-                                    ? 'text-rose-700 dark:text-rose-400'
-                                    : 'text-emerald-700 dark:text-emerald-400'
-                                }`}
-                              >
-                                {u.isDisabled ? 'مسدود' : 'فعال'}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-slate-600 dark:text-slate-300">
-                              <span className="font-semibold text-teal-700 dark:text-blue-400">{roleLabel(u.role)}</span>
-                              {u.city && <span>{u.city}</span>}
-                              {linkedName && <span>مجموعه: {linkedName}</span>}
-                              <span>{toPersianDigits(bookingCount)} رزرو/نوبت</span>
-                            </div>
-                            {onAdminUpdateUser && (
-                              <button
-                                type="button"
-                                onClick={() => openEditUserModal(u)}
-                                className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-teal-600 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                                <span>ویرایش کامل کاربر</span>
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-
-                  {/* Desktop table */}
-                  <div className="hidden md:block kk-surface rounded-2xl overflow-hidden">
-                    <div className="overflow-x-auto" data-swipe-ignore="true">
-                      <table className="w-full min-w-[780px] text-sm text-right">
-                        <thead>
-                          <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                            <th className="py-3 px-4 min-w-[170px]">کاربر</th>
-                            <th className="py-3 px-4 whitespace-nowrap">موبایل / ایمیل</th>
-                            <th className="py-3 px-4 min-w-[150px]">نقش و کسب‌وکار</th>
-                            <th className="py-3 px-4 whitespace-nowrap">فعالیت</th>
-                            <th className="py-3 px-4 whitespace-nowrap">وضعیت</th>
-                            <th className="py-3 px-4 text-left whitespace-nowrap">عملیات</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                          {filteredUsers.length === 0 ? (
-                            <tr>
-                              <td colSpan={6} className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                                کاربری مطابق فیلترهای انتخابی یافت نشد.
-                              </td>
-                            </tr>
-                          ) : (
-                            filteredUsers.map((u) => {
-                              const linkedName = getTenantName(u.tenantId);
-                              const bookingCount = getUserBookingCount(u);
-                              return (
-                                <tr key={u.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                                  <td className="py-3 px-4">
-                                    <div className="font-bold text-slate-900 dark:text-slate-100">{u.name}</div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                      {u.city || 'شهر ثبت‌نشده'}
-                                      {u.specialtyTitle ? ` · ${u.specialtyTitle}` : ''}
-                                    </div>
-                                  </td>
-                                  <td className="py-3 px-4">
-                                    <div className="font-mono-num text-xs text-slate-700 dark:text-slate-200">{u.phone}</div>
-                                    {u.email && (
-                                      <div className="text-[11px] text-slate-500 dark:text-slate-400" dir="ltr">{u.email}</div>
-                                    )}
-                                  </td>
-                                  <td className="py-3 px-4 text-xs">
-                                    <div className="font-semibold text-teal-700 dark:text-blue-400">{roleLabel(u.role)}</div>
-                                    {linkedName && (
-                                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{linkedName}</div>
-                                    )}
-                                  </td>
-                                  <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-                                    {toPersianDigits(bookingCount)} رزرو
-                                  </td>
-                                  <td className="py-3 px-4 text-xs font-bold">
-                                    <span
-                                      className={
-                                        u.isDisabled
-                                          ? 'text-rose-700 dark:text-rose-400'
-                                          : 'text-emerald-700 dark:text-emerald-400'
-                                      }
-                                    >
-                                      {u.isDisabled ? 'مسدود' : 'فعال'}
-                                    </span>
-                                  </td>
-                                  <td className="py-3 px-4 text-left">
-                                    {onAdminUpdateUser && (
-                                      <button
-                                        type="button"
-                                        onClick={() => openEditUserModal(u)}
-                                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-teal-600 cursor-pointer whitespace-nowrap"
-                                      >
-                                        <Pencil className="w-3.5 h-3.5" />
-                                        <span>ویرایش کامل</span>
-                                      </button>
-                                    )}
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <Bell className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50">
-                    صف یادآورها و پیامک‌های آزمایشی ({toPersianDigits(db.notifications.length)})
-                  </h2>
-                </div>
-                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
-                  {db.notifications.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                      هنوز یادآوری ثبت نشده است.
-                    </div>
-                  ) : (
-                    db.notifications.map((n) => (
-                      <div key={n.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-                        <div className="space-y-1">
-                          <div className="font-semibold text-slate-900 dark:text-slate-100">
-                            {n.recipientName}{' '}
-                            <span className="font-mono-num text-slate-500 dark:text-slate-400 font-normal">
-                              ({n.recipientPhone})
-                            </span>
-                          </div>
-                          <p className="text-slate-600 dark:text-slate-400">{n.message}</p>
-                        </div>
-                        <span
-                          className={`font-semibold whitespace-nowrap ${
-                            n.status === 'sent'
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-amber-700 dark:text-amber-400'
-                          }`}
-                        >
-                          {n.status === 'sent' ? 'ارسال‌شده (آزمایشی)' : 'زمان‌بندی‌شده'}
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
-            );
-          })()}
+          {tab === 'users' && (
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-56 animate-pulse" />}>
+              <AdminUsersTab
+                users={db.users}
+                tenants={db.tenants}
+                appointments={db.appointments}
+                notifications={db.notifications}
+                onAdminUpdateUser={onAdminUpdateUser}
+                onEditModalOpenChange={setIsEditingUserOpen}
+              />
+            </Suspense>
+          )}
           {tab === 'cms' && (
             <Suspense fallback={<div className="kk-surface rounded-2xl h-56 animate-pulse" />}>
               <AdminCmsTab
@@ -2851,366 +1982,16 @@ export function AdminPanelView({
           )}
 
           {tab === 'tickets' && (
-            <div key="admin-tickets" className="space-y-5 kk-tab-panel-enter">
-              <div className="kk-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                    صندوق تیکت‌های مدیران کسب‌وکار ({toPersianDigits(allTickets.length)})
-                  </h1>
-                  <FieldInfoPopover
-                    title="صندوق تیکت‌های مدیران"
-                    description="پیام‌های ارسال‌شده از پنل مدیران را بررسی کنید، وضعیت را تغییر دهید و پاسخ مستقیم ارسال نمایید."
-                  />
-                </div>
-                <div className="self-start sm:self-center shrink-0 min-w-[160px]">
-                  <SmartSelect
-                    compact
-                    value={ticketStatusFilter}
-                    title="فیلتر وضعیت تیکت‌ها"
-                    onChange={(val) =>
-                      setTicketStatusFilter(val as 'all' | TicketStatus)
-                    }
-                    options={[
-                      { value: 'all', label: 'همه وضعیت‌ها' },
-                      { value: 'open', label: 'ثبت‌شده (باز)' },
-                      { value: 'in_progress', label: 'در حال پیگیری' },
-                      { value: 'answered', label: 'پاسخ داده‌شده' },
-                      { value: 'closed', label: 'بسته‌شده' },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                {allTickets
-                  .filter((tk) => ticketStatusFilter === 'all' || tk.status === ticketStatusFilter)
-                  .map((tk) => {
-                    const sMeta = getTicketStatusMeta(tk.status);
-                    const pMeta = getTicketPriorityMeta(tk.priority);
-                    const draft = adminReplyDrafts[tk.id] ?? '';
-                    return (
-                      <div key={tk.id} className="kk-surface rounded-2xl p-5 space-y-4">
-                        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-700/80 pb-3.5">
-                          <div className="space-y-1.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono-num text-xs font-bold px-2 py-0.5 rounded-md border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">
-                                {tk.ticketCode}
-                              </span>
-                              <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${sMeta.badgeClass}`}>
-                                {sMeta.label}
-                              </span>
-                              <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${pMeta.badgeClass}`}>
-                                اولویت {pMeta.label}
-                              </span>
-                              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                                {tk.tenantName} ({tk.managerName})
-                              </span>
-                            </div>
-                            <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-50">
-                              {tk.subject}
-                            </h2>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              دسته‌بندی: {getTicketCategoryLabel(tk.category)}
-                            </div>
-                          </div>
-
-                          <div className="min-w-[140px]">
-                            <SmartSelect
-                              compact
-                              value={tk.status}
-                              title={`وضعیت تیکت ${tk.ticketCode}`}
-                              onChange={(val) =>
-                                onUpdateTicketStatus(tk.id, val as TicketStatus)
-                              }
-                              options={[
-                                { value: 'open', label: 'ثبت‌شده' },
-                                { value: 'in_progress', label: 'در حال پیگیری' },
-                                { value: 'answered', label: 'پاسخ داده‌شده' },
-                                { value: 'closed', label: 'بسته‌شده' },
-                              ]}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="space-y-2">
-                          {tk.replies.map((r) => {
-                            const isAdmin = r.senderRole === 'admin';
-                            return (
-                              <div
-                                key={r.id}
-                                className={`rounded-xl border p-3.5 text-xs space-y-1 ${
-                                  isAdmin
-                                    ? 'border-emerald-600/35 dark:border-emerald-400/40 bg-emerald-50/70 dark:bg-emerald-950/30'
-                                    : 'kk-box-sub'
-                                }`}
-                              >
-                                <div className="font-bold text-slate-900 dark:text-slate-100">
-                                  {r.senderName} {isAdmin ? '(پشتیبانی)' : '(مدیر کسب‌وکار)'}
-                                </div>
-                                <p className="text-slate-700 dark:text-slate-200 leading-6">
-                                  {r.message}
-                                </p>
-                              </div>
-                            );
-                          })}
-                        </div>
-
-                        <div className="flex flex-col sm:flex-row gap-2">
-                          <input
-                            type="text"
-                            value={draft}
-                            onChange={(e) =>
-                              setAdminReplyDrafts((prev) => ({ ...prev, [tk.id]: e.target.value }))
-                            }
-                            className="flex-1 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (validateTicketReply(draft)) return;
-                              if (onReplyTicket(tk.id, draft)) {
-                                setAdminReplyDrafts((prev) => ({ ...prev, [tk.id]: '' }));
-                              }
-                            }}
-                            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer shrink-0 ${TOPIC_STYLES.emerald.solidBg}`}
-                          >
-                            <Send className="w-3.5 h-3.5" />
-                            <span>ارسال پاسخ پشتیبانی</span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-56 animate-pulse" />}>
+              <AdminTicketsTab
+                allTickets={allTickets}
+                onReplyTicket={onReplyTicket}
+                onUpdateTicketStatus={onUpdateTicketStatus}
+              />
+            </Suspense>
           )}
         </div>
       </div>
-
-      {editingUser && (
-        <div
-          className="kk-modal-backdrop fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="kk-admin-edit-user-title"
-          onClick={() => {
-            playUiSound('close');
-            setEditingUser(null);
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative kk-modal-pop kk-popup-halo w-full max-w-2xl max-h-[90vh] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden flex flex-col"
-          >
-            <span aria-hidden="true" className="kk-popup-aura-ring" />
-            <form
-              onSubmit={handleSaveEditedUser}
-              className="kk-popup-inner-stagger flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5"
-            >
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div className="space-y-0.5">
-                <h3
-                  id="kk-admin-edit-user-title"
-                  className="text-base font-bold text-slate-900 dark:text-slate-50"
-                >
-                  ویرایش کامل حساب کاربر
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  شناسه: <span className="font-mono-num">{editingUser.id}</span> · تاریخ عضویت:{' '}
-                  {formatJalaliDate(editingUser.createdAt.slice(0, 10))}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  playUiSound('close');
-                  setEditingUser(null);
-                }}
-                aria-label="بستن پنجره ویرایش کاربر"
-                className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {editUserError && (
-              <div
-                role="alert"
-                className="rounded-xl border border-rose-500/45 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-semibold text-rose-800 dark:text-rose-200"
-              >
-                {editUserError}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  نام و نام خانوادگی
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editUserName}
-                  onChange={(e) => setEditUserName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  شماره موبایل (۱۱ رقم با ۰۹)
-                </label>
-                <input
-                  type="text"
-                  required
-                  dir="ltr"
-                  value={editUserPhone}
-                  onChange={(e) => setEditUserPhone(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <ValidatedInput
-                kind="email"
-                label="ایمیل (اختیاری)"
-                value={editUserEmail}
-                onChange={setEditUserEmail}
-              />
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  شهر سکونت یا فعالیت
-                </label>
-                <input
-                  type="text"
-                  value={editUserCity}
-                  onChange={(e) => setEditUserCity(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  نقش کاربری در پلتفرم
-                </label>
-                <SmartSelect
-                  value={editUserRole}
-                  title="انتخاب نقش کاربری"
-                  onChange={(val) => setEditUserRole(val as UserRole)}
-                  options={[
-                    { value: 'customer', label: 'مشتری' },
-                    { value: 'manager', label: 'مدیر کسب‌وکار' },
-                    { value: 'admin', label: 'ادمین کل' },
-                  ]}
-                />
-              </div>
-
-              {editUserRole === 'manager' && (
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    کسب‌وکار متصل به مدیر
-                  </label>
-                  <SmartSelect
-                    searchable
-                    value={editUserTenantId}
-                    title="انتخاب کسب‌وکار متصل به مدیر"
-                    onChange={setEditUserTenantId}
-                    options={[
-                      { value: '', label: 'بدون اتصال به کسب‌وکار' },
-                      ...db.tenants.map((t) => ({
-                        value: t.id,
-                        label: `${t.name} (${t.city})`,
-                        keywords: t.slug,
-                      })),
-                    ]}
-                  />
-                </div>
-              )}
-
-              <div className="space-y-1 sm:col-span-2">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  عنوان تخصصی یا سِمَت (اختیاری)
-                </label>
-                <input
-                  type="text"
-                  value={editUserSpecialty}
-                  onChange={(e) => setEditUserSpecialty(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <div className="space-y-1 sm:col-span-2">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  معرفی کوتاه کاربر (اختیاری)
-                </label>
-                <textarea
-                  rows={2}
-                  value={editUserBio}
-                  onChange={(e) => setEditUserBio(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <div className="space-y-1 sm:col-span-2">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  بازنشانی رمز عبور (اختیاری)
-                </label>
-                <input
-                  type="password"
-                  dir="ltr"
-                  value={editUserNewPassword}
-                  onChange={(e) => setEditUserNewPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                />
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  رمز جدید پیش از ذخیره با الگوریتم امن PBKDF2-SHA256 هش می‌شود.
-                </p>
-              </div>
-
-              <div className="space-y-1 sm:col-span-2">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  یادداشت داخلی ادمین (فقط برای مدیریت)
-                </label>
-                <textarea
-                  rows={2}
-                  value={editUserAdminNote}
-                  onChange={(e) => setEditUserAdminNote(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
-            </div>
-
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-400 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={editUserDisabled}
-                onChange={(e) => setEditUserDisabled(e.target.checked)}
-                className="accent-rose-600 w-4 h-4"
-              />
-              <span>مسدود / غیرفعال‌کردن این حساب کاربری (امکان ورود مسدود می‌شود)</span>
-            </label>
-
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setEditingUser(null)}
-                className="min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-              >
-                انصراف
-              </button>
-              <button
-                type="submit"
-                disabled={editUserSaving}
-                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-teal-700 dark:bg-teal-600 text-white px-5 py-2 text-xs font-bold cursor-pointer disabled:opacity-60"
-              >
-                <Check className="w-3.5 h-3.5" />
-                <span>{editUserSaving ? 'در حال ذخیره...' : 'ذخیره تغییرات کاربر'}</span>
-              </button>
-            </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {insightsTenant && (
         <Suspense fallback={null}>

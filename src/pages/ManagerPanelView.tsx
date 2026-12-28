@@ -1,16 +1,13 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   BarChart3,
   Bell,
   Building2,
   CalendarCheck,
   CalendarPlus,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Copy,
   ExternalLink,
   Gamepad2,
   Image as ImageIcon,
@@ -19,17 +16,13 @@ import {
   LifeBuoy,
   Lock,
   MessageSquare,
-  Palette,
   Phone,
   Plus,
   QrCode,
   Search,
-  Send,
   Settings,
   Tag,
-  Trash2,
   TrendingUp,
-  Upload,
   UserCheck,
   Users,
   Check,
@@ -53,7 +46,6 @@ import {
   SmsAutomationRule,
   Tenant,
   TenantFinanceConfig,
-  ThemePresetId,
   TicketCategory,
   TicketPriority,
   TicketStatus,
@@ -62,7 +54,6 @@ import {
 } from '@/src/types/contracts';
 import { getCategoryTerms, getVerticalResourceConfig } from '@/src/lib/terminology';
 import type { OffersSubTab } from '@/src/components/OffersAndGiftCardsTab';
-import { PersianCalendarPicker } from '@/src/components/PersianCalendarPicker';
 
 const SpaceAndStationManager = lazy(() =>
   import('@/src/components/SpaceAndStationManager').then((m) => ({
@@ -100,15 +91,6 @@ import { InkStampBadge } from '@/src/components/InkStampBadge';
 import { SwipeActionRow, type SwipeActionItem } from '@/src/components/SwipeActionRow';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { usePanelSwipe } from '@/src/hooks/usePanelSwipe';
-import { CATEGORY_THEMES } from '@/src/lib/themes';
-import {
-  getSafeHeroPalette,
-  HERO_BG_SWATCHES,
-  isValidHexColor,
-  resolveTenantAccentHex,
-  SUGGESTED_HEX_SWATCHES,
-} from '@/src/lib/categoryDecor';
-import { uploadMediaFile } from '@/src/lib/mediaStorage';
 const ManagerAccountTab = lazy(() =>
   import('@/src/components/ManagerAccountTab').then((m) => ({
     default: m.ManagerAccountTab,
@@ -134,6 +116,26 @@ const ManagerGalleryTab = lazy(() =>
     default: m.ManagerGalleryTab,
   })),
 );
+const ManagerServicesTab = lazy(() =>
+  import('@/src/components/ManagerServicesTab').then((m) => ({
+    default: m.ManagerServicesTab,
+  })),
+);
+const ManagerHoursTab = lazy(() =>
+  import('@/src/components/ManagerHoursTab').then((m) => ({
+    default: m.ManagerHoursTab,
+  })),
+);
+const ManagerProfileTab = lazy(() =>
+  import('@/src/components/ManagerProfileTab').then((m) => ({
+    default: m.ManagerProfileTab,
+  })),
+);
+const ManagerApptDetailModal = lazy(() =>
+  import('@/src/components/ManagerApptDetailModal').then((m) => ({
+    default: m.ManagerApptDetailModal,
+  })),
+);
 import {
   formatLimitValue,
   getFeatureGateReason,
@@ -150,19 +152,12 @@ import {
   toPersianDigits,
 } from '@/src/lib/booking';
 import { getAppointmentStatusMeta, getPaymentStatusMeta } from '@/src/lib/statusLabels';
-import { computeDepositBreakdown, formatPolicyShortSummary } from '@/src/lib/bookingPolicy';
 import { GENERATED_IMAGES } from '@/src/data/defaults';
-import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
 
 const TenantQrPosterCard = lazy(() =>
   import('@/src/components/TenantQrPosterCard').then((m) => ({
     default: m.TenantQrPosterCard,
-  })),
-);
-const ProfileLayoutBuilder = lazy(() =>
-  import('@/src/components/ProfileLayoutBuilder').then((m) => ({
-    default: m.ProfileLayoutBuilder,
   })),
 );
 import { downloadAppointmentIcs } from '@/src/lib/calendarExport';
@@ -172,11 +167,6 @@ import {
   AnimatedProgressBar,
   RollingNumberTicker,
 } from '@/src/components/DataMotionPrimitives';
-import {
-  FormattedPriceInput,
-  NumericInput,
-  ValidatedInput,
-} from '@/src/components/ValidatedInputs';
 
 export type ManagerTab =
   | 'overview'
@@ -401,8 +391,6 @@ export function ManagerPanelView({
     'tickets',
   ]);
   const prevTabRef = useRef<ManagerTab>(tab);
-  const serviceFormRef = useRef<HTMLFormElement | null>(null);
-  const [serviceFormHighlight, setServiceFormHighlight] = useState(false);
   const [crmJumpPhone, setCrmJumpPhone] = useState<{ phone: string; nonce: number } | null>(null);
   const [adminPreviewTenantId, setAdminPreviewTenantId] = useState<string>(
     db.tenants[0]?.id ?? '',
@@ -416,34 +404,10 @@ export function ManagerPanelView({
   const [apptPage, setApptPage] = useState(1);
   const [apptSearch, setApptSearch] = useState('');
   const [selectedApptModalId, setSelectedApptModalId] = useState<string | null>(null);
-  const [mgrMessageDraft, setMgrMessageDraft] = useState('');
-  const [copiedApptCodeId, setCopiedApptCodeId] = useState<string | null>(null);
   const upcomingDates = useMemo(() => getUpcomingDates(10), []);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState<string>(upcomingDates[0]?.iso ?? '');
   const [rescheduleSlot, setRescheduleSlot] = useState<{ startTime: string; endTime: string } | null>(null);
-
-  // Service form state
-  const [svcName, setSvcName] = useState('');
-  const [svcDesc, setSvcDesc] = useState('');
-  const [svcDuration, setSvcDuration] = useState('45');
-  const [svcDurationNote, setSvcDurationNote] = useState('');
-  const [svcPrice, setSvcPrice] = useState('350000');
-  const [svcDepositPercent, setSvcDepositPercent] = useState('0');
-  const [svcFreeCancelHours, setSvcFreeCancelHours] = useState('0');
-  const [svcNoShowPenaltyPercent, setSvcNoShowPenaltyPercent] = useState('0');
-  const [editingSvcId, setEditingSvcId] = useState<string | null>(null);
-  const [showExtraPackages, setShowExtraPackages] = useState(false);
-
-  // Schedule controls state
-  const [holidayInput, setHolidayInput] = useState('');
-  const [selectedOverrideDate, setSelectedOverrideDate] = useState<string>(upcomingDates[0]?.iso ?? '');
-  const [overrideOpen, setOverrideOpen] = useState(true);
-  const [overrideStart, setOverrideStart] = useState('10:00');
-  const [overrideEnd, setOverrideEnd] = useState('21:00');
-  const [overrideBreakStart, setOverrideBreakStart] = useState('');
-  const [overrideBreakEnd, setOverrideBreakEnd] = useState('');
-  const [overrideNote, setOverrideNote] = useState('');
 
   // Today Quick Command Bar & Manual Customer Booking Wizard state
   const [todayQuickStart, setTodayQuickStart] = useState('09:00');
@@ -461,7 +425,6 @@ export function ManagerPanelView({
         setApptTimeframe('all');
         setApptDateFilter('');
         setSelectedApptModalId(apptId);
-        setMgrMessageDraft('');
         const targetAppt = db.appointments.find((a) => a.id === apptId);
         if (targetAppt && onMarkNotificationsRead) {
           onMarkNotificationsRead({
@@ -504,23 +467,6 @@ export function ManagerPanelView({
     }
   }, [tab, onActiveTabChange, requestedTab]);
 
-  const startEditService = (svc: ServiceItem) => {
-    setEditingSvcId(svc.id);
-    setSvcName(svc.name);
-    setSvcDesc(svc.description);
-    setSvcDuration(String(svc.durationMinutes));
-    setSvcDurationNote(svc.durationNote ?? '');
-    setSvcPrice(String(svc.price));
-    setSvcDepositPercent(String(svc.depositPercent ?? 0));
-    setSvcFreeCancelHours(String(svc.freeCancelHours ?? 0));
-    setSvcNoShowPenaltyPercent(String(svc.noShowPenaltyPercent ?? 0));
-    setServiceFormHighlight(true);
-    window.setTimeout(() => {
-      scrollElementBelowStickyChrome(serviceFormRef.current, { focusInput: true, extraPadding: 18 });
-    }, 60);
-    window.setTimeout(() => setServiceFormHighlight(false), 1400);
-  };
-
   // Determine which tenant is being managed
   const activeTenant: Tenant | undefined = useMemo(() => {
     if (!currentUser) return undefined;
@@ -541,7 +487,6 @@ export function ManagerPanelView({
   }, [activeTenant?.id, onActiveTenantChange]);
 
   const [profileDraft, setProfileDraft] = useState<Tenant | null>(null);
-  const [profileImageError, setProfileImageError] = useState<string | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
 
   const OFFERS_SUB_TABS: readonly OffersSubTab[] = ['codes', 'packages', 'gifts'];
@@ -738,157 +683,12 @@ export function ManagerPanelView({
 
   const openApptDetailModal = (appt: Appointment) => {
     setSelectedApptModalId(appt.id);
-    setMgrMessageDraft('');
     if (unreadApptIds.has(appt.id)) {
       onMarkNotificationsRead?.({
         role: 'manager',
         tenantId: activeTenant.id,
         appointmentId: appt.id,
       });
-    }
-  };
-
-  const handleCopyApptCode = (id: string, code: string) => {
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-    void navigator.clipboard
-      .writeText(code)
-      .then(() => {
-        setCopiedApptCodeId(id);
-        window.setTimeout(() => setCopiedApptCodeId((prev) => (prev === id ? null : prev)), 1800);
-      })
-      .catch(() => undefined);
-  };
-
-  const handleSaveService = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!svcName.trim()) return;
-    const duration = Math.max(15, Math.min(720, parseInt(svcDuration, 10) || 45));
-    const price = Math.max(0, parseInt(svcPrice, 10) || 0);
-    const durationNoteClean = svcDurationNote.trim() || undefined;
-    const depNum = Math.max(0, Math.min(100, Math.round(parseFloat(svcDepositPercent) || 0)));
-    const freeHrsNum = Math.max(0, Math.min(168, Math.round(parseFloat(svcFreeCancelHours) || 0)));
-    const penNum = Math.max(0, Math.min(100, Math.round(parseFloat(svcNoShowPenaltyPercent) || 0)));
-    const policyFields = {
-      depositPercent: depNum > 0 ? depNum : undefined,
-      freeCancelHours: freeHrsNum > 0 ? freeHrsNum : undefined,
-      noShowPenaltyPercent: penNum > 0 ? penNum : undefined,
-    };
-
-    if (editingSvcId) {
-      const existing = tenantServices.find((s) => s.id === editingSvcId);
-      if (existing) {
-        onUpdateService({
-          ...existing,
-          name: svcName.trim(),
-          description: svcDesc.trim(),
-          durationMinutes: duration,
-          durationNote: durationNoteClean,
-          price,
-          ...policyFields,
-        });
-      }
-      setEditingSvcId(null);
-    } else {
-      if (!usage.canAddService) return;
-      onAddService(activeTenant.id, {
-        name: svcName.trim(),
-        description: svcDesc.trim() || 'خدمت تخصصی با رزرو آنلاین',
-        durationMinutes: duration,
-        durationNote: durationNoteClean,
-        price,
-        ...policyFields,
-        isActive: true,
-      });
-    }
-    setSvcName('');
-    setSvcDesc('');
-    setSvcDuration('45');
-    setSvcDurationNote('');
-    setSvcPrice('350000');
-    setSvcDepositPercent('0');
-    setSvcFreeCancelHours('0');
-    setSvcNoShowPenaltyPercent('0');
-  };
-
-  const renderServicePolicyFields = () => {
-    const previewPrice = Math.max(0, parseInt(svcPrice, 10) || 0);
-    const previewDep = Math.max(0, Math.min(100, Math.round(parseFloat(svcDepositPercent) || 0)));
-    const breakdown = computeDepositBreakdown(previewPrice, previewDep);
-    return (
-      <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-        <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
-          قوانین بیعانه، لغو و عدم حضور (No-Show)
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <NumericInput
-            label="درصد بیعانه (٪)"
-            min={0}
-            max={100}
-            value={svcDepositPercent}
-            onValueChange={(next) => setSvcDepositPercent(next)}
-            suffix="٪"
-            helperText="۰ یعنی بدون بیعانه؛ ۳۰ یعنی ۳۰٪ آنلاین هنگام رزرو."
-          />
-          <NumericInput
-            label="مهلت لغو رایگان (ساعت قبل)"
-            min={0}
-            max={168}
-            value={svcFreeCancelHours}
-            onValueChange={(next) => setSvcFreeCancelHours(next)}
-            suffix="ساعت"
-            helperText="تا چند ساعت قبل از نوبت، لغو بدون جریمه است."
-          />
-          <NumericInput
-            label="جریمه لغو دیرهنگام / عدم حضور (٪)"
-            min={0}
-            max={100}
-            value={svcNoShowPenaltyPercent}
-            onValueChange={(next) => setSvcNoShowPenaltyPercent(next)}
-            suffix="٪"
-            helperText="درصد کسرشده از بیعانه در صورت لغو دیرهنگام یا عدم حضور."
-          />
-        </div>
-        {breakdown.hasDeposit && previewPrice > 0 && (
-          <p className="text-[11px] font-medium text-teal-800 dark:text-teal-300 tabular-nums">
-            پیش‌نمایش پرداخت: بیعانه آنلاین {formatPersianPrice(breakdown.depositAmount)} · باقی‌مانده در محل{' '}
-            {formatPersianPrice(breakdown.remainingAmount)}
-          </p>
-        )}
-      </div>
-    );
-  };
-
-  const handleProfileLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !currentDraft) return;
-    setProfileImageError(null);
-    try {
-      const uploaded = await uploadMediaFile(file, {
-        tenantId: currentDraft.id,
-        kind: 'logo',
-        altText: `لوگو ${currentDraft.name}`,
-      });
-      setProfileDraft({ ...currentDraft, logoImage: uploaded.url });
-    } catch (err) {
-      setProfileImageError(err instanceof Error ? err.message : 'آپلود لوگو انجام نشد.');
-    }
-  };
-
-  const handleProfileCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !currentDraft) return;
-    setProfileImageError(null);
-    try {
-      const uploaded = await uploadMediaFile(file, {
-        tenantId: currentDraft.id,
-        kind: 'cover',
-        altText: `تصویر شاخص ${currentDraft.name}`,
-      });
-      setProfileDraft({ ...currentDraft, coverImage: uploaded.url });
-    } catch (err) {
-      setProfileImageError(err instanceof Error ? err.message : 'آپلود تصویر شاخص انجام نشد.');
     }
   };
 
@@ -1884,192 +1684,22 @@ export function ManagerPanelView({
               )}
 
               {mergedSpacesAndServices && (
-                <section className="kk-surface rounded-2xl overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setShowExtraPackages((v) => !v)}
-                    className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-right hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
-                  >
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="text-sm font-bold text-slate-900 dark:text-slate-50 flex flex-wrap items-center gap-2">
-                        <Layers className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0" />
-                        <span>{servicesTabLabel} (اختیاری)</span>
-                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                          {toPersianDigits(tenantServices.length)} مورد
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {terms.isCafeOrRestaurant
-                          ? 'میزهای تعریف‌شده بالا به‌صورت مستقیم و با نقشه دوبعدی قابل رزرو هستند. اگر پکیج ویژه (مثل تولد یا جلسه گروهی) دارید اینجا ثبت کنید.'
-                          : 'ایستگاه‌ها و کنسول‌های بالا مستقیم قابل رزرو هستند. پکیج‌های ویژه یا تورنمنت را می‌توانید اینجا تعریف کنید.'}
-                      </p>
-                    </div>
-                    <ChevronDown
-                      className={`w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 transition-transform ${
-                        showExtraPackages ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {showExtraPackages && (
-                    <div className="px-5 sm:px-6 pb-6 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                        <span>سهمیه ثبت {terms.itemSingular}: {toPersianDigits(usage.servicesUsed)} از {formatLimitValue(usage.limits.maxServices)}</span>
-                      </div>
-
-                      {!usage.canAddService && !editingSvcId && (
-                        <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
-                          <span className="flex-1 min-w-0 leading-6">سقف تعداد {terms.itemSingular} در پلن «{usage.plan?.name}» پر شده است.</span>
-                          <button
-                            type="button"
-                            onClick={onGoToPlans}
-                            className="self-start sm:self-center shrink-0 whitespace-nowrap rounded-lg bg-amber-700 text-white px-3 py-1.5 font-semibold cursor-pointer"
-                          >
-                            ارتقای پلن
-                          </button>
-                        </div>
-                      )}
-
-                      <form
-                        ref={serviceFormRef}
-                        onSubmit={handleSaveService}
-                        className={`space-y-3.5 scroll-mt-36 lg:scroll-mt-24 rounded-xl transition-all duration-300 ${
-                          serviceFormHighlight
-                            ? 'ring-2 ring-teal-600/60 dark:ring-blue-400/70 bg-teal-50/40 dark:bg-blue-950/20 p-3 -mx-3'
-                            : ''
-                        }`}
-                      >
-                        <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                          {editingSvcId ? terms.editItemLabel : terms.addItemLabel}
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <div className="space-y-1">
-                            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                              نام {terms.itemSingular}
-                            </label>
-                            <input
-                              type="text"
-                              value={svcName}
-                              onChange={(e) => setSvcName(e.target.value)}
-                              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
-                            />
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                              عنوان نمایش‌داده‌شده به مشتری هنگام انتخاب.
-                            </p>
-                          </div>
-                          <NumericInput
-                            label="مدت زمان (دقیقه)"
-                            min={15}
-                            max={720}
-                            value={svcDuration}
-                            onValueChange={(next) => setSvcDuration(next)}
-                            suffix="دقیقه"
-                            helperText="بازه زمانی اشغال‌شده در تقویم نوبت‌دهی."
-                          />
-                          <FormattedPriceInput
-                            label="قیمت (تومان)"
-                            min={0}
-                            value={svcPrice}
-                            onValueChange={(digits) => setSvcPrice(digits)}
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                            توضیح کوتاه {terms.itemSingular}
-                          </label>
-                          <input
-                            type="text"
-                            value={svcDesc}
-                            onChange={(e) => setSvcDesc(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
-                          />
-                        </div>
-                        {renderServicePolicyFields()}
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="submit"
-                            disabled={!editingSvcId && !usage.canAddService}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                          >
-                            <Plus className="w-4 h-4" />
-                            <span>{editingSvcId ? 'ذخیره ویرایش' : `ثبت ${terms.itemSingular}`}</span>
-                          </button>
-                          {editingSvcId && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingSvcId(null);
-                                setSvcName('');
-                                setSvcDesc('');
-                                setSvcDurationNote('');
-                                setSvcDepositPercent('0');
-                                setSvcFreeCancelHours('0');
-                                setSvcNoShowPenaltyPercent('0');
-                              }}
-                              className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer"
-                            >
-                              انصراف
-                            </button>
-                          )}
-                        </div>
-                      </form>
-
-                      {tenantServices.length > 0 && (
-                        <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800">
-                          {tenantServices.map((svc) => {
-                            const policySummary = formatPolicyShortSummary(svc);
-                            return (
-                            <div
-                              key={svc.id}
-                              className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                            >
-                              <div className="space-y-0.5 min-w-0">
-                                <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                                  {svc.name}
-                                </div>
-                                <p className="text-xs text-slate-500 dark:text-slate-400">{svc.description}</p>
-                                <div className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-                                  {toPersianDigits(svc.durationMinutes)} دقیقه · {formatPersianPrice(svc.price)}
-                                </div>
-                                {policySummary && (
-                                  <div className="text-[11px] font-medium text-teal-800 dark:text-teal-300">
-                                    {policySummary}
-                                  </div>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => startEditService(svc)}
-                                  className="kk-press rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                                >
-                                  ویرایش
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setConfirmDialog({
-                                      title: `حذف ${terms.itemSingular}`,
-                                      message: `آیا از حذف «${svc.name}» مطمئن هستید؟`,
-                                      confirmLabel: 'حذف',
-                                      tone: 'danger',
-                                      onConfirm: () => onDeleteService(svc.id),
-                                    })
-                                  }
-                                  aria-label={`حذف ${terms.itemSingular}`}
-                                  className="rounded-lg border border-rose-200 dark:border-rose-900/60 p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </section>
+                <Suspense fallback={<div className="kk-surface rounded-2xl h-32 animate-pulse" />}>
+                  <ManagerServicesTab
+                    mode="spaces-extra"
+                    tenantId={activeTenant.id}
+                    tenantServices={tenantServices}
+                    usage={usage}
+                    terms={terms}
+                    servicesTabLabel={servicesTabLabel}
+                    spacesTabLabel={spacesTabLabel}
+                    onGoToPlans={onGoToPlans}
+                    onAddService={onAddService}
+                    onUpdateService={onUpdateService}
+                    onDeleteService={onDeleteService}
+                    setConfirmDialog={setConfirmDialog}
+                  />
+                </Suspense>
               )}
             </div>
           )}
@@ -2771,756 +2401,51 @@ export function ManagerPanelView({
           )}
 
           {!mergedSpacesAndServices && tab === 'services' && (
-            <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 min-w-0">
-                  <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                    {servicesTabLabel}
-                  </h1>
-                  {(terms.isCafeOrRestaurant || terms.isGameNet) && (
-                    <FieldInfoPopover
-                      title={servicesTabLabel}
-                      description={`برای مدیریت تک‌تک میزها یا کنسول‌ها (قیمت هر نفر یا کل میز و فضاهای باز/بسته) از تب «${spacesTabLabel}» استفاده کنید.`}
-                    />
-                  )}
-                </div>
-                <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                  استفاده‌شده: {toPersianDigits(usage.servicesUsed)} از {formatLimitValue(usage.limits.maxServices)}
-                </span>
-              </div>
-
-              {!usage.canAddService && !editingSvcId && (
-                <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
-                  <span className="flex-1 min-w-0 leading-6">
-                    سقف تعداد {terms.itemSingular} در پلن «{usage.plan?.name}» پر شده است. برای افزودن مورد جدید، پلن خود را ارتقا دهید یا یکی از موارد قبلی را حذف کنید.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onGoToPlans}
-                    className="self-start sm:self-center shrink-0 whitespace-nowrap rounded-lg bg-amber-700 text-white px-3.5 py-1.5 font-semibold cursor-pointer"
-                  >
-                    ارتقای پلن
-                  </button>
-                </div>
-              )}
-
-              <form
-                ref={serviceFormRef}
-                onSubmit={handleSaveService}
-                className={`kk-surface rounded-2xl p-6 space-y-4 scroll-mt-36 lg:scroll-mt-24 transition-all duration-300 ${
-                  serviceFormHighlight
-                    ? 'ring-2 ring-teal-600/60 dark:ring-blue-400/70'
-                    : ''
-                }`}
-              >
-                <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {editingSvcId ? terms.editItemLabel : terms.addItemLabel}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-                  <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                      نام {terms.itemSingular}
-                    </label>
-                    <input
-                      type="text"
-                      value={svcName}
-                      onChange={(e) => setSvcName(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
-                    />
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      در کارت انتخاب مشتری و فاکتور نوبت نمایش داده می‌شود.
-                    </p>
-                  </div>
-                  <NumericInput
-                    label="مدت زمان انجام (دقیقه)"
-                    min={15}
-                    max={720}
-                    value={svcDuration}
-                    onValueChange={(next) => setSvcDuration(next)}
-                    suffix="دقیقه"
-                    helperText="بین ۱۵ تا ۷۲۰ دقیقه برای رزرو اسلات."
-                  />
-                  <FormattedPriceInput
-                    label="قیمت کل (تومان)"
-                    min={0}
-                    value={svcPrice}
-                    onValueChange={(digits) => setSvcPrice(digits)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                    توضیح کوتاه {terms.itemSingular}
-                  </label>
-                  <input
-                    type="text"
-                    value={svcDesc}
-                    onChange={(e) => setSvcDesc(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                    توضیح زمان‌بندی (اختیاری)
-                  </label>
-                  <input
-                    type="text"
-                    value={svcDurationNote}
-                    onChange={(e) => setSvcDurationNote(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100"
-                  />
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    این یادداشت مستقیماً زیر نام {terms.itemSingular} و در پنل {terms.noun} به مشتری نمایش داده می‌شود.
-                  </p>
-                </div>
-                {renderServicePolicyFields()}
-                <div className="flex items-center gap-2">
-                  <button
-                    type="submit"
-                    disabled={!editingSvcId && !usage.canAddService}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>{editingSvcId ? 'ذخیره ویرایش' : `ثبت ${terms.itemSingular}`}</span>
-                  </button>
-                  {editingSvcId && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingSvcId(null);
-                        setSvcName('');
-                        setSvcDesc('');
-                        setSvcDurationNote('');
-                        setSvcDepositPercent('0');
-                        setSvcFreeCancelHours('0');
-                        setSvcNoShowPenaltyPercent('0');
-                      }}
-                      className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer"
-                    >
-                      انصراف
-                    </button>
-                  )}
-                </div>
-              </form>
-
-              <div className="kk-surface rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-                {tenantServices.map((svc) => {
-                  const policySummary = formatPolicyShortSummary(svc);
-                  return (
-                  <div
-                    key={svc.id}
-                    className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                        {svc.name}
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">{svc.description}</p>
-                      {svc.durationNote && (
-                        <p className="text-[11px] font-medium text-teal-800 dark:text-teal-300">
-                          یادداشت زمان‌بندی: {svc.durationNote}
-                        </p>
-                      )}
-                      <div className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-                        {toPersianDigits(svc.durationMinutes)} دقیقه · {formatPersianPrice(svc.price)}
-                      </div>
-                      {policySummary && (
-                        <div className="text-[11px] font-medium text-teal-800 dark:text-teal-300">
-                          {policySummary}
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => startEditService(svc)}
-                        className="kk-press rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                      >
-                        ویرایش
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setConfirmDialog({
-                            title: `حذف ${terms.itemSingular}`,
-                            message: `آیا از حذف «${svc.name}» مطمئن هستید؟`,
-                            confirmLabel: 'حذف',
-                            tone: 'danger',
-                            onConfirm: () => onDeleteService(svc.id),
-                          })
-                        }
-                        aria-label={`حذف ${terms.itemSingular}`}
-                        className="rounded-lg border border-rose-200 dark:border-rose-900/60 p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                  );
-                })}
-              </div>
-            </div>
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-64 animate-pulse" />}>
+              <ManagerServicesTab
+                mode="full"
+                tenantId={activeTenant.id}
+                tenantServices={tenantServices}
+                usage={usage}
+                terms={terms}
+                servicesTabLabel={servicesTabLabel}
+                spacesTabLabel={spacesTabLabel}
+                onGoToPlans={onGoToPlans}
+                onAddService={onAddService}
+                onUpdateService={onUpdateService}
+                onDeleteService={onDeleteService}
+                setConfirmDialog={setConfirmDialog}
+              />
+            </Suspense>
           )}
 
           {tab === 'hours' && (
-            <div className="space-y-6">
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
-                <div className="space-y-4">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                      ساعات کاری، زمان استراحت و تعطیلات
-                    </h1>
-                    <FieldInfoPopover
-                      title="ساعات کاری و تعطیلات"
-                      description="ساعت شروع، پایان و استراحت هر روز را ویرایش کنید و در پایان روی دکمه «ذخیره ساعات کاری» بزنید."
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs w-full">
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                        {terms.slotIntervalLabel}
-                      </label>
-                      <SmartSelect
-                        value={String(intervalDraft)}
-                        title={terms.slotIntervalLabel}
-                        onChange={(val) => {
-                          setIntervalDraft(Number(val));
-                          setHoursDirty(true);
-                        }}
-                        options={[
-                          { value: '15', label: 'هر ۱۵ دقیقه' },
-                          { value: '30', label: 'هر ۳۰ دقیقه' },
-                          { value: '45', label: 'هر ۴۵ دقیقه' },
-                          { value: '60', label: 'هر ۶۰ دقیقه' },
-                        ]}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                        {terms.bufferLabel}
-                      </label>
-                      <SmartSelect
-                        value={String(bufferDraft)}
-                        title={terms.bufferLabel}
-                        onChange={(val) => {
-                          setBufferDraft(Number(val));
-                          setHoursDirty(true);
-                        }}
-                        options={[
-                          { value: '0', label: 'بدون فاصله' },
-                          { value: '5', label: '۵ دقیقه' },
-                          { value: '10', label: '۱۰ دقیقه' },
-                          { value: '15', label: '۱۵ دقیقه' },
-                          { value: '30', label: '۳۰ دقیقه' },
-                        ]}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                        بازه باز تقویم
-                      </label>
-                      <SmartSelect
-                        value={String(bookingWindowDraft)}
-                        title="بازه باز تقویم"
-                        onChange={(val) => {
-                          setBookingWindowDraft(Number(val));
-                          setHoursDirty(true);
-                        }}
-                        options={[
-                          { value: '14', label: '۲ هفته آینده' },
-                          { value: '30', label: '۱ ماه آینده' },
-                          { value: '45', label: '۴۵ روز آینده' },
-                          { value: '60', label: '۲ ماه آینده' },
-                        ]}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Quick helper bar: copy first open day's hours to all open days */}
-                {hoursDraft.some((d) => d.isOpen) && (
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-xs">
-                    <span className="text-slate-600 dark:text-slate-300 flex-1 min-w-0 leading-5">
-                      برای تغییر سریع کل هفته، ابتدا ساعت اولین روز باز را تنظیم کنید و سپس روی دکمه روبه‌رو بزنید.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const template = hoursDraft.find((d) => d.isOpen);
-                        if (!template) return;
-                        setHoursDraft((prev) =>
-                          prev.map((d) =>
-                            d.isOpen
-                              ? {
-                                  ...d,
-                                  startTime: template.startTime,
-                                  endTime: template.endTime,
-                                  breakStart: template.breakStart,
-                                  breakEnd: template.breakEnd,
-                                }
-                              : d,
-                          ),
-                        );
-                        setHoursDirty(true);
-                      }}
-                      className="self-start sm:self-center shrink-0 rounded-lg border border-teal-700/40 dark:border-blue-400/40 bg-white dark:bg-slate-900 px-3 py-1.5 font-bold text-teal-800 dark:text-blue-300 hover:opacity-85 cursor-pointer whitespace-nowrap"
-                    >
-                      اعمال ساعت روز اول به کل روزهای باز
-                    </button>
-                  </div>
-                )}
-
-                <div className="divide-y divide-slate-200/80 dark:divide-slate-800">
-                  {hoursDraft.map((day, idx) => (
-                    <div
-                      key={day.dayIndex}
-                      className="py-4 space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[140px_1fr] lg:items-center lg:gap-5"
-                    >
-                      <div className="flex items-center justify-between lg:justify-start gap-2.5">
-                        <label className="inline-flex items-center gap-2.5 text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={day.isOpen}
-                            onChange={(e) => {
-                              const checked = e.target.checked;
-                              setHoursDraft((prev) =>
-                                prev.map((d, i) => (i === idx ? { ...d, isOpen: checked } : d)),
-                              );
-                              setHoursDirty(true);
-                            }}
-                            className="accent-teal-600 w-4 h-4 rounded cursor-pointer"
-                          />
-                          <span>{day.dayName}</span>
-                        </label>
-                        {!day.isOpen && (
-                          <span className="lg:hidden text-xs font-semibold text-rose-600 dark:text-rose-400">
-                            تعطیل
-                          </span>
-                        )}
-                      </div>
-
-                      {day.isOpen ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                          {/* Primary Working Hours Pair */}
-                          <div className="space-y-1.5">
-                            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                              ساعت کاری (از / تا)
-                            </div>
-                            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                              <Time24Select
-                                ariaLabel={`شروع کار ${day.dayName}`}
-                                value={day.startTime}
-                                onChange={(val) => {
-                                  if (!val) return;
-                                  setHoursDraft((prev) =>
-                                    prev.map((d, i) => (i === idx ? { ...d, startTime: val } : d)),
-                                  );
-                                  setHoursDirty(true);
-                                }}
-                              />
-                              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                تا
-                              </span>
-                              <Time24Select
-                                ariaLabel={`پایان کار ${day.dayName}`}
-                                value={day.endTime}
-                                onChange={(val) => {
-                                  if (!val) return;
-                                  setHoursDraft((prev) =>
-                                    prev.map((d, i) => (i === idx ? { ...d, endTime: val } : d)),
-                                  );
-                                  setHoursDirty(true);
-                                }}
-                              />
-                            </div>
-                          </div>
-
-                          {/* Optional Break Hours Pair */}
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                استراحت (اختیاری)
-                              </span>
-                              {(day.breakStart || day.breakEnd) && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setHoursDraft((prev) =>
-                                      prev.map((d, i) =>
-                                        i === idx
-                                          ? { ...d, breakStart: undefined, breakEnd: undefined }
-                                          : d,
-                                      ),
-                                    );
-                                    setHoursDirty(true);
-                                  }}
-                                  className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                                >
-                                  حذف استراحت
-                                </button>
-                              )}
-                            </div>
-                            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                              <Time24Select
-                                ariaLabel={`شروع استراحت ${day.dayName}`}
-                                value={day.breakStart ?? ''}
-                                allowEmpty
-                                emptyLabel="ندارد"
-                                onChange={(val) => {
-                                  setHoursDraft((prev) =>
-                                    prev.map((d, i) =>
-                                      i === idx ? { ...d, breakStart: val || undefined } : d,
-                                    ),
-                                  );
-                                  setHoursDirty(true);
-                                }}
-                              />
-                              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                تا
-                              </span>
-                              <Time24Select
-                                ariaLabel={`پایان استراحت ${day.dayName}`}
-                                value={day.breakEnd ?? ''}
-                                allowEmpty
-                                emptyLabel="ندارد"
-                                onChange={(val) => {
-                                  setHoursDraft((prev) =>
-                                    prev.map((d, i) =>
-                                      i === idx ? { ...d, breakEnd: val || undefined } : d,
-                                    ),
-                                  );
-                                  setHoursDirty(true);
-                                }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="hidden lg:block text-xs font-semibold text-rose-600 dark:text-rose-400">
-                          تعطیل
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                {/* Holiday dates */}
-                <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    روزهای تعطیل اختصاصی (مناسبت یا مرخصی)
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="date"
-                      value={holidayInput}
-                      onChange={(e) => setHolidayInput(e.target.value)}
-                      className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-mono-num text-slate-900 dark:text-slate-100 [color-scheme:light] dark:[color-scheme:dark]"
-                    />
-                    <button
-                      type="button"
-                      disabled={!holidayInput}
-                      onClick={() => {
-                        if (!holidayInput) return;
-                        if (!holidaysDraft.includes(holidayInput)) {
-                          setHolidaysDraft((prev) => [...prev, holidayInput].sort());
-                          setHoursDirty(true);
-                        }
-                        setHolidayInput('');
-                      }}
-                      className="rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 disabled:opacity-45 text-white dark:text-slate-950 px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
-                    >
-                      افزودن تاریخ تعطیل
-                    </button>
-                  </div>
-                  {holidaysDraft.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {holidaysDraft.map((hDate) => (
-                        <span
-                          key={hDate}
-                          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1 text-xs"
-                        >
-                          <span className="font-mono-num text-slate-800 dark:text-slate-200">
-                            {formatJalaliDate(hDate)} ({hDate})
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setHolidaysDraft((prev) => prev.filter((d) => d !== hDate));
-                              setHoursDirty(true);
-                            }}
-                            aria-label={`حذف تعطیلی ${hDate}`}
-                            className="text-rose-600 dark:text-rose-400 font-bold cursor-pointer"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Custom per-date schedule overrides for upcoming weeks & next month */}
-                <div className="pt-5 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                      برنامه روزهای خاص (هفته‌ها و ماه پیش رو)
-                    </h3>
-                    <FieldInfoPopover
-                      title="برنامه روزهای خاص"
-                      description="روی هر روز از تقویم شمسی بزنید تا برای همان تاریخ خاص، ساعت کاری متفاوت، استراحت یا تعطیلی موقت تعریف کنید."
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                    <div className="lg:col-span-6">
-                      <PersianCalendarPicker
-                        selectedDate={selectedOverrideDate}
-                        onSelectDate={(iso) => {
-                          setSelectedOverrideDate(iso);
-                          const existing = dateOverridesDraft[iso];
-                          if (existing) {
-                            setOverrideOpen(existing.isOpen);
-                            setOverrideStart(existing.startTime ?? '10:00');
-                            setOverrideEnd(existing.endTime ?? '21:00');
-                            setOverrideBreakStart(existing.breakStart ?? '');
-                            setOverrideBreakEnd(existing.breakEnd ?? '');
-                            setOverrideNote(existing.note ?? '');
-                          } else {
-                            setOverrideOpen(true);
-                            setOverrideStart('10:00');
-                            setOverrideEnd('21:00');
-                            setOverrideBreakStart('');
-                            setOverrideBreakEnd('');
-                            setOverrideNote('');
-                          }
-                        }}
-                        workingDays={hoursDraft}
-                        holidayDates={holidaysDraft}
-                        dateOverrides={dateOverridesDraft}
-                        maxMonthOffset={2}
-                      />
-                    </div>
-
-                    <div className="lg:col-span-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 space-y-3.5 text-xs">
-                      <div className="font-bold text-slate-900 dark:text-slate-100">
-                        تنظیم تاریخ: {selectedOverrideDate ? formatJalaliDate(selectedOverrideDate) : '—'}
-                      </div>
-
-                      <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-slate-800 dark:text-slate-200">
-                        <input
-                          type="checkbox"
-                          checked={overrideOpen}
-                          onChange={(e) => setOverrideOpen(e.target.checked)}
-                          className="accent-teal-600 w-4 h-4"
-                        />
-                        <span>در این تاریخ باز و آماده پذیرش هستیم</span>
-                      </label>
-
-                      {overrideOpen && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <div className="space-y-1">
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400">شروع</span>
-                            <Time24Select
-                              ariaLabel="ساعت شروع برنامه خاص"
-                              value={overrideStart}
-                              onChange={setOverrideStart}
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400">پایان</span>
-                            <Time24Select
-                              ariaLabel="ساعت پایان برنامه خاص"
-                              value={overrideEnd}
-                              onChange={setOverrideEnd}
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                              شروع استراحت (اختیاری)
-                            </span>
-                            <Time24Select
-                              ariaLabel="شروع استراحت برنامه خاص"
-                              value={overrideBreakStart}
-                              allowEmpty
-                              emptyLabel="ندارد"
-                              onChange={setOverrideBreakStart}
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                              پایان استراحت (اختیاری)
-                            </span>
-                            <Time24Select
-                              ariaLabel="پایان استراحت برنامه خاص"
-                              value={overrideBreakEnd}
-                              allowEmpty
-                              emptyLabel="ندارد"
-                              onChange={setOverrideBreakEnd}
-                            />
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="space-y-1">
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">یادداشت برای مشتریان (اختیاری)</span>
-                        <input
-                          type="text"
-                          value={overrideNote}
-                          onChange={(e) => setOverrideNote(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5"
-                        />
-                      </div>
-
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        <button
-                          type="button"
-                          disabled={!selectedOverrideDate}
-                          onClick={() => {
-                            if (!selectedOverrideDate) return;
-                            setDateOverridesDraft((prev) => ({
-                              ...prev,
-                              [selectedOverrideDate]: {
-                                isOpen: overrideOpen,
-                                startTime: overrideOpen ? overrideStart : undefined,
-                                endTime: overrideOpen ? overrideEnd : undefined,
-                                breakStart: overrideOpen && overrideBreakStart ? overrideBreakStart : undefined,
-                                breakEnd: overrideOpen && overrideBreakEnd ? overrideBreakEnd : undefined,
-                                note: overrideNote.trim() || undefined,
-                              },
-                            }));
-                            setHoursDirty(true);
-                          }}
-                          className="rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 text-white dark:text-slate-950 px-3.5 py-1.5 font-bold cursor-pointer"
-                        >
-                          ثبت برنامه این روز
-                        </button>
-                        {dateOverridesDraft[selectedOverrideDate] && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDateOverridesDraft((prev) => {
-                                const next = { ...prev };
-                                delete next[selectedOverrideDate];
-                                return next;
-                              });
-                              setHoursDirty(true);
-                            }}
-                            className="rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 px-3 py-1.5 font-semibold cursor-pointer"
-                          >
-                            بازگشت به برنامه هفتگی
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {Object.keys(dateOverridesDraft).length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {Object.entries(dateOverridesDraft)
-                        .sort(([a], [b]) => a.localeCompare(b))
-                        .map(([iso, ov]) => (
-                          <span
-                            key={iso}
-                            className="inline-flex items-center gap-2 rounded-lg border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-1 text-[11px] font-medium text-amber-900 dark:text-amber-200"
-                          >
-                            <span>
-                              {formatJalaliDate(iso)}:{' '}
-                              {ov.isOpen
-                                ? `${toPersianDigits(ov.startTime ?? '')}–${toPersianDigits(ov.endTime ?? '')}`
-                                : 'تعطیل'}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDateOverridesDraft((prev) => {
-                                  const next = { ...prev };
-                                  delete next[iso];
-                                  return next;
-                                });
-                                setHoursDirty(true);
-                              }}
-                              aria-label={`حذف برنامه خاص ${iso}`}
-                              className="text-rose-600 dark:text-rose-400 font-bold cursor-pointer"
-                            >
-                              ×
-                            </button>
-                          </span>
-                        ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Explicit Save & Reset Bar with ConfirmDialog */}
-                <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <span className="text-xs text-slate-600 dark:text-slate-300 flex-1 min-w-0 leading-5">
-                    {hoursDirty
-                      ? 'تغییرات ذخیره‌نشده دارید. برای اعمال روی تقویم رزرو، دکمه ذخیره را بزنید.'
-                      : 'همه ساعات کاری با آخرین نسخه ذخیره شده‌اند.'}
-                  </span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {hoursDirty && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHoursDraft(activeTenant.workingDays.map((d) => ({ ...d })));
-                          setIntervalDraft(activeTenant.slotIntervalMinutes);
-                          setBufferDraft(activeTenant.bufferMinutes ?? 0);
-                          setHolidaysDraft([...(activeTenant.holidayDates ?? [])]);
-                          setDateOverridesDraft({ ...(activeTenant.dateOverrides ?? {}) });
-                          setBookingWindowDraft(activeTenant.bookingWindowDays ?? 35);
-                          setHoursDirty(false);
-                        }}
-                        className="min-h-[42px] rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                      >
-                        انصراف
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={!hoursDirty}
-                      onClick={() => {
-                        setConfirmDialog({
-                          title: 'ذخیره ساعات کاری جدید',
-                          message:
-                            'آیا از ذخیره ساعات کاری، برنامه روزهای خاص، زمان استراحت و تعطیلات جدید مطمئن هستید؟',
-                          confirmLabel: 'ذخیره ساعات کاری',
-                          onConfirm: () => {
-                            onUpdateWorkingDays(
-                              activeTenant.id,
-                              hoursDraft,
-                              intervalDraft,
-                              {
-                                bufferMinutes: bufferDraft,
-                                holidayDates: holidaysDraft,
-                                dateOverrides: dateOverridesDraft,
-                                bookingWindowDays: bookingWindowDraft,
-                              },
-                            );
-                            setHoursDirty(false);
-                          },
-                        });
-                      }}
-                      className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 disabled:opacity-45 text-white dark:text-slate-950 px-5 py-2 text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      <Check className="w-4 h-4" />
-                      <span>ذخیره ساعات کاری</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="kk-surface rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
-                <span className="text-slate-600 dark:text-slate-300 flex-1 min-w-0 leading-6">
-                  تنظیم فضاهای باز و بسته، تعریف میزها، کنسول‌ها، قیمت‌گذاری و ظرفیت همزمان اکنون در تب مجزای «{spacesTabLabel}» انجام می‌شود.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setTab('spaces')}
-                  className="self-start sm:self-center shrink-0 text-teal-700 dark:text-blue-400 font-bold hover:underline cursor-pointer whitespace-nowrap"
-                >
-                  رفتن به {spacesTabLabel} ←
-                </button>
-              </div>
-            </div>
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-64 animate-pulse" />}>
+              <ManagerHoursTab
+                activeTenant={activeTenant}
+                hoursDraft={hoursDraft}
+                setHoursDraft={setHoursDraft}
+                intervalDraft={intervalDraft}
+                setIntervalDraft={setIntervalDraft}
+                bufferDraft={bufferDraft}
+                setBufferDraft={setBufferDraft}
+                holidaysDraft={holidaysDraft}
+                setHolidaysDraft={setHolidaysDraft}
+                dateOverridesDraft={dateOverridesDraft}
+                setDateOverridesDraft={setDateOverridesDraft}
+                bookingWindowDraft={bookingWindowDraft}
+                setBookingWindowDraft={setBookingWindowDraft}
+                hoursDirty={hoursDirty}
+                setHoursDirty={setHoursDirty}
+                defaultOverrideDate={upcomingDates[0]?.iso ?? ''}
+                slotIntervalLabel={terms.slotIntervalLabel}
+                bufferLabel={terms.bufferLabel}
+                spacesTabLabel={spacesTabLabel}
+                onGoToSpaces={() => setTab('spaces')}
+                onUpdateWorkingDays={onUpdateWorkingDays}
+                setConfirmDialog={setConfirmDialog}
+              />
+            </Suspense>
           )}
 
           {tab === 'gallery' && (
@@ -3547,529 +2472,18 @@ export function ManagerPanelView({
           )}
 
           {tab === 'profile' && currentDraft && (
-            <>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setConfirmDialog({
-                  title: 'ذخیره تنظیمات پروفایل',
-                  message:
-                    'تغییرات ظاهری، رنگ تم و اطلاعات عمومی کسب‌وکار در صفحه اصلی نمایش داده می‌شوند. تایید می‌کنید؟',
-                  confirmLabel: 'ذخیره تغییرات',
-                  onConfirm: () => onUpdateTenantProfile(currentDraft),
-                });
-              }}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6"
-            >
-              <div className="space-y-1">
-                <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                  تنظیمات پروفایل و شخصی‌سازی
-                </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  آدرس اختصاصی: <span className="font-mono-num">{currentDraft.slug}.keykhalie.ir</span>
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                    نام کسب‌وکار
-                  </label>
-                  <input
-                    type="text"
-                    value={currentDraft.name}
-                    onChange={(e) => setProfileDraft({ ...currentDraft, name: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                    دسته‌بندی شغلی
-                  </label>
-                  <SmartSelect
-                    searchable
-                    value={currentDraft.categoryId}
-                    title="انتخاب دسته‌بندی شغلی"
-                    onChange={(val) =>
-                      setProfileDraft({ ...currentDraft, categoryId: val })
-                    }
-                    options={db.categories.map((c) => ({
-                      value: c.id,
-                      label: c.name,
-                    }))}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                    شهر
-                  </label>
-                  <input
-                    type="text"
-                    value={currentDraft.city}
-                    onChange={(e) => setProfileDraft({ ...currentDraft, city: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
-                  />
-                </div>
-                <div className="space-y-1.5 flex flex-col justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setTab('contact')}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-teal-700/30 dark:border-blue-400/35 bg-teal-50/70 dark:bg-blue-950/35 px-3.5 py-2 text-xs font-bold text-teal-800 dark:text-blue-200 hover:bg-teal-100/80 dark:hover:bg-blue-950/55 cursor-pointer transition-colors"
-                  >
-                    <Phone className="w-3.5 h-3.5" />
-                    <span>مدیریت شماره و راه‌های ارتباطی</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                  شعار کوتاه (Tagline)
-                </label>
-                <input
-                  type="text"
-                  value={currentDraft.tagline}
-                  onChange={(e) => setProfileDraft({ ...currentDraft, tagline: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                  توضیحات کامل کسب‌وکار
-                </label>
-                <textarea
-                  rows={3}
-                  value={currentDraft.description}
-                  onChange={(e) =>
-                    setProfileDraft({ ...currentDraft, description: e.target.value })
-                  }
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              {/* Per-business Appearance Customization: Palette, Logo, Cover Image */}
-              <div className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-5">
-                <div className="flex items-center gap-2">
-                  <Palette className="w-4 h-4 text-teal-700 dark:text-teal-400" />
-                  <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    شخصی‌سازی ظاهر صفحه عمومی (پالت رنگی، لوگو و تصویر شاخص)
-                  </span>
-                </div>
-
-                {profileImageError && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-rose-500/45 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs font-semibold text-rose-800 dark:text-rose-200"
-                  >
-                    {profileImageError}
-                  </div>
-                )}
-
-                {/* Palette preset picker */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">
-                      پالت رنگی صفحه کسب‌وکار
-                    </span>
-                    {currentDraft.themePresetOverride && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setProfileDraft({ ...currentDraft, themePresetOverride: undefined })
-                        }
-                        className="text-teal-700 dark:text-teal-400 hover:underline font-medium cursor-pointer"
-                      >
-                        بازگشت به پیش‌فرض صنف
-                      </button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {(Object.keys(CATEGORY_THEMES) as ThemePresetId[]).map((presetKey) => {
-                      const preset = CATEGORY_THEMES[presetKey];
-                      const active = currentDraft.themePresetOverride === presetKey;
-                      return (
-                        <button
-                          key={presetKey}
-                          type="button"
-                          onClick={() =>
-                            setProfileDraft({ ...currentDraft, themePresetOverride: presetKey })
-                          }
-                          className={`rounded-xl border p-3 text-right transition-colors cursor-pointer ${
-                            active
-                              ? 'border-teal-700 dark:border-teal-400 bg-teal-50/75 dark:bg-teal-950/35'
-                              : 'border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <span
-                              className="w-4 h-4 rounded-full border border-white/60 shrink-0"
-                              style={{ backgroundColor: preset.swatchHex }}
-                            />
-                            <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                              {preset.label}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
-                            {preset.moodNote}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Custom Hex Brand Accent Color Picker */}
-                <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                        کد رنگ اختصاصی برند (دکمه‌ها و هایلایت‌های صفحه شما)
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        می‌توانید از رنگ‌های پیشنهادی زیر انتخاب کنید یا کد ۶رقمی رنگ برند خود را وارد کنید (مثال: <span dir="ltr">#2563EB</span>).
-                      </p>
-                    </div>
-                    {currentDraft.accentOverride && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setProfileDraft({ ...currentDraft, accentOverride: undefined })
-                        }
-                        className="text-[11px] font-semibold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
-                      >
-                        حذف رنگ سفارشی
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {SUGGESTED_HEX_SWATCHES.map((sw) => {
-                      const active =
-                        (currentDraft.accentOverride ?? '').toLowerCase() ===
-                        sw.hex.toLowerCase();
-                      return (
-                        <button
-                          key={sw.hex}
-                          type="button"
-                          title={sw.label}
-                          onClick={() =>
-                            setProfileDraft({ ...currentDraft, accentOverride: sw.hex })
-                          }
-                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
-                            active
-                              ? 'border-slate-900 dark:border-white bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white'
-                              : 'border-slate-300/80 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-500'
-                          }`}
-                        >
-                          <span
-                            className="w-3.5 h-3.5 rounded-sm shrink-0"
-                            style={{ backgroundColor: sw.hex }}
-                          />
-                          <span>{sw.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <input
-                      type="color"
-                      aria-label="انتخاب رنگ اختصاصی برند"
-                      value={
-                        isValidHexColor(currentDraft.accentOverride)
-                          ? currentDraft.accentOverride
-                          : CATEGORY_THEMES[currentDraft.themePresetOverride ?? 'neutral'].swatchHex
-                      }
-                      onChange={(e) =>
-                        setProfileDraft({ ...currentDraft, accentOverride: e.target.value })
-                      }
-                      className="w-10 h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent p-0.5 cursor-pointer"
-                    />
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={currentDraft.accentOverride ?? ''}
-                      onChange={(e) =>
-                        setProfileDraft({ ...currentDraft, accentOverride: e.target.value })
-                      }
-                      className="w-36 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
-                    />
-                    {currentDraft.accentOverride && !isValidHexColor(currentDraft.accentOverride) && (
-                      <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                        کد رنگ باید به شکل #RRGGBB باشد (مثال: #2563EB).
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Hero Profile Background Color Picker (auto-adjusts text & button contrast!) */}
-                {(() => {
-                  const effectiveAccent = resolveTenantAccentHex(
-                    currentDraft.accentOverride,
-                    currentDraft.themePresetOverride,
-                    db.categories.find((c) => c.id === currentDraft.categoryId)?.themePreset,
-                  );
-                  const previewPalette = getSafeHeroPalette(
-                    currentDraft.heroBgColor,
-                    effectiveAccent,
-                  );
-                  return (
-                    <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                            رنگ پس‌زمینه کارت معرفی بالای صفحه (هیرو)
-                          </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-5">
-                            اگر رنگ دلخواهی برای پس‌زمینه معرفی کسب‌وکار انتخاب کنید، رنگ نوشته‌ها و دکمه‌های تماس و رزرو به‌صورت خودکار برای بیشترین خوانایی تنظیم می‌شود تا هیچ تداخلی ایجاد نشود.
-                          </p>
-                        </div>
-                        {currentDraft.heroBgColor && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setProfileDraft({ ...currentDraft, heroBgColor: undefined })
-                            }
-                            className="text-[11px] font-semibold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer"
-                          >
-                            بازگشت به پس‌زمینه پیش‌فرض
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {HERO_BG_SWATCHES.map((sw) => {
-                          const active =
-                            (currentDraft.heroBgColor ?? '').toLowerCase() ===
-                            sw.hex.toLowerCase();
-                          return (
-                            <button
-                              key={sw.hex}
-                              type="button"
-                              title={sw.label}
-                              onClick={() =>
-                                setProfileDraft({ ...currentDraft, heroBgColor: sw.hex })
-                              }
-                              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
-                                active
-                                  ? 'border-slate-900 dark:border-white bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white'
-                                  : 'border-slate-300/80 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-500'
-                              }`}
-                            >
-                              <span
-                                className="w-3.5 h-3.5 rounded-sm border border-slate-400/50 shrink-0"
-                                style={{ backgroundColor: sw.hex }}
-                              />
-                              <span>{sw.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3 pt-1">
-                        <input
-                          type="color"
-                          aria-label="انتخاب رنگ پس‌زمینه هیرو"
-                          value={
-                            isValidHexColor(currentDraft.heroBgColor)
-                              ? currentDraft.heroBgColor
-                              : '#FFFFFF'
-                          }
-                          onChange={(e) =>
-                            setProfileDraft({ ...currentDraft, heroBgColor: e.target.value })
-                          }
-                          className="w-10 h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent p-0.5 cursor-pointer"
-                        />
-                        <input
-                          type="text"
-                          dir="ltr"
-                          value={currentDraft.heroBgColor ?? ''}
-                          onChange={(e) =>
-                            setProfileDraft({ ...currentDraft, heroBgColor: e.target.value })
-                          }
-                          className="w-36 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100"
-                        />
-                        {currentDraft.heroBgColor && !isValidHexColor(currentDraft.heroBgColor) && (
-                          <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                            کد رنگ باید به شکل #RRGGBB باشد (مثال: #FDF2F8).
-                          </span>
-                        )}
-                      </div>
-
-                      {previewPalette.isCustomBg && (
-                        <div
-                          className="rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-colors"
-                          style={{
-                            backgroundColor: previewPalette.bgHex,
-                            borderColor: previewPalette.dividerColor,
-                          }}
-                        >
-                          <div className="space-y-0.5 flex-1 min-w-0">
-                            <div
-                              className="text-xs font-extrabold"
-                              style={{ color: previewPalette.headingColor }}
-                            >
-                              پیش‌نمایش خوانایی روی صفحه {currentDraft.name}
-                            </div>
-                            <div
-                              className="text-[11px]"
-                              style={{ color: previewPalette.mutedColor }}
-                            >
-                              دکمه‌ها و متن‌ها به‌طور خودکار با پس‌زمینه هماهنگ شده‌اند.
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span
-                              className="inline-flex items-center justify-center rounded-lg border px-3 py-1.5 text-[11px] font-bold"
-                              style={previewPalette.primaryBtn}
-                            >
-                              رزرو سریع نوبت
-                            </span>
-                            <span
-                              className="inline-flex items-center justify-center rounded-lg border px-2.5 py-1.5 text-[11px] font-bold"
-                              style={previewPalette.secondaryBtn}
-                            >
-                              تماس
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {/* Logo + Cover Image Controls */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-200 dark:border-slate-800">
-                  {/* Logo */}
-                  <div className="space-y-3">
-                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      لوگو یا نشانه کسب‌وکار
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {currentDraft.logoImage && isSafeImageSrc(currentDraft.logoImage) ? (
-                        <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 shrink-0">
-                          <img
-                            src={currentDraft.logoImage}
-                            alt="پیش‌نمایش لوگو"
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      ) : (
-                        <div className="w-12 h-12 rounded-xl bg-teal-700 dark:bg-teal-500 text-white dark:text-slate-950 flex items-center justify-center text-lg font-extrabold shrink-0">
-                          {currentDraft.logoText || 'ک'}
-                        </div>
-                      )}
-                      <div className="flex-1 space-y-1">
-                        <label className="text-[11px] text-slate-500 dark:text-slate-400 block">
-                          حروف نشانه (در صورت نبود عکس لوگو)
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={3}
-                          value={currentDraft.logoText}
-                          onChange={(e) =>
-                            setProfileDraft({ ...currentDraft, logoText: e.target.value })
-                          }
-                          className="w-24 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1 text-xs font-bold text-slate-900 dark:text-slate-100"
-                        />
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer hover:border-teal-600">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>آپلود لوگو</span>
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          onChange={handleProfileLogoUpload}
-                          className="hidden"
-                        />
-                      </label>
-                      {currentDraft.logoImage && (
-                        <button
-                          type="button"
-                          onClick={() => setProfileDraft({ ...currentDraft, logoImage: undefined })}
-                          className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                        >
-                          حذف عکس لوگو
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Cover Image */}
-                  <div className="space-y-3">
-                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      تصویر شاخص صفحه (کاور اصلی)
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <div className="w-24 aspect-[16/10] rounded-xl overflow-hidden border border-slate-300 dark:border-slate-600 bg-slate-200 dark:bg-slate-800 shrink-0">
-                        <SafeImage
-                          src={currentDraft.coverImage}
-                          alt={currentDraft.name}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <div className="flex-1 space-y-2">
-                        <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer hover:border-teal-600">
-                          <Upload className="w-3.5 h-3.5" />
-                          <span>آپلود کاور دلخواه</span>
-                          <input
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp"
-                            onChange={handleProfileCoverUpload}
-                            className="hidden"
-                          />
-                        </label>
-                        <div className="flex flex-wrap gap-1.5">
-                          {presetGalleryChoices.slice(0, 4).map((preset) => (
-                            <button
-                              key={preset.label}
-                              type="button"
-                              onClick={() =>
-                                setProfileDraft({ ...currentDraft, coverImage: preset.url })
-                              }
-                              className={`px-2 py-1 rounded-md border text-[11px] cursor-pointer ${
-                                currentDraft.coverImage === preset.url
-                                  ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200 font-semibold'
-                                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                              }`}
-                            >
-                              {preset.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Section visibility toggles (gated by custom_branding) */}
-              <Suspense fallback={<div className="kk-surface rounded-2xl h-32 animate-pulse" />}>
-                <ProfileLayoutBuilder
-                  order={currentDraft.profileSectionOrder}
-                  visibleSections={currentDraft.visibleSections}
-                  canCustomize={canCustomBrand}
-                  onChangeOrder={(nextOrder) =>
-                    setProfileDraft({ ...currentDraft, profileSectionOrder: nextOrder })
-                  }
-                  onChangeVisibleSections={(nextSections) =>
-                    setProfileDraft({ ...currentDraft, visibleSections: nextSections })
-                  }
-                />
-              </Suspense>
-
-              <button
-                type="submit"
-                className="rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-6 py-2.5 text-sm font-semibold cursor-pointer"
-              >
-                ذخیره ظاهر و اطلاعات کسب‌وکار
-              </button>
-            </form>
-
-            </>
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-64 animate-pulse" />}>
+              <ManagerProfileTab
+                currentDraft={currentDraft}
+                setProfileDraft={setProfileDraft}
+                categories={db.categories}
+                canCustomBrand={canCustomBrand}
+                presetGalleryChoices={presetGalleryChoices}
+                onGoToContact={() => setTab('contact')}
+                onUpdateTenantProfile={onUpdateTenantProfile}
+                setConfirmDialog={setConfirmDialog}
+              />
+            </Suspense>
           )}
 
           {tab === 'account' && onUpdateUserProfile && (
@@ -4135,321 +2549,37 @@ export function ManagerPanelView({
       )}
 
       {/* Booking Detail & Direct Messaging Popup Modal */}
-      {selectedApptModal && typeof document !== 'undefined' && (() => {
-        const appt = selectedApptModal;
-        const sMeta = getAppointmentStatusMeta(appt.status);
-        const pMeta = getPaymentStatusMeta(appt.paymentStatus);
-        const unitLabel = terms.isCafeOrRestaurant
-          ? 'میز'
-          : terms.isGameNet
-            ? 'سیستم'
-            : 'متخصص / فضا';
-        const threadLogs = db.notifications
-          .filter((n) => n.appointmentId === appt.id)
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        const quickTemplates = [
-          'لطفاً ۱۰ دقیقه زودتر تشریف بیاورید.',
-          'رزرو شما تایید شد، منتظر شما هستیم.',
-          'برای هماهنگی لطفاً تماس بگیرید.',
-        ];
-
-        return createPortal(
-          <div
-            className="fixed inset-0 z-[115] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs kk-modal-backdrop"
-            onClick={() => {
-              playUiSound('close');
+      {selectedApptModal && (
+        <Suspense fallback={null}>
+          <ManagerApptDetailModal
+            appt={selectedApptModal}
+            activeTenant={activeTenant}
+            notifications={db.notifications}
+            terms={terms}
+            canUseOfflineCalendar={canUseOfflineCalendar}
+            hasReschedule={Boolean(onRescheduleAppointment)}
+            onClose={() => setSelectedApptModalId(null)}
+            onUpdateAppointmentStatus={onUpdateAppointmentStatus}
+            onStartReschedule={(appt) => {
               setSelectedApptModalId(null);
+              setRescheduleTarget(appt);
+              setRescheduleDate(
+                upcomingDates.some((d) => d.iso === appt.date)
+                  ? appt.date
+                  : upcomingDates[0]?.iso ?? appt.date,
+              );
+              setRescheduleSlot(null);
             }}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`جزئیات ${terms.noun} ${appt.customerName}`}
-          >
-            <div
-              className="relative w-full sm:max-w-lg max-h-[82dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl kk-modal-pop kk-popup-halo kk-popup-inner-stagger"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <span aria-hidden="true" className="kk-popup-aura-ring" />
-              {/* Header */}
-              <div className="shrink-0 px-4 sm:px-5 pt-3 sm:pt-4 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-extrabold text-slate-950 dark:text-slate-50 truncate">
-                      {appt.customerName}
-                    </h2>
-                    <span className={`text-[11px] font-extrabold ${sMeta.className}`}>
-                      {sMeta.label}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                    <button
-                      type="button"
-                      onClick={() => handleCopyApptCode(appt.id, appt.trackingCode)}
-                      className="inline-flex items-center gap-1 font-mono-num font-bold text-slate-700 dark:text-slate-200 hover:text-teal-700 cursor-pointer"
-                    >
-                      <span>{appt.trackingCode}</span>
-                      {copiedApptCodeId === appt.id ? (
-                        <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                      ) : (
-                        <Copy className="w-3 h-3" />
-                      )}
-                    </button>
-                    {appt.customerPhone && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <a
-                          href={`tel:${appt.customerPhone}`}
-                          className="font-mono-num text-emerald-700 dark:text-emerald-400 font-semibold hover:underline"
-                        >
-                          {appt.customerPhone}
-                        </a>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedApptModalId(null)}
-                  aria-label="بستن جزئیات"
-                  className="w-9 h-9 rounded-xl inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
-              {/* Compact details grid */}
-              <div className="grid grid-cols-2 gap-2.5 text-xs">
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 space-y-0.5">
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">زمان</div>
-                  <div className="font-bold text-slate-900 dark:text-slate-100">
-                    {formatJalaliDate(appt.date)}
-                  </div>
-                  <div className="font-mono-num text-[11px] text-teal-700 dark:text-blue-400 font-bold">
-                    {toPersianDigits(appt.startTime)} – {toPersianDigits(appt.endTime)}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 space-y-0.5">
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">پرداخت</div>
-                  <div className={`font-bold ${pMeta.className}`}>{pMeta.label}</div>
-                  <div className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
-                    {formatPersianPrice(appt.price)}
-                  </div>
-                </div>
-                <div className="col-span-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 space-y-1">
-                  <div className="font-bold text-slate-900 dark:text-slate-100">
-                    {appt.serviceName} ({toPersianDigits(appt.durationMinutes)} دقیقه)
-                  </div>
-                  {(appt.resourceName || appt.staffName) && (
-                    <div className="text-[11.5px] font-semibold text-teal-700 dark:text-blue-400">
-                      {unitLabel}: {appt.resourceName || appt.staffName}
-                    </div>
-                  )}
-                  {appt.depositAmount !== undefined &&
-                    appt.depositAmount > 0 &&
-                    (appt.remainingAmount ?? 0) > 0 && (
-                      <div className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
-                        بیعانه: {formatPersianPrice(appt.depositAmount)} · مانده در محل:{' '}
-                        {formatPersianPrice(appt.remainingAmount ?? 0)}
-                      </div>
-                    )}
-                  {appt.note && (
-                    <p className="text-[11.5px] text-slate-500 dark:text-slate-400 pt-0.5">
-                      یادداشت مشتری: {appt.note}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Actions bar */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex-1 min-w-[140px]">
-                  <SmartSelect
-                    ariaLabel={`تغییر وضعیت ${appt.customerName}`}
-                    title={`تغییر وضعیت ${terms.noun}`}
-                    value={appt.status}
-                    onChange={(val) => {
-                      const nextStatus = val as AppointmentStatus;
-                      const nextMeta = getAppointmentStatusMeta(nextStatus);
-                      setConfirmDialog({
-                        title: `تایید تغییر وضعیت ${terms.noun}`,
-                        message: `وضعیت ${terms.noun} «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
-                        confirmLabel: 'ثبت وضعیت جدید',
-                        tone: nextStatus === 'cancelled' ? 'danger' : 'default',
-                        onConfirm: () => onUpdateAppointmentStatus(appt.id, nextStatus),
-                      });
-                    }}
-                    options={[
-                      { value: 'pending', label: 'در انتظار تایید' },
-                      { value: 'confirmed', label: 'تایید شده' },
-                      { value: 'completed', label: 'تکمیل شده' },
-                      { value: 'no_show', label: 'عدم حضور' },
-                      { value: 'cancelled', label: 'لغو شده' },
-                    ]}
-                  />
-                </div>
-                {onRescheduleAppointment &&
-                  appt.status !== 'cancelled' &&
-                  appt.status !== 'completed' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedApptModalId(null);
-                        setRescheduleTarget(appt);
-                        setRescheduleDate(
-                          upcomingDates.some((d) => d.iso === appt.date)
-                            ? appt.date
-                            : upcomingDates[0]?.iso ?? appt.date,
-                        );
-                        setRescheduleSlot(null);
-                      }}
-                      className="min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-bold text-teal-700 dark:text-blue-400 hover:border-teal-600 cursor-pointer whitespace-nowrap"
-                    >
-                      جابجایی ساعت
-                    </button>
-                  )}
-                {appt.customerPhone && (
-                  <a
-                    href={`tel:${appt.customerPhone}`}
-                    aria-label={`تماس با ${appt.customerName}`}
-                    className="w-[40px] h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 hover:border-emerald-600"
-                  >
-                    <Phone className="w-4 h-4" />
-                  </a>
-                )}
-                {canUseOfflineCalendar && appt.status !== 'cancelled' && (
-                  <button
-                    type="button"
-                    aria-label="افزودن به تقویم گوشی"
-                    onClick={() =>
-                      downloadAppointmentIcs({ appointment: appt, tenant: activeTenant })
-                    }
-                    className="w-[40px] h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 hover:border-teal-600 cursor-pointer"
-                  >
-                    <CalendarPlus className="w-4 h-4" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedApptModalId(null);
-                    setCrmJumpPhone({ phone: appt.customerPhone, nonce: Date.now() });
-                    setTab('customers');
-                  }}
-                  className="min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer whitespace-nowrap"
-                >
-                  پرونده مشتری
-                </button>
-              </div>
-
-              {/* Direct message composer */}
-              {onSendAppointmentMessage && (
-                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-                  <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50 flex items-center gap-1.5">
-                    <MessageSquare className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400" />
-                    <span>ارسال پیام مستقیم به مشتری</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {quickTemplates.map((tpl) => (
-                      <button
-                        key={tpl}
-                        type="button"
-                        onClick={() => setMgrMessageDraft(tpl)}
-                        className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer"
-                      >
-                        {tpl}
-                      </button>
-                    ))}
-                  </div>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const clean = mgrMessageDraft.trim();
-                      if (!clean) return;
-                      const ok = onSendAppointmentMessage(appt.id, clean);
-                      if (ok) setMgrMessageDraft('');
-                    }}
-                    className="space-y-2"
-                  >
-                    <textarea
-                      rows={2}
-                      value={mgrMessageDraft}
-                      onChange={(e) => setMgrMessageDraft(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!mgrMessageDraft.trim()}
-                      className="w-full min-h-[40px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 disabled:opacity-45 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed kk-press"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>ارسال پیام به مشتری</span>
-                    </button>
-                  </form>
-                </div>
-              )}
-
-              {/* Chronological message & activity history */}
-              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                <div className="text-[11.5px] font-bold text-slate-600 dark:text-slate-300">
-                  تاریخچه پیام‌ها و تغییرات ({toPersianDigits(threadLogs.length)})
-                </div>
-                {threadLogs.length === 0 ? (
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                    هنوز پیامی برای این {terms.noun} ثبت نشده است.
-                  </p>
-                ) : (
-                  <div className="max-h-40 overflow-y-auto space-y-1.5 pl-1">
-                    {threadLogs.map((log) => (
-                      <div
-                        key={log.id}
-                        className={`rounded-xl px-3 py-2 text-[11.5px] space-y-0.5 ${
-                          log.type === 'manager_message'
-                            ? 'bg-teal-50/90 dark:bg-blue-950/35 text-teal-950 dark:text-blue-100'
-                            : log.type === 'customer_message'
-                              ? 'bg-emerald-50/90 dark:bg-emerald-950/30 text-emerald-950 dark:text-emerald-100'
-                              : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2 text-[10.5px] opacity-75">
-                          <span className="font-bold">
-                            {log.type === 'manager_message'
-                              ? 'پیام مدیر'
-                              : log.type === 'customer_message'
-                                ? 'پیام مشتری'
-                                : log.type === 'new_booking'
-                                  ? 'هشدار رزرو جدید'
-                                  : log.type === 'status_changed'
-                                    ? 'تغییر وضعیت'
-                                    : log.type === 'booking_confirmed'
-                                      ? 'تایید رزرو'
-                                      : 'پیامک'}
-                          </span>
-                          <span className="font-mono-num">
-                            {log.createdAt.slice(11, 16) || log.createdAt.slice(0, 10)}
-                          </span>
-                        </div>
-                        <p className="leading-5">{log.message}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-              </div>
-
-              <div className="shrink-0 px-4 sm:px-5 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 flex items-center justify-end">
-                <button
-                  type="button"
-                  onClick={() => setSelectedApptModalId(null)}
-                  className="min-h-[36px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
-                >
-                  بستن
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        );
-      })()}
+            onOpenCustomerProfile={(phone) => {
+              setSelectedApptModalId(null);
+              setCrmJumpPhone({ phone, nonce: Date.now() });
+              setTab('customers');
+            }}
+            onSendAppointmentMessage={onSendAppointmentMessage}
+            setConfirmDialog={setConfirmDialog}
+          />
+        </Suspense>
+      )}
 
       <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
     </div>

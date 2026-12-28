@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   BellRing,
-  Briefcase,
   CalendarDays,
   Camera,
   Check,
@@ -12,7 +11,6 @@ import {
   ChevronRight,
   ChevronUp,
   Clock,
-  CreditCard,
   Gamepad2,
   Globe,
   Heart,
@@ -23,7 +21,6 @@ import {
   LayoutGrid,
   List,
   MapPin,
-  MessageSquareText,
   Monitor,
   Navigation,
   Phone,
@@ -54,7 +51,7 @@ import {
   toPersianDigits,
 } from '@/src/lib/booking';
 import { getPlanUsage, hasFeature } from '@/src/lib/access';
-import { getTenantBookingResources, getTenantRatingSummary, validateReviewInput } from '@/src/lib/reviews';
+import { getTenantBookingResources, getTenantRatingSummary } from '@/src/lib/reviews';
 import { computeResourcePricing, getCategoryTerms } from '@/src/lib/terminology';
 import { computeDepositBreakdown, formatPolicyShortSummary } from '@/src/lib/bookingPolicy';
 import { validateDiscountCode, validateGiftCard } from '@/src/lib/marketingAndOffers';
@@ -92,9 +89,19 @@ const PortfolioLightbox = lazy(() =>
     default: m.PortfolioLightbox,
   })),
 );
-const GalleryAlbumSlider = lazy(() =>
-  import('@/src/components/GalleryAlbumSlider').then((m) => ({
-    default: m.GalleryAlbumSlider,
+const TenantPortfolioGallerySection = lazy(() =>
+  import('@/src/components/TenantPortfolioGallerySection').then((m) => ({
+    default: m.TenantPortfolioGallerySection,
+  })),
+);
+const TenantReviewsSection = lazy(() =>
+  import('@/src/components/TenantReviewsSection').then((m) => ({
+    default: m.TenantReviewsSection,
+  })),
+);
+const TenantPaymentGatewayBox = lazy(() =>
+  import('@/src/components/TenantPaymentGatewayBox').then((m) => ({
+    default: m.TenantPaymentGatewayBox,
   })),
 );
 const Vertical2DSelector = lazy(() =>
@@ -114,10 +121,8 @@ import {
   classifySlotPeriod,
   type HorizonPeriod,
 } from '@/src/components/LiveHorizonScrubber';
-import { SlideToConfirm } from '@/src/components/SlideToConfirm';
 import {
   buildHoldExpiryTimestamp,
-  formatCountdownMmSs,
   parsePaymentCallbackParams,
   resolveReceiptStateFromCallback,
   stripPaymentCallbackParams,
@@ -428,15 +433,9 @@ export function TenantProfileView({
   const [bookingFocusPulse, setBookingFocusPulse] = useState(false);
   const bookingPulseTimerRef = useRef<number | null>(null);
   const [portfolioLightboxIndex, setPortfolioLightboxIndex] = useState<number | null>(null);
-  const portfolioScrollerRef = useRef<HTMLDivElement | null>(null);
   const [isHeroInView, setIsHeroInView] = useState<boolean>(true);
   const [isBookingLabInView, setIsBookingLabInView] = useState<boolean>(false);
   const [showCalendarView, setShowCalendarView] = useState(false);
-  const [reviewsExpanded, setReviewsExpanded] = useState(false);
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewComment, setReviewComment] = useState('');
-  const [reviewError, setReviewError] = useState('');
-  const [reviewSuccess, setReviewSuccess] = useState(false);
   const [bookingCtaStatus, setBookingCtaStatus] = useState<StatefulButtonPhase>('idle');
   const bookingCtaTimerRef = useRef<number | null>(null);
   const dateScrollerRef = useRef<HTMLDivElement | null>(null);
@@ -905,15 +904,6 @@ export function TenantProfileView({
     ? !selectedDateOverride.isOpen
     : Boolean(tenant.holidayDates?.includes(selectedDate));
   const isLiveBackend = isWordPressApiEnabled();
-  const eligibleCustomerBookings = currentUser
-    ? db.appointments.filter(
-        (a) =>
-          a.tenantId === tenant.id &&
-          a.customerId === currentUser.id &&
-          a.status !== 'cancelled',
-      )
-    : [];
-  const canReviewDirectly = Boolean(currentUser && eligibleCustomerBookings.length > 0 && onSubmitReview);
 
   const availableSlots = selectedService
     ? generateAvailableSlots({
@@ -927,39 +917,6 @@ export function TenantProfileView({
       })
     : [];
   const firstAvailableSlot = availableSlots.find((s) => s.available) ?? null;
-
-  const handleDirectReviewSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setReviewError('');
-    setReviewSuccess(false);
-    if (!currentUser) {
-      onRequireAuth(`برای ثبت نظر درباره ${tenant.name} وارد حساب کاربری خود شوید.`);
-      return;
-    }
-    if (!onSubmitReview || eligibleCustomerBookings.length === 0) {
-      setReviewError(terms.requireBookingForReview);
-      return;
-    }
-    const err = validateReviewInput(reviewRating, reviewComment);
-    if (err) {
-      setReviewError(err);
-      return;
-    }
-    const latestBooking = [...eligibleCustomerBookings].sort((a, b) =>
-      b.createdAt.localeCompare(a.createdAt),
-    )[0];
-    const ok = onSubmitReview({
-      tenantId: tenant.id,
-      appointmentId: latestBooking?.id,
-      rating: reviewRating,
-      comment: reviewComment.trim(),
-    });
-    if (ok) {
-      setReviewComment('');
-      setReviewRating(5);
-      setReviewSuccess(true);
-    }
-  };
 
   const flashBookingCta = (phase: StatefulButtonPhase, delayMs: number) => {
     if (bookingCtaTimerRef.current !== null) {
@@ -3052,128 +3009,17 @@ export function TenantProfileView({
 
               if (secKey === 'gallery' && tenant.visibleSections.showGallery && showGalleryFeature && gallery.length > 0) {
                 return (
-                  <div key="gallery" className="space-y-8">
-                    {portfolioItems.length > 0 && (
-                      <div className="space-y-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              aria-hidden="true"
-                              className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
-                              style={softThemeBtnStyle}
-                            >
-                              <Briefcase className="w-4 h-4" />
-                            </span>
-                            <div>
-                              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
-                                نمونه‌کارهای تخصصی
-                              </h2>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                نمونه خروجی خدمات واقعی انجام‌شده در {tenant.name}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
-                              {toPersianDigits(portfolioItems.length)} نمونه‌کار
-                            </span>
-                            {portfolioItems.length >= 3 && (
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  aria-label="اسکرول به نمونه‌کار قبلی"
-                                  onClick={() => {
-                                    playUiSound('switch');
-                                    portfolioScrollerRef.current?.scrollBy({ left: 260, behavior: 'smooth' });
-                                  }}
-                                  className="w-7 h-7 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 inline-flex items-center justify-center cursor-pointer hover:border-teal-600 transition-colors"
-                                >
-                                  <ChevronRight className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label="اسکرول به نمونه‌کار بعدی"
-                                  onClick={() => {
-                                    playUiSound('switch');
-                                    portfolioScrollerRef.current?.scrollBy({ left: -260, behavior: 'smooth' });
-                                  }}
-                                  className="w-7 h-7 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 inline-flex items-center justify-center cursor-pointer hover:border-teal-600 transition-colors"
-                                >
-                                  <ChevronLeft className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                        <div
-                          ref={portfolioScrollerRef}
-                          data-swipe-ignore="true"
-                          className={
-                            portfolioItems.length >= 3
-                              ? 'flex gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory pb-2 kk-scrollbar-none'
-                              : 'grid grid-cols-2 gap-3 sm:gap-4'
-                          }
-                        >
-                          {portfolioItems.map((item, idx) => (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => {
-                                playUiSound('open');
-                                setPortfolioLightboxIndex(idx);
-                              }}
-                              aria-label={`مشاهده بزرگ نمونه‌کار ${item.title}`}
-                              className={`kk-photo-card group text-right rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden cursor-pointer transition-transform active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
-                                portfolioItems.length >= 3
-                                  ? 'snap-start shrink-0 w-[68%] sm:w-[44%]'
-                                  : ''
-                              }`}
-                            >
-                              <div className="relative aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-800">
-                                <SafeImage
-                                  src={item.imageUrl}
-                                  alt={`${item.title} — نمونه‌کار ${tenant.name}`}
-                                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                  grayscaleHover
-                                  fallbackLabel={item.title}
-                                />
-                                <span className="absolute bottom-2 left-2 rounded-full bg-slate-950/65 text-white text-[10px] font-bold px-2 py-0.5 backdrop-blur-xs opacity-90 group-hover:opacity-100 transition-opacity">
-                                  بزرگ‌نمایی
-                                </span>
-                              </div>
-                              <div className="p-3 sm:p-4 space-y-1">
-                                <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                                  {item.title}
-                                </div>
-                                {item.serviceName && (
-                                  <div
-                                    className="text-[11px] font-semibold truncate"
-                                    style={{ color: resolvedAccentHex }}
-                                  >
-                                    مربوط به: {item.serviceName}
-                                  </div>
-                                )}
-                                <p className="text-[11px] sm:text-xs leading-5 text-slate-500 dark:text-slate-400 line-clamp-2">
-                                  {item.caption}
-                                </p>
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {envGalleryItems.length > 0 && (
-                      <Suspense fallback={<div className="h-52 rounded-2xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
-                        <GalleryAlbumSlider
-                          albums={(db.galleryAlbums ?? []).filter((a) => a.tenantId === tenant.id)}
-                          items={envGalleryItems}
-                          businessName={tenant.name}
-                          heading="گالری فضای مجموعه"
-                        />
-                      </Suspense>
-                    )}
-                  </div>
+                  <Suspense key="gallery" fallback={<div className="h-52 rounded-2xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
+                    <TenantPortfolioGallerySection
+                      tenant={tenant}
+                      portfolioItems={portfolioItems}
+                      envGalleryItems={envGalleryItems}
+                      galleryAlbums={(db.galleryAlbums ?? []).filter((a) => a.tenantId === tenant.id)}
+                      softThemeBtnStyle={softThemeBtnStyle}
+                      resolvedAccentHex={resolvedAccentHex}
+                      onOpenLightbox={(idx) => setPortfolioLightboxIndex(idx)}
+                    />
+                  </Suspense>
                 );
               }
 
@@ -3188,253 +3034,25 @@ export function TenantProfileView({
               }
 
               if (secKey === 'reviews') {
-                const visibleReviews = reviewsExpanded ? tenantReviews : tenantReviews.slice(0, 3);
-                const starBuckets = [5, 4, 3, 2, 1].map((stars) => {
-                  const count = tenantReviews.filter((r) => Math.round(r.rating) === stars).length;
-                  const pct = tenantReviews.length > 0 ? Math.round((count / tenantReviews.length) * 100) : 0;
-                  return { stars, count, pct };
-                });
                 return (
-                  <div key="reviews" className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
-                          style={softThemeBtnStyle}
-                        >
-                          <MessageSquareText className="w-4 h-4" />
-                        </span>
-                        <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
-                          امتیاز و نظرات مشتریان تأییدشده
-                        </h2>
-                      </div>
-                      {ratingSummary.count > 0 && (
-                        <div className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                          <Star className="w-4 h-4 fill-amber-500 text-amber-600 dark:text-amber-400" />
-                          <span>{toPersianDigits(ratingSummary.average.toFixed(1).replace('.', '٫'))}</span>
-                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                            ({toPersianDigits(ratingSummary.count)} نظر)
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Direct review form for logged-in customers with at least 1 booking */}
-                    {canReviewDirectly ? (
-                      <form
-                        onSubmit={handleDirectReviewSubmit}
-                        className="kk-surface rounded-2xl p-4 sm:p-5 space-y-3.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
-                            <MessageSquareText className="w-4 h-4 shrink-0" style={{ color: resolvedAccentHex }} />
-                            <span>تجربه خود را از {tenant.name} بنویسید</span>
-                          </div>
-                          <div className="inline-flex items-center gap-1" role="radiogroup" aria-label="امتیاز از ۱ تا ۵">
-                            {[1, 2, 3, 4, 5].map((starValue) => (
-                              <button
-                                key={starValue}
-                                type="button"
-                                onClick={() => setReviewRating(starValue)}
-                                aria-label={`امتیاز ${toPersianDigits(starValue)} ستاره`}
-                                aria-pressed={reviewRating === starValue}
-                                className="p-0.5 cursor-pointer transition-transform hover:scale-110"
-                              >
-                                <Star
-                                  className={`w-5 h-5 ${
-                                    starValue <= reviewRating
-                                      ? 'fill-amber-400 text-amber-400'
-                                      : 'text-slate-300 dark:text-slate-600'
-                                  }`}
-                                />
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <textarea
-                          rows={2}
-                          value={reviewComment}
-                          onChange={(e) => {
-                            setReviewComment(e.target.value);
-                            if (reviewError) setReviewError('');
-                            if (reviewSuccess) setReviewSuccess(false);
-                          }}
-                          maxLength={500}
-                          className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none resize-none"
-                        />
-
-                        {reviewError && (
-                          <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{reviewError}</p>
-                        )}
-                        {reviewSuccess && (
-                          <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                            نظر شما با موفقیت ثبت و در همین بخش نمایش داده شد.
-                          </p>
-                        )}
-
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                            به‌عنوان مشتری دارای {terms.noun} ثبت‌شده نمایش داده می‌شود.
-                          </span>
-                          <button
-                            type="submit"
-                            style={accentBtnStyle}
-                            className="inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold hover:opacity-92 transition-opacity cursor-pointer whitespace-nowrap"
-                          >
-                            <span>ثبت نظر</span>
-                          </button>
-                        </div>
-                      </form>
-                    ) : (
-                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs text-slate-600 dark:text-slate-300">
-                        <span className="inline-flex items-center gap-1.5 flex-1 min-w-0">
-                          <Info className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
-                          <span className="min-w-0">
-                            {currentUser
-                              ? terms.requireBookingForReview
-                              : `برای ثبت نظر درباره ${tenant.name} وارد حساب شوید (${terms.noun} قبلی لازم است).`}
-                          </span>
-                        </span>
-                        {!currentUser && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onRequireAuth(`برای ثبت نظر و امتیازدهی درباره ${tenant.name} وارد حساب شوید.`)
-                            }
-                            style={softThemeBtnStyle}
-                            className="self-start sm:self-center shrink-0 inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-[11px] font-bold cursor-pointer whitespace-nowrap"
-                          >
-                            <span>ورود به حساب</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-
-                    {tenantReviews.length === 0 ? (
-                      <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-xs text-slate-500 dark:text-slate-400">
-                        {terms.afterBookingReviewHint}
-                      </div>
-                    ) : (
-                      <div className="kk-surface rounded-2xl overflow-hidden divide-y divide-slate-200 dark:divide-slate-800">
-                        {/* Rating distribution bar */}
-                        <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center bg-slate-50/60 dark:bg-slate-950/35">
-                          <div className="sm:col-span-4 text-center sm:text-right space-y-1">
-                            <div className="text-3xl font-black text-slate-900 dark:text-slate-50 tabular-nums">
-                              {toPersianDigits(ratingSummary.average.toFixed(1).replace('.', '٫'))}
-                              <span className="text-sm font-medium text-slate-500 dark:text-slate-400 mr-1">/ ۵</span>
-                            </div>
-                            <div className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400">
-                              {Array.from({ length: 5 }).map((_, i) => (
-                                <Star
-                                  key={i}
-                                  className={`w-4 h-4 ${
-                                    i < Math.round(ratingSummary.average) ? 'fill-amber-500' : 'opacity-25'
-                                  }`}
-                                />
-                              ))}
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              بر اساس {toPersianDigits(ratingSummary.count)} تجربه مشتری واقعی
-                            </div>
-                          </div>
-                          <div className="sm:col-span-8 space-y-1.5">
-                            {starBuckets.map((b) => (
-                              <div key={b.stars} className="flex items-center gap-2 text-[11px] tabular-nums">
-                                <span className="w-10 text-slate-600 dark:text-slate-300 font-semibold whitespace-nowrap">
-                                  {toPersianDigits(b.stars)} ستاره
-                                </span>
-                                <div className="flex-1 h-2 rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
-                                  <div
-                                    className="h-full rounded-full bg-amber-400 transition-all"
-                                    style={{ width: `${b.pct}%` }}
-                                  />
-                                </div>
-                                <span className="w-6 text-left text-slate-500 dark:text-slate-400">
-                                  {toPersianDigits(b.count)}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Individual reviews with circular avatars */}
-                        {visibleReviews.map((rev) => {
-                          const reviewer = db.users.find((u) => u.id === rev.customerId);
-                          const reviewerAvatar =
-                            reviewer?.avatarImage && isSafeImageSrc(reviewer.avatarImage)
-                              ? reviewer.avatarImage
-                              : '';
-                          const initials = rev.customerName.trim().slice(0, 1) || 'ک';
-                          return (
-                            <article key={rev.id} className="p-4 sm:p-5 space-y-2">
-                              <div className="flex items-center justify-between gap-2.5">
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  {reviewerAvatar ? (
-                                    <img
-                                      src={reviewerAvatar}
-                                      alt={rev.customerName}
-                                      className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-                                    />
-                                  ) : (
-                                    <span
-                                      aria-hidden="true"
-                                      className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-extrabold border shrink-0"
-                                      style={softThemeBtnStyle}
-                                    >
-                                      {initials}
-                                    </span>
-                                  )}
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                                      {rev.customerName}
-                                    </div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                      مشتری تأییدشده
-                                    </div>
-                                  </div>
-                                </div>
-                                <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 shrink-0">
-                                  {Array.from({ length: 5 }).map((_, i) => (
-                                    <Star
-                                      key={i}
-                                      className={`w-3.5 h-3.5 ${
-                                        i < rev.rating ? 'fill-amber-500' : 'opacity-25'
-                                      }`}
-                                    />
-                                  ))}
-                                </span>
-                              </div>
-                              <p className="text-xs leading-6 text-slate-700 dark:text-slate-300 pr-[46px] kk-prose-justify">
-                                {rev.comment}
-                              </p>
-                            </article>
-                          );
-                        })}
-
-                        {tenantReviews.length > 3 && (
-                          <button
-                            type="button"
-                            onClick={() => setReviewsExpanded((v) => !v)}
-                            style={{ color: resolvedAccentHex }}
-                            className="w-full py-3 px-4 text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
-                          >
-                            <span>
-                              {reviewsExpanded
-                                ? 'بستن نظرات اضافی'
-                                : `مشاهده ${toPersianDigits(tenantReviews.length - 3)} نظر بیشتر`}
-                            </span>
-                            <ChevronDown
-                              className={`w-3.5 h-3.5 transition-transform ${
-                                reviewsExpanded ? 'rotate-180' : ''
-                              }`}
-                            />
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <Suspense key="reviews" fallback={<div className="h-44 rounded-2xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
+                    <TenantReviewsSection
+                      tenant={tenant}
+                      users={db.users}
+                      appointments={db.appointments}
+                      tenantReviews={tenantReviews}
+                      ratingSummary={ratingSummary}
+                      currentUser={currentUser}
+                      nounLabel={terms.noun}
+                      requireBookingForReview={terms.requireBookingForReview}
+                      afterBookingReviewHint={terms.afterBookingReviewHint}
+                      accentBtnStyle={accentBtnStyle}
+                      softThemeBtnStyle={softThemeBtnStyle}
+                      resolvedAccentHex={resolvedAccentHex}
+                      onRequireAuth={onRequireAuth}
+                      onSubmitReview={onSubmitReview}
+                    />
+                  </Suspense>
                 );
               }
 
@@ -3510,160 +3128,30 @@ export function TenantProfileView({
                   </div>
                 </div>
               ) : paymentStep && selectedService && selectedSlot ? (
-                <div className="relative space-y-4 lg:overflow-y-auto kk-scrollbar-none min-h-0">
-                  {/* Subtle Hold Countdown Halo top-edge drain */}
-                  {holdExpiresAt !== null && (
-                    <div className="space-y-1">
-                      <div className="h-1 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden" aria-hidden="true">
-                        <div
-                          className="kk-hold-halo-bar h-full rounded-full"
-                          style={{
-                            backgroundColor: holdRemainingMs < 60000 ? '#f59e0b' : resolvedAccentHex,
-                            transform: `scaleX(${Math.max(0.02, Math.min(1, holdRemainingMs / HOLD_DURATION_MS))})`,
-                          }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
-                        <span>مهلت نگهداری موقت زمان انتخاب‌شده</span>
-                        <span
-                          className="font-mono-num"
-                          style={{ color: holdRemainingMs < 60000 ? '#d97706' : resolvedAccentHex }}
-                        >
-                          {formatCountdownMmSs(holdRemainingMs)}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-2 text-slate-900 dark:text-slate-50">
-                    <CreditCard className="w-5 h-5 shrink-0" style={{ color: resolvedAccentHex }} />
-                    <h2 className="text-lg font-bold">
-                      {isLiveBackend ? `پرداخت آنلاین ${terms.noun}` : 'پیش‌پرداخت آنلاین (شبیه‌ساز پیش‌نمایش)'}
-                    </h2>
-                  </div>
-
-                  <p className="text-xs leading-6 text-slate-600 dark:text-slate-400">
-                    این کسب‌وکار در پلن خود پیش‌پرداخت آنلاین را فعال دارد.
-                    {isLiveBackend
-                      ? ' پس از پرداخت در درگاه بانکی و بازگشت به سایت، رسید دیجیتال شما به‌صورت خودکار چاپ می‌شود.'
-                      : ' در محیط پیش‌نمایش، می‌توانید مسیر رفت و برگشت از درگاه را با گزینه‌های زیر تست کنید:'}
-                  </p>
-
-                  <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 space-y-2 text-xs">
-                    <div className="flex justify-between">
-                      <span className="text-slate-500 dark:text-slate-400">{terms.itemSingular}</span>
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {selectedResource ? selectedResource.name : selectedService.name}
-                      </span>
-                    </div>
-                    {activePricing && (
-                      <div className="flex justify-between">
-                        <span className="text-slate-500 dark:text-slate-400">مبنای محاسبه</span>
-                        <span className="font-medium text-slate-700 dark:text-slate-300 tabular-nums">
-                          {activePricing.basis === 'per_person'
-                            ? `${formatPersianPrice(activePricing.discountedUnitPrice)} × ${toPersianDigits(activePricing.seats)} نفر`
-                            : 'کل میز / دستگاه'}
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex justify-between">
-                      <span className="text-slate-500 dark:text-slate-400">زمان</span>
-                      <span className="font-mono-num text-slate-900 dark:text-slate-100">
-                        {toPersianDigits(selectedSlot.startTime)} · {formatJalaliDate(selectedDate)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
-                      <span className="text-slate-700 dark:text-slate-300 font-semibold">
-                        {depositBreakdown.hasDeposit ? 'مبلغ کل' : 'مبلغ قابل پرداخت'}
-                      </span>
-                      <span className="font-bold tabular-nums text-slate-900 dark:text-slate-100">
-                        {formatPersianPrice(effectiveBookingPrice)}
-                      </span>
-                    </div>
-                    {depositBreakdown.hasDeposit && (
-                      <>
-                        <div className="flex justify-between tabular-nums">
-                          <span className="text-slate-700 dark:text-slate-200 font-semibold">
-                            بیعانه قابل پرداخت آنلاین ({toPersianDigits(depositBreakdown.depositPercent)}٪)
-                          </span>
-                          <span className="font-extrabold" style={{ color: resolvedAccentHex }}>
-                            {formatPersianPrice(onlineChargeAmount)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between tabular-nums">
-                          <span className="text-slate-500 dark:text-slate-400">باقی‌مانده در محل</span>
-                          <span className="font-medium text-slate-700 dark:text-slate-300">
-                            {formatPersianPrice(depositBreakdown.remainingAmount)}
-                          </span>
-                        </div>
-                      </>
-                    )}
-                    {activeFreeCancelHours > 0 && (
-                      <div className="pt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                        لغو رایگان تا {toPersianDigits(activeFreeCancelHours)} ساعت قبل
-                        {activeNoShowPenaltyPercent > 0
-                          ? ` · جریمه لغو دیرهنگام / عدم حضور: ${toPersianDigits(activeNoShowPenaltyPercent)}٪`
-                          : ''}
-                      </div>
-                    )}
-                  </div>
-
-                  {paymentError && (
-                    <div className="rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 p-3 text-xs text-rose-700 dark:text-rose-300">
-                      {paymentError}
-                    </div>
-                  )}
-
-                  <div className="space-y-2.5">
-                    {isMobileViewport ? (
-                      <SlideToConfirm
-                        label={
-                          isLiveBackend
-                            ? 'برای انتقال به درگاه بکشید'
-                            : 'برای پرداخت موفق آزمایشی بکشید'
-                        }
-                        confirmedLabel="در حال صدور رسید..."
-                        accentHex={resolvedAccentHex}
-                        onConfirm={() => handleSimulatedPayment('success')}
-                      />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleSimulatedPayment('success')}
-                        className="kk-press w-full rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white py-2.5 text-sm font-semibold transition-colors cursor-pointer"
-                      >
-                        {isLiveBackend ? 'ادامه و پرداخت آنلاین' : 'شبیه‌سازی بازگشت موفق از درگاه'}
-                      </button>
-                    )}
-
-                    {!isLiveBackend && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleSimulatedPayment('verifying')}
-                          className="kk-press rounded-xl border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 py-2 text-[11px] font-bold transition-colors cursor-pointer"
-                        >
-                          تست «در انتظار تایید»
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleSimulatedPayment('fail')}
-                          className="kk-press rounded-xl border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 py-2 text-[11px] font-bold transition-colors cursor-pointer"
-                        >
-                          تست «ناموفق درگاه»
-                        </button>
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => handleSimulatedPayment('cancel')}
-                      className="w-full rounded-lg py-2 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
-                    >
-                      انصراف و بازگشت
-                    </button>
-                  </div>
-                </div>
+                <Suspense fallback={<div className="h-64 rounded-2xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
+                  <TenantPaymentGatewayBox
+                    holdExpiresAt={holdExpiresAt}
+                    holdRemainingMs={holdRemainingMs}
+                    holdDurationMs={HOLD_DURATION_MS}
+                    resolvedAccentHex={resolvedAccentHex}
+                    isLiveBackend={isLiveBackend}
+                    nounLabel={terms.noun}
+                    itemSingularLabel={terms.itemSingular}
+                    selectedResource={selectedResource ?? null}
+                    selectedService={selectedService}
+                    selectedDate={selectedDate}
+                    selectedSlotStartTime={selectedSlot.startTime}
+                    activePricing={activePricing}
+                    depositBreakdown={depositBreakdown}
+                    effectiveBookingPrice={effectiveBookingPrice}
+                    onlineChargeAmount={onlineChargeAmount}
+                    activeFreeCancelHours={activeFreeCancelHours}
+                    activeNoShowPenaltyPercent={activeNoShowPenaltyPercent}
+                    paymentError={paymentError}
+                    isMobileViewport={isMobileViewport}
+                    onPaymentAction={handleSimulatedPayment}
+                  />
+                </Suspense>
               ) : (
                 <>
                   <div className="shrink-0 space-y-1 pb-2.5 border-b border-slate-100 dark:border-slate-800">

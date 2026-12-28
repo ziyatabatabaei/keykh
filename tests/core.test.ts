@@ -996,7 +996,8 @@ test('Menu custom icons, rounded odd-centered bottom bar, smooth scroll, brandin
   const adminTsx = read('src/pages/AdminPanelView.tsx');
   assert.ok(adminTsx.includes('newMenuCustomIconUrl'));
   assert.ok(adminTsx.includes('renderMenuGlyph'));
-  const managerTsx = read('src/pages/ManagerPanelView.tsx');
+  const managerTsx =
+    read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerProfileTab.tsx');
   assert.ok(managerTsx.includes('accentOverride'));
 });
 
@@ -1381,7 +1382,7 @@ test('Phase 1 UX fixes: working hours save UX, unified tenant theme accents, Con
   assert.ok(read('src/pages/AdminPanelView.tsx').includes('<ConfirmDialog'));
 
   // 2) Working hours editor supports draft save, copy-to-all & dark-mode color-scheme
-  const mgrTsx = read('src/pages/ManagerPanelView.tsx');
+  const mgrTsx = read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerHoursTab.tsx');
   assert.ok(mgrTsx.includes('hoursDraft'));
   assert.ok(mgrTsx.includes('onUpdateWorkingDays'));
   assert.ok(mgrTsx.includes('[color-scheme:dark]'));
@@ -1438,7 +1439,7 @@ test('Phase 2 UX & parity: drag-and-drop profile layout builder, social header, 
   assert.ok(builderTsx.includes('draggable'));
   assert.ok(builderTsx.includes('ArrowUp'));
   assert.ok(builderTsx.includes('ArrowDown'));
-  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('<ProfileLayoutBuilder'));
+  assert.ok(read('src/components/ManagerProfileTab.tsx').includes('<ProfileLayoutBuilder'));
   const profileTsx = read('src/pages/TenantProfileView.tsx');
   assert.ok(profileTsx.includes('normalizeProfileSectionOrder'));
 
@@ -1610,7 +1611,7 @@ test('Phase 3.3: strict tenant accent color, safe hero background palette, tenan
   assert.ok(read('src/components/MobileBottomTabBar.tsx').includes('accentHex'));
 
   // 6) ManagerPanelView includes hero background color editor with Persian helper caption
-  const mgrTsx = read('src/pages/ManagerPanelView.tsx');
+  const mgrTsx = read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerProfileTab.tsx');
   assert.ok(mgrTsx.includes('HERO_BG_SWATCHES'));
   assert.ok(mgrTsx.includes('رنگ پس‌زمینه کارت معرفی بالای صفحه (هیرو)'));
 
@@ -1634,7 +1635,12 @@ test('Phase 3.4 & 3.5: contact manager tab, widened headings, locked Option 2 st
   assert.ok(read('src/pages/ContactView.tsx').includes('flex-1 min-w-0') || read('src/pages/ContactView.tsx').includes('max-w-3xl'));
 
   // 2) Dedicated Manager Panel contact tab (`راه‌های ارتباطی`) with phone, Instagram, and customChannels
-  const mgrTsx = read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerContactTab.tsx');
+  const mgrTsx =
+    read('src/pages/ManagerPanelView.tsx') +
+    '\n' +
+    read('src/components/ManagerContactTab.tsx') +
+    '\n' +
+    read('src/components/ManagerProfileTab.tsx');
   assert.ok(mgrTsx.includes("| 'contact'"));
   assert.ok(mgrTsx.includes("label: 'راه‌های ارتباطی'"));
   assert.ok(mgrTsx.includes("tab === 'contact' && currentDraft"));
@@ -1940,7 +1946,7 @@ test('Terminology, Articles archive/detail, Jalali calendar, dateOverrides, Cafe
   assert.ok(cafeTables.some((r) => r.zone === 'outdoor'));
 
   // 6) UI & WordPress parity assertions
-  const profileSrc = read('src/pages/TenantProfileView.tsx');
+  const profileSrc = read('src/pages/TenantProfileView.tsx') + '\n' + read('src/components/TenantReviewsSection.tsx');
   assert.ok(profileSrc.includes('<div className="sm:hidden">'));
   assert.ok(profileSrc.includes('compactLabelText="اپ"'));
   assert.ok(profileSrc.includes('CafeFloorPlanPicker'));
@@ -2132,7 +2138,12 @@ test('Stage 1: percentage deposit, free cancellation window, no-show penalty & s
 
   // 6) UI & WordPress sync wiring assertions
   assert.ok(read('src/components/SpaceAndStationManager.tsx').includes('depositPercent'));
-  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  const managerSrc =
+    read('src/pages/ManagerPanelView.tsx') +
+    '\n' +
+    read('src/components/ManagerServicesTab.tsx') +
+    '\n' +
+    read('src/components/ManagerApptDetailModal.tsx');
   assert.ok(managerSrc.includes('renderServicePolicyFields'));
   assert.ok(managerSrc.includes("value: 'no_show'"));
   const profileSrc = read('src/pages/TenantProfileView.tsx');
@@ -2472,7 +2483,10 @@ test('Phase 5: visual overhaul, separated portfolio/gallery, extended profiles, 
   const path = await import('node:path');
   const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
-  const profileSrc = read('src/pages/TenantProfileView.tsx');
+  const profileSrc =
+    read('src/pages/TenantProfileView.tsx') +
+    '\n' +
+    read('src/components/TenantPortfolioGallerySection.tsx');
   assert.ok(!profileSrc.includes('نمایش میزها به صورت:'));
   assert.ok(profileSrc.includes('نمونه‌کارهای تخصصی'));
   assert.ok(profileSrc.includes('گالری فضای مجموعه'));
@@ -2564,7 +2578,12 @@ test('Phase 7: MobilePanelNav, editable header CTA targets, admin user editor, c
   const path = await import('node:path');
   const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
-  const adminSrc = read('src/pages/AdminPanelView.tsx') + '\n' + read('src/components/AdminCmsTab.tsx');
+  const adminSrc =
+    read('src/pages/AdminPanelView.tsx') +
+    '\n' +
+    read('src/components/AdminCmsTab.tsx') +
+    '\n' +
+    read('src/components/AdminUsersTab.tsx');
   assert.ok(adminSrc.includes('MobilePanelNav'));
   assert.ok(adminSrc.includes('primaryCtaAction'));
   assert.ok(adminSrc.includes('primaryCtaTarget'));
@@ -2755,7 +2774,7 @@ test('Phase 11: unread manager/customer alerts, direct booking messaging, compac
   assert.ok(appSrc.includes('handleMarkNotificationsRead'));
   assert.ok(appSrc.includes('kk-page-enter'));
 
-  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  const managerSrc = read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerApptDetailModal.tsx');
   assert.ok(managerSrc.includes('managerUnreadAlerts'));
   assert.ok(managerSrc.includes('نمایش موارد جدید'));
   assert.ok(managerSrc.includes('APPT_PAGE_SIZE = 10'));
@@ -2810,7 +2829,7 @@ test('Phase 12: two-way customer messaging, BookingAlertsDrawer & direct jump to
   assert.ok(customerSrc.includes('custMessageDraft'));
   assert.ok(customerSrc.includes('ارسال پیام به مدیر'));
 
-  const managerSrc = read('src/pages/ManagerPanelView.tsx');
+  const managerSrc = read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerApptDetailModal.tsx');
   assert.ok(managerSrc.includes('جدید / پیام‌دار'));
   assert.ok(managerSrc.includes('پیام مشتری'));
   assert.ok(managerSrc.includes('requestedTab.appointmentId'));
@@ -3124,7 +3143,13 @@ test('Phase 21: Liquid Glass exclusive mobile dock, global instant scroll-to-top
   assert.ok(labSrc.includes('break-words'));
 
   const mgrSrc =
-    read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerManualBookingModal.tsx');
+    read('src/pages/ManagerPanelView.tsx') +
+    '\n' +
+    read('src/components/ManagerManualBookingModal.tsx') +
+    '\n' +
+    read('src/components/ManagerServicesTab.tsx') +
+    '\n' +
+    read('src/components/ManagerHoursTab.tsx');
   assert.ok(mgrSrc.includes('startEditService'));
   assert.ok(mgrSrc.includes('serviceFormRef'));
   assert.ok(mgrSrc.includes('grid grid-cols-1 sm:grid-cols-3 gap-2.5'));
@@ -3163,7 +3188,8 @@ test('Phase 22: RTL-safe prose justification and space-efficient non-wrapping bo
   assert.ok(!faqSrc.includes('pb-4 pt-0.5 text-xs sm:text-sm leading-7 text-slate-700 dark:text-slate-200 max-w-3xl'));
   assert.ok(faqSrc.includes('kk-prose-justify'));
 
-  const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  const mgrSrc =
+    read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerHoursTab.tsx');
   assert.ok(mgrSrc.includes('flex-1 min-w-0 leading-6'));
   assert.ok(mgrSrc.includes('رفتن به {spacesTabLabel} ←'));
 
@@ -3245,7 +3271,8 @@ test('Phase 24: dynamic sticky-chrome scroll offsets, edit jumps, dock quick-boo
   assert.ok(spaceMgr.includes('editorFormRef'));
   assert.ok(spaceMgr.includes('scroll-mt-36 lg:scroll-mt-24'));
 
-  const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  const mgrSrc =
+    read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerApptDetailModal.tsx');
   const mgrGallerySrc = read('src/components/ManagerGalleryTab.tsx');
   assert.ok(mgrSrc.includes('scrollElementBelowStickyChrome'));
   assert.ok(mgrSrc.includes("| 'account'"));
@@ -5282,7 +5309,8 @@ test('Stage 1 Booking & Ticket: gateway-return safe receipt parsing, 3D flip the
   assert.ok(read('src/components/LiveHorizonScrubber.tsx').includes('role="tablist"'));
   assert.ok(read('src/components/PersianCalendarPicker.tsx').includes('dayAvailability'));
 
-  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  const tenantSrc =
+    read('src/pages/TenantProfileView.tsx') + '\n' + read('src/components/TenantPaymentGatewayBox.tsx');
   assert.ok(tenantSrc.includes('<ReceiptFlipPass'));
   assert.ok(tenantSrc.includes('<LiveHorizonScrubber'));
   assert.ok(tenantSrc.includes('<SlideToConfirm'));
@@ -5491,8 +5519,8 @@ test('83. Action-specific Web Audio effects, paired navigator.vibrate haptics & 
   assert.ok(read('src/components/GuidesSection.tsx').includes('kk-popup-aura-ring'));
   assert.ok(read('src/components/NearbyMapSection.tsx').includes('kk-popup-aura-ring'));
   assert.ok(read('src/components/PWAInstallButton.tsx').includes('kk-popup-aura-ring'));
-  assert.ok(read('src/pages/AdminPanelView.tsx').includes('kk-popup-aura-ring'));
-  assert.ok(read('src/pages/ManagerPanelView.tsx').includes('kk-popup-aura-ring'));
+  assert.ok((read('src/pages/AdminPanelView.tsx') + '\n' + read('src/components/AdminUsersTab.tsx')).includes('kk-popup-aura-ring'));
+  assert.ok((read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/ManagerApptDetailModal.tsx')).includes('kk-popup-aura-ring'));
   assert.ok(read('src/pages/CustomerPanelView.tsx').includes('kk-popup-aura-ring'));
 });
 
@@ -6635,5 +6663,52 @@ test('Phase 47: zero Vite build warnings, centralized canUserManageTenant helper
     'src/components/MobileBottomTabBar.tsx',
   ]) {
     assert.ok(read(rel).includes('= memo('), `${rel} must be wrapped in React.memo`);
+  }
+});
+
+test('Phase 48: AdminPanelView, ManagerPanelView, and TenantProfileView modular lazy chunks and React.memo isolation hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const extractedGroups: Array<{ host: string; modules: Array<{ file: string; symbol: string }> }> = [
+    {
+      host: 'src/pages/AdminPanelView.tsx',
+      modules: [
+        { file: 'src/components/AdminCatalogTab.tsx', symbol: 'AdminCatalogTab' },
+        { file: 'src/components/AdminCategoriesTab.tsx', symbol: 'AdminCategoriesTab' },
+        { file: 'src/components/AdminTicketsTab.tsx', symbol: 'AdminTicketsTab' },
+        { file: 'src/components/AdminUsersTab.tsx', symbol: 'AdminUsersTab' },
+      ],
+    },
+    {
+      host: 'src/pages/ManagerPanelView.tsx',
+      modules: [
+        { file: 'src/components/ManagerServicesTab.tsx', symbol: 'ManagerServicesTab' },
+        { file: 'src/components/ManagerHoursTab.tsx', symbol: 'ManagerHoursTab' },
+        { file: 'src/components/ManagerProfileTab.tsx', symbol: 'ManagerProfileTab' },
+        { file: 'src/components/ManagerApptDetailModal.tsx', symbol: 'ManagerApptDetailModal' },
+      ],
+    },
+    {
+      host: 'src/pages/TenantProfileView.tsx',
+      modules: [
+        { file: 'src/components/TenantPortfolioGallerySection.tsx', symbol: 'TenantPortfolioGallerySection' },
+        { file: 'src/components/TenantReviewsSection.tsx', symbol: 'TenantReviewsSection' },
+        { file: 'src/components/TenantPaymentGatewayBox.tsx', symbol: 'TenantPaymentGatewayBox' },
+      ],
+    },
+  ];
+
+  for (const group of extractedGroups) {
+    const hostSrc = read(group.host);
+    for (const mod of group.modules) {
+      assert.ok(fs.existsSync(path.resolve(process.cwd(), mod.file)), `${mod.file} must exist`);
+      const modSrc = read(mod.file);
+      assert.ok(modSrc.includes('= memo('), `${mod.file} must be wrapped in React.memo`);
+      assert.ok(!modSrc.includes('<select'), `${mod.file} must not contain native <select>`);
+      assert.ok(!modSrc.includes('placeholder='), `${mod.file} must not contain placeholder text`);
+      assert.ok(hostSrc.includes(`const ${mod.symbol} = lazy(`), `${group.host} must lazy-import ${mod.symbol}`);
+    }
   }
 });
