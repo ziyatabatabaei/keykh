@@ -11,6 +11,129 @@ export const GENERATED_IMAGES = {
   sports: '/images/biz-sports.webp',
 } as const;
 
+export const EDITORIAL_IMAGES = {
+  heroMobileBackdrop: '/images/hero-mobile-backdrop.webp',
+  howStepDiscover: '/images/how-step-discover.webp',
+  howStepSchedule: '/images/how-step-schedule.webp',
+  howStepConfirmed: '/images/how-step-confirmed.webp',
+  plansBanner: '/images/plans-editorial-banner.webp',
+  contactStudio: '/images/contact-studio-scene.webp',
+} as const;
+
+export const GRAPHICS_3D = {
+  stepMap: '/images/3d-step-map.webp',
+  stepService: '/images/3d-step-service.webp',
+  stepCalendar: '/images/3d-step-calendar.webp',
+  stepTicket: '/images/3d-step-ticket.webp',
+  lockDeposit: '/images/3d-lock-deposit.webp',
+  loyaltySms: '/images/3d-loyalty-sms.webp',
+  nfcStand: '/images/3d-nfc-stand.webp',
+  pwaSupport: '/images/3d-pwa-support.webp',
+  plansGrowth: '/images/3d-plans-growth.webp',
+  storeLaunch: '/images/3d-store-launch.webp',
+} as const;
+
+export interface VisualMediaAssetOption {
+  value: string;
+  label: string;
+  group: 'سه‌بعدی اختصاصی' | 'عکاسی تحریریه' | 'تصاویر اصناف';
+  alt: string;
+}
+
+export const VISUAL_MEDIA_LIBRARY: VisualMediaAssetOption[] = [
+  { value: GRAPHICS_3D.stepMap, label: 'سه‌بعدی: جستجو روی نقشه و محله', group: 'سه‌بعدی اختصاصی', alt: 'تصویر سه‌بعدی جستجوی کسب‌وکارها روی نقشه محلی' },
+  { value: GRAPHICS_3D.stepService, label: 'سه‌بعدی: انتخاب خدمت و متخصص', group: 'سه‌بعدی اختصاصی', alt: 'تصویر سه‌بعدی انتخاب خدمت، قیمت و متخصص' },
+  { value: GRAPHICS_3D.stepCalendar, label: 'سه‌بعدی: تقویم و ساعت آزاد', group: 'سه‌بعدی اختصاصی', alt: 'تصویر سه‌بعدی تقویم رزرو و انتخاب ساعت آزاد' },
+  { value: GRAPHICS_3D.stepTicket, label: 'سه‌بعدی: بلیت رزرو، QR و پیامک یادآور', group: 'سه‌بعدی اختصاصی', alt: 'تصویر سه‌بعدی تایید نوبت با کد پیگیری و یادآور' },
+  { value: GRAPHICS_3D.lockDeposit, label: 'سه‌بعدی: قفل ضدتداخل و بیعانه امن', group: 'سه‌بعدی اختصاصی', alt: 'تصویر سه‌بعدی سپر ضدتداخل نوبت و پرداخت بیعانه' },
+  { value: GRAPHICS_3D.loyaltySms, label: 'سه‌بعدی: پیامک، باشگاه وفاداری و هدیه', group: 'سه‌بعدی اختصاصی', alt: 'تصویر سه‌بعدی پیامک یادآور و باشگاه مشتریان' },
+  { value: GRAPHICS_3D.nfcStand, label: 'سه‌بعدی: استند NFC و اسکن QR', group: 'سه‌بعدی اختصاصی', alt: 'تصویر سه‌بعدی استند رومیزی NFC و کد QR رزرو' },
+  { value: GRAPHICS_3D.pwaSupport, label: 'سه‌بعدی: وب‌اپلیکیشن و پشتیبانی تیکتی', group: 'سه‌بعدی اختصاصی', alt: 'تصویر سه‌بعدی نصب وب‌اپلیکیشن و پشتیبانی سریع' },
+  { value: GRAPHICS_3D.plansGrowth, label: 'سه‌بعدی: بنر پلن‌ها و رشد کسب‌وکار', group: 'سه‌بعدی اختصاصی', alt: 'بنر سه‌بعدی رشد درآمد و مدیریت نوبت کسب‌وکارها' },
+  { value: GRAPHICS_3D.storeLaunch, label: 'سه‌بعدی: راه‌اندازی ویترین کسب‌وکار', group: 'سه‌بعدی اختصاصی', alt: 'تصویر سه‌بعدی ساخت صفحه اختصاصی کسب‌وکار' },
+  { value: EDITORIAL_IMAGES.heroMobileBackdrop, label: 'تحریریه: پس‌زمینه هیرو موبایل', group: 'عکاسی تحریریه', alt: 'فضای مدرن نوبت‌دهی آنلاین در نور گرم' },
+  { value: EDITORIAL_IMAGES.howStepDiscover, label: 'تحریریه: کشف محلی در خیابان', group: 'عکاسی تحریریه', alt: 'کشف کسب‌وکارهای محلی در سطح شهر' },
+  { value: EDITORIAL_IMAGES.howStepSchedule, label: 'تحریریه: هماهنگی زمان با گوشی', group: 'عکاسی تحریریه', alt: 'برنامه‌ریزی و انتخاب زمان آزاد با موبایل' },
+  { value: EDITORIAL_IMAGES.howStepConfirmed, label: 'تحریریه: پذیرش و تایید نوبت', group: 'عکاسی تحریریه', alt: 'میز پذیرش مدرن و تایید نهایی نوبت' },
+  { value: EDITORIAL_IMAGES.plansBanner, label: 'تحریریه: بنر مدیریت استودیو', group: 'عکاسی تحریریه', alt: 'فضای کاری مدرن مدیریت کسب‌وکار' },
+  { value: EDITORIAL_IMAGES.contactStudio, label: 'تحریریه: استودیو پشتیبانی و تماس', group: 'عکاسی تحریریه', alt: 'فضای استودیو پشتیبانی کی خالیه' },
+  { value: GENERATED_IMAGES.barber, label: 'صنف: آرایشگاه مردانه', group: 'تصاویر اصناف', alt: 'فضای داخلی آرایشگاه مردانه مدرن' },
+  { value: GENERATED_IMAGES.beauty, label: 'صنف: سالن زیبایی', group: 'تصاویر اصناف', alt: 'محیط آرام سالن زیبایی و مراقبت پوست' },
+  { value: GENERATED_IMAGES.gamenet, label: 'صنف: گیم‌نت و بازی', group: 'تصاویر اصناف', alt: 'سالن گیم‌نت مجهز با نورپردازی حرفه‌ای' },
+  { value: GENERATED_IMAGES.cafe, label: 'صنف: کافه و رستوران', group: 'تصاویر اصناف', alt: 'فضای دنج و مدرن کافه' },
+  { value: GENERATED_IMAGES.mechanic, label: 'صنف: تعمیرگاه خودرو', group: 'تصاویر اصناف', alt: 'تعمیرگاه و اتوسرویس مجهز' },
+  { value: GENERATED_IMAGES.clinic, label: 'صنف: کلینیک و مطب', group: 'تصاویر اصناف', alt: 'فضای تمیز و حرفه‌ای کلینیک' },
+  { value: GENERATED_IMAGES.sports, label: 'صنف: سالن ورزشی', group: 'تصاویر اصناف', alt: 'مجموعه ورزشی مدرن' },
+];
+
+export function resolveRoadmapStepImage(step: {
+  imageUrl?: string;
+  title?: string;
+  description?: string;
+  iconName?: string;
+}): { src: string; alt: string } {
+  const custom = (step.imageUrl || '').trim();
+  if (
+    custom &&
+    (custom.startsWith('/images/') ||
+      custom.startsWith('https://') ||
+      custom.startsWith('data:image/'))
+  ) {
+    const matched = VISUAL_MEDIA_LIBRARY.find((a) => a.value === custom);
+    return {
+      src: custom,
+      alt: matched?.alt || step.title || 'تصویر مرحله رزرو آنلاین',
+    };
+  }
+
+  const haystack = `${step.title || ''} ${step.description || ''}`.toLowerCase();
+  if (/نقشه|محله|آدرس|جستجو|مسیریابی|نزدیک|پین|کشف|موقعیت/.test(haystack)) {
+    return { src: GRAPHICS_3D.stepMap, alt: step.title || 'جستجو روی نقشه و محله' };
+  }
+  if (/خدمت|متخصص|قیمت|تعرفه|پزشک|آرایشگر|سرویس|لیست|مقایسه/.test(haystack)) {
+    return { src: GRAPHICS_3D.stepService, alt: step.title || 'انتخاب خدمت و متخصص' };
+  }
+  if (/ساعت|تقویم|زمان|آزاد|بازه|روز|شیفت|برنامه|انتظار/.test(haystack)) {
+    return { src: GRAPHICS_3D.stepCalendar, alt: step.title || 'انتخاب ساعت آزاد در تقویم' };
+  }
+  if (/بیعانه|تداخل|قفل|پرداخت|امنی|لغو|ضمانت|کنسلی/.test(haystack)) {
+    return { src: GRAPHICS_3D.lockDeposit, alt: step.title || 'قفل ضدتداخل و پرداخت امن' };
+  }
+  if (/کد|پیگیری|پیامک|یادآور|تایید|قطعی|رسید|بلیط|بلیت/.test(haystack)) {
+    return { src: GRAPHICS_3D.stepTicket, alt: step.title || 'صدور کد پیگیری و یادآور' };
+  }
+  if (/تخفیف|باشگاه|امتیاز|وفاداری|هدیه|گیفت|جایزه/.test(haystack)) {
+    return { src: GRAPHICS_3D.loyaltySms, alt: step.title || 'باشگاه مشتریان و یادآور' };
+  }
+  if (/nfc|qr|اسکن|استند|پوستر/.test(haystack)) {
+    return { src: GRAPHICS_3D.nfcStand, alt: step.title || 'استند NFC و اسکن کد QR' };
+  }
+  if (/اپلیکیشن|وب‌اپ|pwa|پشتیبانی|تیکت|تماس/.test(haystack)) {
+    return { src: GRAPHICS_3D.pwaSupport, alt: step.title || 'وب‌اپلیکیشن و پشتیبانی تیکتی' };
+  }
+  if (/ثبت|راه‌اندازی|ویترین|ساخت|شروع/.test(haystack)) {
+    return { src: GRAPHICS_3D.storeLaunch, alt: step.title || 'راه‌اندازی صفحه کسب‌وکار' };
+  }
+
+  switch (step.iconName) {
+    case 'map-pin':
+    case 'compass':
+      return { src: GRAPHICS_3D.stepMap, alt: step.title || 'جستجو روی نقشه' };
+    case 'scissors':
+    case 'star':
+      return { src: GRAPHICS_3D.stepService, alt: step.title || 'انتخاب خدمت' };
+    case 'calendar-check':
+      return { src: GRAPHICS_3D.stepCalendar, alt: step.title || 'انتخاب زمان آزاد' };
+    case 'bell':
+      return { src: GRAPHICS_3D.loyaltySms, alt: step.title || 'یادآور پیامکی' };
+    case 'sparkles':
+      return { src: GRAPHICS_3D.storeLaunch, alt: step.title || 'تجربه رزرو آنلاین' };
+    case 'check-circle':
+    default:
+      return { src: GRAPHICS_3D.stepTicket, alt: step.title || 'تایید نهایی نوبت' };
+  }
+}
+
 export const STREET_IMAGES = {
   barber: '/images/street-barber.webp',
   beauty: '/images/street-beauty.webp',

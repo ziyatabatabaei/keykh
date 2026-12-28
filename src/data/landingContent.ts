@@ -1,9 +1,11 @@
 import {
   AboutPageConfig,
+  BookingBoardConfig,
   ContactPageConfig,
   FooterConfigRecord,
   GuideArticleRecord,
   HeaderConfig,
+  HeroBookingScenarioRecord,
   HomeSectionConfig,
   HomeTextConfig,
   ManagerTestimonial,
@@ -12,8 +14,10 @@ import {
   PanelMenusConfig,
   RoadmapConfig,
   SiteConfig,
+  SiteMediaSlotsConfig,
   SiteThemePaletteConfig,
 } from '@/src/types/contracts';
+import { EDITORIAL_IMAGES, GENERATED_IMAGES, GRAPHICS_3D } from '@/src/data/defaults';
 
 /**
  * Modular, CMS-ready Landing Content Catalog.
@@ -39,6 +43,7 @@ export interface PlatformFeatureTab {
   description: string;
   highlights: string[];
   sceneId: FeatureSceneId;
+  imageUrl?: string;
   enabled: boolean;
 }
 
@@ -99,6 +104,7 @@ export const PLATFORM_FEATURE_TABS: PlatformFeatureTab[] = [
       'نمایش نظرات تاییدشده و امتیاز مشتریان واقعی',
     ],
     sceneId: 'profile',
+    imageUrl: GENERATED_IMAGES.barber,
     enabled: true,
   },
   {
@@ -114,6 +120,7 @@ export const PLATFORM_FEATURE_TABS: PlatformFeatureTab[] = [
       'انتخاب گرافیکی میز، جایگاه یا متخصص توسط مشتری',
     ],
     sceneId: 'calendar',
+    imageUrl: GRAPHICS_3D.stepCalendar,
     enabled: true,
   },
   {
@@ -129,6 +136,7 @@ export const PLATFORM_FEATURE_TABS: PlatformFeatureTab[] = [
       'ذخیره مستقیم نوبت در تقویم گوشی (.ics)',
     ],
     sceneId: 'smart_slot',
+    imageUrl: GRAPHICS_3D.lockDeposit,
     enabled: true,
   },
   {
@@ -144,6 +152,7 @@ export const PLATFORM_FEATURE_TABS: PlatformFeatureTab[] = [
       'خروجی اکسل امن و نمودار پرتقاضاترین خدمات',
     ],
     sceneId: 'analytics',
+    imageUrl: GRAPHICS_3D.plansGrowth,
     enabled: true,
   },
   {
@@ -159,6 +168,7 @@ export const PLATFORM_FEATURE_TABS: PlatformFeatureTab[] = [
       'باشگاه امتیازدهی خودکار برای مشتریان همیشگی',
     ],
     sceneId: 'reminder',
+    imageUrl: GRAPHICS_3D.loyaltySms,
     enabled: true,
   },
   {
@@ -174,6 +184,7 @@ export const PLATFORM_FEATURE_TABS: PlatformFeatureTab[] = [
       'ذخیره سریع کسب‌وکارهای محبوب در پنل مشتری',
     ],
     sceneId: 'map_search',
+    imageUrl: GRAPHICS_3D.nfcStand,
     enabled: true,
   },
   {
@@ -189,9 +200,200 @@ export const PLATFORM_FEATURE_TABS: PlatformFeatureTab[] = [
       'مدیریت سطوح دسترسی و همه شعب در یک پنل',
     ],
     sceneId: 'modular',
+    imageUrl: GRAPHICS_3D.pwaSupport,
     enabled: true,
   },
 ];
+
+export const DEFAULT_SITE_MEDIA_SLOTS: SiteMediaSlotsConfig = {
+  heroMobileBackdrop: EDITORIAL_IMAGES.heroMobileBackdrop,
+  plansBanner: GRAPHICS_3D.plansGrowth,
+  contactStudio: EDITORIAL_IMAGES.contactStudio,
+  registerVisual: GRAPHICS_3D.storeLaunch,
+};
+
+export const DEFAULT_HERO_SCENARIOS: HeroBookingScenarioRecord[] = [
+  {
+    id: 'barber',
+    businessName: 'پیرایش رادین',
+    categoryLabel: 'آرایشگاه مردانه',
+    serviceName: 'اصلاح مو و استایل',
+    duration: '۴۵ دقیقه',
+    priceLabel: '۳۸۰٬۰۰۰ تومان',
+    dayLabel: 'سه‌شنبه ۲۴ دی',
+    image: GENERATED_IMAGES.barber,
+    imageAlt: 'فضای داخلی مدرن آرایشگاه مردانه پیرایش رادین',
+    slots: [
+      { time: '۱۶:۰۰', busy: true },
+      { time: '۱۷:۰۰' },
+      { time: '۱۷:۴۵' },
+      { time: '۱۸:۳۰', busy: true },
+    ],
+    selectedSlotIndex: 1,
+    icon: 'scissors',
+    enabled: true,
+  },
+  {
+    id: 'beauty',
+    businessName: 'استودیو نگار',
+    categoryLabel: 'سالن زیبایی',
+    serviceName: 'فیشیال تخصصی پوست',
+    duration: '۶۰ دقیقه',
+    priceLabel: '۷۲۰٬۰۰۰ تومان',
+    dayLabel: 'چهارشنبه ۲۵ دی',
+    image: GENERATED_IMAGES.beauty,
+    imageAlt: 'محیط آرام و روشن سالن زیبایی استودیو نگار',
+    slots: [
+      { time: '۱۰:۳۰' },
+      { time: '۱۲:۰۰', busy: true },
+      { time: '۱۴:۳۰' },
+      { time: '۱۶:۰۰' },
+    ],
+    selectedSlotIndex: 2,
+    icon: 'sparkles',
+    enabled: true,
+  },
+  {
+    id: 'gamenet',
+    businessName: 'آرنا ایکس',
+    categoryLabel: 'گیم‌نت و بازی',
+    serviceName: 'اتاق VIP کنسول',
+    duration: '۹۰ دقیقه',
+    priceLabel: '۲۹۰٬۰۰۰ تومان',
+    dayLabel: 'امشب',
+    image: GENERATED_IMAGES.gamenet,
+    imageAlt: 'سالن بازی مجهز گیم‌نت آرنا ایکس با نورپردازی حرفه‌ای',
+    slots: [
+      { time: '۱۹:۰۰', busy: true },
+      { time: '۲۰:۳۰' },
+      { time: '۲۲:۰۰' },
+      { time: '۲۳:۳۰' },
+    ],
+    selectedSlotIndex: 1,
+    icon: 'gamepad',
+    enabled: true,
+  },
+  {
+    id: 'cafe',
+    businessName: 'کافه برشته',
+    categoryLabel: 'کافه و رستوران',
+    serviceName: 'میز دونفره فضای باز',
+    duration: '۱۲۰ دقیقه',
+    priceLabel: 'رایگان',
+    dayLabel: 'پنج‌شنبه ۲۶ دی',
+    image: GENERATED_IMAGES.cafe,
+    imageAlt: 'فضای دنج و معماری داخلی کافه برشته',
+    slots: [
+      { time: '۱۸:۰۰', busy: true },
+      { time: '۱۹:۳۰', busy: true },
+      { time: '۲۰:۰۰' },
+      { time: '۲۱:۳۰' },
+    ],
+    selectedSlotIndex: 2,
+    icon: 'coffee',
+    enabled: true,
+  },
+  {
+    id: 'mechanic',
+    businessName: 'اتوسرویس تیک',
+    categoryLabel: 'تعمیرگاه خودرو',
+    serviceName: 'دیاگ و تعویض روغن',
+    duration: '۶۰ دقیقه',
+    priceLabel: '۶۵۰٬۰۰۰ تومان',
+    dayLabel: 'شنبه ۲۸ دی',
+    image: GENERATED_IMAGES.mechanic,
+    imageAlt: 'کارگاه مرتب و مدرن اتوسرویس تیک',
+    slots: [
+      { time: '۰۹:۰۰' },
+      { time: '۱۰:۱۵', busy: true },
+      { time: '۱۱:۳۰' },
+      { time: '۱۳:۰۰' },
+    ],
+    selectedSlotIndex: 0,
+    icon: 'wrench',
+    enabled: true,
+  },
+];
+
+export const DEFAULT_BOOKING_BOARD_CONFIG: BookingBoardConfig = {
+  eyebrow: 'نمایش زنده و شفاف نوبت',
+  title: 'تجربه رزرو شفاف در کی خالیه',
+  subtitle: 'از انتخاب ساعت آزاد تا قفل ضدتداخل و صدور بلیت دیجیتال با کد پیگیری.',
+  ctaLabel: 'مشاهده کسب‌وکارهای آزاد',
+  lockBadgeLabel: 'قفل آنی بدون تداخل',
+  confirmedBadgeLabel: 'نوبت قطعی شد',
+  highlights: [
+    'انتخاب مستقیم بازه آزاد واقعی',
+    'قفل لحظه‌ای و جلوگیری از رزرو تکراری',
+    'بلیت دیجیتال با کد پیگیری و یادآور',
+  ],
+  stories: [
+    {
+      id: 'board-barber',
+      tag: 'آرایشگاه مردانه',
+      businessName: 'پیرایش رادین',
+      serviceName: 'اصلاح مو و فید تخصصی',
+      duration: '۴۵ دقیقه',
+      priceLabel: '۳۸۰٬۰۰۰ تومان',
+      dayLabel: 'امروز',
+      freeSlotTime: '۱۷:۳۰',
+      busySlots: ['۱۶:۰۰', '۱۶:۴۵'],
+      trackingCode: 'KK-4821',
+      imageUrl: GENERATED_IMAGES.barber,
+      imageAlt: 'بلیت رزرو دیجیتال آرایشگاه مردانه پیرایش رادین',
+      accentColor: '#0F766E',
+      enabled: true,
+    },
+    {
+      id: 'board-beauty',
+      tag: 'سالن زیبایی',
+      businessName: 'استودیو نگار',
+      serviceName: 'فیشیال تخصصی پوست',
+      duration: '۶۰ دقیقه',
+      priceLabel: '۷۲۰٬۰۰۰ تومان',
+      dayLabel: 'فردا',
+      freeSlotTime: '۱۴:۳۰',
+      busySlots: ['۱۰:۳۰', '۱۲:۰۰'],
+      trackingCode: 'KK-5910',
+      imageUrl: GENERATED_IMAGES.beauty,
+      imageAlt: 'بلیت رزرو دیجیتال سالن زیبایی استودیو نگار',
+      accentColor: '#0F766E',
+      enabled: true,
+    },
+    {
+      id: 'board-cafe',
+      tag: 'کافه و رستوران',
+      businessName: 'کافه برشته',
+      serviceName: 'میز دونفره فضای باز',
+      duration: '۱۲۰ دقیقه',
+      priceLabel: 'رایگان',
+      dayLabel: 'پنج‌شنبه',
+      freeSlotTime: '۱۹:۰۰',
+      busySlots: ['۱۷:۳۰', '۱۸:۰۰'],
+      trackingCode: 'KK-7304',
+      imageUrl: GENERATED_IMAGES.cafe,
+      imageAlt: 'بلیت رزرو دیجیتال میز کافه برشته',
+      accentColor: '#3B82F6',
+      enabled: true,
+    },
+    {
+      id: 'board-gamenet',
+      tag: 'گیم‌نت و بازی',
+      businessName: 'آرنا ایکس',
+      serviceName: 'اتاق VIP کنسول',
+      duration: '۹۰ دقیقه',
+      priceLabel: '۲۹۰٬۰۰۰ تومان',
+      dayLabel: 'امشب',
+      freeSlotTime: '۲۱:۰۰',
+      busySlots: ['۱۹:۰۰', '۲۰:۰۰'],
+      trackingCode: 'KK-8152',
+      imageUrl: GENERATED_IMAGES.gamenet,
+      imageAlt: 'بلیت رزرو دیجیتال اتاق VIP گیم‌نت آرنا ایکس',
+      accentColor: '#3B82F6',
+      enabled: true,
+    },
+  ],
+};
 
 export const FAQ_ENTRIES: FaqEntry[] = [
   {
@@ -674,6 +876,7 @@ export const DEFAULT_ROADMAP_CONFIG: RoadmapConfig = {
       title: 'جستجو روی نقشه یا محله',
       description: 'نزدیک‌ترین کسب‌وکار متناسب با صنف و محدوده‌ات را سریع پیدا کن.',
       iconName: 'map-pin',
+      imageUrl: GRAPHICS_3D.stepMap,
       enabled: true,
     },
     {
@@ -682,6 +885,7 @@ export const DEFAULT_ROADMAP_CONFIG: RoadmapConfig = {
       title: 'انتخاب خدمت و متخصص',
       description: 'قیمت شفاف، مدت‌زمان، نظرات مشتریان قبلی و متخصص دلخواه را ببین.',
       iconName: 'scissors',
+      imageUrl: GRAPHICS_3D.stepService,
       enabled: true,
     },
     {
@@ -690,6 +894,7 @@ export const DEFAULT_ROADMAP_CONFIG: RoadmapConfig = {
       title: 'انتخاب ساعت آزاد واقعی',
       description: 'بدون تماس تلفنی بازه خالی را انتخاب کن یا در لیست انتظار ثبت شو.',
       iconName: 'calendar-check',
+      imageUrl: GRAPHICS_3D.stepCalendar,
       enabled: true,
     },
     {
@@ -698,6 +903,7 @@ export const DEFAULT_ROADMAP_CONFIG: RoadmapConfig = {
       title: 'کد پیگیری و یادآور',
       description: 'نوبتت فوری ثبت می‌شود و وضعیت صف و یادآور پیامکی برایت آماده است.',
       iconName: 'check-circle',
+      imageUrl: GRAPHICS_3D.stepTicket,
       enabled: true,
     },
   ],
@@ -1077,6 +1283,23 @@ export function createDefaultSiteConfig(): SiteConfig {
       ...DEFAULT_ROADMAP_CONFIG,
       steps: DEFAULT_ROADMAP_CONFIG.steps.map((s) => ({ ...s })),
     },
+    featureTabs: PLATFORM_FEATURE_TABS.map((t) => ({
+      ...t,
+      highlights: [...t.highlights],
+    })),
+    bookingBoard: {
+      ...DEFAULT_BOOKING_BOARD_CONFIG,
+      highlights: [...DEFAULT_BOOKING_BOARD_CONFIG.highlights],
+      stories: DEFAULT_BOOKING_BOARD_CONFIG.stories.map((s) => ({
+        ...s,
+        busySlots: [...s.busySlots],
+      })),
+    },
+    heroScenarios: DEFAULT_HERO_SCENARIOS.map((sc) => ({
+      ...sc,
+      slots: sc.slots.map((sl) => ({ ...sl })),
+    })),
+    mediaSlots: { ...DEFAULT_SITE_MEDIA_SLOTS },
     pageMeta: {
       home: {
         title: 'کی خالیه | رزرو آنلاین نوبت و کشف کسب‌وکارهای آزاد',

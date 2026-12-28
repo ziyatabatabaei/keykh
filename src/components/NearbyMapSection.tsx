@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { KeyKhalieDatabase, Tenant } from '@/src/types/contracts';
 import { playUiSound } from '@/src/lib/soundEffects';
+import { SafeImage } from '@/src/components/SafeImage';
 import { SmartSelect } from '@/src/components/SmartSelectField';
 import {
   calculateDistanceKm,
@@ -506,8 +507,17 @@ export function NearbyMapSection({
                     }}
                     onCloseClick={() => setSelectedTenantId(null)}
                   >
-                    <div dir="rtl" className="p-1 space-y-1.5 text-slate-900 min-w-[180px]">
-                      <div className="text-xs font-bold">{selectedItem.tenant.name}</div>
+                    <div dir="rtl" className="p-0.5 space-y-1.5 text-slate-900 min-w-[200px] max-w-[220px]">
+                      {(selectedItem.tenant.coverImage || selectedItem.tenant.logoImage) && (
+                        <div className="w-full h-24 rounded-lg overflow-hidden bg-slate-100">
+                          <SafeImage
+                            src={selectedItem.tenant.coverImage || selectedItem.tenant.logoImage || ''}
+                            alt={`تصویر ${selectedItem.tenant.name}`}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                      <div className="text-xs font-extrabold">{selectedItem.tenant.name}</div>
                       <div className="text-[11px] text-slate-600">
                         {selectedItem.category?.name} · {selectedItem.tenant.neighborhood}
                       </div>
@@ -529,8 +539,8 @@ export function NearbyMapSection({
           )}
         </div>
 
-        {/* Business List Column inside same box: hairline-divided rows (Desktop) / horizontal divided strip (Mobile) */}
-        <div className="order-2 lg:order-1 lg:col-span-5 flex flex-row lg:flex-col overflow-x-auto lg:overflow-y-auto kk-scrollbar-none snap-x snap-mandatory lg:max-h-[500px] divide-x divide-x-reverse lg:divide-x-0 lg:divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
+        {/* Business List Column inside same box: photographic cover cards with high-contrast scrims */}
+        <div className="order-2 lg:order-1 lg:col-span-5 flex flex-row lg:flex-col overflow-x-auto lg:overflow-y-auto kk-scrollbar-none snap-x snap-mandatory lg:max-h-[500px] gap-2.5 lg:gap-0 p-2.5 lg:p-2 lg:space-y-2 bg-slate-50/75 dark:bg-slate-950/60">
           {items.length === 0 ? (
             <div className="w-full p-8 text-center space-y-3 my-auto">
               <div className="text-sm font-bold text-slate-800 dark:text-slate-100">
@@ -550,6 +560,7 @@ export function NearbyMapSection({
           ) : (
             items.map(({ tenant, category, serviceCount, distanceKm, rating, hoursLabel }) => {
               const isSelected = selectedTenantId === tenant.id;
+              const coverSrc = tenant.coverImage || tenant.logoImage || '';
 
               return (
                 <article
@@ -563,62 +574,73 @@ export function NearbyMapSection({
                       setSelectedTenantId(tenant.id);
                     }
                   }}
-                  className={`shrink-0 snap-start w-[275px] sm:w-[300px] lg:w-full px-4 py-3.5 text-right cursor-pointer space-y-2 transition-colors ${
+                  className={`group relative overflow-hidden rounded-xl shrink-0 snap-start w-[268px] sm:w-[292px] lg:w-full min-h-[144px] lg:min-h-[132px] p-3.5 text-right cursor-pointer flex flex-col justify-between bg-slate-900 transition-transform active:scale-[0.99] ${
                     isSelected
-                      ? 'bg-teal-50/75 dark:bg-teal-950/35 lg:border-r-[3px] lg:border-r-teal-700 dark:lg:border-r-blue-400 border-b-[3px] border-b-teal-700 dark:border-b-blue-400 lg:border-b-0'
-                      : 'hover:bg-slate-50/90 dark:hover:bg-slate-800/45'
+                      ? 'ring-2 ring-teal-500 dark:ring-blue-400 shadow-md'
+                      : 'hover:ring-1 hover:ring-teal-400/70'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
-                        <span className="font-bold text-teal-700 dark:text-teal-300">
-                          {category?.name ?? 'خدمات'}
-                        </span>
-                        <span>
-                          {tenant.city}، {tenant.neighborhood}
-                        </span>
-                      </div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50 leading-snug">
-                        {tenant.name}
-                      </h3>
-                    </div>
-                    <div className="flex flex-col items-end gap-0.5 shrink-0">
-                      {rating.count > 0 && (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                          <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                          <span>{toPersianDigits(rating.average.toFixed(1).replace('.', '٫'))}</span>
-                        </span>
-                      )}
+                  {coverSrc && (
+                    <SafeImage
+                      src={coverSrc}
+                      alt={`تصویر ${tenant.name}`}
+                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  )}
+                  <div
+                    aria-hidden="true"
+                    className={`absolute inset-0 transition-opacity duration-300 ${
+                      isSelected
+                        ? 'bg-gradient-to-t from-slate-950/94 via-slate-950/70 to-teal-950/48'
+                        : 'bg-gradient-to-t from-slate-950/92 via-slate-950/66 to-slate-950/32'
+                    }`}
+                  />
+
+                  <div className="relative flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold">
+                      <span className="text-teal-200">{category?.name ?? 'خدمات'}</span>
                       {distanceKm !== null && (
-                        <span className="text-[11px] font-bold text-teal-700 dark:text-teal-300 whitespace-nowrap tabular-nums">
-                          {formatDistancePersian(distanceKm)}
+                        <span className="text-white/85 tabular-nums whitespace-nowrap">
+                          · {formatDistancePersian(distanceKm)}
                         </span>
                       )}
                     </div>
+                    {rating.count > 0 && (
+                      <span className="inline-flex items-center gap-1 text-xs font-extrabold text-amber-300 tabular-nums shrink-0 drop-shadow-xs">
+                        <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+                        <span>{toPersianDigits(rating.average.toFixed(1).replace('.', '٫'))}</span>
+                      </span>
+                    )}
                   </div>
 
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-5 line-clamp-2">
-                    {tenant.address}
-                  </p>
+                  <div className="relative space-y-1.5 pt-4">
+                    <div>
+                      <h3 className="text-sm sm:text-[15px] font-black text-white leading-snug break-words drop-shadow-xs">
+                        {tenant.name}
+                      </h3>
+                      <p className="text-[11px] text-white/85 leading-snug break-words">
+                        {tenant.city}، {tenant.neighborhood}
+                      </p>
+                    </div>
 
-                  <div className="pt-1 flex items-center justify-between gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 tabular-nums min-w-0">
-                      <Clock className="w-3.5 h-3.5 shrink-0" />
-                      <span>{hoursLabel}</span>
-                    </span>
+                    <div className="flex items-center justify-between gap-2 text-[11px] pt-1 border-t border-white/15">
+                      <span className="inline-flex items-center gap-1 text-white/85 tabular-nums min-w-0">
+                        <Clock className="w-3 h-3 shrink-0 text-teal-300" />
+                        <span>{hoursLabel}</span>
+                      </span>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenTenant(tenant.slug);
-                      }}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <span>مشاهده ({toPersianDigits(serviceCount)})</span>
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenTenant(tenant.slug);
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-teal-200 hover:text-white cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                      >
+                        <span>مشاهده ({toPersianDigits(serviceCount)})</span>
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </article>
               );

@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import gsap from 'gsap';
 import {
   BarChart3,
   BellRing,
   Calendar,
   Check,
-  Image as ImageIcon,
   Layers,
   Lock,
   MapPin,
@@ -14,13 +12,21 @@ import {
   Store,
   TrendingUp,
 } from 'lucide-react';
-import { FeatureSceneId, PLATFORM_FEATURE_TABS } from '@/src/data/landingContent';
+import { FeatureSceneId, PLATFORM_FEATURE_TABS, PlatformFeatureTab } from '@/src/data/landingContent';
+import {
+  GENERATED_IMAGES,
+  GRAPHICS_3D,
+  STREET_ELEVATION_IMAGES,
+  STREET_IMAGES,
+} from '@/src/data/defaults';
+import { SafeImage } from '@/src/components/SafeImage';
 import { toPersianDigits } from '@/src/lib/booking';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 
 interface FeaturesTabShowcaseProps {
   title?: string;
   subtitle?: string;
+  tabsOverride?: PlatformFeatureTab[];
 }
 
 const SCENE_ICONS: Record<FeatureSceneId, typeof Store> = {
@@ -62,33 +68,40 @@ function ProfileStage() {
         <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">PWA</span>
       </div>
 
-      <div className="flex-1 min-h-0 p-3.5 sm:p-4 flex flex-col justify-between gap-2">
-        <div className="flex items-center justify-between border-b border-slate-200/75 dark:border-slate-800 pb-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-full bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 font-black text-base flex items-center justify-center shrink-0">
-              ر
-            </div>
-            <div className="space-y-0.5 min-w-0">
-              <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 break-words leading-snug">
-                استودیو پیرایش رادین
+      <div className="flex-1 min-h-0 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
+        <div className="relative h-20 rounded-xl overflow-hidden bg-slate-900 shrink-0">
+          <SafeImage
+            src={GENERATED_IMAGES.barber}
+            alt="نمونه تصویر کاور صفحه اختصاصی استودیو رادین"
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-slate-950/15" />
+          <div className="absolute inset-x-3 bottom-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-teal-400 text-slate-950 font-black text-sm flex items-center justify-center shrink-0">
+                ر
               </div>
-              <div className="text-[10.5px] text-slate-500 dark:text-slate-400 break-words leading-snug">
-                آرایشگاه مردانه · جردن
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-extrabold text-white break-words leading-tight">
+                  استودیو پیرایش رادین
+                </div>
+                <div className="text-[10.5px] text-teal-200 leading-tight">
+                  آرایشگاه مردانه · جردن
+                </div>
               </div>
             </div>
+            <span className="text-[10px] font-bold text-white/90 shrink-0 whitespace-nowrap">
+              برند اختصاصی
+            </span>
           </div>
-          <span className="text-[10.5px] font-bold text-teal-700 dark:text-blue-300 shrink-0 whitespace-nowrap">
-            برند اختصاصی
-          </span>
         </div>
 
         <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
           {[
             { name: 'اصلاح مو و استایل', dur: 45, price: '۲۸۰٬۰۰۰' },
             { name: 'فید تخصصی و ریش', dur: 60, price: '۳۵۰٬۰۰۰' },
-            { name: 'پاکسازی سریع پوست', dur: 30, price: '۲۲۰٬۰۰۰' },
           ].map((svc, i) => {
-            const focused = i === step;
+            const focused = i === step % 2;
             return (
               <div
                 key={svc.name}
@@ -118,19 +131,18 @@ function ProfileStage() {
         </div>
 
         <div className="grid grid-cols-3 gap-2">
-          {[0, 1, 2].map((i) => (
+          {[
+            { src: GENERATED_IMAGES.barber, alt: 'فضای داخلی استودیو پیرایش رادین' },
+            { src: STREET_IMAGES.barber, alt: 'نمای بیرونی و ویترین پیرایش رادین' },
+            { src: STREET_ELEVATION_IMAGES.barber, alt: 'ورودی اختصاصی آرایشگاه مردانه رادین' },
+          ].map((photo, i) => (
             <div
-              key={i}
-              className={`h-10 rounded-lg flex items-center justify-center gap-1.5 transition-[opacity,background-color] duration-500 ${
-                i <= step
-                  ? 'bg-teal-50/80 dark:bg-slate-800/90 opacity-100'
-                  : 'bg-slate-100/70 dark:bg-slate-800/35 opacity-45'
+              key={photo.src}
+              className={`relative h-14 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-800 transition-opacity duration-500 ${
+                i <= step ? 'opacity-100 ring-1 ring-teal-600/30' : 'opacity-45'
               }`}
             >
-              <ImageIcon className="w-3.5 h-3.5 text-teal-700 dark:text-blue-300" />
-              <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-200 leading-none">
-                گالری {toPersianDigits(i + 1)}
-              </span>
+              <SafeImage src={photo.src} alt={photo.alt} className="w-full h-full object-cover" />
             </div>
           ))}
         </div>
@@ -139,7 +151,7 @@ function ProfileStage() {
   );
 }
 
-function CalendarStage() {
+function CalendarStage({ imageUrl }: { imageUrl?: string }) {
   const [dayIdx, setDayIdx] = useState(2);
   const days = [
     { short: 'ش', count: 5, fill: 72 },
@@ -159,14 +171,32 @@ function CalendarStage() {
   const current = days[dayIdx];
 
   return (
-    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 overflow-hidden flex flex-col justify-between gap-4">
+    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
+      <div className="relative h-24 shrink-0 overflow-hidden bg-[#EBEFF6] dark:bg-slate-800 flex items-center justify-between px-4 gap-3 border-b border-slate-200/80 dark:border-slate-700/80">
+        <div className="space-y-0.5 min-w-0">
+          <div className="text-xs sm:text-sm font-black text-slate-900 dark:text-slate-50">
+            تقویم زنده هفتگی
+          </div>
+          <div className="text-[11px] font-bold text-teal-700 dark:text-blue-300 tabular-nums">
+            {toPersianDigits(current.fill)}٪ تکمیل ظرفیت روز
+          </div>
+        </div>
+        <div className="w-28 h-20 rounded-xl overflow-hidden shrink-0 ring-1 ring-slate-900/10 dark:ring-white/10">
+          <SafeImage
+            src={imageUrl || GRAPHICS_3D.stepCalendar}
+            alt="تصویر سه‌بعدی تقویم رزرو و انتخاب ساعت آزاد"
+            className="w-full h-full object-cover"
+          />
+        </div>
+      </div>
+      <div className="p-4 flex-1 min-h-0 flex flex-col justify-between gap-2.5">
       <div className="grid grid-cols-6 gap-2">
         {days.map((d, i) => {
           const active = i === dayIdx;
           return (
             <div
               key={d.short}
-              className={`rounded-xl py-2.5 flex flex-col items-center gap-1 text-xs font-bold transition-all duration-300 ${
+              className={`rounded-xl py-2 flex flex-col items-center gap-0.5 text-xs font-bold transition-all duration-300 ${
                 active
                   ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 scale-105 shadow-sm'
                   : 'bg-slate-100/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200'
@@ -180,7 +210,7 @@ function CalendarStage() {
       </div>
 
       {/* Animated Visual Timeline Bars */}
-      <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+      <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-slate-800 dark:text-slate-100">تکمیل ظرفیت روز</span>
           <span className="text-teal-700 dark:text-blue-300 font-black tabular-nums">
@@ -213,11 +243,12 @@ function CalendarStage() {
           ))}
         </div>
       </div>
+      </div>
     </div>
   );
 }
 
-function SmartSlotStage() {
+function SmartSlotStage({ imageUrl }: { imageUrl?: string }) {
   const [picked, setPicked] = useState(1);
   const slots = [
     { label: '۰۹:۳۰', locked: true },
@@ -242,8 +273,28 @@ function SmartSlotStage() {
   }, []);
 
   return (
-    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 overflow-hidden flex flex-col justify-between gap-4">
-      <div className="grid grid-cols-4 gap-2.5">
+    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
+      <div className="h-24 shrink-0 bg-[#EBEFF6] dark:bg-slate-800 px-4 flex items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-700/80">
+        <div className="space-y-0.5 min-w-0">
+          <div className="text-xs sm:text-sm font-black text-slate-900 dark:text-slate-50 flex items-center gap-1.5">
+            <Lock className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+            قفل ضدتداخل و بیعانه
+          </div>
+          <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+            ساعت {slots[picked].label} · تداخل ۰٪
+          </div>
+        </div>
+        <div className="w-28 h-20 rounded-xl overflow-hidden shrink-0 ring-1 ring-slate-900/10 dark:ring-white/10">
+          <SafeImage
+            src={imageUrl || GRAPHICS_3D.lockDeposit}
+            alt="تصویر سه‌بعدی قفل ضدتداخل و بیعانه آنلاین"
+            className="w-full h-full object-cover"
+          />
+        </div>
+      </div>
+
+      <div className="p-4 flex-1 min-h-0 flex flex-col justify-center">
+        <div className="grid grid-cols-4 gap-2.5">
         {slots.map((s, idx) => {
           const active = idx === picked;
           return (
@@ -274,16 +325,7 @@ function SmartSlotStage() {
             </div>
           );
         })}
-      </div>
-
-      <div className="pt-3.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs">
-        <span className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-          <Lock className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-          قفل آنی ساعت {slots[picked].label}
-        </span>
-        <span className="font-black text-emerald-700 dark:text-emerald-300 tabular-nums">
-          تداخل: ۰٪
-        </span>
+        </div>
       </div>
     </div>
   );
@@ -333,23 +375,31 @@ function AnalyticsAccountingStage() {
 
   useEffect(() => {
     if (!barsRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const ctx = gsap.context(() => {
-      const bars = barsRef.current?.querySelectorAll('.kk-chart-bar');
-      if (!bars || bars.length === 0) return;
-      gsap.fromTo(
-        bars,
-        { scaleY: 0.2, opacity: 0.45 },
-        {
-          scaleY: 1,
-          opacity: 1,
-          duration: 0.55,
-          stagger: 0.06,
-          ease: 'power3.out',
-          clearProps: 'opacity',
-        },
-      );
-    }, barsRef);
-    return () => ctx.revert();
+    let cancelled = false;
+    let ctx: { revert: () => void } | null = null;
+    void import('gsap').then(({ default: gsap }) => {
+      if (cancelled || !barsRef.current) return;
+      ctx = gsap.context(() => {
+        const bars = barsRef.current?.querySelectorAll('.kk-chart-bar');
+        if (!bars || bars.length === 0) return;
+        gsap.fromTo(
+          bars,
+          { scaleY: 0.2, opacity: 0.45 },
+          {
+            scaleY: 1,
+            opacity: 1,
+            duration: 0.55,
+            stagger: 0.06,
+            ease: 'power3.out',
+            clearProps: 'opacity',
+          },
+        );
+      }, barsRef);
+    });
+    return () => {
+      cancelled = true;
+      if (ctx) ctx.revert();
+    };
   }, [period]);
 
   const arcRadius = 18;
@@ -444,7 +494,7 @@ function AnalyticsAccountingStage() {
   );
 }
 
-function ReminderStage() {
+function ReminderStage({ imageUrl }: { imageUrl?: string }) {
   const [stage, setStage] = useState(0);
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -456,54 +506,63 @@ function ReminderStage() {
   }, []);
 
   const steps = [
-    { badge: 'آنی', title: 'پیامک کد KK-84A2M', icon: '✓' },
-    { badge: '۲۴س قبل', title: 'یادآور روز قبل نوبت', icon: '⏰' },
-    { badge: '۲س قبل', title: 'ارسال آدرس و ساعت دقیق', icon: '📍' },
+    { badge: 'آنی', title: 'پیامک کد KK-84A2M' },
+    { badge: '۲۴س قبل', title: 'یادآور روز قبل نوبت' },
+    { badge: '۲س قبل', title: 'امتیاز وفاداری و آدرس' },
   ];
 
   return (
-    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 px-5 py-4 overflow-hidden flex flex-col justify-center divide-y divide-slate-200/75 dark:divide-slate-800">
-      {steps.map((s, idx) => {
-        const active = idx <= stage;
-        return (
-          <div
-            key={s.title}
-            className={`py-4 flex items-center justify-between gap-3 transition-all duration-400 ${
-              active ? 'opacity-100 translate-x-0' : 'opacity-40 translate-x-2'
-            }`}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className={`min-w-[54px] text-center px-2 py-1 rounded-lg text-[10px] font-black tabular-nums shrink-0 ${
-                  active
-                    ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {s.badge}
-              </span>
-              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 break-words leading-snug">
-                {s.title}
-              </span>
-            </div>
-            <Check
-              className={`w-4 h-4 shrink-0 transition-opacity ${
-                active ? 'opacity-100 text-emerald-700 dark:text-emerald-300' : 'opacity-20'
+    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 overflow-hidden grid grid-cols-12 items-stretch">
+      <div className="col-span-5 bg-[#EBEFF6] dark:bg-slate-800 overflow-hidden flex items-center justify-center p-2 border-l border-slate-200/80 dark:border-slate-700/80">
+        <SafeImage
+          src={imageUrl || GRAPHICS_3D.loyaltySms}
+          alt="تصویر سه‌بعدی پیامک یادآور و باشگاه مشتریان"
+          className="w-full h-full object-cover rounded-xl"
+        />
+      </div>
+      <div className="col-span-7 px-4 py-3 flex flex-col justify-center divide-y divide-slate-200/75 dark:divide-slate-800">
+        {steps.map((s, idx) => {
+          const active = idx <= stage;
+          return (
+            <div
+              key={s.title}
+              className={`py-3.5 flex items-center justify-between gap-2 transition-all duration-400 ${
+                active ? 'opacity-100 translate-x-0' : 'opacity-40 translate-x-1.5'
               }`}
-            />
-          </div>
-        );
-      })}
+            >
+              <div className="space-y-1 min-w-0">
+                <span
+                  className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-black tabular-nums ${
+                    active
+                      ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {s.badge}
+                </span>
+                <div className="text-[11.5px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 break-words leading-snug">
+                  {s.title}
+                </div>
+              </div>
+              <Check
+                className={`w-4 h-4 shrink-0 transition-opacity ${
+                  active ? 'opacity-100 text-emerald-700 dark:text-emerald-300' : 'opacity-20'
+                }`}
+              />
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-function MapDiscoveryStage() {
+function MapDiscoveryStage({ imageUrl }: { imageUrl?: string }) {
   const [focus, setFocus] = useState(0);
   const pins = [
-    { x: '26%', y: '34%', name: 'گیم‌نت آرنا', dist: '۸۰۰ متر' },
-    { x: '66%', y: '32%', name: 'آرایشگاه رادین', dist: '۱٫۲ کیلومتر' },
-    { x: '48%', y: '70%', name: 'اتوسرویس پارسا', dist: '۲٫۴ کیلومتر' },
+    { x: '26%', y: '34%', name: 'گیم‌نت آرنا', dist: '۸۰۰ متر', img: GENERATED_IMAGES.gamenet },
+    { x: '66%', y: '32%', name: 'آرایشگاه رادین', dist: '۱٫۲ کیلومتر', img: GENERATED_IMAGES.barber },
+    { x: '48%', y: '68%', name: 'اتوسرویس پارسا', dist: '۲٫۴ کیلومتر', img: GENERATED_IMAGES.mechanic },
   ];
 
   useEffect(() => {
@@ -514,7 +573,7 @@ function MapDiscoveryStage() {
 
   return (
     <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 overflow-hidden flex flex-col justify-between">
-      <div className="flex-1 min-h-0 bg-slate-100/60 dark:bg-slate-950/70 relative overflow-hidden">
+      <div className="flex-1 min-h-0 bg-slate-100/80 dark:bg-slate-950/75 relative overflow-hidden">
         {/* Stylized Vector Roads SVG */}
         <svg viewBox="0 0 360 180" className="absolute inset-0 w-full h-full opacity-55 dark:opacity-35" aria-hidden="true">
           <path d="M0 52 H360 M0 124 H360 M110 0 V180 M245 0 V180" stroke="currentColor" strokeWidth="6" className="text-slate-300 dark:text-slate-700" fill="none" />
@@ -533,23 +592,37 @@ function MapDiscoveryStage() {
                 <span className="absolute -inset-3 rounded-full border-2 border-teal-600/45 dark:border-blue-400/50 kk-radar-ring" />
               )}
               <div
-                className={`rounded-full border-2 border-white dark:border-slate-900 transition-all duration-300 ${
-                  active
-                    ? 'w-5 h-5 bg-teal-700 dark:bg-blue-400 scale-125 shadow-lg'
-                    : 'w-3.5 h-3.5 bg-slate-500 dark:bg-slate-500'
+                className={`rounded-full overflow-hidden border-2 border-white dark:border-slate-900 transition-all duration-300 shadow-md ${
+                  active ? 'w-11 h-11 scale-110 ring-2 ring-teal-500/70' : 'w-8 h-8 opacity-80'
                 }`}
-              />
+              >
+                <SafeImage src={p.img} alt={p.name} className="w-full h-full object-cover" />
+              </div>
             </div>
           );
         })}
+
+        {/* Floating 3D NFC Stand Card */}
+        <div className="absolute bottom-2.5 left-2.5 w-20 h-16 rounded-xl overflow-hidden bg-[#EBEFF6] dark:bg-slate-800 shadow-md ring-1 ring-slate-900/10 dark:ring-white/15">
+          <SafeImage
+            src={imageUrl || GRAPHICS_3D.nfcStand}
+            alt="استند رومیزی NFC و کد QR رزرو"
+            className="w-full h-full object-cover"
+          />
+        </div>
       </div>
 
-      <div className="shrink-0 px-5 py-3.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs">
-        <span className="font-black text-slate-900 dark:text-slate-50 flex items-center gap-1.5">
-          <MapPin className="w-3.5 h-3.5 text-teal-700 dark:text-blue-300" />
-          {pins[focus].name}
-        </span>
-        <span className="text-teal-700 dark:text-blue-300 font-black tabular-nums">
+      <div className="shrink-0 px-4 py-2.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-lg overflow-hidden shrink-0 bg-slate-200 dark:bg-slate-800">
+            <SafeImage src={pins[focus].img} alt={pins[focus].name} className="w-full h-full object-cover" />
+          </div>
+          <span className="font-black text-slate-900 dark:text-slate-50 flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 text-teal-700 dark:text-blue-300 shrink-0" />
+            {pins[focus].name}
+          </span>
+        </div>
+        <span className="text-teal-700 dark:text-blue-300 font-black tabular-nums whitespace-nowrap">
           {pins[focus].dist}
         </span>
       </div>
@@ -557,7 +630,7 @@ function MapDiscoveryStage() {
   );
 }
 
-function ModularStage() {
+function ModularStage({ imageUrl }: { imageUrl?: string }) {
   const [tick, setTick] = useState(1);
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -566,65 +639,73 @@ function ModularStage() {
   }, []);
 
   const rows = [
-    { label: 'رزرو ۲۴ ساعته', on: true },
-    { label: 'تیکت مستقیم پشتیبانی', on: tick >= 1 },
+    { label: 'وب‌اپ PWA', on: true },
+    { label: 'تیکت پشتیبانی', on: tick >= 1 },
     { label: 'یادآور پیامکی', on: tick >= 2 },
     { label: 'پرداخت آنلاین', on: tick >= 3 },
   ];
 
   return (
-    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 overflow-hidden grid grid-cols-2 grid-rows-2 gap-3">
-      {rows.map((row) => (
-        <div
-          key={row.label}
-          className={`rounded-xl p-4 flex flex-col justify-between gap-3 transition-all duration-300 ${
-            row.on
-              ? 'bg-teal-50/85 dark:bg-blue-950/40 opacity-100'
-              : 'bg-slate-100/75 dark:bg-slate-800/45 opacity-60'
-          }`}
-        >
-          <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100">
-            {row.label}
-          </span>
-          <div className="flex items-center justify-between">
-            <span className="text-[10.5px] font-bold text-slate-600 dark:text-slate-300">
-              {row.on ? 'فعال' : 'اختیاری'}
+    <div className="w-full max-w-lg mx-auto h-[288px] sm:h-[300px] rounded-2xl bg-white dark:bg-slate-900 overflow-hidden grid grid-cols-12 items-stretch">
+      <div className="col-span-5 bg-[#EBEFF6] dark:bg-slate-800 overflow-hidden flex items-center justify-center p-2 border-l border-slate-200/80 dark:border-slate-700/80">
+        <SafeImage
+          src={imageUrl || GRAPHICS_3D.pwaSupport}
+          alt="تصویر سه‌بعدی وب‌اپلیکیشن و پشتیبانی تیکتی"
+          className="w-full h-full object-cover rounded-xl"
+        />
+      </div>
+      <div className="col-span-7 p-3.5 flex flex-col justify-center divide-y divide-slate-200/75 dark:divide-slate-800">
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className="py-3 flex items-center justify-between gap-2"
+          >
+            <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100">
+              {row.label}
             </span>
             <span
-              className={`w-9 h-5 rounded-full p-0.5 flex items-center transition-colors duration-300 ${
+              className={`w-9 h-5 rounded-full p-0.5 flex items-center shrink-0 transition-colors duration-300 ${
                 row.on ? 'bg-teal-700 dark:bg-blue-500 justify-start' : 'bg-slate-300 dark:bg-slate-700 justify-end'
               }`}
             >
               <span className="w-4 h-4 rounded-full bg-white dark:bg-slate-950 shadow-xs" />
             </span>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
 
-function renderStageById(sceneId: FeatureSceneId) {
+function renderStageById(sceneId: FeatureSceneId, imageUrl?: string) {
   switch (sceneId) {
     case 'profile':
       return <ProfileStage />;
     case 'calendar':
-      return <CalendarStage />;
+      return <CalendarStage imageUrl={imageUrl} />;
     case 'smart_slot':
-      return <SmartSlotStage />;
+      return <SmartSlotStage imageUrl={imageUrl} />;
     case 'analytics':
       return <AnalyticsAccountingStage />;
     case 'reminder':
-      return <ReminderStage />;
+      return <ReminderStage imageUrl={imageUrl} />;
     case 'map_search':
-      return <MapDiscoveryStage />;
+      return <MapDiscoveryStage imageUrl={imageUrl} />;
     case 'modular':
-      return <ModularStage />;
+      return <ModularStage imageUrl={imageUrl} />;
   }
 }
 
-export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProps) {
-  const tabs = useMemo(() => PLATFORM_FEATURE_TABS.filter((t) => t.enabled), []);
+export function FeaturesTabShowcase({
+  title,
+  subtitle,
+  tabsOverride,
+}: FeaturesTabShowcaseProps) {
+  const tabs = useMemo(() => {
+    const source =
+      tabsOverride && tabsOverride.length > 0 ? tabsOverride : PLATFORM_FEATURE_TABS;
+    return source.filter((t) => t.enabled);
+  }, [tabsOverride]);
   const [activeId, setActiveId] = useState<string>(tabs[0]?.id ?? '');
   const [cycleKey, setCycleKey] = useState(0);
   const [isInView, setIsInView] = useState(true);
@@ -666,21 +747,29 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
 
   useEffect(() => {
     if (!isInView || !stageRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const ctx = gsap.context(() => {
-      if (!stageRef.current) return;
-      gsap.fromTo(
-        stageRef.current,
-        { opacity: 0 },
-        {
-          opacity: 1,
-          duration: 0.28,
-          ease: 'power2.out',
-          clearProps: 'opacity',
-        },
-      );
-    }, stageRef);
-    return () => ctx.revert();
-  }, [activeId]);
+    let cancelled = false;
+    let ctx: { revert: () => void } | null = null;
+    void import('gsap').then(({ default: gsap }) => {
+      if (cancelled || !stageRef.current) return;
+      ctx = gsap.context(() => {
+        if (!stageRef.current) return;
+        gsap.fromTo(
+          stageRef.current,
+          { opacity: 0 },
+          {
+            opacity: 1,
+            duration: 0.28,
+            ease: 'power2.out',
+            clearProps: 'opacity',
+          },
+        );
+      }, stageRef);
+    });
+    return () => {
+      cancelled = true;
+      if (ctx) ctx.revert();
+    };
+  }, [activeId, isInView]);
 
   // Smoothly scroll horizontal tab strip on mobile/tablet so active tab stays centered & visible
   useEffect(() => {
@@ -805,7 +894,7 @@ export function FeaturesTabShowcase({ title, subtitle }: FeaturesTabShowcaseProp
             ref={stageRef}
             className="w-full flex-1 min-h-0 overflow-hidden flex items-center justify-center"
           >
-            {renderStageById(activeTab.sceneId)}
+            {renderStageById(activeTab.sceneId, activeTab.imageUrl)}
           </div>
           <div className="h-[46px] sm:h-[34px] shrink-0 pt-2.5 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-center content-center gap-x-4 sm:gap-x-5 gap-y-1 text-[10.5px] sm:text-[11px] font-semibold text-slate-600 dark:text-slate-300 overflow-hidden">
             {(activeTab.highlights ?? []).slice(0, 3).map((item) => (

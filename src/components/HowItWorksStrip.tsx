@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   ArrowLeft,
   Bell,
@@ -16,10 +14,10 @@ import {
 } from 'lucide-react';
 import { RoadmapConfig, RoadmapIconName } from '@/src/types/contracts';
 import { DEFAULT_ROADMAP_CONFIG } from '@/src/data/landingContent';
+import { resolveRoadmapStepImage } from '@/src/data/defaults';
+import { SafeImage } from '@/src/components/SafeImage';
 import { toPersianDigits } from '@/src/lib/booking';
 import { playUiSound } from '@/src/lib/soundEffects';
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface HowItWorksStripProps {
   title?: string;
@@ -278,110 +276,124 @@ export function HowItWorksStrip({
       return;
     }
 
-    const ctx = gsap.context(() => {
-      // 1) Intro scribble ring draw + center checkmark pop
-      scribbleEls.forEach((el) => {
-        const len = typeof el.getTotalLength === 'function' ? el.getTotalLength() : 0;
-        if (len > 0) {
-          gsap.set(el, { strokeDasharray: len, strokeDashoffset: len });
-        }
-      });
-
-      const introTl = gsap.timeline({
-        scrollTrigger: {
-          trigger: intro,
-          start: 'top 84%',
-          end: 'bottom 45%',
-          scrub: 0.65,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            const popped = self.progress >= 0.72;
-            setCheckPopped((prev) => (prev === popped ? prev : popped));
-          },
-        },
-      });
-
-      scribbleEls.forEach((el, idx) => {
-        introTl.to(
-          el,
-          { strokeDashoffset: 0, duration: 0.55, ease: 'none' },
-          idx * 0.14,
-        );
-      });
-
-      // 2) Vertical progress reveal (1:1 pixel SVG S-curve on md+, GPU scaleY bar on mobile)
-      const desktopLen =
-        desktopPath && typeof desktopPath.getTotalLength === 'function'
-          ? desktopPath.getTotalLength()
-          : 0;
-      if (desktopPath && desktopLen > 0) {
-        gsap.set(desktopPath, {
-          strokeDasharray: desktopLen,
-          strokeDashoffset: desktopLen,
-        });
-      }
-      if (mobileFill) {
-        gsap.set(mobileFill, { scaleY: 0, transformOrigin: 'top center' });
-      }
-
-      const pathTl = gsap.timeline({
-        scrollTrigger: {
-          trigger: track,
-          start: 'top 76%',
-          end: 'bottom 58%',
-          scrub: 0.65,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            const p = self.progress;
-            const reached = nodePositions.filter((pt) => p >= pt.normY).length;
-            setLitCount((prev) => (prev === reached ? prev : reached));
-            const isEnd = p >= 0.94;
-            setOutcomeLit((prev) => (prev === isEnd ? prev : isEnd));
-          },
-        },
-      });
-
-      if (desktopPath && desktopLen > 0) {
-        pathTl.to(desktopPath, { strokeDashoffset: 0, ease: 'none', duration: 1 }, 0);
-      }
-      if (mobileFill) {
-        pathTl.to(mobileFill, { scaleY: 1, ease: 'none', duration: 1 }, 0);
-      }
-    }, sectionRef);
-
-    // Refresh ScrollTrigger when our own section or track geometry/fonts settle (avoid global document.body thrashing)
-    let refreshRaf = 0;
-    const scheduleRefresh = () => {
-      if (refreshRaf) return;
-      refreshRaf = window.requestAnimationFrame(() => {
-        refreshRaf = 0;
-        ScrollTrigger.refresh();
-      });
-    };
-
-    const sectionEl = sectionRef.current;
-    const scopedRo =
-      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleRefresh) : null;
-    if (scopedRo) {
-      if (sectionEl) scopedRo.observe(sectionEl);
-      scopedRo.observe(track);
-    }
-    window.addEventListener('load', scheduleRefresh);
     let cancelled = false;
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      void document.fonts.ready.then(() => {
-        if (!cancelled) scheduleRefresh();
-      });
-    }
-    const refreshTimer = window.setTimeout(scheduleRefresh, 260);
+    let ctx: { revert: () => void } | null = null;
+    let cleanupListeners: (() => void) | null = null;
+
+    void Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(
+      ([{ default: gsap }, { ScrollTrigger }]) => {
+        if (cancelled || !introRef.current || !trackRef.current) return;
+        gsap.registerPlugin(ScrollTrigger);
+
+        ctx = gsap.context(() => {
+          // 1) Intro scribble ring draw + center checkmark pop
+          scribbleEls.forEach((el) => {
+            const len = typeof el.getTotalLength === 'function' ? el.getTotalLength() : 0;
+            if (len > 0) {
+              gsap.set(el, { strokeDasharray: len, strokeDashoffset: len });
+            }
+          });
+
+          const introTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: intro,
+              start: 'top 84%',
+              end: 'bottom 45%',
+              scrub: 0.65,
+              invalidateOnRefresh: true,
+              onUpdate: (self) => {
+                const popped = self.progress >= 0.72;
+                setCheckPopped((prev) => (prev === popped ? prev : popped));
+              },
+            },
+          });
+
+          scribbleEls.forEach((el, idx) => {
+            introTl.to(
+              el,
+              { strokeDashoffset: 0, duration: 0.55, ease: 'none' },
+              idx * 0.14,
+            );
+          });
+
+          // 2) Vertical progress reveal (1:1 pixel SVG S-curve on md+, GPU scaleY bar on mobile)
+          const desktopLen =
+            desktopPath && typeof desktopPath.getTotalLength === 'function'
+              ? desktopPath.getTotalLength()
+              : 0;
+          if (desktopPath && desktopLen > 0) {
+            gsap.set(desktopPath, {
+              strokeDasharray: desktopLen,
+              strokeDashoffset: desktopLen,
+            });
+          }
+          if (mobileFill) {
+            gsap.set(mobileFill, { scaleY: 0, transformOrigin: 'top center' });
+          }
+
+          const pathTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: track,
+              start: 'top 76%',
+              end: 'bottom 58%',
+              scrub: 0.65,
+              invalidateOnRefresh: true,
+              onUpdate: (self) => {
+                const p = self.progress;
+                const reached = nodePositions.filter((pt) => p >= pt.normY).length;
+                setLitCount((prev) => (prev === reached ? prev : reached));
+                const isEnd = p >= 0.94;
+                setOutcomeLit((prev) => (prev === isEnd ? prev : isEnd));
+              },
+            },
+          });
+
+          if (desktopPath && desktopLen > 0) {
+            pathTl.to(desktopPath, { strokeDashoffset: 0, ease: 'none', duration: 1 }, 0);
+          }
+          if (mobileFill) {
+            pathTl.to(mobileFill, { scaleY: 1, ease: 'none', duration: 1 }, 0);
+          }
+        }, sectionRef);
+
+        // Refresh ScrollTrigger when our own section or track geometry/fonts settle (avoid global document.body thrashing)
+        let refreshRaf = 0;
+        const scheduleRefresh = () => {
+          if (refreshRaf) return;
+          refreshRaf = window.requestAnimationFrame(() => {
+            refreshRaf = 0;
+            ScrollTrigger.refresh();
+          });
+        };
+
+        const sectionEl = sectionRef.current;
+        const scopedRo =
+          typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleRefresh) : null;
+        if (scopedRo) {
+          if (sectionEl) scopedRo.observe(sectionEl);
+          scopedRo.observe(track);
+        }
+        window.addEventListener('load', scheduleRefresh);
+        if (typeof document !== 'undefined' && document.fonts?.ready) {
+          void document.fonts.ready.then(() => {
+            if (!cancelled) scheduleRefresh();
+          });
+        }
+        const refreshTimer = window.setTimeout(scheduleRefresh, 260);
+
+        cleanupListeners = () => {
+          window.clearTimeout(refreshTimer);
+          if (refreshRaf) window.cancelAnimationFrame(refreshRaf);
+          window.removeEventListener('load', scheduleRefresh);
+          scopedRo?.disconnect();
+        };
+      },
+    );
 
     return () => {
       cancelled = true;
-      window.clearTimeout(refreshTimer);
-      if (refreshRaf) window.cancelAnimationFrame(refreshRaf);
-      window.removeEventListener('load', scheduleRefresh);
-      scopedRo?.disconnect();
-      ctx.revert();
+      cleanupListeners?.();
+      ctx?.revert();
     };
   }, [steps.length, desktopPathD, nodePositions]);
 
@@ -585,12 +597,12 @@ export function HowItWorksStrip({
                     }
                   }}
                   tabIndex={0}
-                  className="group relative grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-32 items-center outline-none pr-12 md:pr-0 cursor-pointer"
+                  className="group relative flex flex-row items-center gap-3.5 md:grid md:grid-cols-2 md:gap-32 outline-none pr-11 md:pr-0 cursor-pointer"
                 >
                   {/* Mobile dot node centered cleanly on right track */}
                   <span
                     aria-hidden="true"
-                    className={`md:hidden absolute right-[25.5px] top-6 translate-x-1/2 w-3 h-3 rounded-full transition-all duration-300 ${
+                    className={`md:hidden absolute right-[25.5px] top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 rounded-full transition-all duration-300 ${
                       highlighted
                         ? `${accent.dotActiveClass} ring-4`
                         : 'bg-slate-300 dark:bg-slate-700'
@@ -599,49 +611,77 @@ export function HowItWorksStrip({
 
                   {/* Text block (kept well clear of the central progress path) */}
                   <div
-                    className={`order-2 md:order-none flex flex-col transition-transform duration-300 ${
+                    className={`flex-1 min-w-0 order-2 md:order-none flex flex-col transition-transform duration-300 ${
                       textOnRight
                         ? 'md:col-start-1 md:row-start-1 md:items-end md:text-right'
                         : 'md:col-start-2 md:row-start-1 md:items-start md:text-right'
                     } ${highlighted ? 'md:translate-y-0' : 'md:translate-y-1'}`}
                   >
-                    <div className="space-y-1.5 w-full">
-                      <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-50">
+                    <div className="space-y-1 md:space-y-1.5 w-full">
+                      <div className="flex items-center gap-2 md:hidden">
+                        <span
+                          className={`text-xs font-black tabular-nums ${
+                            highlighted ? accent.numActiveClass : 'text-slate-400 dark:text-slate-500'
+                          }`}
+                        >
+                          {toPersianDigits(step.stepNumber)}
+                        </span>
+                        <span className="w-1 h-1 rounded-full bg-slate-300 dark:bg-slate-600" aria-hidden="true" />
+                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
+                          {renderRoadmapIcon(step.iconName, 'w-3.5 h-3.5')}
+                        </span>
+                      </div>
+                      <h3 className="text-sm sm:text-base md:text-lg font-extrabold text-slate-900 dark:text-slate-50 break-words leading-snug">
                         {step.title}
                       </h3>
-                      <p className="text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300 kk-prose-justify">
+                      <p className="text-[11.5px] sm:text-xs md:text-sm leading-6 text-slate-600 dark:text-slate-300 md:kk-prose-justify">
                         {step.description}
                       </p>
                     </div>
                   </div>
 
-                  {/* Icon tile paired cleanly with its step number (away from center SVG curve) */}
+                  {/* Compact 3D thumbnail on mobile, spacious 4:3 3D visual card on desktop */}
                   <div
-                    className={`order-1 md:order-none flex items-center gap-3.5 ${
+                    className={`order-1 md:order-none shrink-0 flex ${
                       textOnRight
                         ? 'md:col-start-2 md:row-start-1 md:justify-start'
-                        : 'md:col-start-1 md:row-start-1 md:justify-end md:flex-row-reverse'
+                        : 'md:col-start-1 md:row-start-1 md:justify-end'
                     }`}
                   >
-                    <div
-                      className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border flex items-center justify-center shrink-0 transition-all duration-300 ${
-                        highlighted
-                          ? `${accent.iconActiveClass} scale-105`
-                          : 'border-slate-300/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 scale-100'
-                      }`}
-                    >
-                      {renderRoadmapIcon(step.iconName, 'w-6 h-6 sm:w-7 sm:h-7')}
-                    </div>
-
-                    <span
-                      className={`text-3xl sm:text-4xl font-black leading-none tracking-tight shrink-0 transition-colors duration-300 ${
-                        highlighted
-                          ? accent.numActiveClass
-                          : 'text-slate-300 dark:text-slate-700'
-                      }`}
-                    >
-                      {toPersianDigits(step.stepNumber)}
-                    </span>
+                    {(() => {
+                      const photo = resolveRoadmapStepImage(step);
+                      return (
+                        <div
+                          className={`relative w-20 h-20 sm:w-24 sm:h-24 md:w-full md:h-auto md:max-w-[300px] md:aspect-[4/3] rounded-2xl overflow-hidden bg-[#EBEFF6] dark:bg-slate-800 ring-1 ring-slate-900/10 dark:ring-white/12 transition-all duration-500 ${
+                            highlighted
+                              ? 'shadow-[0_18px_38px_-16px_rgba(15,23,42,0.38)] md:scale-[1.02]'
+                              : 'shadow-xs opacity-92'
+                          }`}
+                        >
+                          <SafeImage
+                            src={photo.src}
+                            alt={photo.alt}
+                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="hidden md:block absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-transparent"
+                          />
+                          <div className="hidden md:flex absolute inset-x-3 bottom-3 items-end justify-between gap-2">
+                            <span className="w-9 h-9 rounded-xl bg-slate-950/45 backdrop-blur-md text-white inline-flex items-center justify-center shrink-0">
+                              {renderRoadmapIcon(step.iconName, 'w-4 h-4')}
+                            </span>
+                            <span
+                              className={`text-3xl font-black leading-none tracking-tight drop-shadow-sm transition-colors duration-300 ${
+                                highlighted ? 'text-teal-300' : 'text-white/90'
+                              }`}
+                            >
+                              {toPersianDigits(step.stepNumber)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </article>
               );

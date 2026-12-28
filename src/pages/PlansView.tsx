@@ -21,6 +21,8 @@ import { RollingNumberTicker } from '@/src/components/DataMotionPrimitives';
 import { useDesktopTilt } from '@/src/components/MotionPrimitives';
 import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
 import { SmartSelect } from '@/src/components/SmartSelectField';
+import { SafeImage } from '@/src/components/SafeImage';
+import { GRAPHICS_3D } from '@/src/data/defaults';
 
 function renderPlanTierIcon(planId: string, isRecommended: boolean, className = 'w-5 h-5') {
   if (planId === 'growth') return <Crown className={className} />;
@@ -102,6 +104,7 @@ interface PlansViewProps {
   onOpenAuth: (mode?: 'login' | 'register') => void;
   onNavigate: (view: AppView) => void;
   onOpenManagerTicket: () => void;
+  bannerImage?: string;
 }
 
 export const PlansView = memo(function PlansView({
@@ -111,6 +114,7 @@ export const PlansView = memo(function PlansView({
   onOpenAuth,
   onNavigate,
   onOpenManagerTicket,
+  bannerImage,
 }: PlansViewProps) {
   const activePlans = useMemo(
     () =>
@@ -165,14 +169,26 @@ export const PlansView = memo(function PlansView({
           { label: 'پلن‌ها و تعرفه‌ها' },
         ]}
       />
-      <div className="pb-4 sm:pb-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
-        <div className="flex items-start gap-3 flex-1 min-w-0">
-          <Layers className="w-6 h-6 text-teal-700 dark:text-teal-400 shrink-0 mt-1" aria-hidden="true" />
+      <div className="relative rounded-3xl overflow-hidden bg-slate-950 min-h-[168px] sm:min-h-[204px] p-5 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 shadow-sm">
+        <SafeImage
+          src={bannerImage || GRAPHICS_3D.plansGrowth}
+          alt="بنر سه‌بعدی رشد درآمد و مدیریت هوشمند نوبت کسب‌وکارها"
+          priority
+          className="absolute inset-0 w-full h-full object-cover object-left"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-l from-slate-950/92 via-slate-950/74 to-teal-950/42"
+        />
+        <div className="relative z-10 flex items-start gap-3 flex-1 min-w-0">
+          <span className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-sm text-teal-300 flex items-center justify-center shrink-0 mt-0.5">
+            <Layers className="w-5 h-5" aria-hidden="true" />
+          </span>
           <div className="space-y-1.5 min-w-0">
-            <h1 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 text-balance">
+            <h1 className="text-xl sm:text-3xl font-black text-white text-balance drop-shadow-xs">
               پلن‌های اشتراک و مقایسه امکانات
             </h1>
-            <p className="text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300 text-pretty">
+            <p className="text-xs sm:text-sm leading-6 text-slate-100/90 text-pretty max-w-2xl">
               تمامی امکانات و سقف‌های زیر به‌صورت زنده از تنظیمات پلتفرم خوانده می‌شوند.
             </p>
           </div>
@@ -181,7 +197,7 @@ export const PlansView = memo(function PlansView({
           <button
             type="button"
             onClick={() => onNavigate('admin')}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-teal-700 dark:text-teal-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
+            className="relative z-10 inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-teal-200 hover:text-white whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
           >
             <span>مدیریت پلن‌ها در پنل ادمین</span>
             <ArrowLeft className="w-4 h-4 shrink-0" />

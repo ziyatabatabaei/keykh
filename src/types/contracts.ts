@@ -788,6 +788,7 @@ export interface RoadmapStepRecord {
   title: string;
   description: string;
   iconName: RoadmapIconName;
+  imageUrl?: string;
   enabled: boolean;
 }
 
@@ -799,6 +800,80 @@ export interface RoadmapConfig {
   outcomeCtaLabel?: string;
   outcomeCtaTarget?: string;
   steps: RoadmapStepRecord[];
+}
+
+export type FeatureTabSceneId =
+  | 'profile'
+  | 'calendar'
+  | 'smart_slot'
+  | 'analytics'
+  | 'reminder'
+  | 'map_search'
+  | 'modular';
+
+export interface PlatformFeatureTabRecord {
+  id: string;
+  orderLabel: string;
+  title: string;
+  shortSubtitle: string;
+  description: string;
+  highlights: string[];
+  sceneId: FeatureTabSceneId;
+  imageUrl?: string;
+  enabled: boolean;
+}
+
+export interface BookingBoardStory {
+  id: string;
+  tag: string;
+  businessName: string;
+  serviceName: string;
+  duration: string;
+  priceLabel: string;
+  dayLabel: string;
+  freeSlotTime: string;
+  busySlots: string[];
+  trackingCode: string;
+  imageUrl: string;
+  imageAlt: string;
+  accentColor: string;
+  enabled: boolean;
+}
+
+export interface BookingBoardConfig {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  lockBadgeLabel: string;
+  confirmedBadgeLabel: string;
+  highlights: string[];
+  stories: BookingBoardStory[];
+}
+
+export type HeroScenarioIconName = 'scissors' | 'sparkles' | 'gamepad' | 'wrench' | 'coffee';
+
+export interface HeroBookingScenarioRecord {
+  id: string;
+  businessName: string;
+  categoryLabel: string;
+  serviceName: string;
+  duration: string;
+  priceLabel: string;
+  dayLabel: string;
+  image: string;
+  imageAlt: string;
+  slots: { time: string; busy?: boolean }[];
+  selectedSlotIndex: number;
+  icon: HeroScenarioIconName;
+  enabled?: boolean;
+}
+
+export interface SiteMediaSlotsConfig {
+  heroMobileBackdrop?: string;
+  plansBanner?: string;
+  contactStudio?: string;
+  registerVisual?: string;
 }
 
 export type HomeSectionId =
@@ -871,6 +946,10 @@ export interface SiteConfig {
   mobileNavByRole?: MobileNavByRole;
   panelMenus?: PanelMenusConfig;
   roadmap?: RoadmapConfig;
+  featureTabs?: PlatformFeatureTabRecord[];
+  bookingBoard?: BookingBoardConfig;
+  heroScenarios?: HeroBookingScenarioRecord[];
+  mediaSlots?: SiteMediaSlotsConfig;
   pageMeta: Record<
     'home' | 'businesses' | 'plans' | 'register-business' | 'about' | 'contact',
     BuiltInPageMeta

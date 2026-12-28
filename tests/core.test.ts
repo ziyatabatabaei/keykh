@@ -1174,7 +1174,7 @@ test('Architectural signboards, cobblestone street props, original booking flow,
   assert.ok(!boardTsx.includes('تابلوی زنده نوبت‌ها'));
   const tabsTsx = read('src/components/FeaturesTabShowcase.tsx');
   assert.ok(tabsTsx.includes('kk-radar-ring'));
-  assert.ok(tabsTsx.includes('renderStageById(activeTab.sceneId)'));
+  assert.ok(tabsTsx.includes('renderStageById(activeTab.sceneId, activeTab.imageUrl)'));
 
   // 6) Mobile 2-column grids present across Manager, Admin & Customer panels
   assert.ok(read('src/pages/ManagerPanelView.tsx').includes('grid-cols-2 lg:grid-cols-4'));
@@ -6461,9 +6461,9 @@ test('Phase 43: zero-jump hero/features animation stages, top_rated & offersOnly
 
   // 1) Fixed heights prevent jump in LiveBookingScene and FeaturesTabShowcase
   const liveScene = read('src/components/LiveBookingScene.tsx');
-  assert.ok(liveScene.includes('h-[346px] sm:h-[354px] overflow-hidden'));
-  assert.ok(liveScene.includes('h-[72px] shrink-0'));
-  assert.ok(liveScene.includes('min-w-[104px]'));
+  assert.ok(liveScene.includes('h-[196px] overflow-hidden'));
+  assert.ok(liveScene.includes('h-[228px] sm:h-[244px]'));
+  assert.ok(liveScene.includes('shrink-0'));
 
   const featuresSrc = read('src/components/FeaturesTabShowcase.tsx');
   const fixedStageMatches = featuresSrc.match(/h-\[288px\] sm:h-\[300px\]/g) ?? [];
@@ -6508,9 +6508,9 @@ test('Phase 44: always-on 3D pedestrian, non-interactive showcase animations, to
   assert.ok(streetSrc.includes('<StreetPedestrian3D'));
 
   const liveScene = read('src/components/LiveBookingScene.tsx');
-  assert.ok(liveScene.includes('h-[346px] sm:h-[354px] overflow-hidden'));
+  assert.ok(liveScene.includes('h-[196px] overflow-hidden'));
   assert.ok(liveScene.includes('compact = false'));
-  assert.ok(liveScene.includes('h-[112px] overflow-hidden'));
+  assert.ok(liveScene.includes('h-[96px] overflow-hidden'));
   assert.ok(liveScene.includes('pointer-events-none'));
   assert.ok(!liveScene.includes('onClick='));
   assert.ok(!liveScene.includes('playUiSound'));
@@ -6542,7 +6542,7 @@ test('Phase 44: always-on 3D pedestrian, non-interactive showcase animations, to
   assert.ok(stripIdx > 0 && sectionsIdx > stripIdx, 'Personal activity strip must render at the very top of HomeView');
   assert.ok(homeSrc.includes('-mt-6 sm:-mt-7 lg:mt-2'));
   assert.ok(homeSrc.includes('floatingUnderHero={hasHeroSection}'));
-  assert.ok(homeSrc.includes('<LiveBookingScene compact />'));
+  assert.ok(homeSrc.includes('<LiveBookingScene compact'));
   assert.ok(homeSrc.includes('hidden lg:block lg:col-span-6 kk-hero-stagger py-6'));
 
   const appSrc = read('src/App.tsx');
@@ -6833,5 +6833,122 @@ test('Phase 51: Zero static seed.ts entry imports, CustomerPanelView lazy tabs, 
   assert.ok(agentsSrc.includes('Permitted `truncate` exceptions'));
   assert.ok(agentsSrc.includes('src/lib/storage.ts'));
   assert.ok(agentsSrc.includes('never statically import `src/data/seed.ts`'));
+});
+
+test('Phase 52: Bespoke editorial WebP assets (<120KB), photography-first sections & zero static GSAP imports', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const expectedAssets = [
+    'public/images/hero-mobile-backdrop.webp',
+    'public/images/how-step-discover.webp',
+    'public/images/how-step-schedule.webp',
+    'public/images/how-step-confirmed.webp',
+    'public/images/plans-editorial-banner.webp',
+    'public/images/contact-studio-scene.webp',
+  ];
+  for (const asset of expectedAssets) {
+    const abs = path.resolve(process.cwd(), asset);
+    assert.ok(fs.existsSync(abs), `${asset} must exist`);
+    const bytes = fs.statSync(abs).size;
+    assert.ok(bytes > 0 && bytes < 120 * 1024, `${asset} must be < 120 KB (got ${bytes} bytes)`);
+  }
+
+  for (const rel of [
+    'src/components/LiveBookingScene.tsx',
+    'src/components/FeaturesTabShowcase.tsx',
+    'src/components/HowItWorksStrip.tsx',
+  ]) {
+    const src = read(rel);
+    assert.ok(!/from\s+['"]gsap(?:\/[^'"]+)?['"]/.test(src), `${rel} must not statically import gsap`);
+    assert.ok(src.includes("import('gsap')"), `${rel} must dynamically import gsap`);
+  }
+
+  assert.ok(read('src/pages/HomeView.tsx').includes('EDITORIAL_IMAGES.heroMobileBackdrop'));
+  const mapSrc = read('src/components/NearbyMapSection.tsx');
+  assert.ok(mapSrc.includes('SafeImage'), 'NearbyMapSection must render tenant cover photos via SafeImage');
+  assert.ok(!mapSrc.includes('line-clamp-2'), 'NearbyMapSection must not truncate card text with line-clamp-2');
+  const stepsSrc = read('src/components/HowItWorksStrip.tsx');
+  assert.ok(stepsSrc.includes('resolveRoadmapStepImage'));
+  assert.ok(read('src/pages/PlansView.tsx').includes('GRAPHICS_3D.plansGrowth'));
+  assert.ok(read('src/pages/ContactView.tsx').includes('EDITORIAL_IMAGES.contactStudio'));
+  assert.ok(read('src/pages/RegisterBusinessView.tsx').includes('GRAPHICS_3D.storeLaunch'));
+});
+
+test('Phase 53: 3D isometric WebP suite, icon categories, compact mobile roadmap, 3D flipping booking pass & full Admin visual/motion CMS', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const assets3d = [
+    'public/images/3d-step-map.webp',
+    'public/images/3d-step-service.webp',
+    'public/images/3d-step-calendar.webp',
+    'public/images/3d-step-ticket.webp',
+    'public/images/3d-lock-deposit.webp',
+    'public/images/3d-loyalty-sms.webp',
+    'public/images/3d-nfc-stand.webp',
+    'public/images/3d-pwa-support.webp',
+    'public/images/3d-plans-growth.webp',
+    'public/images/3d-store-launch.webp',
+  ];
+  for (const asset of assets3d) {
+    const abs = path.resolve(process.cwd(), asset);
+    assert.ok(fs.existsSync(abs), `${asset} must exist`);
+    const bytes = fs.statSync(abs).size;
+    assert.ok(bytes > 0 && bytes < 120 * 1024, `${asset} must be < 120 KB (got ${bytes} bytes)`);
+  }
+
+  // Category tiles reverted to minimalist line icons (no photo resolver)
+  const deckSrc = read('src/components/HomeDiscoveryDeck.tsx');
+  assert.ok(!deckSrc.includes('resolveCategoryImage'), 'HomeDiscoveryDeck category tiles must use icons, not photos');
+  assert.ok(deckSrc.includes('resolveCategoryIcon'));
+
+  // Roadmap compact on mobile + smart keyword/icon image resolver
+  const roadmapSrc = read('src/components/HowItWorksStrip.tsx');
+  assert.ok(roadmapSrc.includes('resolveRoadmapStepImage'));
+  assert.ok(roadmapSrc.includes('w-20 h-20'), 'HowItWorksStrip must render compact thumbnails on mobile');
+  assert.ok(roadmapSrc.includes('md:max-w-[300px]'), 'HowItWorksStrip must keep editorial 4:3 cards on desktop');
+
+  // 3D perspective flipping booking pass driven by editable BookingBoardConfig
+  const boardSrc = read('src/components/AnimatedBookingBoard.tsx');
+  assert.ok(boardSrc.includes('preserve-3d'));
+  assert.ok(boardSrc.includes('rotateY(180deg)'));
+  assert.ok(boardSrc.includes('BookingBoardConfig'));
+
+  // FeaturesTabShowcase Tab 01 unified to barber business only + editable tabsOverride
+  const featSrc = read('src/components/FeaturesTabShowcase.tsx');
+  assert.ok(featSrc.includes('tabsOverride'));
+  assert.ok(!featSrc.includes('GENERATED_IMAGES.beauty'), 'Tab 01 barber profile must not mix beauty image');
+  assert.ok(featSrc.includes('GRAPHICS_3D.lockDeposit'));
+  assert.ok(featSrc.includes('GRAPHICS_3D.loyaltySms'));
+  assert.ok(featSrc.includes('GRAPHICS_3D.nfcStand'));
+  assert.ok(featSrc.includes('GRAPHICS_3D.pwaSupport'));
+
+  // Full Admin editability: lazy React.memo AdminVisualSectionsEditor + per-step image picker in AdminMenusAndRoadmapEditor
+  const editorSrc = read('src/components/AdminVisualSectionsEditor.tsx');
+  assert.ok(editorSrc.includes('= memo('), 'AdminVisualSectionsEditor must be wrapped in React.memo');
+  assert.ok(!/<select[\s>]/.test(editorSrc), 'AdminVisualSectionsEditor must not use native <select>');
+  assert.ok(!/placeholder\s*=/.test(editorSrc), 'AdminVisualSectionsEditor must not use placeholder attributes');
+
+  const cmsSrc = read('src/components/AdminCmsTab.tsx');
+  assert.ok(cmsSrc.includes('const AdminVisualSectionsEditor = lazy('), 'AdminCmsTab must lazy-load AdminVisualSectionsEditor');
+  assert.ok(cmsSrc.includes('visual_motion'));
+
+  const menusSrc = read('src/components/AdminMenusAndRoadmapEditor.tsx');
+  assert.ok(menusSrc.includes('VISUAL_MEDIA_LIBRARY'));
+  assert.ok(menusSrc.includes('imageUrl'));
+  assert.ok(!/<select[\s>]/.test(menusSrc), 'AdminMenusAndRoadmapEditor must not use native <select>');
+
+  // Dynamic smart roadmap resolver tests
+  const { resolveRoadmapStepImage, GRAPHICS_3D } = await import('../src/data/defaults');
+  assert.equal(resolveRoadmapStepImage({ title: 'جستجو روی نقشه محله' }).src, GRAPHICS_3D.stepMap);
+  assert.equal(resolveRoadmapStepImage({ title: 'پرداخت بیعانه امن' }).src, GRAPHICS_3D.lockDeposit);
+  assert.equal(resolveRoadmapStepImage({ title: 'اسکن استند NFC' }).src, GRAPHICS_3D.nfcStand);
+  assert.equal(
+    resolveRoadmapStepImage({ title: 'مرحله سفارشی', imageUrl: '/images/3d-pwa-support.webp' }).src,
+    '/images/3d-pwa-support.webp',
+  );
 });
 

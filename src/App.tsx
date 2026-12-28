@@ -2410,6 +2410,7 @@ export default function App() {
         {activeView === 'register-business' && (
           <RegisterBusinessView
             categories={db.categories}
+            visualImage={db.siteConfig?.mediaSlots?.registerVisual}
             onBack={() => navigate('home')}
             onGoPlans={() => navigate('plans')}
             onRegisterBusiness={handleRegister}
@@ -2421,6 +2422,7 @@ export default function App() {
           <PlansView
             db={db}
             currentUser={currentUser}
+            bannerImage={db.siteConfig?.mediaSlots?.plansBanner}
             onUpgradeTenantPlan={handleChangeTenantPlan}
             onOpenAuth={(mode) => openAuth(mode)}
             onNavigate={navigate}
@@ -2448,6 +2450,7 @@ export default function App() {
           <ContactView
             contactConfig={db.siteConfig?.contactPage}
             supportChannels={db.siteConfig?.supportChannels}
+            studioImage={db.siteConfig?.mediaSlots?.contactStudio}
             onSubmitMessage={handleSubmitContactMessage}
             onOpenManagerTicket={handleOpenManagerTickets}
             onGoHome={() => navigate('home')}

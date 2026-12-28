@@ -14,6 +14,8 @@ import {
 } from '@/src/lib/formValidation';
 import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
 import { SmartSelect } from '@/src/components/SmartSelectField';
+import { SafeImage } from '@/src/components/SafeImage';
+import { GRAPHICS_3D } from '@/src/data/defaults';
 
 interface RegisterBusinessViewProps {
   categories: BusinessCategory[];
@@ -35,6 +37,7 @@ interface RegisterBusinessViewProps {
     tagline: string;
     skipRedirect?: boolean;
   }) => { error?: string };
+  visualImage?: string;
 }
 
 export const RegisterBusinessView = memo(function RegisterBusinessView({
@@ -43,6 +46,7 @@ export const RegisterBusinessView = memo(function RegisterBusinessView({
   onGoPlans,
   onEnterManagerPanel,
   onRegisterBusiness,
+  visualImage,
 }: RegisterBusinessViewProps) {
   const activeCats = categories.filter((c) => c.isActive);
   const provinceNames = Object.keys(IRAN_PROVINCES);
@@ -170,11 +174,19 @@ export const RegisterBusinessView = memo(function RegisterBusinessView({
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-4 space-y-6">
-          <div className="space-y-3">
-            <span className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-blue-950/60 text-teal-700 dark:text-blue-400 flex items-center justify-center">
+        <div className="lg:col-span-4 space-y-5">
+          <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-[#EBEFF6] dark:bg-slate-800 ring-1 ring-slate-900/10 dark:ring-white/12 shadow-xs">
+            <SafeImage
+              src={visualImage || GRAPHICS_3D.storeLaunch}
+              alt="تصویر سه‌بعدی ساخت صفحه اختصاصی و راه‌اندازی ویترین کسب‌وکار"
+              className="w-full h-full object-cover"
+            />
+            <span className="absolute bottom-3 right-3 w-10 h-10 rounded-xl bg-teal-700/90 dark:bg-blue-500/90 backdrop-blur-md text-white dark:text-slate-950 flex items-center justify-center shadow-md">
               <Store className="w-5 h-5" />
             </span>
+          </div>
+
+          <div className="space-y-2.5">
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-50 leading-[1.35]">
               کسب‌وکار خودت رو آنلاین کن
             </h1>

@@ -34,9 +34,16 @@ const AdminLayoutAndThemeEditor = lazy(() =>
   })),
 );
 
+const AdminVisualSectionsEditor = lazy(() =>
+  import('@/src/components/AdminVisualSectionsEditor').then((m) => ({
+    default: m.AdminVisualSectionsEditor,
+  })),
+);
+
 type CmsSubTab =
   | 'header_footer'
   | 'layout_theme'
+  | 'visual_motion'
   | 'pages_texts'
   | 'articles_reviews'
   | 'custom_inbox';
@@ -134,6 +141,7 @@ export function AdminCmsTab({
           [
             { id: 'header_footer', label: 'هدر و فوتر' },
             { id: 'layout_theme', label: 'چیدمان صفحه اصلی و پالت رنگی' },
+            { id: 'visual_motion', label: 'تصاویر و بخش‌های متحرک' },
             { id: 'pages_texts', label: 'متون صفحات و سئو' },
             { id: 'articles_reviews', label: 'مقالات، نظرات و ارتباط' },
             {
@@ -160,6 +168,15 @@ export function AdminCmsTab({
       {cmsSubTab === 'layout_theme' && (
         <Suspense fallback={<div className="kk-surface rounded-2xl h-40 animate-pulse" />}>
           <AdminLayoutAndThemeEditor
+            siteConfig={siteConfig}
+            onUpdateSiteConfig={onUpdateSiteConfig}
+          />
+        </Suspense>
+      )}
+
+      {cmsSubTab === 'visual_motion' && (
+        <Suspense fallback={<div className="kk-surface rounded-2xl h-40 animate-pulse" />}>
+          <AdminVisualSectionsEditor
             siteConfig={siteConfig}
             onUpdateSiteConfig={onUpdateSiteConfig}
           />

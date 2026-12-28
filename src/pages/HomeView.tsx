@@ -13,6 +13,8 @@ import { HomeDiscoveryDeck } from '@/src/components/HomeDiscoveryDeck';
 import { HomePersonalActivityStrip } from '@/src/components/HomePersonalActivityStrip';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { PageSkeleton } from '@/src/components/PageSkeleton';
+import { SafeImage } from '@/src/components/SafeImage';
+import { EDITORIAL_IMAGES } from '@/src/data/defaults';
 
 const NearbyMapSection = lazy(() =>
   import('@/src/components/NearbyMapSection').then((m) => ({
@@ -227,44 +229,46 @@ export const HomeView = memo(function HomeView({
   const sectionsMap: Record<HomeSectionId, React.ReactNode> = {
     hero: (
       <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-1.5 sm:pt-3 lg:pt-6 pb-0 lg:pb-4">
-        <div className="relative rounded-3xl lg:rounded-none border border-teal-800/15 dark:border-blue-400/20 lg:border-0 bg-gradient-to-br from-teal-700/[0.08] via-white to-emerald-500/[0.07] dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/65 lg:bg-none lg:from-transparent lg:via-transparent lg:to-transparent px-4 sm:px-6 lg:px-0 pt-4 pb-9 sm:pt-5 sm:pb-10 lg:p-0 overflow-hidden lg:overflow-visible shadow-xs lg:shadow-none">
-          <div
-            aria-hidden="true"
-            className="lg:hidden pointer-events-none absolute -top-12 -left-10 w-36 h-36 rounded-full bg-teal-600/14 dark:bg-blue-500/18 blur-2xl"
-          />
-          <div
-            aria-hidden="true"
-            className="lg:hidden pointer-events-none absolute -bottom-10 -right-8 w-32 h-32 rounded-full bg-emerald-500/12 dark:bg-teal-500/12 blur-2xl"
-          />
+        <div className="relative rounded-3xl lg:rounded-none border border-slate-900/15 dark:border-blue-400/20 lg:border-0 bg-slate-950 lg:bg-transparent px-4 sm:px-6 lg:px-0 pt-5 pb-10 sm:pt-6 sm:pb-11 lg:p-0 overflow-hidden lg:overflow-visible shadow-sm lg:shadow-none">
+          <div className="lg:hidden pointer-events-none absolute inset-0" aria-hidden="true">
+            <SafeImage
+              src={db.siteConfig?.mediaSlots?.heroMobileBackdrop || EDITORIAL_IMAGES.heroMobileBackdrop}
+              alt=""
+              priority
+              className="w-full h-full object-cover object-left"
+            />
+            <div className="absolute inset-0 bg-gradient-to-l from-slate-950/92 via-slate-950/76 to-teal-950/42" />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/72 via-transparent to-slate-950/32" />
+          </div>
 
           <div className="relative w-full grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-7 lg:gap-10 items-center">
             <div className="lg:col-span-6 space-y-3 sm:space-y-4 lg:space-y-6">
-              <div className="space-y-2 sm:space-y-3.5">
-                <div className="kk-hero-stagger flex flex-wrap items-center gap-1.5 text-[11px] sm:text-sm font-semibold text-teal-800 dark:text-teal-300 max-w-full">
-                  <span className="h-2 w-2 rounded-full bg-teal-700 dark:bg-teal-400 shrink-0" aria-hidden="true" />
+              <div className="space-y-2 sm:space-y-3">
+                <div className="kk-hero-stagger flex flex-wrap items-center gap-1.5 text-[11px] sm:text-sm font-semibold text-teal-200 lg:text-teal-800 lg:dark:text-teal-300 max-w-full">
+                  <span className="h-2 w-2 rounded-full bg-teal-300 lg:bg-teal-700 lg:dark:bg-teal-400 shrink-0" aria-hidden="true" />
                   <span className="shrink-0">{homeText.heroKickerPrefix}</span>
                   <span
                     key={heroWhispers[activeWhisperIdx]}
-                    className="kk-word-enter text-slate-900 dark:text-slate-50 underline decoration-teal-700/50 dark:decoration-teal-400/60 decoration-2 underline-offset-4"
+                    className="kk-word-enter text-white lg:text-slate-900 lg:dark:text-slate-50 underline decoration-teal-300/75 lg:decoration-teal-700/50 lg:dark:decoration-teal-400/60 decoration-2 underline-offset-4"
                   >
                     {heroWhispers[activeWhisperIdx]}
                   </span>
                 </div>
 
                 <h1
-                  className="kk-hero-stagger font-black text-slate-900 dark:text-slate-50 leading-[1.28] tracking-tight"
-                  style={{ fontSize: 'clamp(1.25rem, 2.5vw, 2.75rem)' }}
+                  className="kk-hero-stagger font-black text-white lg:text-slate-900 lg:dark:text-slate-50 leading-[1.28] tracking-tight drop-shadow-[0_2px_10px_rgba(2,6,23,0.45)] lg:drop-shadow-none"
+                  style={{ fontSize: 'clamp(1.3rem, 2.5vw, 2.75rem)' }}
                 >
                   <span className="kk-hero-blur-line block sm:whitespace-nowrap">{homeText.heroTitleLine1}</span>
                   <span
-                    className="kk-hero-blur-line kk-title-accent block sm:whitespace-nowrap text-teal-700 dark:text-teal-400 mt-0.5"
+                    className="kk-hero-blur-line kk-title-accent block sm:whitespace-nowrap text-teal-300 lg:text-teal-700 lg:dark:text-teal-400 mt-0.5"
                     style={{ animationDelay: '90ms' }}
                   >
                     {homeText.heroTitleAccent}
                   </span>
                 </h1>
 
-                <p className="kk-hero-stagger text-xs sm:text-sm lg:text-base leading-6 sm:leading-7 lg:leading-8 text-slate-700 dark:text-slate-300 w-full lg:max-w-2xl">
+                <p className="kk-hero-stagger text-xs sm:text-sm lg:text-base leading-6 sm:leading-7 lg:leading-8 text-slate-100/95 lg:text-slate-700 lg:dark:text-slate-300 w-full max-w-[36ch] sm:max-w-lg lg:max-w-2xl">
                   {homeText.heroSubtitle}
                 </p>
               </div>
@@ -278,7 +282,7 @@ export const HomeView = memo(function HomeView({
                     playUiSound('tap');
                     onOpenBusinesses();
                   }}
-                  className="kk-btn-sweep kk-btn-beam kk-tactile kk-magnetic-cta min-h-[42px] sm:min-h-[44px] inline-flex items-center gap-1.5 sm:gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 px-4 sm:px-6 py-2 sm:py-3.5 text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+                  className="kk-btn-sweep kk-btn-beam kk-tactile kk-magnetic-cta min-h-[42px] sm:min-h-[44px] inline-flex items-center gap-1.5 sm:gap-2 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 lg:bg-teal-700 lg:hover:bg-teal-800 lg:dark:bg-teal-500 lg:dark:hover:bg-teal-400 lg:text-white lg:dark:text-slate-950 px-4 sm:px-6 py-2 sm:py-3.5 text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
                 >
                   <span>{homeText.heroPrimaryBtn}</span>
                   <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 kk-arrow-glide" />
@@ -292,7 +296,7 @@ export const HomeView = memo(function HomeView({
                     playUiSound('tap');
                     onNavigate('register-business');
                   }}
-                  className="kk-btn-sweep kk-tactile kk-magnetic-cta min-h-[42px] sm:min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white/90 dark:bg-slate-900/90 lg:bg-white lg:dark:bg-slate-900 hover:border-teal-700/70 dark:hover:border-teal-400/70 text-slate-900 dark:text-slate-100 px-3.5 sm:px-5 py-2 sm:py-3.5 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+                  className="kk-btn-sweep kk-tactile kk-magnetic-cta min-h-[42px] sm:min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-white/35 bg-slate-950/55 hover:bg-slate-950/75 text-white backdrop-blur-sm lg:backdrop-blur-none lg:border-slate-300 lg:dark:border-slate-600 lg:bg-white lg:dark:bg-slate-900 lg:hover:border-teal-700/70 lg:dark:hover:border-teal-400/70 lg:text-slate-900 lg:dark:text-slate-100 px-3.5 sm:px-5 py-2 sm:py-3.5 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
                 >
                   {homeText.heroSecondaryBtn}
                 </button>
@@ -332,7 +336,7 @@ export const HomeView = memo(function HomeView({
             </div>
 
             <div className="hidden lg:block lg:col-span-6 kk-hero-stagger py-6">
-              <LiveBookingScene />
+              <LiveBookingScene scenarios={db.siteConfig?.heroScenarios} />
             </div>
           </div>
         </div>
@@ -366,7 +370,10 @@ export const HomeView = memo(function HomeView({
     animated_board: (
       <ScrollChoreography variant="board-glide">
         <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[280px]" aria-hidden="true" />}>
-          <AnimatedBookingBoard onOpenBusinesses={() => onOpenBusinesses()} />
+          <AnimatedBookingBoard
+            config={db.siteConfig?.bookingBoard}
+            onOpenBusinesses={() => onOpenBusinesses()}
+          />
         </Suspense>
       </ScrollChoreography>
     ),
@@ -415,6 +422,7 @@ export const HomeView = memo(function HomeView({
           <FeaturesTabShowcase
             title={homeText.featuresTitle}
             subtitle={homeText.featuresSubtitle}
+            tabsOverride={db.siteConfig?.featureTabs}
           />
         </Suspense>
       </ScrollChoreography>
@@ -599,7 +607,7 @@ export const HomeView = memo(function HomeView({
                 {discoveryDeckNode}
               </div>
               <div className="lg:hidden max-w-7xl mx-auto w-full px-4 sm:px-6 mt-5">
-                <LiveBookingScene compact />
+                <LiveBookingScene compact scenarios={db.siteConfig?.heroScenarios} />
               </div>
             </div>
           );

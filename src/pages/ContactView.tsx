@@ -18,6 +18,8 @@ import { playUiSound } from '@/src/lib/soundEffects';
 import { ValidatedInput } from '@/src/components/ValidatedInputs';
 import { validateStrictEmail, validateStrictPhone } from '@/src/lib/formValidation';
 import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
+import { SafeImage } from '@/src/components/SafeImage';
+import { EDITORIAL_IMAGES } from '@/src/data/defaults';
 
 interface ContactViewProps {
   contactConfig?: ContactPageConfig;
@@ -31,6 +33,7 @@ interface ContactViewProps {
   }) => { ok: boolean; error?: string };
   onOpenManagerTicket: () => void;
   onGoHome?: () => void;
+  studioImage?: string;
 }
 
 export const ContactView = memo(function ContactView({
@@ -39,6 +42,7 @@ export const ContactView = memo(function ContactView({
   onSubmitMessage,
   onOpenManagerTicket,
   onGoHome,
+  studioImage,
 }: ContactViewProps) {
   const cfg = contactConfig ?? DEFAULT_CONTACT_PAGE_CONFIG;
   const channels = (supportChannels ?? SUPPORT_CHANNELS).filter((c) => c.enabled);
@@ -188,15 +192,27 @@ export const ContactView = memo(function ContactView({
 
       {/* Main Split: Left Channels Cards + Right Contact Form */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-5 kk-surface rounded-3xl p-5 sm:p-6 space-y-4">
-          <div className="space-y-1">
-            <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
-              {cfg.channelsHeading}
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300">
-              مسیر مناسب خود را برای تماس سریع یا ثبت تیکت پشتیبانی انتخاب کنید.
-            </p>
+        <section className="lg:col-span-5 kk-surface rounded-3xl overflow-hidden">
+          <div className="relative aspect-[16/9] w-full bg-slate-900">
+            <SafeImage
+              src={studioImage || EDITORIAL_IMAGES.contactStudio}
+              alt="میز آرام و مینیمال پشتیبانی و هماهنگی کی خالیه"
+              className="w-full h-full object-cover"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-t from-slate-950/82 via-slate-950/24 to-transparent"
+            />
+            <div className="absolute inset-x-5 bottom-3.5 text-white space-y-0.5">
+              <h2 className="text-base sm:text-lg font-extrabold leading-snug">
+                {cfg.channelsHeading}
+              </h2>
+              <p className="text-[11.5px] text-white/85">
+                مسیر مناسب خود را برای تماس سریع یا ثبت تیکت پشتیبانی انتخاب کنید.
+              </p>
+            </div>
           </div>
+          <div className="p-5 sm:p-6 pt-3 sm:pt-4 space-y-4">
 
           <div className="divide-y divide-slate-200/80 dark:divide-slate-800 border-t border-slate-200/80 dark:border-slate-800">
             {channels.map((ch) => {
@@ -271,6 +287,7 @@ export const ContactView = memo(function ContactView({
                 </div>
               );
             })}
+          </div>
           </div>
         </section>
 

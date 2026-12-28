@@ -331,7 +331,7 @@ export function HomeDiscoveryDeck({
         </button>
       </div>
 
-      {/* 2. Borderless Clean Category Icon Grid (Jajiga / Jabama style — zero nested box clutter) */}
+      {/* 2. Minimalist Icon Category Discovery Grid */}
       <div className="grid grid-cols-4 lg:grid-cols-8 items-start gap-x-2 gap-y-4 sm:gap-x-3">
         {visibleCategories.map((cat) => {
           const Icon = resolveCategoryIcon(cat);
@@ -344,10 +344,10 @@ export function HomeDiscoveryDeck({
                 playUiSound('tap');
                 onOpenBusinesses({ categoryId: cat.id });
               }}
-              className="group min-h-[82px] h-full flex flex-col items-center justify-start gap-1.5 px-1 py-1.5 rounded-xl text-center active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
+              className="group min-h-[92px] h-full flex flex-col items-center justify-start gap-1.5 px-1 py-1.5 rounded-xl text-center active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
             >
-              <span className="w-12 h-12 rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 group-hover:bg-teal-50 dark:group-hover:bg-blue-950/60 text-slate-800 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-blue-400 inline-flex items-center justify-center transition-colors shrink-0">
-                <Icon className="w-5 h-5" strokeWidth={1.9} />
+              <span className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 text-teal-700 dark:text-blue-400 group-hover:bg-teal-50 dark:group-hover:bg-blue-950/50 group-hover:border-teal-600/45 dark:group-hover:border-blue-400/45 inline-flex items-center justify-center transition-colors shadow-2xs shrink-0">
+                <Icon className="w-6 h-6 transition-transform duration-300 group-hover:scale-110" strokeWidth={1.85} />
               </span>
               <span className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug text-center break-words">
                 {cat.name}
@@ -365,10 +365,10 @@ export function HomeDiscoveryDeck({
             playUiSound('tap');
             onOpenBusinesses();
           }}
-          className="group min-h-[82px] h-full flex flex-col items-center justify-start gap-1.5 px-1 py-1.5 rounded-xl text-center active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
+          className="group min-h-[92px] h-full flex flex-col items-center justify-start gap-1.5 px-1 py-1.5 rounded-xl text-center active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
         >
-          <span className="w-12 h-12 rounded-2xl bg-teal-700/10 dark:bg-blue-500/15 text-teal-800 dark:text-blue-300 group-hover:bg-teal-700 group-hover:text-white dark:group-hover:bg-blue-500 dark:group-hover:text-slate-950 inline-flex items-center justify-center transition-colors shrink-0">
-            <LayoutGrid className="w-5 h-5" strokeWidth={1.9} />
+          <span className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 group-hover:bg-teal-800 dark:group-hover:bg-blue-400 inline-flex items-center justify-center transition-colors shadow-xs shrink-0">
+            <LayoutGrid className="w-6 h-6" strokeWidth={1.9} />
           </span>
           <span className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug text-center">
             همه اصناف
