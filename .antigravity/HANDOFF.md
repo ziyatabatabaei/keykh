@@ -8,4 +8,4 @@
   - `AdminPanelView`: lazy `AdminCatalogTab`, `AdminCategoriesTab`, `AdminTicketsTab`, `AdminUsersTab`.
   - `ManagerPanelView`: lazy `ManagerServicesTab`, `ManagerHoursTab`, `ManagerProfileTab`, `ManagerApptDetailModal`.
   - `TenantProfileView`: lazy `TenantPortfolioGallerySection`, `TenantReviewsSection`, `TenantPaymentGatewayBox`.
-  - *(Next — Stage 2: lock permanent speed, zero-truncation/RTL, anti-monolith limits & Pre-Edit Stop-and-Ask Gate in `AGENTS.md` after user confirmation.)*
+- **Phase 49 (Rules & Pre-Edit Gate Lock)**: Enriched `AGENTS.md` & `.antigravity/RULES.md` with Zero-Truncation/Full-Width RTL/Portal `100dvh`, Universal Cross-Device Speed (`React.lazy` + `React.memo` + idle prefetch + `Map` lookups), Zero-Warning Build (`npm run build`), Anti-Monolith limits (`>= ~250` lines split), `TenantMembership` backward-compatibility, and mandatory **Pre-Edit Stop-and-Ask Rule Gate**. *(Next — Stage 3: user decision on Multi-Branch RBAC schema & production WordPress/Next.js cutover.)*

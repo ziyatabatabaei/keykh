@@ -6712,3 +6712,34 @@ test('Phase 48: AdminPanelView, ManagerPanelView, and TenantProfileView modular 
     }
   }
 });
+
+test('Phase 49: AGENTS.md, RULES.md, GEMINI.md & HANDOFF.md enforce cross-device speed, zero-truncation RTL, anti-monolith limits & Pre-Edit Stop-and-Ask Gate', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const agentsSrc = read('AGENTS.md');
+  for (const needle of [
+    'Zero-Truncation',
+    '100dvh',
+    '0 bundler warnings',
+    'React.lazy',
+    'React.memo',
+    'requestIdleCallback',
+    'Pre-Edit Stop-and-Ask Gate',
+    'TenantMembership',
+  ]) {
+    assert.ok(agentsSrc.includes(needle), `AGENTS.md missing ${needle}`);
+  }
+
+  const rulesSrc = read('.antigravity/RULES.md');
+  assert.ok(rulesSrc.includes('Pre-Edit Stop-and-Ask Gate'));
+  assert.ok(rulesSrc.includes('Zero-Truncation'));
+  assert.ok(rulesSrc.includes('Zero-Warning'));
+
+  const geminiSrc = read('GEMINI.md');
+  assert.ok(geminiSrc.includes('Pre-Edit Stop-and-Ask Rule Gate'));
+
+  const handoffLines = read('.antigravity/HANDOFF.md').trimEnd().split('\n');
+  assert.ok(handoffLines.length <= 25, `HANDOFF.md must stay <= 25 lines, got ${handoffLines.length}`);
+});
