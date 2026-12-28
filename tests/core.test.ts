@@ -2770,7 +2770,6 @@ test('Phase 11: unread manager/customer alerts, direct booking messaging, compac
   assert.ok(cssSrc.includes('.kk-page-enter'));
   assert.ok(cssSrc.includes('.kk-tab-panel-enter'));
   assert.ok(cssSrc.includes('.kk-modal-pop'));
-  assert.ok(cssSrc.includes('.kk-toast-enter'));
   assert.ok(cssSrc.includes('.kk-badge-pop'));
 
   const mobileBarSrc = read('src/components/MobileBottomTabBar.tsx');
@@ -3130,7 +3129,6 @@ test('Phase 21: Liquid Glass exclusive mobile dock, global instant scroll-to-top
     '.kk-liquid-glass-dock',
     '.kk-liquid-pill',
     '.kk-sheet-slide-up',
-    '.kk-drawer-in-left',
   ]) {
     assert.ok(cssSrc.includes(token), `missing ${token} in src/index.css`);
   }
@@ -4633,7 +4631,6 @@ test('Package 2 UI/UX: Iran phone formatting/operator detection, segmented OtpIn
   const cssSrc = read('src/index.css');
   assert.ok(cssSrc.includes('.kk-modal-beam'));
   assert.ok(cssSrc.includes('.kk-step-forward'));
-  assert.ok(cssSrc.includes('.kk-step-backward'));
   assert.ok(cssSrc.includes('.kk-otp-digit-pop'));
   assert.ok(cssSrc.includes('.kk-shake'));
 });

@@ -38,9 +38,10 @@
 
 ## ۲. موجودیت‌های WordPress CPT و Options
 - CPTها: `kk_tenant`, `kk_service`, `kk_resource`, `kk_booking`, `kk_gallery`, `kk_ticket`, `kk_review`, `kk_waitlist`, `kk_contact`
-- کلیدهای Options: `kk_site_config`, `kk_plans`, `kk_categories`, `kk_feature_catalog`, `kk_nav_menu`
+- کلیدهای Options: `kk_site_config` (شامل محتوای عمومی، سئو، منوها، `roadmap` و تنظیمات بصری `featureTabs`, `bookingBoard`, `heroScenarios`, `mediaSlots`)، `kk_plans`, `kk_categories` (شامل `shortName`, `themePreset`, واژگان و تصاویر ویترین اصناف)، `kk_feature_catalog`, `kk_nav_menu`
 
 ## ۳. همگام‌سازی مدل در فرانت‌اند (`src/types/contracts.ts`)
-قرارداد `KeyKhalieDatabase` شامل `users`, `memberships`, `tenants`, `resources`, `categories`, `plans`, `featureCatalog`, `services`, `gallery`, `galleryAlbums`, `appointments`, `reviews`, `waitlist`, `notifications`, `tickets`, `contactMessages`, `mediaAssets`, `navMenu`, `siteConfig` است و نسخه آزمایشی فعلی (Vite preview-sandbox) تا زمان اتصال به سرور واقعی از کلید `keykhalie_mvp_db_v1` در `localStorage` استفاده می‌کند.
+قرارداد `KeyKhalieDatabase` شامل `users`, `memberships`, `tenants`, `resources`, `categories`, `plans`, `featureCatalog`, `services`, `gallery`, `galleryAlbums`, `appointments`, `reviews`, `waitlist`, `notifications`, `tickets`, `contactMessages`, `mediaAssets`, `navMenu`, `siteConfig` است. ساختار پیش‌فرض (`src/data/defaults.ts`) و ذخیره‌سازی سبک (`src/lib/storage.ts`) از داده‌های حجیم نمونه (`src/data/seed.ts`) جدا شده‌اند و نسخه آزمایشی فعلی (Vite `preview-sandbox`) تا زمان اتصال به سرور واقعی از کلید `keykhalie_mvp_db_v1` در `localStorage` استفاده می‌کند.
 
 > **یادداشت انطباق نسخه `1.1.0` (`class-kk-migrations.php`):** جداول SQL ایجادشده در نسخه فعلی افزونه دقیقاً شامل `kk_resources`، `kk_bookings`، `kk_tenant_memberships` و `kk_audit_logs` هستند (مابقی موجودیت‌ها فعلاً در CPT/PostMeta/Options نگهداری می‌شوند و تفکیک کامل آن‌ها به جداول SQL اختصاصی در فاز توسعه بک‌اند انجام خواهد شد).
+

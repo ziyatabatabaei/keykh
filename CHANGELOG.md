@@ -1,5 +1,19 @@
 # تاریخچه تغییرات (`CHANGELOG.md`)
 
+## [1.1.1-p59] - 2026-12-28
+### بهینه‌سازی معماری، طراحی بصری سهبعدی، سئو، هم‌ترازی WordPress و ممیزی خودکار
+- **جداسازی باندل و ماژولارسازی کامل (Phases 48–51)**:
+  - استخراج تب‌ها و بخش‌های سنگین پنل‌ها و پروفایل کسب‌وکار در کامپوننت‌های مستقل با `React.lazy` و `React.memo` در تمام ۱۴ صفحه (`src/pages/`).
+  - جداسازی کامل داده‌های پیش‌فرض (`src/data/defaults.ts`) و لایه سبک ذخیره‌سازی (`src/lib/storage.ts`) از `seed.ts` و انتقال `gsap` و `three` به بارگذاری پویا.
+  - اجرای کامل قانون **Zero-Truncation**، ناوبری پرتالی `100dvh`، `SmartSelect`/`ValidatedInputs`، `OtpInput` + WebOTP و ارتقای سئو (`<BreadcrumbTrail />`، متای پویا، `llms.txt`, `sitemap.xml`, `robots.txt`).
+- **ارتقای بصری و ویرایش‌پذیری ادمین (Phases 52–56)**:
+  - تولید تصاویر editorial و ۱۰ رندر سه‌بعدی ایزومتریک WebP (همگی زیر ۱۲۰ کیلوبایت)، بازطراحی کارت رزرو سه‌بعدی چرخان، کاشی‌های دسته‌بندی با micro-animation، نوارهای تمام‌عرض متناوب و رفع کامل مشکل تیترهای lazy و ارتفاع تب‌ها در موبایل.
+  - افزودن تنظیمات کامل بخش‌های بصری در `SiteConfig` (`featureTabs`, `bookingBoard`, `heroScenarios`, `mediaSlots`, `roadmap.steps[].imageUrl`) و مدال تمام‌عیار ویرایش اصناف (`AdminCategoryEditModal`) به همراه ۸ تم رنگی.
+- **ممیزی خودکار، پاک‌سازی دارایی‌ها و هم‌ترازی وردپرس (Phases 57–59)**:
+  - افزودن اسکریپت `scripts/site-audit.mjs` و دستورات `npm run audit` و `npm run verify` (ممیزی امنیتی/سئو/باندل/ضد-مونولیت + `tsc` + ۱۱۲ تست واحد + بیلد صفر-هشدار).
+  - همگام‌سازی و پاک‌سازی امن کلیدهای بصری `SiteConfig` و `shortName` اصناف در `wpRepository.ts`، `class-kk-wp-sync.php` و `class-kk-rest-api.php`.
+  - حذف فایل‌های پیوست بلااستفاده `public/assets/aistudio/` (کاهش بیش از ۹ مگابایتی خروجی `dist/`), حذف کامپوننت متروک `HowItWorksScenes.tsx` و پاک‌سازی کلاس‌های CSS منسوخ.
+
 ## [1.1.1] - 2026-12-22
 ### امنیت، اسکیل‌ها و کنترل کیفیت
 - **سخت‌سازی امنیتی WordPress (`wordpress-plugin/keykhalie-core/`)**:

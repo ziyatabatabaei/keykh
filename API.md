@@ -26,6 +26,9 @@
 |---|---|---|---|
 | `/health` | `GET` | عمومی | بررسی سلامت و نسخه افزونه (`1.1.0`) |
 | `/bootstrap` | `GET` | عمومی | بارگذاری ساختار سایت، پلن‌ها، اصناف، کاتالوگ ویژگی، منوها، کسب‌وکارها، خدمات و منابع |
+| `/site-config` | `PATCH` | ادمین کل | به‌روزرسانی پیکربندی سایت، منوها، راهنمای قدم‌به‌قدم (`roadmap`) و فیلدهای بصری (`featureTabs`, `bookingBoard`, `heroScenarios`, `mediaSlots`) با پاک‌سازی آدرس‌های تصویر |
+| `/categories` | `PUT`, `PATCH` | ادمین کل | همگام‌سازی و ویرایش کامل اصناف (`shortName`, `themePreset`, واژگان رزرو و تصاویر ویترین) |
+| `/plans` | `PUT`, `PATCH` | ادمین کل | مدیریت پلن‌ها و سقف قابلیت‌ها/محدودیت‌ها |
 | `/auth/login` | `POST` | سرویس داخلی (BFF) | تایید رمز (`wp_check_password`) و بازگشت مشخصات کاربر |
 | `/auth/register` | `POST` | سرویس داخلی (BFF) | ثبت کاربر و در نقش `manager` ایجاد `kk_tenant` + `kk_tenant_memberships` + `kk_resources` پیش‌فرض |
 | `/auth/me` | `GET` | احراز هویت‌شده | اطلاعات کاربر و لیست `tenantIds` |
@@ -41,3 +44,4 @@
 | `/waitlist` | `POST` | مشتری | ثبت درخواست اطلاع‌رسانی در لیست انتظار |
 | `/tickets`, `/tickets/{id}`, `/tickets/{id}/reply` | `GET`, `POST`, `PATCH` | مدیر مالک / ادمین | ارسال تیکت پشتیبانی، پاسخ و بستن تیکت |
 | `/contact-messages`, `/contact-messages/{id}` | `GET`, `POST`, `PATCH` | عمومی (POST) / ادمین | پیام‌های فرم تماس با ما |
+
