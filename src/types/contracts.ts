@@ -140,6 +140,7 @@ export interface MediaAsset {
 export interface BusinessCategory {
   id: string;
   name: string;
+  shortName?: string; // Optional concise 1-word label for compact mobile category icon tiles
   slug: string;
   description: string;
   themePreset: ThemePresetId;

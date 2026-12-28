@@ -17,7 +17,7 @@ interface AdminCategoriesTabProps {
   onAddCategory: (cat: Omit<BusinessCategory, 'id'>) => void;
   onUpdateCategory?: (
     catId: string,
-    patch: Partial<Pick<BusinessCategory, 'bookingNoun' | 'bookingVerb' | 'serviceLabel' | 'name'>>,
+    patch: Partial<Pick<BusinessCategory, 'bookingNoun' | 'bookingVerb' | 'serviceLabel' | 'name' | 'shortName'>>,
   ) => void;
   onToggleCategoryActive: (catId: string) => void;
   onUpdateCategoryImage: (catId: string, streetImage: string | undefined) => void;
@@ -33,11 +33,13 @@ export const AdminCategoriesTab = memo(function AdminCategoriesTab({
   setConfirmDialog,
 }: AdminCategoriesTabProps) {
   const [catName, setCatName] = useState('');
+  const [catShortName, setCatShortName] = useState('');
   const [catSlug, setCatSlug] = useState('');
   const [catServiceLabel, setCatServiceLabel] = useState('خدمت');
   const [catBookingNoun, setCatBookingNoun] = useState('نوبت');
   const [catBookingVerb, setCatBookingVerb] = useState('رزرو نوبت');
   const [catTheme, setCatTheme] = useState<ThemePresetId>('neutral');
+  const [shortNameDrafts, setShortNameDrafts] = useState<Record<string, string>>({});
   const [catImageDraft, setCatImageDraft] = useState<string>('');
   const [catVariantSeed, setCatVariantSeed] = useState(0);
   const [catImageError, setCatImageError] = useState<string | null>(null);
@@ -124,6 +126,7 @@ export const AdminCategoriesTab = memo(function AdminCategoriesTab({
 
     onAddCategory({
       name: catName.trim(),
+      shortName: catShortName.trim() || undefined,
       slug: cleanedSlug,
       description: `خدمات تخصصی ${catName.trim()}`,
       themePreset: catTheme,
@@ -135,6 +138,7 @@ export const AdminCategoriesTab = memo(function AdminCategoriesTab({
       isActive: true,
     });
     setCatName('');
+    setCatShortName('');
     setCatSlug('');
     setCatBookingNoun('نوبت');
     setCatImageDraft('');
@@ -191,6 +195,17 @@ export const AdminCategoriesTab = memo(function AdminCategoriesTab({
               type="text"
               value={catName}
               onChange={(e) => setCatName(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+              نام کوتاه نمایشی (زیر آیکون موبایل)
+            </label>
+            <input
+              type="text"
+              value={catShortName}
+              onChange={(e) => setCatShortName(e.target.value)}
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -352,25 +367,49 @@ export const AdminCategoriesTab = memo(function AdminCategoriesTab({
                     {cat.name}
                   </div>
                   <div className="text-xs leading-5 text-slate-500 dark:text-slate-400 break-words">
-                    اسلاگ: {cat.slug} · خدمت: {cat.serviceLabel} · واژه: {cat.bookingNoun ?? 'نوبت'} · دکمه: {cat.bookingVerb}
+                    اسلاگ: {cat.slug} · نام کوتاه: {cat.shortName || 'خودکار'} · خدمت: {cat.serviceLabel} · واژه: {cat.bookingNoun ?? 'نوبت'} · دکمه: {cat.bookingVerb}
                   </div>
                   {onUpdateCategory && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
-                      <span className="text-slate-500 dark:text-slate-400">واژه نمایشی:</span>
-                      {(['نوبت', 'رزرو', 'پذیرش'] as const).map((nounOption) => (
+                    <div className="space-y-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="text-slate-500 dark:text-slate-400">نام کوتاه آیکون:</span>
+                        <input
+                          type="text"
+                          aria-label={`نام کوتاه صنف ${cat.name}`}
+                          value={shortNameDrafts[cat.id] ?? cat.shortName ?? ''}
+                          onChange={(e) =>
+                            setShortNameDrafts((prev) => ({ ...prev, [cat.id]: e.target.value }))
+                          }
+                          className="w-28 rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-0.5 text-[11px] font-semibold text-slate-900 dark:text-slate-100"
+                        />
                         <button
-                          key={nounOption}
                           type="button"
-                          onClick={() => onUpdateCategory(cat.id, { bookingNoun: nounOption })}
-                          className={`rounded-md border px-2 py-0.5 font-semibold cursor-pointer ${
-                            (cat.bookingNoun ?? 'نوبت') === nounOption
-                              ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950/50 dark:text-teal-300'
-                              : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
-                          }`}
+                          onClick={() => {
+                            const draft = (shortNameDrafts[cat.id] ?? cat.shortName ?? '').trim();
+                            onUpdateCategory(cat.id, { shortName: draft || undefined });
+                          }}
+                          className="rounded-md bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
                         >
-                          {nounOption}
+                          ذخیره
                         </button>
-                      ))}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="text-slate-500 dark:text-slate-400">واژه نمایشی:</span>
+                        {(['نوبت', 'رزرو', 'پذیرش'] as const).map((nounOption) => (
+                          <button
+                            key={nounOption}
+                            type="button"
+                            onClick={() => onUpdateCategory(cat.id, { bookingNoun: nounOption })}
+                            className={`rounded-md border px-2 py-0.5 font-semibold cursor-pointer ${
+                              (cat.bookingNoun ?? 'نوبت') === nounOption
+                                ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950/50 dark:text-teal-300'
+                                : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                            }`}
+                          >
+                            {nounOption}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>

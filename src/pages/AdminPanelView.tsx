@@ -128,7 +128,7 @@ interface AdminPanelViewProps {
   onAddCategory: (cat: Omit<BusinessCategory, 'id'>) => void;
   onUpdateCategory?: (
     catId: string,
-    patch: Partial<Pick<BusinessCategory, 'bookingNoun' | 'bookingVerb' | 'serviceLabel' | 'name'>>,
+    patch: Partial<Pick<BusinessCategory, 'bookingNoun' | 'bookingVerb' | 'serviceLabel' | 'name' | 'shortName'>>,
   ) => void;
   onToggleCategoryActive: (catId: string) => void;
   onUpdateCategoryImage: (catId: string, streetImage: string | undefined) => void;

@@ -25,6 +25,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { BusinessCategory, KeyKhalieDatabase } from '@/src/types/contracts';
+import { resolveCategoryShortName } from '@/src/data/defaults';
 import { toPersianDigits } from '@/src/lib/booking';
 import { getTenantRatingSummary } from '@/src/lib/reviews';
 import { playUiSound } from '@/src/lib/soundEffects';
@@ -47,30 +48,30 @@ interface HomeDiscoveryDeckProps {
   onOpenTenant: (slug: string) => void;
 }
 
-function resolveCategoryIcon(category: BusinessCategory) {
+function resolveCategoryVisual(category: BusinessCategory) {
   const key = `${category.id} ${category.slug ?? ''} ${category.name}`.toLowerCase();
   if (key.includes('barber') || key.includes('آرایشگاه') || key.includes('مردانه')) {
-    return Scissors;
+    return { Icon: Scissors, animClass: 'kk-icon-anim-snip' };
   }
   if (key.includes('beauty') || key.includes('زیبایی') || key.includes('آرایشی')) {
-    return Brush;
+    return { Icon: Brush, animClass: 'kk-icon-anim-sweep' };
   }
   if (key.includes('cafe') || key.includes('کافه') || key.includes('رستوران')) {
-    return Coffee;
+    return { Icon: Coffee, animClass: 'kk-icon-anim-steam' };
   }
   if (key.includes('game') || key.includes('گیم')) {
-    return Gamepad2;
+    return { Icon: Gamepad2, animClass: 'kk-icon-anim-tilt' };
   }
   if (key.includes('mechanic') || key.includes('تعمیر') || key.includes('خودرو')) {
-    return Wrench;
+    return { Icon: Wrench, animClass: 'kk-icon-anim-turn' };
   }
   if (key.includes('clinic') || key.includes('کلینیک') || key.includes('پزشک') || key.includes('مطب')) {
-    return Stethoscope;
+    return { Icon: Stethoscope, animClass: 'kk-icon-anim-pulse' };
   }
   if (key.includes('sport') || key.includes('ورزش') || key.includes('باشگاه')) {
-    return Dumbbell;
+    return { Icon: Dumbbell, animClass: 'kk-icon-anim-lift' };
   }
-  return Store;
+  return { Icon: Store, animClass: 'kk-icon-anim-lift' };
 }
 
 function handleSpotlightMove(event: ReactPointerEvent<HTMLElement>) {
@@ -331,28 +332,30 @@ export function HomeDiscoveryDeck({
         </button>
       </div>
 
-      {/* 2. Minimalist Icon Category Discovery Grid */}
-      <div className="grid grid-cols-4 lg:grid-cols-8 items-start gap-x-2 gap-y-4 sm:gap-x-3">
+      {/* 2. Tactile Squircle Icon Category Grid (1-line shortName + razor-straight baseline) */}
+      <div className="grid grid-cols-4 lg:grid-cols-8 items-stretch gap-x-2 gap-y-4 sm:gap-x-3">
         {visibleCategories.map((cat) => {
-          const Icon = resolveCategoryIcon(cat);
+          const { Icon, animClass } = resolveCategoryVisual(cat);
           const count = businessCountByCategory[cat.id] ?? 0;
+          const shortLabel = resolveCategoryShortName(cat);
           return (
             <button
               key={cat.id}
               type="button"
+              aria-label={`${cat.name} — ${toPersianDigits(count)} مرکز`}
               onClick={() => {
                 playUiSound('tap');
                 onOpenBusinesses({ categoryId: cat.id });
               }}
-              className="group min-h-[92px] h-full flex flex-col items-center justify-start gap-1.5 px-1 py-1.5 rounded-xl text-center active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
+              className="group min-h-[96px] h-full flex flex-col items-center justify-start gap-1.5 px-1 py-1.5 rounded-xl text-center active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
             >
-              <span className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 text-teal-700 dark:text-blue-400 group-hover:bg-teal-50 dark:group-hover:bg-blue-950/50 group-hover:border-teal-600/45 dark:group-hover:border-blue-400/45 inline-flex items-center justify-center transition-colors shadow-2xs shrink-0">
-                <Icon className="w-6 h-6 transition-transform duration-300 group-hover:scale-110" strokeWidth={1.85} />
+              <span className="kk-cat-squircle w-13 h-13 sm:w-14 sm:h-14 rounded-2xl text-teal-700 dark:text-blue-400 inline-flex items-center justify-center shrink-0">
+                <Icon className={`w-6 h-6 transition-transform duration-300 ${animClass}`} strokeWidth={1.85} />
               </span>
-              <span className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug text-center break-words">
-                {cat.name}
+              <span className="text-[11.5px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug text-center break-words">
+                {shortLabel}
               </span>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+              <span className="mt-auto text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
                 {toPersianDigits(count)} مرکز
               </span>
             </button>
@@ -361,47 +364,137 @@ export function HomeDiscoveryDeck({
 
         <button
           type="button"
+          aria-label={`همه اصناف — ${toPersianDigits(activeTenants.length)} مجموعه فعال`}
           onClick={() => {
             playUiSound('tap');
             onOpenBusinesses();
           }}
-          className="group min-h-[92px] h-full flex flex-col items-center justify-start gap-1.5 px-1 py-1.5 rounded-xl text-center active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
+          className="group min-h-[96px] h-full flex flex-col items-center justify-start gap-1.5 px-1 py-1.5 rounded-xl text-center active:scale-[0.95] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
         >
-          <span className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 group-hover:bg-teal-800 dark:group-hover:bg-blue-400 inline-flex items-center justify-center transition-colors shadow-xs shrink-0">
-            <LayoutGrid className="w-6 h-6" strokeWidth={1.9} />
+          <span className="kk-cat-squircle-primary w-13 h-13 sm:w-14 sm:h-14 rounded-2xl text-white dark:text-slate-950 inline-flex items-center justify-center shrink-0">
+            <LayoutGrid className="w-6 h-6 kk-icon-anim-grid" strokeWidth={1.9} />
           </span>
-          <span className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug text-center">
+          <span className="text-[11.5px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug text-center">
             همه اصناف
           </span>
-          <span className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+          <span className="mt-auto text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
             {toPersianDigits(activeTenants.length)} فعال
           </span>
         </button>
       </div>
 
-      {/* 3. Bento 2x2 (Mobile) / 4-Column (Desktop) Quick Actions (HKM Reserve inspired) */}
+      {/* 3. Compact Cohesive Bento Quick Actions (all 4 cards share crisp out-of-flow geometric motifs) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
         {quickActions.map((item) => {
           const Icon = item.icon;
+          const isNearbyHero = item.id === 'nearby';
+          const isTopTile = item.id === 'top';
+          const isOffersTile = item.id === 'offers';
+          const isAllTile = item.id === 'all';
           return (
             <button
               key={item.id}
               type="button"
               onPointerMove={handleSpotlightMove}
               onClick={item.onClick}
-              className="kk-spotlight-card group h-full min-h-[96px] sm:min-h-[104px] rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-teal-700/50 dark:hover:border-blue-400/50 p-3.5 sm:p-4 text-right flex flex-col justify-between gap-2.5 active:scale-[0.97] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
+              className={`kk-spotlight-card group relative overflow-hidden h-full min-h-[94px] sm:min-h-[104px] rounded-2xl p-3 sm:p-4 text-right flex flex-col justify-between gap-3 active:scale-[0.97] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400 ${
+                isNearbyHero
+                  ? 'border border-teal-700/35 dark:border-blue-400/40 bg-gradient-to-bl from-teal-50/95 via-white to-white dark:from-blue-950/60 dark:via-slate-900 dark:to-slate-900 hover:border-teal-700/65 dark:hover:border-blue-400/65 shadow-xs'
+                  : isTopTile
+                    ? 'border border-amber-500/30 dark:border-amber-400/30 bg-gradient-to-bl from-amber-50/85 via-white to-white dark:from-amber-950/35 dark:via-slate-900 dark:to-slate-900 hover:border-amber-500/55 dark:hover:border-amber-400/55'
+                    : isOffersTile
+                      ? 'border border-emerald-600/30 dark:border-emerald-400/30 bg-gradient-to-bl from-emerald-50/85 via-white to-white dark:from-emerald-950/35 dark:via-slate-900 dark:to-slate-900 hover:border-emerald-600/55 dark:hover:border-emerald-400/55'
+                      : 'border border-slate-300/80 dark:border-slate-700/90 bg-gradient-to-bl from-slate-100/80 via-white to-white dark:from-slate-800/55 dark:via-slate-900 dark:to-slate-900 hover:border-teal-700/45 dark:hover:border-blue-400/45'
+              }`}
             >
-              <div className="flex items-center justify-between gap-2 w-full">
-                <Icon className={`w-5 h-5 shrink-0 ${item.accent}`} strokeWidth={2} />
-                <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:bg-teal-700 group-hover:text-white dark:group-hover:bg-blue-500 dark:group-hover:text-slate-950 inline-flex items-center justify-center transition-colors shrink-0">
-                  <ArrowLeft className="w-3.5 h-3.5" />
+              {/* Crisp out-of-flow background motifs (excluded from flex layout via data-card-bg) */}
+              {isNearbyHero && (
+                <svg
+                  data-card-bg="true"
+                  aria-hidden="true"
+                  viewBox="0 0 88 88"
+                  className="pointer-events-none absolute left-9 top-1 sm:left-11 sm:top-1.5 w-14 h-14 sm:w-16 sm:h-16 text-teal-700/32 dark:text-blue-400/36 transition-transform duration-500 group-hover:scale-110"
+                  fill="none"
+                >
+                  <circle cx="44" cy="44" r="36" stroke="currentColor" strokeWidth="1.8" strokeDasharray="5 4" />
+                  <circle cx="44" cy="44" r="24" stroke="currentColor" strokeWidth="1.8" />
+                  <circle cx="44" cy="44" r="12" stroke="currentColor" strokeWidth="2" />
+                  <path d="M44 6V16M44 72V82M6 44H16M72 44H82" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  <circle cx="44" cy="44" r="4.5" fill="currentColor" />
+                </svg>
+              )}
+              {isTopTile && (
+                <svg
+                  data-card-bg="true"
+                  aria-hidden="true"
+                  viewBox="0 0 88 88"
+                  className="pointer-events-none absolute left-9 top-1 sm:left-11 sm:top-1.5 w-14 h-14 sm:w-16 sm:h-16 text-amber-500/34 dark:text-amber-400/34 transition-transform duration-500 group-hover:rotate-12 group-hover:scale-110"
+                  fill="none"
+                >
+                  <path
+                    d="M44 10L53.5 30.2L75.6 33.1L59.4 48.5L63.5 70.5L44 59.8L24.5 70.5L28.6 48.5L12.4 33.1L34.5 30.2L44 10Z"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinejoin="round"
+                    fill="currentColor"
+                    fillOpacity="0.18"
+                  />
+                  <circle cx="18" cy="18" r="3" fill="currentColor" />
+                  <circle cx="72" cy="16" r="2.2" fill="currentColor" />
+                </svg>
+              )}
+              {isOffersTile && (
+                <svg
+                  data-card-bg="true"
+                  aria-hidden="true"
+                  viewBox="0 0 88 88"
+                  className="pointer-events-none absolute left-9 top-1 sm:left-11 sm:top-1.5 w-14 h-14 sm:w-16 sm:h-16 text-emerald-700/30 dark:text-emerald-400/34 transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110"
+                  fill="none"
+                >
+                  <rect x="12" y="18" width="64" height="52" rx="12" stroke="currentColor" strokeWidth="2.2" strokeDasharray="6 4" fill="currentColor" fillOpacity="0.12" />
+                  <circle cx="34" cy="35" r="5.5" stroke="currentColor" strokeWidth="2.6" />
+                  <circle cx="54" cy="53" r="5.5" stroke="currentColor" strokeWidth="2.6" />
+                  <path d="M56 32L32 56" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+                </svg>
+              )}
+              {isAllTile && (
+                <svg
+                  data-card-bg="true"
+                  aria-hidden="true"
+                  viewBox="0 0 88 88"
+                  className="pointer-events-none absolute left-9 top-1 sm:left-11 sm:top-1.5 w-14 h-14 sm:w-16 sm:h-16 text-slate-600/28 dark:text-slate-400/30 transition-transform duration-500 group-hover:scale-110"
+                  fill="none"
+                >
+                  <rect x="14" y="14" width="24" height="24" rx="6" stroke="currentColor" strokeWidth="2.2" fill="currentColor" fillOpacity="0.16" />
+                  <rect x="50" y="14" width="24" height="24" rx="6" stroke="currentColor" strokeWidth="2.2" />
+                  <rect x="14" y="50" width="24" height="24" rx="6" stroke="currentColor" strokeWidth="2.2" />
+                  <rect x="50" y="50" width="24" height="24" rx="6" stroke="currentColor" strokeWidth="2.2" fill="currentColor" fillOpacity="0.16" />
+                </svg>
+              )}
+
+              <div className="relative z-10 flex items-center justify-between gap-2 w-full">
+                <span
+                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl inline-flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 ${
+                    isNearbyHero
+                      ? 'bg-teal-700 text-white dark:bg-blue-500 dark:text-slate-950 shadow-xs'
+                      : isTopTile
+                        ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300'
+                        : isOffersTile
+                          ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 sm:w-4.5 sm:h-4.5" strokeWidth={2} />
+                </span>
+                <span className="w-6 h-6 rounded-full bg-white/85 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 text-slate-600 dark:text-slate-300 group-hover:bg-teal-700 group-hover:border-teal-700 group-hover:text-white dark:group-hover:bg-blue-500 dark:group-hover:border-blue-500 dark:group-hover:text-slate-950 inline-flex items-center justify-center transition-colors shrink-0">
+                  <ArrowLeft className="w-3 h-3" />
                 </span>
               </div>
-              <div className="space-y-1 min-w-0">
-                <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
+              <div className="relative z-10 space-y-0.5 min-w-0">
+                <div className="text-[11.5px] sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
                   {item.title}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                <div className="text-[10.5px] sm:text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
                   {item.subtitle}
                 </div>
               </div>
@@ -410,29 +503,35 @@ export function HomeDiscoveryDeck({
         })}
       </div>
 
-      {/* 4. Human Story Rail (Jabama-inspired peeking horizontal rail on mobile, 6-col grid on desktop) */}
+      {/* 4. Cinematic Story Rail (angled scrim, ambient hover elevation, unboxed typographic metadata) */}
       {featuredStories.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-1">
-            <h2 className="text-[13.5px] sm:text-base font-extrabold leading-snug text-slate-900 dark:text-slate-50">
-              جدیدترین کسب‌وکارهای ثبت‌شده
-            </h2>
+        <div className="space-y-3.5">
+          <div className="flex flex-wrap sm:flex-nowrap items-end justify-between gap-x-3 gap-y-1 pb-2 border-b border-slate-300/65 dark:border-slate-800">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-2 text-[10.5px] font-bold text-teal-700 dark:text-blue-400">
+                <span className="h-px w-4 bg-teal-700/60 dark:bg-blue-400/60 shrink-0" aria-hidden="true" />
+                <span>ویترین تازه</span>
+              </div>
+              <h2 className="text-[14px] sm:text-base font-black leading-snug text-slate-900 dark:text-slate-50">
+                جدیدترین کسب‌وکارهای ثبت‌شده
+              </h2>
+            </div>
             <button
               type="button"
               onClick={() => {
                 playUiSound('tap');
                 onOpenBusinesses();
               }}
-              className="shrink-0 mr-auto sm:mr-0 inline-flex items-center gap-1 text-xs font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap min-h-[36px]"
+              className="shrink-0 mr-auto sm:mr-0 inline-flex items-center gap-1 text-xs font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap min-h-[34px]"
             >
               <span>مشاهده همه</span>
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 kk-arrow-glide" />
             </button>
           </div>
 
           <div
             data-swipe-ignore="true"
-            className="flex gap-3 overflow-x-auto kk-scrollbar-none snap-x snap-mandatory -mx-4 px-4 pb-1 lg:mx-0 lg:px-0 lg:pb-0 lg:grid lg:grid-cols-6"
+            className="flex gap-3 overflow-x-auto kk-scrollbar-none snap-x snap-mandatory -mx-4 px-4 pb-2 lg:mx-0 lg:px-0 lg:pb-1 lg:grid lg:grid-cols-6"
           >
             {featuredStories.map(({ tenant, rating, categoryName }) => (
               <button
@@ -443,20 +542,24 @@ export function HomeDiscoveryDeck({
                   onOpenTenant(tenant.slug);
                 }}
                 aria-label={`باز کردن صفحه ${tenant.name}`}
-                className="group relative shrink-0 snap-start w-[42vw] sm:w-[28vw] lg:w-auto aspect-[3/4] rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 text-right active:scale-[0.97] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
+                className="kk-story-card group relative shrink-0 snap-start w-[43vw] sm:w-[28vw] lg:w-auto aspect-[3/4] rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 text-right active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-blue-400"
               >
                 <SafeImage
                   src={tenant.coverImage || tenant.logoImage || ''}
                   alt={`${tenant.name} در ${tenant.city}`}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-107"
                   fallbackLabel={tenant.name}
                 />
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-slate-950/88 via-slate-950/25 to-transparent"
+                  className="absolute inset-0 bg-gradient-to-tr from-slate-950/92 via-slate-950/38 to-teal-950/12"
                 />
-                <div className="absolute inset-x-0 bottom-0 p-3 space-y-0.5 text-white">
-                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-white/85 leading-snug">
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 ring-1 ring-inset ring-white/15 rounded-2xl pointer-events-none"
+                />
+                <div className="absolute inset-x-0 bottom-0 p-3 space-y-1 text-white">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-medium text-white/90 leading-snug">
                     <span>{categoryName}</span>
                     {rating.count > 0 && (
                       <>
@@ -467,12 +570,15 @@ export function HomeDiscoveryDeck({
                       </>
                     )}
                   </div>
-                  <div className="text-xs sm:text-[13px] font-extrabold leading-snug">
+                  <div className="text-xs sm:text-[13px] font-extrabold leading-snug drop-shadow-[0_1px_6px_rgba(2,6,23,0.65)]">
                     {tenant.name}
                   </div>
-                  <div className="text-[10.5px] text-white/80 leading-snug">
-                    {tenant.city}
-                    {tenant.neighborhood ? ` · ${tenant.neighborhood}` : ''}
+                  <div className="pt-1 border-t border-white/15 flex items-center justify-between gap-1 text-[10px] text-white/85 leading-snug">
+                    <span className="break-words">
+                      {tenant.city}
+                      {tenant.neighborhood ? ` · ${tenant.neighborhood}` : ''}
+                    </span>
+                    <ArrowLeft className="w-3 h-3 shrink-0 opacity-75 transition-transform duration-300 group-hover:-translate-x-0.5" />
                   </div>
                 </div>
               </button>
@@ -481,9 +587,9 @@ export function HomeDiscoveryDeck({
         </div>
       )}
 
-      {/* 5. Redesigned Active Metrics & Popular Cities Bar (high contrast, zero edge clipping) */}
-      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-6">
-        <div className="grid grid-cols-3 divide-x divide-x-reverse divide-slate-200/80 dark:divide-slate-800 text-center lg:shrink-0 lg:min-w-[330px]">
+      {/* 5. Refined Active Metrics & Popular Cities Ribbon (editorial hairline dividers, fluid touch chips) */}
+      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xs p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-7">
+        <div className="grid grid-cols-3 divide-x divide-x-reverse divide-slate-200/90 dark:divide-slate-800 text-center lg:shrink-0 lg:min-w-[330px]">
           <div className="px-2 sm:px-4">
             <div className="text-xl sm:text-2xl font-black text-teal-700 dark:text-blue-400 font-mono-num tabular-nums leading-tight">
               <RollingNumberTicker value={activeTenants.length} />

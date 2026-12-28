@@ -161,6 +161,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
       {
         id: 'cat-barber',
         name: 'آرایشگاه مردانه',
+        shortName: 'آرایشگاه',
         slug: 'barber',
         description: 'اصلاح کلاسیک، فید، گریم داماد و خدمات مراقبت از پوست و موی آقایان',
         themePreset: 'barber',
@@ -172,6 +173,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
       {
         id: 'cat-beauty',
         name: 'سالن زیبایی زنانه',
+        shortName: 'زیبایی',
         slug: 'beauty',
         description: 'خدمات تخصصی مو، رنگ و لایت، پوست، ناخن و میکاپ حرفه‌ای',
         themePreset: 'beauty',
@@ -183,6 +185,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
       {
         id: 'cat-gamenet',
         name: 'گیم‌نت و مرکز بازی',
+        shortName: 'گیم‌نت',
         slug: 'gamenet',
         description: 'رزرو سیستم‌های گیمینگ رده‌بالا، کنسول‌های نسل جدید و اتاق‌های VIP گروهی',
         themePreset: 'gamenet',
@@ -195,6 +198,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
       {
         id: 'cat-mechanic',
         name: 'تعمیرگاه و مکانیکی',
+        shortName: 'تعمیرگاه',
         slug: 'mechanic',
         description: 'سرویس دوره‌ای، دیاگ تخصصی، تعویض روغن و تعمیر سیستم‌های خودرو بدون معطلی',
         themePreset: 'mechanic',
@@ -207,6 +211,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
       {
         id: 'cat-cafe',
         name: 'کافه و رستوران',
+        shortName: 'کافه',
         slug: 'cafe',
         description: 'رزرو میزهای مطالعه، جلسات کاری، دورهمی‌ها و اتاق‌های اختصاصی کافه',
         themePreset: 'cafe',
@@ -219,6 +224,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
       {
         id: 'cat-clinic',
         name: 'کلینیک و مطب',
+        shortName: 'کلینیک',
         slug: 'clinic',
         description: 'نوبت‌دهی آنلاین پزشکان متخصص، دندانپزشکی، فیزیوتراپی و اتاق‌های معاینه بدون معطلی',
         themePreset: 'clinic',
@@ -232,6 +238,7 @@ export function createSeedDatabase(): KeyKhalieDatabase {
       {
         id: 'cat-sports',
         name: 'سالن ورزشی',
+        shortName: 'ورزشی',
         slug: 'sports',
         description: 'رزرو آنلاین سانس سالن‌های چندمنظوره، زمین پدل، تمرین خصوصی و باشگاه‌های مدرن',
         themePreset: 'sports',

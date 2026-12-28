@@ -14,7 +14,7 @@ import { HomePersonalActivityStrip } from '@/src/components/HomePersonalActivity
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { PageSkeleton } from '@/src/components/PageSkeleton';
 import { SafeImage } from '@/src/components/SafeImage';
-import { EDITORIAL_IMAGES } from '@/src/data/defaults';
+import { EDITORIAL_IMAGES, GRAPHICS_3D } from '@/src/data/defaults';
 
 const NearbyMapSection = lazy(() =>
   import('@/src/components/NearbyMapSection').then((m) => ({
@@ -368,14 +368,16 @@ export const HomeView = memo(function HomeView({
       </ScrollChoreography>
     ),
     animated_board: (
-      <ScrollChoreography variant="board-glide">
-        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[280px]" aria-hidden="true" />}>
-          <AnimatedBookingBoard
-            config={db.siteConfig?.bookingBoard}
-            onOpenBusinesses={() => onOpenBusinesses()}
-          />
-        </Suspense>
-      </ScrollChoreography>
+      <div className="kk-surface-band py-12 sm:py-16 lg:py-20">
+        <ScrollChoreography variant="board-glide">
+          <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[280px]" aria-hidden="true" />}>
+            <AnimatedBookingBoard
+              config={db.siteConfig?.bookingBoard}
+              onOpenBusinesses={() => onOpenBusinesses()}
+            />
+          </Suspense>
+        </ScrollChoreography>
+      </div>
     ),
     street_showcase: (
       <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[320px]" aria-hidden="true" />}>
@@ -387,34 +389,36 @@ export const HomeView = memo(function HomeView({
       </Suspense>
     ),
     how_it_works: (
-      <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[240px]" aria-hidden="true" />}>
-        <HowItWorksStrip
-          title={homeText.stepsTitle}
-          subtitle={homeText.stepsSubtitle}
-          roadmap={db.siteConfig?.roadmap}
-          onOutcomeCta={(target) => {
-            if (target === 'businesses') {
+      <div className="kk-surface-band py-12 sm:py-16 lg:py-20">
+        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[240px]" aria-hidden="true" />}>
+          <HowItWorksStrip
+            title={homeText.stepsTitle}
+            subtitle={homeText.stepsSubtitle}
+            roadmap={db.siteConfig?.roadmap}
+            onOutcomeCta={(target) => {
+              if (target === 'businesses') {
+                onOpenBusinesses();
+                return;
+              }
+              const validViews: AppView[] = [
+                'home',
+                'register-business',
+                'plans',
+                'about',
+                'contact',
+                'customer',
+                'manager',
+                'admin',
+              ];
+              if (validViews.includes(target as AppView)) {
+                onNavigate(target as AppView);
+                return;
+              }
               onOpenBusinesses();
-              return;
-            }
-            const validViews: AppView[] = [
-              'home',
-              'register-business',
-              'plans',
-              'about',
-              'contact',
-              'customer',
-              'manager',
-              'admin',
-            ];
-            if (validViews.includes(target as AppView)) {
-              onNavigate(target as AppView);
-              return;
-            }
-            onOpenBusinesses();
-          }}
-        />
-      </Suspense>
+            }}
+          />
+        </Suspense>
+      </div>
     ),
     features_showcase: (
       <ScrollChoreography variant="spotlight-rise">
@@ -466,88 +470,115 @@ export const HomeView = memo(function HomeView({
       </ScrollChoreography>
     ),
     final_cta: (
-      <ScrollChoreography variant="cta-lift">
-        <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-6 space-y-6">
-          <div className="kk-reveal text-center space-y-1.5 max-w-2xl mx-auto">
-            <h2 className="text-xl sm:text-2xl lg:text-[1.75rem] font-black text-slate-900 dark:text-slate-50">
-              {homeText.finalCtaTitle}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-              {homeText.finalCtaSubtitle}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <m.button
-              type="button"
-              initial={typeof IntersectionObserver !== 'undefined' ? { opacity: 0, y: 18 } : false}
-              whileInView={typeof IntersectionObserver !== 'undefined' ? { opacity: 1, y: 0 } : undefined}
-              viewport={typeof IntersectionObserver !== 'undefined' ? { once: true, amount: 0.2 } : undefined}
-              transition={{ duration: 0.44, ease: KK_EASE_OUT }}
-              onPointerMove={(e) => {
-                handleSpotlightMove(e);
-                cardTilt.onPointerMove(e);
-              }}
-              onPointerLeave={cardTilt.onPointerLeave}
-              onClick={() => {
-                playUiSound('tap', { pan: 0.25 });
-                onOpenBusinesses();
-              }}
-              className={`kk-card-interactive kk-tilt-card kk-spotlight-card group rounded-2xl p-6 text-right flex flex-col justify-between gap-5 cursor-pointer ${TOPIC_STYLES.teal.softBox}`}
-            >
-              <div className="space-y-2.5">
-                <span className={`w-11 h-11 rounded-xl flex items-center justify-center shadow-sm ${TOPIC_STYLES.teal.solidBg}`}>
-                  <CalendarCheck className="w-5 h-5" />
-                </span>
-                <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
-                  می‌خوام نوبت رزرو کنم
-                </h3>
-                <p className="text-xs sm:text-sm leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify">
-                  کسب‌وکارها را ببین، با فیلتر شهر و صنف مقایسه کن و در چند ثانیه ساعت آزاد را رزرو کن.
-                </p>
+      <div className="kk-surface-band-accent py-9 sm:py-12 lg:py-16">
+        <ScrollChoreography variant="cta-lift">
+          <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
+            <div className="kk-reveal text-center space-y-1.5 max-w-2xl mx-auto">
+              <div className="inline-flex items-center gap-2 text-[11px] font-bold text-teal-700 dark:text-blue-400">
+                <span className="h-px w-5 bg-teal-700/60 dark:bg-blue-400/60" aria-hidden="true" />
+                <span>شروع سریع</span>
+                <span className="h-px w-5 bg-teal-700/60 dark:bg-blue-400/60" aria-hidden="true" />
               </div>
-              <span className="inline-flex items-center gap-1.5 text-sm font-bold text-teal-800 dark:text-teal-300">
-                <span>مشاهده کسب‌وکارها</span>
-                <ArrowLeft className="w-4 h-4 kk-arrow-glide" />
-              </span>
-            </m.button>
+              <h2 className="text-lg sm:text-2xl lg:text-[1.8rem] font-black text-slate-900 dark:text-slate-50 text-balance">
+                {homeText.finalCtaTitle}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                {homeText.finalCtaSubtitle}
+              </p>
+            </div>
 
-            <m.button
-              type="button"
-              initial={typeof IntersectionObserver !== 'undefined' ? { opacity: 0, y: 18 } : false}
-              whileInView={typeof IntersectionObserver !== 'undefined' ? { opacity: 1, y: 0 } : undefined}
-              viewport={typeof IntersectionObserver !== 'undefined' ? { once: true, amount: 0.2 } : undefined}
-              transition={{ duration: 0.44, delay: 0.08, ease: KK_EASE_OUT }}
-              onPointerMove={(e) => {
-                handleSpotlightMove(e);
-                cardTilt.onPointerMove(e);
-              }}
-              onPointerLeave={cardTilt.onPointerLeave}
-              onClick={() => {
-                playUiSound('tap', { pan: -0.25 });
-                onNavigate('register-business');
-              }}
-              className="kk-card-interactive kk-tilt-card kk-spotlight-card group rounded-2xl p-6 text-right flex flex-col justify-between gap-5 cursor-pointer kk-surface hover:border-slate-500 dark:hover:border-slate-400"
-            >
-              <div className="space-y-2.5">
-                <span className="w-11 h-11 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 flex items-center justify-center shadow-sm">
-                  <Store className="w-5 h-5" />
-                </span>
-                <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
-                  می‌خوام کسب‌وکارم رو ثبت کنم
-                </h3>
-                <p className="text-xs sm:text-sm leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify">
-                  صفحه اختصاصی خودت را بساز، تقویم کاری و خدماتت را بچین و هر زمان نیاز بود از پنل مدیریت تیکت پشتیبانی بفرست.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
-                <span>رفتن به صفحه ثبت کسب‌وکار</span>
-                <ArrowLeft className="w-4 h-4 kk-arrow-glide" />
-              </span>
-            </m.button>
-          </div>
-        </section>
-      </ScrollChoreography>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5">
+              <m.button
+                type="button"
+                initial={typeof IntersectionObserver !== 'undefined' ? { opacity: 0, y: 18 } : false}
+                whileInView={typeof IntersectionObserver !== 'undefined' ? { opacity: 1, y: 0 } : undefined}
+                viewport={typeof IntersectionObserver !== 'undefined' ? { once: true, amount: 0.2 } : undefined}
+                transition={{ duration: 0.44, ease: KK_EASE_OUT }}
+                onPointerMove={(e) => {
+                  handleSpotlightMove(e);
+                  cardTilt.onPointerMove(e);
+                }}
+                onPointerLeave={cardTilt.onPointerLeave}
+                onClick={() => {
+                  playUiSound('tap', { pan: 0.25 });
+                  onOpenBusinesses();
+                }}
+                className={`kk-card-interactive kk-tilt-card kk-spotlight-card group rounded-2xl p-4 sm:p-5 text-right flex flex-row items-center justify-between gap-3.5 sm:gap-5 cursor-pointer ${TOPIC_STYLES.teal.softBox}`}
+              >
+                <div className="flex-1 min-w-0 space-y-1.5 sm:space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shadow-xs shrink-0 ${TOPIC_STYLES.teal.solidBg}`}>
+                      <CalendarCheck className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                    </span>
+                    <h3 className="text-sm sm:text-base lg:text-lg font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
+                      می‌خوام نوبت رزرو کنم
+                    </h3>
+                  </div>
+                  <p className="text-[11.5px] sm:text-xs lg:text-sm leading-5 sm:leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify">
+                    مقایسه مراکز روی نقشه و رزرو قطعی در چند ثانیه.
+                  </p>
+                  <span className="pt-0.5 inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-teal-800 dark:text-teal-300">
+                    <span>مشاهده کسب‌وکارها</span>
+                    <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 kk-arrow-glide" />
+                  </span>
+                </div>
+                <div className="w-20 h-20 sm:w-24 sm:h-24 lg:w-28 lg:h-28 shrink-0 rounded-2xl overflow-hidden bg-[#EBEFF6] dark:bg-slate-800/80 border border-white/80 dark:border-slate-700/70 shadow-xs transition-transform duration-300 group-hover:scale-105">
+                  <SafeImage
+                    src={GRAPHICS_3D.stepTicket}
+                    alt="بلیت سه‌بعدی تایید نوبت و کد پیگیری"
+                    className="w-full h-full object-cover"
+                    fallbackLabel="رزرو نوبت"
+                  />
+                </div>
+              </m.button>
+
+              <m.button
+                type="button"
+                initial={typeof IntersectionObserver !== 'undefined' ? { opacity: 0, y: 18 } : false}
+                whileInView={typeof IntersectionObserver !== 'undefined' ? { opacity: 1, y: 0 } : undefined}
+                viewport={typeof IntersectionObserver !== 'undefined' ? { once: true, amount: 0.2 } : undefined}
+                transition={{ duration: 0.44, delay: 0.08, ease: KK_EASE_OUT }}
+                onPointerMove={(e) => {
+                  handleSpotlightMove(e);
+                  cardTilt.onPointerMove(e);
+                }}
+                onPointerLeave={cardTilt.onPointerLeave}
+                onClick={() => {
+                  playUiSound('tap', { pan: -0.25 });
+                  onNavigate('register-business');
+                }}
+                className="kk-card-interactive kk-tilt-card kk-spotlight-card group rounded-2xl p-4 sm:p-5 text-right flex flex-row items-center justify-between gap-3.5 sm:gap-5 cursor-pointer kk-surface hover:border-slate-500 dark:hover:border-slate-400"
+              >
+                <div className="flex-1 min-w-0 space-y-1.5 sm:space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 flex items-center justify-center shadow-xs shrink-0">
+                      <Store className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                    </span>
+                    <h3 className="text-sm sm:text-base lg:text-lg font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
+                      می‌خوام کسب‌وکارم رو ثبت کنم
+                    </h3>
+                  </div>
+                  <p className="text-[11.5px] sm:text-xs lg:text-sm leading-5 sm:leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify">
+                    ویترین اختصاصی، تقویم آنلاین و پشتیبانی تیکتی.
+                  </p>
+                  <span className="pt-0.5 inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
+                    <span>صفحه ثبت کسب‌وکار</span>
+                    <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 kk-arrow-glide" />
+                  </span>
+                </div>
+                <div className="w-20 h-20 sm:w-24 sm:h-24 lg:w-28 lg:h-28 shrink-0 rounded-2xl overflow-hidden bg-[#EBEFF6] dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70 shadow-xs transition-transform duration-300 group-hover:scale-105">
+                  <SafeImage
+                    src={db.siteConfig?.mediaSlots?.registerVisual || GRAPHICS_3D.storeLaunch}
+                    alt="ویترین سه‌بعدی راه‌اندازی کسب‌وکار"
+                    className="w-full h-full object-cover"
+                    fallbackLabel="ثبت کسب‌وکار"
+                  />
+                </div>
+              </m.button>
+            </div>
+          </section>
+        </ScrollChoreography>
+      </div>
     ),
   };
 

@@ -6903,7 +6903,7 @@ test('Phase 53: 3D isometric WebP suite, icon categories, compact mobile roadmap
   // Category tiles reverted to minimalist line icons (no photo resolver)
   const deckSrc = read('src/components/HomeDiscoveryDeck.tsx');
   assert.ok(!deckSrc.includes('resolveCategoryImage'), 'HomeDiscoveryDeck category tiles must use icons, not photos');
-  assert.ok(deckSrc.includes('resolveCategoryIcon'));
+  assert.ok(deckSrc.includes('resolveCategoryVisual'));
 
   // Roadmap compact on mobile + smart keyword/icon image resolver
   const roadmapSrc = read('src/components/HowItWorksStrip.tsx');
@@ -6952,3 +6952,59 @@ test('Phase 53: 3D isometric WebP suite, icon categories, compact mobile roadmap
   );
 });
 
+test('Phase 54: single-line category shortName, tactile icon squircles, alternating surface bands, asymmetric bento, cinematic stories & 3D Final CTAs hold', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const contractsSrc = read('src/types/contracts.ts');
+  assert.ok(contractsSrc.includes('shortName?: string;'));
+
+  const wpSyncSrc = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  assert.ok(wpSyncSrc.includes("'shortName' => 'گیم‌نت'"));
+  assert.ok(wpSyncSrc.includes("'shortName' => 'تعمیرگاه'"));
+
+  const adminCatSrc = read('src/components/AdminCategoriesTab.tsx');
+  assert.ok(adminCatSrc.includes('shortNameDrafts'));
+  assert.ok(adminCatSrc.includes('نام کوتاه نمایشی'));
+  assert.ok(!/<select[\s>]/.test(adminCatSrc));
+  assert.ok(!/placeholder\s*=/.test(adminCatSrc));
+
+  const deckSrc = read('src/components/HomeDiscoveryDeck.tsx');
+  assert.ok(deckSrc.includes('resolveCategoryShortName'));
+  assert.ok(deckSrc.includes('mt-auto text-[10px]'));
+  assert.ok(deckSrc.includes('kk-cat-squircle'));
+  assert.ok(deckSrc.includes('kk-cat-squircle-primary'));
+  assert.ok(deckSrc.includes('kk-story-card'));
+  assert.ok(deckSrc.includes('isNearbyHero'));
+  assert.ok(deckSrc.includes('isOffersTile'));
+  assert.ok(!deckSrc.includes('kk-surface'));
+  assert.ok(!deckSrc.includes('kk-box-sub'));
+
+  const homeSrc = read('src/pages/HomeView.tsx');
+  assert.ok(homeSrc.includes('kk-surface-band'));
+  assert.ok(homeSrc.includes('kk-surface-band-accent'));
+  assert.ok(homeSrc.includes('GRAPHICS_3D.stepTicket'));
+  assert.ok(homeSrc.includes('GRAPHICS_3D.storeLaunch'));
+
+  const cssSrc = read('src/index.css');
+  for (const cls of [
+    '.kk-cat-squircle',
+    '.kk-cat-squircle-primary',
+    '.kk-surface-band',
+    '.kk-surface-band-accent',
+    '.kk-story-card',
+    '.kk-icon-anim-snip',
+    '.kk-icon-anim-pulse',
+    '.kk-icon-anim-grid',
+  ]) {
+    assert.ok(cssSrc.includes(cls), `src/index.css missing ${cls}`);
+  }
+
+  const { resolveCategoryShortName } = await import('../src/data/defaults');
+  assert.equal(resolveCategoryShortName({ name: 'گیم‌نت و مرکز بازی', slug: 'gamenet' }), 'گیم‌نت');
+  assert.equal(resolveCategoryShortName({ name: 'تعمیرگاه و مکانیکی', slug: 'mechanic' }), 'تعمیرگاه');
+  assert.equal(resolveCategoryShortName({ name: 'سالن زیبایی زنانه', slug: 'beauty' }), 'زیبایی');
+  assert.equal(resolveCategoryShortName({ name: 'سالن تخصصی عروس', shortName: 'عروس' }), 'عروس');
+  assert.equal(resolveCategoryShortName({ name: 'کارواش و دیتیلینگ' }), 'کارواش');
+});

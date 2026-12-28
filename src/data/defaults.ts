@@ -134,6 +134,27 @@ export function resolveRoadmapStepImage(step: {
   }
 }
 
+export function resolveCategoryShortName(category: {
+  shortName?: string;
+  name: string;
+  slug?: string;
+  id?: string;
+}): string {
+  const explicit = (category.shortName ?? '').trim();
+  if (explicit) return explicit;
+  const key = `${category.id ?? ''} ${category.slug ?? ''} ${category.name}`.toLowerCase();
+  if (key.includes('barber') || key.includes('آرایشگاه')) return 'آرایشگاه';
+  if (key.includes('beauty') || key.includes('زیبایی')) return 'زیبایی';
+  if (key.includes('gamenet') || key.includes('game') || key.includes('گیم')) return 'گیم‌نت';
+  if (key.includes('mechanic') || key.includes('تعمیر')) return 'تعمیرگاه';
+  if (key.includes('cafe') || key.includes('کافه')) return 'کافه';
+  if (key.includes('clinic') || key.includes('کلینیک') || key.includes('مطب')) return 'کلینیک';
+  if (key.includes('sport') || key.includes('ورزش')) return 'ورزشی';
+  const cleaned = category.name.trim();
+  const firstPart = cleaned.split(/\s+و\s+|\s+/)[0] ?? cleaned;
+  return firstPart || cleaned;
+}
+
 export const STREET_IMAGES = {
   barber: '/images/street-barber.webp',
   beauty: '/images/street-beauty.webp',

@@ -157,7 +157,7 @@ export function useAdminActions({
 
   const handleUpdateCategory = (
     catId: string,
-    patch: Partial<Pick<BusinessCategory, 'bookingNoun' | 'bookingVerb' | 'serviceLabel' | 'name'>>,
+    patch: Partial<Pick<BusinessCategory, 'bookingNoun' | 'bookingVerb' | 'serviceLabel' | 'name' | 'shortName'>>,
   ) => {
     if (currentUser?.role !== 'admin') return;
     updateDb((prev) => ({

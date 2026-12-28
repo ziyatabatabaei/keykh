@@ -1712,7 +1712,7 @@ html.dark .kk-spotlight-card::before {
   }
 }
 
-.kk-spotlight-card > * {
+.kk-spotlight-card > :not([data-card-bg='true']) {
   position: relative;
   z-index: 1;
 }
@@ -2705,5 +2705,209 @@ body.kk-scroll-locked {
   overscroll-behavior: none !important;
 }
 
+/* =====================================================================
+ * Phase 54 — Tactile Category Squircles, Surface Bands & Story Depth
+ * ===================================================================== */
+.kk-cat-squircle {
+  background-image:
+    radial-gradient(120% 90% at 50% 0%, rgba(15, 118, 110, 0.08) 0%, rgba(255, 255, 255, 0) 62%),
+    linear-gradient(180deg, #ffffff 0%, #f5f8fc 100%);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 2px 6px -2px rgba(15, 23, 42, 0.08),
+    0 10px 20px -14px rgba(15, 118, 110, 0.22);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease;
+}
 
+.group:hover .kk-cat-squircle {
+  transform: translate3d(0, -3px, 0);
+  border-color: rgba(15, 118, 110, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 8px 18px -8px rgba(15, 118, 110, 0.26),
+    0 14px 26px -14px rgba(15, 23, 42, 0.16);
+}
 
+html.dark .kk-cat-squircle {
+  background-image:
+    radial-gradient(120% 90% at 50% 0%, rgba(59, 130, 246, 0.18) 0%, rgba(15, 23, 42, 0) 64%),
+    linear-gradient(180deg, #162138 0%, #0f172a 100%);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 10px 22px -12px rgba(0, 0, 0, 0.72);
+}
+
+html.dark .group:hover .kk-cat-squircle {
+  border-color: rgba(96, 165, 250, 0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(147, 197, 253, 0.22),
+    0 12px 26px -10px rgba(59, 130, 246, 0.34);
+}
+
+.kk-cat-squircle-primary {
+  background-image: linear-gradient(145deg, #0d9488 0%, #0f766e 55%, #115e59 100%);
+  border: 1px solid rgba(15, 118, 110, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 22px -10px rgba(15, 118, 110, 0.48);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .kk-cat-squircle-primary {
+  transform: translate3d(0, -3px, 0);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 14px 28px -10px rgba(15, 118, 110, 0.56);
+}
+
+html.dark .kk-cat-squircle-primary {
+  background-image: linear-gradient(145deg, #60a5fa 0%, #3b82f6 55%, #2563eb 100%);
+  border: 1px solid rgba(147, 197, 253, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 12px 26px -10px rgba(59, 130, 246, 0.52);
+}
+
+@keyframes kk-cat-snip {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  35% { transform: rotate(-14deg) scale(1.08); }
+  70% { transform: rotate(8deg) scale(1.05); }
+}
+
+@keyframes kk-cat-sweep {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(-2px, -2px, 0) rotate(-14deg); }
+}
+
+@keyframes kk-cat-tilt {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  30% { transform: rotate(-10deg) scale(1.08); }
+  70% { transform: rotate(10deg) scale(1.08); }
+}
+
+@keyframes kk-cat-turn {
+  0%, 100% { transform: rotate(0deg); }
+  45% { transform: rotate(-22deg) scale(1.06); }
+  80% { transform: rotate(6deg) scale(1.03); }
+}
+
+@keyframes kk-cat-steam {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -3px, 0) rotate(-4deg); }
+}
+
+@keyframes kk-cat-pulse {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.13); }
+  65% { transform: scale(1.02); }
+  85% { transform: scale(1.09); }
+}
+
+@keyframes kk-cat-lift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  45% { transform: translate3d(0, -3.5px, 0) rotate(-6deg); }
+}
+
+@keyframes kk-cat-grid {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(90deg) scale(1.06); }
+}
+
+.group:hover .kk-icon-anim-snip,
+.group:active .kk-icon-anim-snip { animation: kk-cat-snip 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.group:hover .kk-icon-anim-sweep,
+.group:active .kk-icon-anim-sweep { animation: kk-cat-sweep 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.group:hover .kk-icon-anim-tilt,
+.group:active .kk-icon-anim-tilt { animation: kk-cat-tilt 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.group:hover .kk-icon-anim-turn,
+.group:active .kk-icon-anim-turn { animation: kk-cat-turn 500ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.group:hover .kk-icon-anim-steam,
+.group:active .kk-icon-anim-steam { animation: kk-cat-steam 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.group:hover .kk-icon-anim-pulse,
+.group:active .kk-icon-anim-pulse { animation: kk-cat-pulse 560ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.group:hover .kk-icon-anim-lift,
+.group:active .kk-icon-anim-lift { animation: kk-cat-lift 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.group:hover .kk-icon-anim-grid,
+.group:active .kk-icon-anim-grid { animation: kk-cat-grid 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Full-bleed subtle alternating architectural band (zero extra boxes) */
+.kk-surface-band {
+  background-color: #e2e8f2;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+  background-size: 22px 22px;
+  border-top: 1px solid rgba(15, 23, 42, 0.07);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+html.dark .kk-surface-band {
+  background-color: #0a1120;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.075) 1px, transparent 1px);
+  background-size: 22px 22px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+/* Soft tinted band for editorial calm sections (e.g., FAQ / Final CTA) */
+.kk-surface-band-accent {
+  background-image: linear-gradient(
+    180deg,
+    rgba(15, 118, 110, 0.065) 0%,
+    rgba(226, 232, 242, 0.85) 100%
+  );
+  border-top: 1px solid rgba(15, 118, 110, 0.12);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+html.dark .kk-surface-band-accent {
+  background-image: linear-gradient(
+    180deg,
+    rgba(59, 130, 246, 0.09) 0%,
+    rgba(10, 17, 32, 0.96) 100%
+  );
+  border-top: 1px solid rgba(59, 130, 246, 0.18);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+/* Cinematic story card hover lift & soft ambient shadow */
+.kk-story-card {
+  box-shadow: 0 8px 20px -12px rgba(15, 23, 42, 0.3);
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kk-story-card:hover {
+    transform: translate3d(0, -4px, 0);
+    box-shadow: 0 20px 36px -14px rgba(15, 118, 110, 0.36);
+  }
+  html.dark .kk-story-card:hover {
+    box-shadow: 0 22px 40px -12px rgba(59, 130, 246, 0.38);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-cat-squircle,
+  .kk-cat-squircle-primary,
+  .kk-story-card,
+  .kk-icon-anim-snip,
+  .kk-icon-anim-sweep,
+  .kk-icon-anim-tilt,
+  .kk-icon-anim-turn,
+  .kk-icon-anim-steam,
+  .kk-icon-anim-pulse,
+  .kk-icon-anim-lift,
+  .kk-icon-anim-grid {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
