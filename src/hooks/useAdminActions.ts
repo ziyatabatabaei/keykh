@@ -1,0 +1,620 @@
+import { canUserManageTenant } from '@/src/lib/access';
+import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
+import { toPersianDigits } from '@/src/lib/booking';
+import { hashPassword } from '@/src/lib/crypto';
+import { generateTicketCode, validateTicketInput, validateTicketReply } from '@/src/lib/tickets';
+import type { ToastType } from '@/src/components/ToastHost';
+import type {
+  BusinessCategory,
+  FeatureCatalogItem,
+  KeyKhalieDatabase,
+  NavActionType,
+  NavMenuItem,
+  NavSubMenuItem,
+  PlanLimits,
+  SiteConfig,
+  SubscriptionPlan,
+  TicketCategory,
+  TicketPriority,
+  TicketStatus,
+  User,
+  UserRole,
+} from '@/src/types/contracts';
+
+interface UseAdminActionsArgs {
+  db: KeyKhalieDatabase;
+  updateDb: (updater: (prev: KeyKhalieDatabase) => KeyKhalieDatabase) => void;
+  currentUser: User | null;
+  pushToast: (text: string, type?: ToastType) => void;
+  openAuth: (mode?: 'login' | 'register', message?: string) => void;
+}
+
+export function useAdminActions({
+  db,
+  updateDb,
+  currentUser,
+  pushToast,
+  openAuth,
+}: UseAdminActionsArgs) {
+  const handleUpdateTenantOverrides = (
+    tenantId: string,
+    featureOverrides: Record<string, boolean>,
+    limitOverrides: Partial<PlanLimits>,
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      tenants: prev.tenants.map((t) =>
+        t.id === tenantId ? { ...t, featureOverrides, limitOverrides } : t,
+      ),
+    }));
+    pushToast('تنظیمات اختصاصی قابلیت‌ها و سهمیه برای این مدیر ذخیره شد.');
+  };
+
+  const handleUpdateSiteConfig = (siteConfig: SiteConfig) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      siteConfig,
+    }));
+    pushToast('تنظیمات محتوا و ساختار سایت ذخیره شد.');
+  };
+
+  const handleSubmitContactMessage = (payload: {
+    name: string;
+    phone: string;
+    email?: string;
+    subject: string;
+    message: string;
+  }): { ok: boolean; error?: string } => {
+    if (payload.name.trim().length < 2) {
+      return { ok: false, error: 'لطفاً نام خود را کامل وارد کنید.' };
+    }
+    if (payload.phone.trim().length < 8) {
+      return { ok: false, error: 'شماره تماس معتبر وارد کنید.' };
+    }
+    if (payload.subject.trim().length < 3) {
+      return { ok: false, error: 'موضوع پیام نباید کمتر از ۳ کاراکتر باشد.' };
+    }
+    if (payload.message.trim().length < 10) {
+      return { ok: false, error: 'متن پیام باید حداقل ۱۰ کاراکتر باشد.' };
+    }
+    updateDb((prev) => ({
+      ...prev,
+      contactMessages: [
+        {
+          id: `cm-${Date.now()}`,
+          name: payload.name.trim(),
+          phone: payload.phone.trim(),
+          email: payload.email?.trim() || undefined,
+          subject: payload.subject.trim(),
+          message: payload.message.trim(),
+          status: 'new',
+          createdAt: new Date().toISOString(),
+        },
+        ...(prev.contactMessages ?? []),
+      ],
+    }));
+    pushToast('پیام شما با موفقیت ارسال شد و در صندوق مدیریت ثبت گردید.');
+    return { ok: true };
+  };
+
+  const handleMarkContactMessageReviewed = (messageId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      contactMessages: (prev.contactMessages ?? []).map((m) =>
+        m.id === messageId ? { ...m, status: 'reviewed' } : m,
+      ),
+    }));
+    pushToast('وضعیت پیام به «بررسی‌شده» تغییر یافت.', 'info');
+  };
+
+  const handleChangeTenantPlan = (tenantId: string, planId: string) => {
+    if (!canUserManageTenant(db, currentUser, tenantId)) {
+      pushToast('مجاز به تغییر پلن این کسب‌وکار نیستید.', 'error');
+      return;
+    }
+    const plan = db.plans.find((p) => p.id === planId);
+    updateDb((prev) => ({
+      ...prev,
+      tenants: prev.tenants.map((t) => (t.id === tenantId ? { ...t, planId } : t)),
+    }));
+    pushToast(`پلن کسب‌وکار به «${plan?.name ?? planId}» تغییر کرد.`);
+  };
+
+  const handleToggleTenantActive = (tenantId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      tenants: prev.tenants.map((t) => (t.id === tenantId ? { ...t, isActive: !t.isActive } : t)),
+    }));
+    pushToast('وضعیت فعال بودن کسب‌وکار تغییر کرد.', 'info');
+  };
+
+  const handleAddCategory = (cat: Omit<BusinessCategory, 'id'>) => {
+    if (currentUser?.role !== 'admin') return;
+    if (db.categories.some((c) => c.slug === cat.slug)) {
+      pushToast('این اسلاگ دسته‌بندی قبلاً وجود دارد.', 'error');
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      categories: [...prev.categories, { ...cat, id: `cat-${Date.now()}` }],
+    }));
+    pushToast(`دسته‌بندی «${cat.name}» اضافه شد.`);
+  };
+
+  const handleToggleCategoryActive = (catId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      categories: prev.categories.map((c) =>
+        c.id === catId ? { ...c, isActive: !c.isActive } : c,
+      ),
+    }));
+  };
+
+  const handleUpdateCategory = (
+    catId: string,
+    patch: Partial<Pick<BusinessCategory, 'bookingNoun' | 'bookingVerb' | 'serviceLabel' | 'name'>>,
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      categories: prev.categories.map((c) => (c.id === catId ? { ...c, ...patch } : c)),
+    }));
+    pushToast('واژگان و اطلاعات صنف ذخیره شد.');
+  };
+
+  const handleUpdateCategoryImage = (
+    catId: string,
+    streetImage: string | undefined,
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      categories: prev.categories.map((c) =>
+        c.id === catId
+          ? {
+              ...c,
+              streetImage,
+              ...(streetImage ? { coverImage: streetImage } : {}),
+            }
+          : c,
+      ),
+    }));
+    pushToast(
+      streetImage
+        ? 'تصویر ویترین دسته‌بندی با موفقیت ذخیره شد.'
+        : 'تصویر دسته‌بندی به حالت پیش‌فرض بازگردانی شد.',
+    );
+  };
+
+  const handleToggleGlobalFeature = (featureKey: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      featureCatalog: prev.featureCatalog.map((f) =>
+        f.key === featureKey ? { ...f, globallyEnabled: !f.globallyEnabled } : f,
+      ),
+    }));
+    pushToast('وضعیت سراسری قابلیت به‌روزرسانی شد.', 'info');
+  };
+
+  const handleAddFeatureCatalogItem = (item: FeatureCatalogItem) => {
+    if (currentUser?.role !== 'admin') return;
+    if (db.featureCatalog.some((f) => f.key === item.key)) {
+      pushToast('این کلید قابلیت در کاتالوگ وجود دارد.', 'error');
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      featureCatalog: [...prev.featureCatalog, item],
+      plans: prev.plans.map((p) => ({
+        ...p,
+        features: { ...p.features, [item.key]: false },
+      })),
+    }));
+    pushToast(`قابلیت «${item.name}» به کاتالوگ اضافه شد.`);
+  };
+
+  const handleUpdatePlan = (updatedPlan: SubscriptionPlan) => {
+    if (currentUser?.role !== 'admin') return;
+    const nextPlans = db.plans.map((p) => (p.id === updatedPlan.id ? updatedPlan : p));
+    updateDb((prev) => ({
+      ...prev,
+      plans: prev.plans.map((p) => (p.id === updatedPlan.id ? updatedPlan : p)),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.updatePlans(nextPlans).catch(() => undefined);
+    }
+  };
+
+  const handleCreatePlan = (newPlan: SubscriptionPlan) => {
+    if (currentUser?.role !== 'admin') return;
+    if (db.plans.some((p) => p.id === newPlan.id)) {
+      pushToast('شناسه این پلن قبلاً ثبت شده است.', 'error');
+      return;
+    }
+    const nextPlans = [...db.plans, newPlan];
+    updateDb((prev) => ({
+      ...prev,
+      plans: [...prev.plans, newPlan],
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.updatePlans(nextPlans).catch(() => undefined);
+    }
+    pushToast(`پلن «${newPlan.name}» با موفقیت اضافه شد.`);
+  };
+
+  const handleDeletePlan = (planId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    const assignedTenants = db.tenants.filter((t) => t.planId === planId);
+    if (assignedTenants.length > 0) {
+      pushToast(
+        `ابتدا پلن ${toPersianDigits(assignedTenants.length)} کسب‌وکار فعال روی این پلن را تغییر دهید.`,
+        'error',
+      );
+      return;
+    }
+    const nextPlans = db.plans.filter((p) => p.id !== planId);
+    updateDb((prev) => ({
+      ...prev,
+      plans: prev.plans.filter((p) => p.id !== planId),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.updatePlans(nextPlans).catch(() => undefined);
+    }
+    pushToast('پلن اشتراک حذف شد.', 'info');
+  };
+
+  const handleAdminUpdateUser = async (
+    userId: string,
+    patch: {
+      name: string;
+      phone: string;
+      email?: string;
+      city?: string;
+      bio?: string;
+      specialtyTitle?: string;
+      role: UserRole;
+      tenantId?: string;
+      isDisabled?: boolean;
+      adminNote?: string;
+      newPassword?: string;
+    },
+  ): Promise<{ error?: string }> => {
+    if (!currentUser || currentUser.role !== 'admin') {
+      return { error: 'فقط ادمین کل مجاز به ویرایش حساب کاربران است.' };
+    }
+    const targetUser = db.users.find((u) => u.id === userId);
+    if (!targetUser) {
+      return { error: 'کاربر مورد نظر یافت نشد.' };
+    }
+    const cleanName = patch.name.trim();
+    const cleanPhone = patch.phone.trim();
+    const cleanEmail = patch.email?.trim() || undefined;
+    if (cleanName.length < 2) {
+      return { error: 'نام کاربر باید حداقل ۲ کاراکتر باشد.' };
+    }
+    if (!/^09\d{9}$/.test(cleanPhone)) {
+      return { error: 'شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.' };
+    }
+    const phoneConflict = db.users.some((u) => u.id !== userId && u.phone === cleanPhone);
+    if (phoneConflict) {
+      return { error: 'این شماره موبایل برای کاربر دیگری ثبت شده است.' };
+    }
+    if (cleanEmail) {
+      const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
+      if (!emailOk) {
+        return { error: 'فرمت ایمیل وارد‌شده معتبر نیست.' };
+      }
+      const emailConflict = db.users.some(
+        (u) => u.id !== userId && u.email && u.email.toLowerCase() === cleanEmail.toLowerCase(),
+      );
+      if (emailConflict) {
+        return { error: 'این ایمیل برای کاربر دیگری ثبت شده است.' };
+      }
+    }
+    if (userId === currentUser.id && patch.isDisabled) {
+      return { error: 'امکان غیرفعال‌کردن حساب ادمین فعلی خودتان وجود ندارد.' };
+    }
+    if (userId === currentUser.id && patch.role !== 'admin') {
+      return { error: 'امکان تغییر نقش حساب ادمین فعلی خودتان وجود ندارد.' };
+    }
+    let nextPasswordHash = targetUser.passwordHash;
+    const rawNewPassword = patch.newPassword?.trim() ?? '';
+    if (rawNewPassword.length > 0) {
+      if (rawNewPassword.length < 6) {
+        return { error: 'رمز عبور جدید باید حداقل ۶ کاراکتر باشد.' };
+      }
+      nextPasswordHash = await hashPassword(rawNewPassword);
+    }
+    const linkedTenantId =
+      patch.role === 'manager' ? patch.tenantId?.trim() || undefined : undefined;
+    updateDb((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.id === userId
+          ? {
+              ...u,
+              name: cleanName,
+              phone: cleanPhone,
+              email: cleanEmail,
+              city: patch.city?.trim() || undefined,
+              bio: patch.bio?.trim() || undefined,
+              specialtyTitle: patch.specialtyTitle?.trim() || undefined,
+              role: patch.role,
+              tenantId: linkedTenantId,
+              isDisabled: Boolean(patch.isDisabled),
+              adminNote: patch.adminNote?.trim() || undefined,
+              passwordHash: nextPasswordHash,
+            }
+          : u,
+      ),
+    }));
+    pushToast(`اطلاعات کاربر «${cleanName}» با موفقیت به‌روزرسانی شد.`);
+    return {};
+  };
+
+  const handleAddNavItem = (
+    label: string,
+    actionType: NavActionType,
+    target: string,
+    extra?: { iconName?: NavMenuItem['iconName']; customIconUrl?: string },
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      navMenu: [
+        ...prev.navMenu,
+        {
+          id: `nav-${Date.now()}`,
+          label,
+          actionType,
+          target,
+          iconName: extra?.iconName || undefined,
+          customIconUrl: extra?.customIconUrl?.trim() || undefined,
+          isVisible: true,
+          children: [],
+        },
+      ],
+    }));
+    pushToast(`منوی «${label}» به هدر اضافه شد.`);
+  };
+
+  const handleToggleNavItem = (menuId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      navMenu: prev.navMenu.map((m) =>
+        m.id === menuId ? { ...m, isVisible: !m.isVisible } : m,
+      ),
+    }));
+  };
+
+  const handleUpdateNavItem = (
+    menuId: string,
+    patch: {
+      label: string;
+      actionType: NavActionType;
+      target: string;
+      iconName?: NavMenuItem['iconName'];
+      customIconUrl?: string;
+    },
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      navMenu: prev.navMenu.map((m) =>
+        m.id === menuId
+          ? {
+              ...m,
+              label: patch.label,
+              actionType: patch.actionType,
+              target: patch.target,
+              iconName: patch.iconName || undefined,
+              customIconUrl: patch.customIconUrl?.trim() || undefined,
+            }
+          : m,
+      ),
+    }));
+    pushToast(`منوی «${patch.label}» به‌روزرسانی شد.`);
+  };
+
+  const handleDeleteNavItem = (menuId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      navMenu: prev.navMenu.filter((m) => m.id !== menuId),
+    }));
+    pushToast('منو از هدر حذف شد.', 'info');
+  };
+
+  const handleAddSubMenuItem = (
+    menuId: string,
+    sub: Omit<NavSubMenuItem, 'id' | 'isVisible'>,
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      navMenu: prev.navMenu.map((m) =>
+        m.id === menuId
+          ? {
+              ...m,
+              children: [
+                ...m.children,
+                {
+                  ...sub,
+                  id: `sub-${Date.now()}`,
+                  isVisible: true,
+                },
+              ],
+            }
+          : m,
+      ),
+    }));
+    pushToast(`زیرمنوی «${sub.label}» اضافه شد.`);
+  };
+
+  const handleDeleteSubMenuItem = (menuId: string, subId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    updateDb((prev) => ({
+      ...prev,
+      navMenu: prev.navMenu.map((m) =>
+        m.id === menuId
+          ? { ...m, children: m.children.filter((c) => c.id !== subId) }
+          : m,
+      ),
+    }));
+  };
+
+  const handleCreateTicket = (payload: {
+    tenantId: string;
+    subject: string;
+    category: TicketCategory;
+    priority: TicketPriority;
+    message: string;
+  }): boolean => {
+    if (!currentUser || (currentUser.role !== 'manager' && currentUser.role !== 'admin')) {
+      openAuth('login', 'فقط مدیران کسب‌وکار می‌توانند تیکت پشتیبانی ثبت کنند.');
+      return false;
+    }
+    if (!canUserManageTenant(db, currentUser, payload.tenantId)) {
+      pushToast('امکان ثبت تیکت برای کسب‌وکار دیگر وجود ندارد.', 'error');
+      return false;
+    }
+    const tenant = db.tenants.find((t) => t.id === payload.tenantId);
+    if (!tenant) return false;
+    const validationErr = validateTicketInput(payload.subject, payload.message);
+    if (validationErr) {
+      pushToast(validationErr, 'error');
+      return false;
+    }
+    const nowIso = new Date().toISOString();
+    const ticketCode = generateTicketCode();
+    updateDb((prev) => ({
+      ...prev,
+      tickets: [
+        {
+          id: `tk-${Date.now()}`,
+          ticketCode,
+          tenantId: tenant.id,
+          tenantName: tenant.name,
+          managerUserId: currentUser.id,
+          managerName: currentUser.name,
+          subject: payload.subject.trim(),
+          category: payload.category,
+          priority: payload.priority,
+          status: 'open',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          replies: [
+            {
+              id: `tkr-${Date.now()}`,
+              senderRole: 'manager',
+              senderName: currentUser.name,
+              message: payload.message.trim(),
+              createdAt: nowIso,
+            },
+          ],
+        },
+        ...(prev.tickets ?? []),
+      ],
+    }));
+    pushToast(`تیکت شما با کد ${ticketCode} برای تیم کی خالیه ثبت شد.`);
+    return true;
+  };
+
+  const handleReplyTicket = (ticketId: string, message: string): boolean => {
+    if (!currentUser || (currentUser.role !== 'manager' && currentUser.role !== 'admin')) {
+      return false;
+    }
+    const ticket = (db.tickets ?? []).find((t) => t.id === ticketId);
+    if (!ticket) return false;
+    if (!canUserManageTenant(db, currentUser, ticket.tenantId)) {
+      pushToast('دسترسی به این تیکت مجاز نیست.', 'error');
+      return false;
+    }
+    const err = validateTicketReply(message);
+    if (err) {
+      pushToast(err, 'error');
+      return false;
+    }
+    const nowIso = new Date().toISOString();
+    const senderRole: 'manager' | 'admin' = currentUser.role === 'admin' ? 'admin' : 'manager';
+    updateDb((prev) => ({
+      ...prev,
+      tickets: (prev.tickets ?? []).map((t) =>
+        t.id === ticketId
+          ? {
+              ...t,
+              status: senderRole === 'admin' ? 'answered' : 'open',
+              updatedAt: nowIso,
+              replies: [
+                ...t.replies,
+                {
+                  id: `tkr-${Date.now()}`,
+                  senderRole,
+                  senderName: senderRole === 'admin' ? 'پشتیبانی کی خالیه' : currentUser.name,
+                  message: message.trim(),
+                  createdAt: nowIso,
+                },
+              ],
+            }
+          : t,
+      ),
+    }));
+    pushToast(
+      senderRole === 'admin' ? 'پاسخ پشتیبانی برای مدیر ارسال شد.' : 'پیام شما به تیکت اضافه شد.',
+    );
+    return true;
+  };
+
+  const handleUpdateTicketStatus = (ticketId: string, status: TicketStatus) => {
+    if (!currentUser || (currentUser.role !== 'manager' && currentUser.role !== 'admin')) {
+      return;
+    }
+    const ticket = (db.tickets ?? []).find((t) => t.id === ticketId);
+    if (!ticket) return;
+    if (currentUser.role === 'manager') {
+      if (!canUserManageTenant(db, currentUser, ticket.tenantId) || status !== 'closed') return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      tickets: (prev.tickets ?? []).map((t) =>
+        t.id === ticketId ? { ...t, status, updatedAt: new Date().toISOString() } : t,
+      ),
+    }));
+    pushToast('وضعیت تیکت به‌روزرسانی شد.', 'info');
+  };
+
+  return {
+    handleUpdateTenantOverrides,
+    handleUpdateSiteConfig,
+    handleSubmitContactMessage,
+    handleMarkContactMessageReviewed,
+    handleChangeTenantPlan,
+    handleToggleTenantActive,
+    handleAddCategory,
+    handleToggleCategoryActive,
+    handleUpdateCategory,
+    handleUpdateCategoryImage,
+    handleToggleGlobalFeature,
+    handleAddFeatureCatalogItem,
+    handleUpdatePlan,
+    handleCreatePlan,
+    handleDeletePlan,
+    handleAdminUpdateUser,
+    handleAddNavItem,
+    handleToggleNavItem,
+    handleUpdateNavItem,
+    handleDeleteNavItem,
+    handleAddSubMenuItem,
+    handleDeleteSubMenuItem,
+    handleCreateTicket,
+    handleReplyTicket,
+    handleUpdateTicketStatus,
+  };
+}

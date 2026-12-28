@@ -3,6 +3,7 @@ import {
   PlanLimits,
   SubscriptionPlan,
   Tenant,
+  User,
 } from '@/src/types/contracts';
 import { getCurrentMonthPrefix } from './booking';
 
@@ -142,4 +143,29 @@ export function getPlanUsage(
 
 export function formatLimitValue(limit: number): string {
   return limit === -1 ? 'نامحدود' : `${limit.toLocaleString('fa-IR')}`;
+}
+
+/**
+ * Centralized tenant-management authorization boundary.
+ * Ready for future multi-branch / multi-manager memberships without duplicating
+ * scattered `user.tenantId === tenantId` checks across components.
+ */
+export function canUserManageTenant(
+  db: Pick<KeyKhalieDatabase, 'memberships' | 'tenants'>,
+  user: User | null | undefined,
+  tenantId: string | undefined,
+): boolean {
+  if (!user || !tenantId || user.isDisabled) return false;
+  if (user.role === 'admin') return true;
+  if (user.role !== 'manager') return false;
+  if (user.tenantId === tenantId) return true;
+  if (Array.isArray(user.tenantIds) && user.tenantIds.includes(tenantId)) return true;
+  const tenant = db.tenants.find((t) => t.id === tenantId);
+  if (tenant?.ownerUserId === user.id) return true;
+  return (db.memberships ?? []).some(
+    (m) =>
+      m.userId === user.id &&
+      m.tenantId === tenantId &&
+      (m.role === 'owner' || m.role === 'manager'),
+  );
 }

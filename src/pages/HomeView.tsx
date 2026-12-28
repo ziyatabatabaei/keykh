@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   ArrowLeft,
   BellRing,
@@ -96,7 +96,7 @@ interface HomeViewProps {
   onRetryMap?: () => void;
 }
 
-export function HomeView({
+export const HomeView = memo(function HomeView({
   db,
   locationFilter,
   quotaExceeded,
@@ -613,4 +613,4 @@ export function HomeView({
       })}
     </div>
   );
-}
+});

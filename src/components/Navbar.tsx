@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Bell,
@@ -97,7 +97,7 @@ function renderSubIcon(name?: NavSubMenuItem['iconName']) {
   }
 }
 
-export function Navbar({
+export const Navbar = memo(function Navbar({
   activeView,
   activeCustomSlug,
   currentUser,
@@ -891,4 +891,4 @@ export function Navbar({
       {typeof document !== 'undefined' ? createPortal(mobileDrawerNode, document.body) : mobileDrawerNode}
     </>
   );
-}
+});

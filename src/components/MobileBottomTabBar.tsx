@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   CalendarCheck,
   Clock,
@@ -155,7 +155,7 @@ function resolveRoleKey(currentUser: User | null): MobileNavRoleKey {
  * (guest, customer, manager, admin) — including the circular elevated center orb.
  * Strictly highlights at most ONE active tab and animates every tap with fluid GPU motion.
  */
-export function MobileBottomTabBar({
+export const MobileBottomTabBar = memo(function MobileBottomTabBar({
   items,
   mobileNavByRole,
   activeView,
@@ -642,4 +642,4 @@ export function MobileBottomTabBar({
       </nav>
     </div>
   );
-}
+});

@@ -19,8 +19,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -46,14 +46,17 @@ export default defineConfig(() => {
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     build: {
+      // `vendor-three` (~575 KB raw, ~147 KB gzip) is strictly lazy-loaded via IntersectionObserver
+      chunkSizeWarningLimit: 620,
       rollupOptions: {
         output: {
           manualChunks(id: string) {
             if (!id.includes('node_modules')) return undefined;
+            if (id.includes('/three/examples/')) return 'vendor-three-addons';
             if (id.includes('/three/')) return 'vendor-three';
             if (id.includes('/@vis.gl/react-google-maps/')) return 'vendor-maps';
             if (id.includes('/gsap/')) return 'vendor-gsap';

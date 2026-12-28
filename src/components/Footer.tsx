@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   ArrowLeft,
   Briefcase,
@@ -23,7 +24,7 @@ interface FooterProps {
   onResetDemo?: () => void;
 }
 
-export function Footer({
+export const Footer = memo(function Footer({
   theme,
   footerConfig,
   canResetDemo,
@@ -212,4 +213,4 @@ export function Footer({
       </div>
     </footer>
   );
-}
+});

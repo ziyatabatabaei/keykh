@@ -6386,7 +6386,8 @@ test('Phase 42: hybrid mobile app-first HomeDiscoveryDeck, desktop section prese
 
   const appSrc = read('src/App.tsx');
   assert.ok(
-    appSrc.includes('onOpenGlobalSearch={() => setSearchModalOpen(true)}'),
+    appSrc.includes('onOpenGlobalSearch={handleOpenGlobalSearch}') ||
+      appSrc.includes('onOpenGlobalSearch={() => setSearchModalOpen(true)}'),
     'App.tsx must wire search pill to GlobalSearchModal',
   );
 
@@ -6568,4 +6569,71 @@ test('Phase 46: scroll threshold state, debounced DB save with lifecycle flush, 
 
   const cssSrc = read('src/index.css');
   assert.ok(cssSrc.includes('backdrop-filter: blur(12px) saturate(1.35);'));
+});
+
+test('Phase 47: zero Vite build warnings, centralized canUserManageTenant helper, extracted App hooks & memoized shell components', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Vite config uses import.meta.dirname and clean chunk limits without losing vendor-three
+  const viteSrc = read('vite.config.ts');
+  assert.ok(!viteSrc.includes('__dirname'), 'vite.config.ts must not use __dirname');
+  assert.ok(viteSrc.includes('import.meta.dirname'));
+  assert.ok(viteSrc.includes('vendor-three'));
+  assert.ok(viteSrc.includes('chunkSizeWarningLimit: 620'));
+
+  // 2) Centralized canUserManageTenant access boundary supports admin, owner, tenantIds & memberships
+  const { canUserManageTenant } = await import('../src/lib/access');
+  const db = createSeedDatabase();
+  const t0 = db.tenants[0]!;
+  const t1 = db.tenants[1]!;
+  const adminUser = db.users.find((u) => u.role === 'admin')!;
+  const baseMgr = db.users.find((u) => u.role === 'manager' && u.tenantId === t0.id)!;
+  const custUser = db.users.find((u) => u.role === 'customer')!;
+
+  assert.equal(canUserManageTenant(db, adminUser, t0.id), true);
+  assert.equal(canUserManageTenant(db, baseMgr, t0.id), true);
+  assert.equal(canUserManageTenant(db, baseMgr, t1.id), false);
+  assert.equal(canUserManageTenant(db, { ...baseMgr, isDisabled: true }, t0.id), false);
+  assert.equal(canUserManageTenant(db, custUser, t0.id), false);
+  assert.equal(canUserManageTenant(db, { ...baseMgr, tenantIds: [t1.id] }, t1.id), true);
+  assert.equal(
+    canUserManageTenant(
+      {
+        ...db,
+        memberships: [
+          {
+            id: 'mem-1',
+            userId: baseMgr.id,
+            tenantId: t1.id,
+            role: 'manager',
+            permissions: [],
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      },
+      baseMgr,
+      t1.id,
+    ),
+    true,
+  );
+
+  // 3) Extracted hooks wired in App.tsx & reduced App.tsx footprint
+  assert.ok(fs.existsSync(path.resolve(process.cwd(), 'src/hooks/useManagerCatalogActions.ts')));
+  assert.ok(fs.existsSync(path.resolve(process.cwd(), 'src/hooks/useAdminActions.ts')));
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('useManagerCatalogActions'));
+  assert.ok(appSrc.includes('useAdminActions'));
+  assert.ok(appSrc.includes('canUserManageTenant'));
+
+  // 4) Core shell views/bars wrapped in memo for smooth universal device responsiveness
+  for (const rel of [
+    'src/pages/HomeView.tsx',
+    'src/components/Navbar.tsx',
+    'src/components/Footer.tsx',
+    'src/components/MobileBottomTabBar.tsx',
+  ]) {
+    assert.ok(read(rel).includes('= memo('), `${rel} must be wrapped in React.memo`);
+  }
 });
