@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -33,7 +33,7 @@ interface ContactViewProps {
   onGoHome?: () => void;
 }
 
-export function ContactView({
+export const ContactView = memo(function ContactView({
   contactConfig,
   supportChannels,
   onSubmitMessage,
@@ -380,4 +380,4 @@ export function ContactView({
       </div>
     </div>
   );
-}
+});

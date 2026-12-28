@@ -38,7 +38,6 @@ import {
   sanitizeCustomChannels,
   WpBootstrapPayload,
 } from './wpRepository';
-import { loadDatabase } from './repository';
 
 export type ApiDriverMode = 'wordpress-bff' | 'preview-sandbox';
 
@@ -406,6 +405,7 @@ export const apiClient = {
     signal?: AbortSignal,
   ): Promise<PaginatedResult<Tenant>> {
     if (!isWordPressApiEnabled()) {
+      const { loadDatabase } = await import('./repository');
       return queryTenantsPage(loadDatabase(), query);
     }
 
@@ -446,6 +446,7 @@ export const apiClient = {
   }> {
     const config = resolveApiDriverConfig();
     if (config.mode === 'preview-sandbox') {
+      const { loadDatabase } = await import('./repository');
       return { db: loadDatabase(), source: 'preview-sandbox' };
     }
 
@@ -715,6 +716,7 @@ export const apiClient = {
     signal?: AbortSignal,
   ): Promise<PaginatedResult<Appointment>> {
     if (!isWordPressApiEnabled()) {
+      const { loadDatabase } = await import('./repository');
       return queryAppointmentsPage(loadDatabase(), query);
     }
 

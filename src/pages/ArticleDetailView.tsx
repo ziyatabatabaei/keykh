@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -42,7 +42,7 @@ interface ArticleDetailViewProps {
   }) => boolean;
 }
 
-export function ArticleDetailView({
+export const ArticleDetailView = memo(function ArticleDetailView({
   articles,
   articleSlug,
   comments,
@@ -465,7 +465,7 @@ export function ArticleDetailView({
                         <div className="text-[11px] font-semibold text-teal-700 dark:text-teal-400">
                           {rel.category} · {formatReadTime(rel)}
                         </div>
-                        <h3 className="text-sm font-bold leading-6 text-slate-900 dark:text-slate-50 line-clamp-2">
+                        <h3 className="text-sm font-bold leading-6 text-slate-900 dark:text-slate-50 break-words">
                           {rel.title}
                         </h3>
                       </div>
@@ -483,4 +483,4 @@ export function ArticleDetailView({
       </div>
     </div>
   );
-}
+});

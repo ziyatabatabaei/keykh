@@ -166,16 +166,16 @@ export function GuidesSection({
                 </button>
 
                 <div className="p-4 sm:p-5 space-y-2">
-                  <h3 className="text-sm sm:text-[15px] font-bold leading-7 text-slate-900 dark:text-slate-50 line-clamp-2">
+                  <h3 className="text-sm sm:text-[15px] font-bold leading-7 text-slate-900 dark:text-slate-50 break-words">
                     <button
                       type="button"
                       onClick={() => openArticleCard(article)}
-                      className="text-right hover:text-teal-700 dark:hover:text-teal-400 transition-colors cursor-pointer"
+                      className="text-right hover:text-teal-700 dark:hover:text-teal-400 transition-colors cursor-pointer break-words"
                     >
                       {article.title}
                     </button>
                   </h3>
-                  <p className="text-xs leading-6 text-slate-600 dark:text-slate-300 line-clamp-3">
+                  <p className="text-xs leading-6 text-slate-600 dark:text-slate-300 break-words">
                     {article.excerpt}
                   </p>
                   {artTags.length > 0 && (

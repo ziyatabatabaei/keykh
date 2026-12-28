@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Store } from 'lucide-react';
 import { BusinessCategory, UserRole } from '@/src/types/contracts';
 import { hashPassword } from '@/src/lib/crypto';
@@ -37,7 +37,7 @@ interface RegisterBusinessViewProps {
   }) => { error?: string };
 }
 
-export function RegisterBusinessView({
+export const RegisterBusinessView = memo(function RegisterBusinessView({
   categories,
   onBack,
   onGoPlans,
@@ -427,5 +427,5 @@ export function RegisterBusinessView({
       </div>
     </div>
   );
-}
+});
 

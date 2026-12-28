@@ -128,11 +128,11 @@ export const Footer = memo(function Footer({
                     className="w-full py-2.5 text-right hover:text-teal-700 dark:hover:text-teal-300 transition-colors cursor-pointer flex items-center justify-between gap-2.5 group"
                   >
                     <span className="min-w-0 space-y-0.5">
-                      <span className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300">
-                        <span className="w-1.5 h-1.5 rounded-full bg-teal-700 dark:bg-blue-400 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{item.label}</span>
+                      <span className="flex items-start gap-2 text-xs font-bold leading-snug text-slate-900 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300">
+                        <span className="w-1.5 h-1.5 mt-1.5 rounded-full bg-teal-700 dark:bg-blue-400 shrink-0" aria-hidden="true" />
+                        <span className="break-words">{item.label}</span>
                       </span>
-                      <span className="block text-[11px] text-slate-600 dark:text-slate-400 truncate pr-3.5">
+                      <span className="block text-[11px] leading-5 text-slate-600 dark:text-slate-400 break-words pr-3.5">
                         {item.description}
                       </span>
                     </span>
@@ -164,11 +164,11 @@ export const Footer = memo(function Footer({
                     className="w-full py-2.5 text-right hover:text-teal-700 dark:hover:text-teal-300 transition-colors cursor-pointer flex items-center justify-between gap-2.5 group"
                   >
                     <span className="min-w-0 space-y-0.5">
-                      <span className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300">
-                        <span className="w-1.5 h-1.5 rounded-full bg-slate-700 dark:bg-slate-300 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{item.label}</span>
+                      <span className="flex items-start gap-2 text-xs font-bold leading-snug text-slate-900 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300">
+                        <span className="w-1.5 h-1.5 mt-1.5 rounded-full bg-slate-700 dark:bg-slate-300 shrink-0" aria-hidden="true" />
+                        <span className="break-words">{item.label}</span>
                       </span>
-                      <span className="block text-[11px] text-slate-600 dark:text-slate-400 truncate pr-3.5">
+                      <span className="block text-[11px] leading-5 text-slate-600 dark:text-slate-400 break-words pr-3.5">
                         {item.description}
                       </span>
                     </span>

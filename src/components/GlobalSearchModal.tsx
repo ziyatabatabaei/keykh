@@ -257,7 +257,7 @@ export function GlobalSearchModal({
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className={`text-sm font-bold truncate transition-colors ${
+                        className={`text-sm font-bold break-words leading-snug transition-colors ${
                           isHighlighted
                             ? 'text-teal-800 dark:text-blue-300'
                             : 'text-slate-900 dark:text-slate-50 group-hover:text-teal-700 dark:group-hover:text-blue-400'
@@ -282,7 +282,7 @@ export function GlobalSearchModal({
                         </span>
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                    <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 break-words">
                       {tenant.tagline}
                     </p>
                   </div>

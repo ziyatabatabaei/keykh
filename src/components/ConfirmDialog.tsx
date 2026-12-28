@@ -76,7 +76,7 @@ export function ConfirmDialog({ dialog, onClose }: ConfirmDialogProps) {
                 </span>
                 <h2
                   id="kk-confirm-title"
-                  className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50 truncate"
+                  className="text-sm sm:text-base font-extrabold leading-snug text-slate-900 dark:text-slate-50 break-words"
                 >
                   {dialog.title}
                 </h2>

@@ -99,7 +99,7 @@ export const ManagerApptDetailModal = memo(function ManagerApptDetailModal({
         <div className="shrink-0 px-4 sm:px-5 pt-3 sm:pt-4 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-extrabold text-slate-950 dark:text-slate-50 truncate">
+              <h2 className="text-base font-extrabold leading-snug text-slate-950 dark:text-slate-50 break-words">
                 {appt.customerName}
               </h2>
               <span className={`text-[11px] font-extrabold ${sMeta.className}`}>

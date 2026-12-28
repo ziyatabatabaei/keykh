@@ -196,12 +196,12 @@ export function TenantShareModal({
                 logoText || businessName.slice(0, 1)
               )}
             </div>
-            <div className="min-w-0">
-              <div className="text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-sm font-extrabold leading-snug text-slate-900 dark:text-slate-50 break-words">
                 {businessName}
               </div>
               {tagline && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
+                <p className="text-xs leading-5 text-slate-500 dark:text-slate-400 break-words">
                   {tagline}
                 </p>
               )}

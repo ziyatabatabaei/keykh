@@ -567,7 +567,7 @@ export const Navbar = memo(function Navbar({
                                 {renderSubIcon(sub.iconName)}
                               </span>
                               <span className="min-w-0 space-y-0.5">
-                                <span className="block text-xs font-bold text-slate-900 dark:text-slate-100 transition-colors truncate">
+                                <span className="block text-xs font-bold leading-snug text-slate-900 dark:text-slate-100 transition-colors break-words">
                                   {sub.label}
                                 </span>
                                 {sub.description && (
@@ -727,7 +727,7 @@ export const Navbar = memo(function Navbar({
                 <div className="absolute top-full left-0 pt-2.5 w-64 z-50">
                   <div className="kk-surface-elevated rounded-2xl bg-white dark:bg-slate-900 p-2 space-y-0.5">
                     <div className="px-3 py-2 mb-1 border-b border-slate-200 dark:border-slate-800">
-                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                      <div className="text-xs font-bold leading-snug text-slate-900 dark:text-slate-100 break-words">
                         {currentUser.name}
                       </div>
                       <div className="text-[11px] text-slate-600 dark:text-slate-300">

@@ -123,18 +123,18 @@ export const TenantPortfolioGallerySection = memo(function TenantPortfolioGaller
                   </span>
                 </div>
                 <div className="p-3 sm:p-4 space-y-1">
-                  <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                  <div className="text-xs sm:text-sm font-bold leading-snug text-slate-900 dark:text-slate-100 break-words">
                     {item.title}
                   </div>
                   {item.serviceName && (
                     <div
-                      className="text-[11px] font-semibold truncate"
+                      className="text-[11px] font-semibold leading-snug break-words"
                       style={{ color: resolvedAccentHex }}
                     >
                       مربوط به: {item.serviceName}
                     </div>
                   )}
-                  <p className="text-[11px] sm:text-xs leading-5 text-slate-500 dark:text-slate-400 line-clamp-2">
+                  <p className="text-[11px] sm:text-xs leading-5 text-slate-500 dark:text-slate-400 break-words">
                     {item.caption}
                   </p>
                 </div>

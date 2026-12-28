@@ -69,10 +69,10 @@ function ProfileStage() {
               ر
             </div>
             <div className="space-y-0.5 min-w-0">
-              <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
+              <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 break-words leading-snug">
                 استودیو پیرایش رادین
               </div>
-              <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+              <div className="text-[10.5px] text-slate-500 dark:text-slate-400 break-words leading-snug">
                 آرایشگاه مردانه · جردن
               </div>
             </div>
@@ -102,7 +102,7 @@ function ProfileStage() {
                   {focused && (
                     <MousePointerClick className="w-3.5 h-3.5 text-teal-700 dark:text-blue-300 shrink-0" />
                   )}
-                  <span className="font-bold text-slate-900 dark:text-slate-100 truncate">{svc.name}</span>
+                  <span className="font-bold text-slate-900 dark:text-slate-100 break-words leading-snug">{svc.name}</span>
                 </div>
                 <div className="flex items-center gap-2 tabular-nums shrink-0 whitespace-nowrap">
                   <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
@@ -482,7 +482,7 @@ function ReminderStage() {
               >
                 {s.badge}
               </span>
-              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 break-words leading-snug">
                 {s.title}
               </span>
             </div>

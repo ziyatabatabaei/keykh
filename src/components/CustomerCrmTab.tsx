@@ -293,7 +293,7 @@ export function CustomerCrmTab({
             <Star className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>مجموع ارزش خرید</span>
           </div>
-          <div className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-50 tabular-nums truncate">
+          <div className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-50 tabular-nums break-words leading-snug">
             {formatPersianPrice(kpis.totalLtv)}
           </div>
         </div>
@@ -397,16 +397,16 @@ export function CustomerCrmTab({
                             {c.name.slice(0, 1)}
                           </div>
                           <div className="min-w-0">
-                            <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                            <div className="font-bold text-slate-900 dark:text-slate-100 break-words leading-snug">
                               {c.name}
                             </div>
                             <div className="text-[11px] text-slate-500 font-mono-num" dir="ltr">
                               {c.phone}
                             </div>
                             {c.notes && (
-                              <div className="text-[11px] text-teal-700 dark:text-blue-400 truncate max-w-[220px] mt-0.5 flex items-center gap-1">
-                                <FileText className="w-3 h-3 shrink-0" />
-                                <span className="truncate">{c.notes}</span>
+                              <div className="text-[11px] text-teal-700 dark:text-blue-400 max-w-[240px] mt-0.5 flex items-start gap-1">
+                                <FileText className="w-3 h-3 shrink-0 mt-0.5" />
+                                <span className="break-words leading-snug">{c.notes}</span>
                               </div>
                             )}
                           </div>
@@ -434,7 +434,7 @@ export function CustomerCrmTab({
                           {c.lastVisitDate ? formatJalaliDate(c.lastVisitDate) : '—'}
                         </div>
                         {c.favoriteServiceName && (
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 break-words max-w-[180px] leading-snug">
                             {c.favoriteServiceName}
                           </div>
                         )}
@@ -472,7 +472,7 @@ export function CustomerCrmTab({
                         {c.name.slice(0, 1)}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                        <div className="text-sm font-bold text-slate-900 dark:text-slate-100 break-words leading-snug">
                           {c.name}
                         </div>
                         <div className="text-[11px] text-slate-500 font-mono-num" dir="ltr">
@@ -491,7 +491,7 @@ export function CustomerCrmTab({
                   </div>
                   {renderBadgeRow(c)}
                   {c.notes && (
-                    <div className="text-[11px] text-teal-700 dark:text-blue-400 line-clamp-1">
+                    <div className="text-[11px] text-teal-700 dark:text-blue-400 break-words leading-snug">
                       یادداشت: {c.notes}
                     </div>
                   )}
@@ -523,7 +523,7 @@ export function CustomerCrmTab({
                     {selectedCustomer.name.slice(0, 1)}
                   </div>
                   <div className="min-w-0 space-y-1">
-                    <h2 className="text-base font-black text-slate-900 dark:text-slate-50 truncate">
+                    <h2 className="text-base font-black text-slate-900 dark:text-slate-50 break-words leading-snug">
                       {selectedCustomer.name}
                     </h2>
                     <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -738,7 +738,7 @@ export function CustomerCrmTab({
                       <span>تاریخچه مراجعات ({toPersianDigits(selectedCustomer.appointments.length)})</span>
                     </h3>
                     {selectedCustomer.favoriteServiceName && (
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 break-words text-left max-w-[200px] leading-snug">
                         پرتکرار: {selectedCustomer.favoriteServiceName}
                       </span>
                     )}

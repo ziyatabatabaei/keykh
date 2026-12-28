@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -32,7 +32,7 @@ interface ArticlesViewProps {
   onGoHome?: () => void;
 }
 
-export function ArticlesView({
+export const ArticlesView = memo(function ArticlesView({
   articles,
   initialCategory,
   onOpenArticle,
@@ -277,7 +277,7 @@ export function ArticlesView({
                         )}
                       </div>
 
-                      <h2 className="text-[13.5px] sm:text-base font-extrabold leading-5 sm:leading-7 text-slate-900 dark:text-slate-50 line-clamp-2">
+                      <h2 className="text-[13.5px] sm:text-base font-extrabold leading-6 sm:leading-7 text-slate-900 dark:text-slate-50 break-words">
                         <button
                           type="button"
                           onClick={() => onOpenArticle(slug)}
@@ -287,7 +287,7 @@ export function ArticlesView({
                         </button>
                       </h2>
 
-                      <p className="text-[11.5px] sm:text-xs leading-5 sm:leading-6 text-slate-600 dark:text-slate-300 line-clamp-2 sm:line-clamp-3">
+                      <p className="text-[11.5px] sm:text-xs leading-5 sm:leading-6 text-slate-600 dark:text-slate-300 break-words">
                         {article.excerpt}
                       </p>
 
@@ -314,7 +314,7 @@ export function ArticlesView({
                     </div>
 
                     <div className="flex sm:hidden items-center justify-between gap-2 pt-1 text-[11px] font-bold text-teal-700 dark:text-teal-400">
-                      <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                      <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 break-words">
                         {article.publishedAt ? formatJalaliDate(article.publishedAt.slice(0, 10)) : article.authorName}
                       </span>
                       <button
@@ -346,4 +346,4 @@ export function ArticlesView({
       )}
     </div>
   );
-}
+});

@@ -1,7 +1,8 @@
-import { KeyKhalieDatabase, NavMenuItem } from '@/src/types/contracts';
+import { KeyKhalieDatabase } from '@/src/types/contracts';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
 import { getTodayIso } from '@/src/lib/booking';
 import {
+  DEFAULT_NAV_MENU,
   DEFAULT_WORKING_DAYS,
   GENERATED_IMAGES,
   STREET_ELEVATION_IMAGES,
@@ -10,174 +11,13 @@ import {
 } from '@/src/data/defaults';
 
 export {
+  DEFAULT_NAV_MENU,
   DEFAULT_WORKING_DAYS,
   GENERATED_IMAGES,
   STREET_ELEVATION_IMAGES,
   STREET_IMAGES,
   STREET_PROP_IMAGES,
 };
-
-export const DEFAULT_NAV_MENU: NavMenuItem[] = [
-  {
-    id: 'nav-businesses',
-    label: 'کسب‌وکارها',
-    actionType: 'view',
-    target: 'businesses',
-    isVisible: true,
-    children: [
-      {
-        id: 'sub-barber',
-        label: 'آرایشگاه مردانه',
-        description: 'اصلاح کلاسیک، فید و استایل اختصاصی',
-        actionType: 'category',
-        target: 'cat-barber',
-        iconName: 'scissors',
-        isVisible: true,
-      },
-      {
-        id: 'sub-beauty',
-        label: 'سالن زیبایی زنانه',
-        description: 'رنگ و لایت، پوست و خدمات تخصصی',
-        actionType: 'category',
-        target: 'cat-beauty',
-        iconName: 'sparkles',
-        isVisible: true,
-      },
-      {
-        id: 'sub-gamenet',
-        label: 'گیم‌نت و مرکز بازی',
-        description: 'رزرو سیستم VIP و اتاق کنسول',
-        actionType: 'category',
-        target: 'cat-gamenet',
-        iconName: 'gamepad',
-        isVisible: true,
-      },
-      {
-        id: 'sub-mechanic',
-        label: 'تعمیرگاه و مکانیکی',
-        description: 'سرویس دوره‌ای، دیاگ و پذیرش نوبت‌دار',
-        actionType: 'category',
-        target: 'cat-mechanic',
-        iconName: 'wrench',
-        isVisible: true,
-      },
-      {
-        id: 'sub-cafe',
-        label: 'کافه و رستوران',
-        description: 'رزرو میز مطالعه، جلسه و دورهمی',
-        actionType: 'category',
-        target: 'cat-cafe',
-        iconName: 'coffee',
-        isVisible: true,
-      },
-      {
-        id: 'sub-clinic',
-        label: 'کلینیک و مطب',
-        description: 'نوبت‌دهی پزشک، دندانپزشکی و مشاوره تخصصی',
-        actionType: 'category',
-        target: 'cat-clinic',
-        iconName: 'stethoscope',
-        isVisible: true,
-      },
-      {
-        id: 'sub-sports',
-        label: 'سالن ورزشی',
-        description: 'رزرو سانس سالن، زمین پدل و مربی اختصاصی',
-        actionType: 'category',
-        target: 'cat-sports',
-        iconName: 'dumbbell',
-        isVisible: true,
-      },
-    ],
-  },
-  {
-    id: 'nav-plans',
-    label: 'امکانات و پلن‌ها',
-    actionType: 'view',
-    target: 'plans',
-    isVisible: true,
-    children: [
-      {
-        id: 'sub-plans-compare',
-        label: 'مقایسه پلن‌های اشتراک',
-        description: 'مشاهده تعرفه و محدودیت‌های هر پلن',
-        actionType: 'view',
-        target: 'plans',
-        iconName: 'layers',
-        isVisible: true,
-      },
-      {
-        id: 'sub-demo-tenant',
-        label: 'نمونه صفحه اختصاصی',
-        description: 'پیش‌نمایش پروفایل کامل یک کسب‌وکار',
-        actionType: 'tenant',
-        target: 'barber',
-        iconName: 'grid',
-        isVisible: true,
-      },
-    ],
-  },
-  {
-    id: 'nav-panels',
-    label: 'پنل‌ها',
-    actionType: 'view',
-    target: 'manager',
-    isVisible: true,
-    children: [
-      {
-        id: 'sub-customer',
-        label: 'پنل مشتری',
-        description: 'پیگیری و مدیریت نوبت‌های ثبت‌شده',
-        actionType: 'view',
-        target: 'customer',
-        iconName: 'user',
-        isVisible: true,
-      },
-      {
-        id: 'sub-manager',
-        label: 'پنل مدیر کسب‌وکار',
-        description: 'مدیریت خدمات، ساعات کاری و گالری',
-        actionType: 'view',
-        target: 'manager',
-        iconName: 'layers',
-        isVisible: true,
-      },
-      {
-        id: 'sub-admin',
-        label: 'پنل ادمین کل',
-        description: 'کنترل پلن‌ها، امکانات و منوهای سایت',
-        actionType: 'view',
-        target: 'admin',
-        iconName: 'shield',
-        isVisible: true,
-      },
-    ],
-  },
-  {
-    id: 'nav-articles',
-    label: 'مقالات',
-    actionType: 'view',
-    target: 'articles',
-    isVisible: true,
-    children: [],
-  },
-  {
-    id: 'nav-about',
-    label: 'درباره ما',
-    actionType: 'view',
-    target: 'about',
-    isVisible: true,
-    children: [],
-  },
-  {
-    id: 'nav-contact',
-    label: 'تماس با ما',
-    actionType: 'view',
-    target: 'contact',
-    isVisible: true,
-    children: [],
-  },
-];
 
 function offsetDate(daysFromToday: number): string {
   const base = new Date();

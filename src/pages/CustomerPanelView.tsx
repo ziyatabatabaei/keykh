@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   BellRing,
@@ -8,16 +8,13 @@ import {
   Copy,
   ExternalLink,
   Heart,
-  MapPin,
   MessageSquare,
   Pencil,
   Phone,
   RefreshCw,
-  Search,
   Send,
   Star,
   Trash2,
-  Upload,
   UserRound,
   WifiOff,
   X,
@@ -42,10 +39,15 @@ import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialo
 import { StackedWalletDeck } from '@/src/components/StackedWalletDeck';
 import { hexToRgba, resolveTenantAccentHex } from '@/src/lib/categoryDecor';
 import { sanitizeSafeHref } from '@/src/lib/security';
-import { uploadMediaFile } from '@/src/lib/mediaStorage';
 import { playUiSound } from '@/src/lib/soundEffects';
 import { usePanelSwipe } from '@/src/hooks/usePanelSwipe';
-import { ValidatedInput } from '@/src/components/ValidatedInputs';
+
+const CustomerProfileTab = lazy(() =>
+  import('@/src/components/CustomerProfileTab').then((m) => ({ default: m.CustomerProfileTab })),
+);
+const CustomerFavoritesTab = lazy(() =>
+  import('@/src/components/CustomerFavoritesTab').then((m) => ({ default: m.CustomerFavoritesTab })),
+);
 
 function TenantThumb({
   tenant,
@@ -139,7 +141,7 @@ interface CustomerPanelViewProps {
   }) => void;
 }
 
-export function CustomerPanelView({
+export const CustomerPanelView = memo(function CustomerPanelView({
   db,
   currentUser,
   requestedSection,
@@ -159,16 +161,6 @@ export function CustomerPanelView({
   const [focusTenantSlug, setFocusTenantSlug] = useState<string | null>(null);
   const [highlightedApptId, setHighlightedApptId] = useState<string | null>(null);
   const [custMessageDraft, setCustMessageDraft] = useState('');
-  const [nameDraft, setNameDraft] = useState(currentUser?.name ?? '');
-  const [phoneDraft, setPhoneDraft] = useState(currentUser?.phone ?? '');
-  const [emailDraft, setEmailDraft] = useState(currentUser?.email ?? '');
-  const [cityDraft, setCityDraft] = useState(currentUser?.city ?? '');
-  const [birthDateDraft, setBirthDateDraft] = useState(currentUser?.birthDate ?? '');
-  const [bioDraft, setBioDraft] = useState(currentUser?.bio ?? '');
-  const [avatarDraft, setAvatarDraft] = useState(currentUser?.avatarImage ?? '');
-  const [profileImageError, setProfileImageError] = useState<string | null>(null);
-  const [profileSavedFlash, setProfileSavedFlash] = useState(false);
-  const [quickFavSearch, setQuickFavSearch] = useState('');
   const [reviewTarget, setReviewTarget] = useState<{ appointmentId: string; tenantId: string; label: string } | null>(null);
   const [ratingDraft, setRatingDraft] = useState(5);
   const [commentDraft, setCommentDraft] = useState('');
@@ -186,17 +178,6 @@ export function CustomerPanelView({
     () => (currentUser ? loadCachedCustomerAppointments(currentUser.id) : null),
     [currentUser, isOnline],
   );
-
-  useEffect(() => {
-    if (!currentUser) return;
-    setNameDraft(currentUser.name);
-    setPhoneDraft(currentUser.phone);
-    setEmailDraft(currentUser.email ?? '');
-    setCityDraft(currentUser.city ?? '');
-    setBirthDateDraft(currentUser.birthDate ?? '');
-    setBioDraft(currentUser.bio ?? '');
-    setAvatarDraft(currentUser.avatarImage ?? '');
-  }, [currentUser?.id]);
 
   const scrollToFocusedAppointments = (targetApptId?: string) => {
     window.setTimeout(() => {
@@ -455,53 +436,10 @@ export function CustomerPanelView({
     );
   }
 
-  const handleSaveProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (nameDraft.trim().length < 2) return;
-    onUpdateProfile({
-      name: nameDraft.trim(),
-      phone: phoneDraft.trim(),
-      email: emailDraft.trim(),
-      city: cityDraft.trim(),
-      birthDate: birthDateDraft.trim(),
-      bio: bioDraft.trim(),
-      avatarImage: avatarDraft,
-    });
-    setProfileSavedFlash(true);
-    window.setTimeout(() => setProfileSavedFlash(false), 2400);
-  };
-
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !currentUser) return;
-    setProfileImageError(null);
-    try {
-      const uploaded = await uploadMediaFile(file, {
-        tenantId: currentUser.id,
-        kind: 'logo',
-        altText: `تصویر پروفایل ${currentUser.name}`,
-      });
-      setAvatarDraft(uploaded.url);
-    } catch (err) {
-      setProfileImageError(err instanceof Error ? err.message : 'آپلود تصویر پروفایل انجام نشد.');
-    }
-  };
-
   const userAvatarSrc = currentUser.avatarImage && isSafeImageSrc(currentUser.avatarImage) ? currentUser.avatarImage : '';
 
   const switchCustomerTab = (next: 'appointments' | 'favorites' | 'profile') => {
     setActiveTab(next);
-    if (next === 'profile') {
-      setNameDraft(currentUser.name);
-      setPhoneDraft(currentUser.phone);
-      setEmailDraft(currentUser.email ?? '');
-      setCityDraft(currentUser.city ?? '');
-      setBirthDateDraft(currentUser.birthDate ?? '');
-      setBioDraft(currentUser.bio ?? '');
-      setAvatarDraft(currentUser.avatarImage ?? '');
-      setProfileImageError(null);
-    }
     if (typeof window !== 'undefined' && window.scrollY > 120) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -642,14 +580,14 @@ export function CustomerPanelView({
             </div>
           )}
           <div className="space-y-0.5 min-w-0">
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50 truncate">
+            <h1 className="text-xl sm:text-2xl font-extrabold leading-snug text-slate-900 dark:text-slate-50 break-words">
               {activeTab === 'profile'
                 ? 'پروفایل شخصی من'
                 : activeTab === 'favorites'
                   ? 'کسب‌وکارهای محبوب من'
                   : 'نوبت‌های من'}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-xs leading-5 text-slate-500 dark:text-slate-400 break-words">
               {currentUser.name} · <span className="font-mono-num">{toPersianDigits(currentUser.phone)}</span>
               {currentUser.city ? ` · ${currentUser.city}` : ''}
               {currentUser.email ? ` · ${currentUser.email}` : ''}
@@ -729,298 +667,38 @@ export function CustomerPanelView({
       )}
 
       {activeTab === 'profile' && (
-        <form
-          onSubmit={handleSaveProfile}
-          className="kk-surface rounded-2xl p-4 sm:p-6 space-y-5 kk-tab-panel-enter"
+        <Suspense
+          fallback={
+            <div className="kk-surface rounded-2xl p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+              در حال بارگذاری اطلاعات حساب...
+            </div>
+          }
         >
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-3.5 flex-1 min-w-0">
-              {avatarDraft && isSafeImageSrc(avatarDraft) ? (
-                <div className="w-16 h-16 rounded-full overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0">
-                  <SafeImage src={avatarDraft} alt={nameDraft || currentUser.name} className="w-full h-full object-cover" />
-                </div>
-              ) : (
-                <div className="w-16 h-16 rounded-full bg-teal-700/12 dark:bg-blue-500/15 border border-teal-700/30 dark:border-blue-400/35 text-teal-800 dark:text-blue-300 flex items-center justify-center text-xl font-extrabold shrink-0">
-                  {(nameDraft || currentUser.name).trim().slice(0, 1) || 'ک'}
-                </div>
-              )}
-              <div className="space-y-1 min-w-0">
-                <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                  تصویر پروفایل کاربری
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-5">
-                  این تصویر کنار نظرات ثبت‌شده شما در پروفایل کسب‌وکارها نمایش داده می‌شود.
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer whitespace-nowrap">
-                <Upload className="w-3.5 h-3.5" />
-                <span>آپلود تصویر</span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={handleAvatarUpload}
-                  className="hidden"
-                />
-              </label>
-              {avatarDraft && (
-                <button
-                  type="button"
-                  onClick={() => setAvatarDraft('')}
-                  className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                >
-                  حذف عکس
-                </button>
-              )}
-            </div>
-          </div>
-
-          {profileImageError && (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-500/45 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs font-semibold text-rose-800 dark:text-rose-200"
-            >
-              {profileImageError}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
-                نام و نام خانوادگی
-              </label>
-              <input
-                type="text"
-                value={nameDraft}
-                onChange={(e) => setNameDraft(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-              />
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                روی کارت نوبت و پرونده شما در مجموعه نمایش داده می‌شود.
-              </p>
-            </div>
-            <ValidatedInput
-              kind="phone"
-              label="شماره موبایل"
-              required
-              value={phoneDraft}
-              onChange={setPhoneDraft}
-              helperText="برای ارسال یادآور پیامکی و هماهنگی تغییرات نوبت."
-            />
-            <ValidatedInput
-              kind="email"
-              label="ایمیل (اختیاری)"
-              value={emailDraft}
-              onChange={setEmailDraft}
-              helperText="برای دریافت رسید و اطلاع‌رسانی تغییر وضعیت رزرو."
-            />
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
-                شهر سکونت (اختیاری)
-              </label>
-              <input
-                type="text"
-                value={cityDraft}
-                onChange={(e) => setCityDraft(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-              />
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                جهت پیشنهاد سریع‌تر کسب‌وکارهای نزدیک به شما.
-              </p>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
-                تاریخ تولد (اختیاری)
-              </label>
-              <input
-                type="text"
-                value={birthDateDraft}
-                onChange={(e) => setBirthDateDraft(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-              />
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                برای دریافت هدیه یا تخفیف روز تولد از مجموعه‌ها.
-              </p>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 block">
-                توضیح کوتاه / یادداشت شخصی
-              </label>
-              <input
-                type="text"
-                value={bioDraft}
-                onChange={(e) => setBioDraft(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
-              />
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                توضیح کوتاه پروفایل شما در پنل کاربری.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-            {profileSavedFlash && (
-              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
-                <Check className="w-3.5 h-3.5" />
-                اطلاعات حساب ذخیره شد
-              </span>
-            )}
-            <button
-              type="submit"
-              className="rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950 py-2.5 px-6 text-sm font-semibold cursor-pointer"
-            >
-              ذخیره اطلاعات حساب
-            </button>
-          </div>
-        </form>
+          <CustomerProfileTab
+            currentUser={currentUser}
+            onUpdateProfile={onUpdateProfile}
+          />
+        </Suspense>
       )}
 
       {/* Quick-Book Favorite & Recent Businesses Tab */}
-      {activeTab === 'favorites' && (() => {
-        if (quickAccessTenants.length === 0) {
-          return (
-            <section
-              id="kk-customer-favorites"
-              className="kk-surface rounded-2xl p-10 text-center space-y-2 kk-tab-panel-enter"
-            >
-              <Heart className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
-              <div className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                هنوز کسب‌وکار محبوبی نشان نکرده‌اید
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                با زدن آیکون قلب در صفحه هر کسب‌وکار، آن مجموعه برای رزرو سریع اینجا اضافه می‌شود.
-              </p>
-            </section>
-          );
-        }
-        const qFav = quickFavSearch.trim().toLowerCase();
-        const filteredQuickAccess = qFav
-          ? quickAccessTenants.filter(({ tenant: t }) => {
-              const catName = db.categories.find((c) => c.id === t.categoryId)?.name ?? '';
-              return (
-                t.name.toLowerCase().includes(qFav) ||
-                t.city.toLowerCase().includes(qFav) ||
-                (t.neighborhood ?? '').toLowerCase().includes(qFav) ||
-                catName.toLowerCase().includes(qFav)
-              );
-            })
-          : quickAccessTenants;
-
-        return (
-          <section
-            id="kk-customer-favorites"
-            className="space-y-3 scroll-mt-36 lg:scroll-mt-24 kk-tab-panel-enter"
-            aria-label="کسب‌وکارهای سریع و محبوب من"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
-              <div>
-                <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-50">
-                  کسب‌وکارهای سریع و محبوب من
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  مجموعه‌های نشان‌شده و نوبت‌های قبلی شما برای دسترسی یک‌لمسی و رزرو سریع در موبایل
-                </p>
-              </div>
-              <div className="relative w-full sm:w-64 shrink-0">
-                <Search className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="search"
-                  value={quickFavSearch}
-                  onChange={(e) => setQuickFavSearch(e.target.value)}
-                  aria-label="جستجو در کسب‌وکارهای سریع و محبوب من"
-                  className="w-full min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-8 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
-                />
-                {quickFavSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setQuickFavSearch('')}
-                    aria-label="پاک کردن جستجو"
-                    className="absolute left-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full inline-flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+      {activeTab === 'favorites' && (
+        <Suspense
+          fallback={
+            <div className="kk-surface rounded-2xl p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+              در حال بارگذاری فهرست محبوب‌ها...
             </div>
-
-            {filteredQuickAccess.length === 0 ? (
-              <div className="kk-surface rounded-2xl p-6 text-center space-y-2">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  کسب‌وکار محبوبی با عبارت «{quickFavSearch}» یافت نشد.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setQuickFavSearch('')}
-                  className="text-xs font-bold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
-                >
-                  نمایش همه کسب‌وکارهای سریع
-                </button>
-              </div>
-            ) : (
-              <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 kk-scrollbar-none sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible">
-                {filteredQuickAccess.map(({ tenant: t, isFavorite }) => {
-                  const cat = db.categories.find((c) => c.id === t.categoryId);
-                  const accentHex = resolveTenantAccentHex(
-                    t.accentOverride,
-                    t.themePresetOverride,
-                    cat?.themePreset,
-                  );
-                  const isFav = favoriteIds.has(t.id) || isFavorite;
-                  return (
-                    <article
-                      key={`quick-${t.id}`}
-                      className="kk-surface rounded-2xl p-3.5 sm:p-4 min-w-[245px] sm:min-w-0 snap-start flex flex-col justify-between gap-3 shrink-0"
-                    >
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <TenantThumb tenant={t} accentHex={accentHex} size="md" />
-                          <div className="min-w-0 space-y-0.5">
-                            <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
-                              {t.name}
-                            </h3>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate">
-                              <span>{cat?.name ?? 'کسب‌وکار'}</span>
-                              <span aria-hidden="true">·</span>
-                              <MapPin className="w-3 h-3 shrink-0" />
-                              <span>{t.city}</span>
-                            </p>
-                          </div>
-                        </div>
-                        {onToggleFavoriteTenant && (
-                          <button
-                            type="button"
-                            onClick={() => onToggleFavoriteTenant(t.id)}
-                            aria-label={isFav ? `حذف ${t.name} از علاقه‌مندی‌ها` : `افزودن ${t.name} به علاقه‌مندی‌ها`}
-                            className="w-8 h-8 rounded-lg inline-flex items-center justify-center border border-slate-200 dark:border-slate-700 hover:border-rose-400 cursor-pointer shrink-0"
-                          >
-                            <Heart
-                              className={`w-4 h-4 ${
-                                isFav
-                                  ? 'fill-rose-500 text-rose-500'
-                                  : 'text-slate-400 dark:text-slate-500'
-                              }`}
-                            />
-                          </button>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onOpenTenant(t.slug)}
-                        className="w-full min-h-[38px] rounded-xl text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-                        style={{ backgroundColor: accentHex }}
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>رزرو سریع / مشاهده صفحه</span>
-                      </button>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        );
-      })()}
+          }
+        >
+          <CustomerFavoritesTab
+            quickAccessTenants={quickAccessTenants}
+            categories={db.categories}
+            favoriteIds={favoriteIds}
+            onOpenTenant={onOpenTenant}
+            onToggleFavoriteTenant={onToggleFavoriteTenant}
+          />
+        </Suspense>
+      )}
 
       {activeTab === 'appointments' && (
       <div className="space-y-5 kk-tab-panel-enter">
@@ -1189,16 +867,16 @@ export function CustomerPanelView({
                     </div>
 
                     <div className="space-y-0.5 min-w-0">
-                      <div className="font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                      <div className="font-extrabold leading-snug text-slate-900 dark:text-slate-50 break-words">
                         {tenant?.name ?? 'کسب‌وکار'}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      <div className="text-[11px] leading-4 text-slate-500 dark:text-slate-400 break-words">
                         {appt.serviceName}
                       </div>
                     </div>
 
                     <div className="rounded-lg bg-slate-100/80 dark:bg-slate-800/70 px-2 py-1.5 text-center">
-                      <div className="text-[11px] font-black text-slate-900 dark:text-slate-50 truncate">
+                      <div className="text-[11px] font-black leading-4 text-slate-900 dark:text-slate-50 break-words">
                         {formatJalaliDate(appt.date)}
                       </div>
                       <div
@@ -1211,7 +889,7 @@ export function CustomerPanelView({
                   </div>
 
                   <div className="px-2.5 py-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1">
-                    <span className={`text-[10px] font-bold truncate ${statusMeta.className}`}>
+                    <span className={`text-[10px] font-bold leading-4 break-words ${statusMeta.className}`}>
                       {statusMeta.label}
                     </span>
                     <button
@@ -1265,7 +943,7 @@ export function CustomerPanelView({
                       <TenantThumb tenant={tenant} accentHex={accentHex} size="lg" />
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 min-w-0">
-                          <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                          <h3 className="text-base font-extrabold leading-snug text-slate-900 dark:text-slate-50 break-words">
                             {tenant?.name ?? 'کسب‌وکار'}
                           </h3>
                           {hasUnread && (
@@ -1274,7 +952,7 @@ export function CustomerPanelView({
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-slate-600 dark:text-slate-300 truncate">
+                        <div className="text-xs leading-5 text-slate-600 dark:text-slate-300 break-words">
                           {appt.serviceName}
                           {appt.resourceName || appt.staffName
                             ? ` · ${appt.resourceName || appt.staffName}`
@@ -1418,10 +1096,10 @@ export function CustomerPanelView({
                 <div className="flex items-center gap-3 min-w-0">
                   <TenantThumb tenant={tenant} accentHex={accentHex} size="md" />
                   <div className="min-w-0 space-y-0.5">
-                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                    <h2 className="text-sm sm:text-base font-extrabold leading-snug text-slate-900 dark:text-slate-50 break-words">
                       {tenant?.name ?? 'کسب‌وکار'}
                     </h2>
-                    <p className="text-[11.5px] text-slate-600 dark:text-slate-300 truncate">
+                    <p className="text-[11.5px] leading-5 text-slate-600 dark:text-slate-300 break-words">
                       {appt.serviceName} ({toPersianDigits(appt.durationMinutes)} دقیقه)
                     </p>
                     <span className={`text-[11px] font-bold block ${statusMeta.className}`}>
@@ -1924,4 +1602,4 @@ export function CustomerPanelView({
       </div>
     </div>
   );
-}
+});

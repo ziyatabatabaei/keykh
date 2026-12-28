@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ArrowRight, FileText } from 'lucide-react';
 import { CustomPage } from '@/src/types/contracts';
 import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
@@ -8,7 +9,7 @@ interface CustomPageViewProps {
   onViewBusinesses: () => void;
 }
 
-export function CustomPageView({
+export const CustomPageView = memo(function CustomPageView({
   page,
   onBackHome,
   onViewBusinesses,
@@ -98,4 +99,4 @@ export function CustomPageView({
       </div>
     </div>
   );
-}
+});

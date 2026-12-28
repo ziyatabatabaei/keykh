@@ -4,7 +4,6 @@ import {
   KeyKhalieDatabase,
 } from '@/src/types/contracts';
 import { createDefaultSiteConfig, DEFAULT_ARTICLE_IMAGE } from '@/src/data/landingContent';
-import { createSeedDatabase } from '@/src/data/seed';
 import { isSafeImageSrc } from '@/src/components/SafeImage';
 import { sanitizeUrlSlug } from '@/src/lib/routing';
 import { normalizeProfileSectionOrder } from '@/src/lib/profileLayout';
@@ -235,17 +234,18 @@ export function sanitizeCustomChannels(raw: unknown): NonNullable<import('@/src/
 
 /**
  * Merges a Headless WordPress `/wp-json/kk/v1/bootstrap` response.
- * - In preview-sandbox tests (`allowSeedFallback: true`), merges onto seed catalog defaults.
- * - In production (`allowSeedFallback: false` / `isProductionMode()`), never injects demo seed entities.
+ * - Production callers never inject demo seed entities (defaults to empty baseline).
+ * - Sandbox callers/tests may pass an explicit `fallbackDb` when previewing partial payloads.
  */
 export function mergeWpBootstrapWithFallback(
   payload: WpBootstrapPayload,
-  options?: { allowSeedFallback?: boolean },
+  options?: { allowSeedFallback?: boolean; fallbackDb?: KeyKhalieDatabase },
 ): KeyKhalieDatabase {
   const allowSeedFallback = options?.allowSeedFallback ?? !isProductionMode();
-  const fallback = allowSeedFallback
-    ? createSeedDatabase()
-    : createEmptyProductionDatabase();
+  const fallback =
+    allowSeedFallback && options?.fallbackDb
+      ? options.fallbackDb
+      : createEmptyProductionDatabase();
   const defaultSiteConfig = createDefaultSiteConfig();
 
   const mergedSiteConfig = payload.siteConfig

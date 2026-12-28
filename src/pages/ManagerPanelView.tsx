@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -324,7 +324,7 @@ interface ManagerPanelViewProps {
   onActiveTenantChange?: (tenantId: string | null) => void;
 }
 
-export function ManagerPanelView({
+export const ManagerPanelView = memo(function ManagerPanelView({
   db,
   currentUser,
   requestedTab,
@@ -1010,9 +1010,9 @@ export function ManagerPanelView({
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
+                      <span className="flex items-center gap-2.5 min-w-0 text-right">
                         {item.icon}
-                        <span className="truncate">{item.label}</span>
+                        <span className="break-words leading-snug whitespace-normal">{item.label}</span>
                       </span>
                       <span className="flex items-center gap-1.5 shrink-0">
                         {item.locked && (
@@ -1110,7 +1110,7 @@ export function ManagerPanelView({
                       <div className="text-xs sm:text-sm font-extrabold text-rose-900 dark:text-rose-100">
                         {toPersianDigits(managerUnreadAlerts.length)} {terms.noun} یا تغییر جدید برای بررسی دارید
                       </div>
-                      <p className="text-[11.5px] text-rose-800/90 dark:text-rose-200/90 truncate">
+                      <p className="text-[11.5px] leading-5 text-rose-800/90 dark:text-rose-200/90 break-words">
                         {managerUnreadAlerts[0]?.message}
                       </p>
                     </div>
@@ -1203,7 +1203,7 @@ export function ManagerPanelView({
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-1.5">
                           <Clock className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0" />
-                          <h2 className="text-[13.5px] sm:text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                          <h2 className="text-[13.5px] sm:text-base font-extrabold leading-snug text-slate-900 dark:text-slate-50 break-words">
                             مدیریت سریع امروز ({formatJalaliDate(todayIso)})
                           </h2>
                         </div>
@@ -1443,12 +1443,12 @@ export function ManagerPanelView({
                             <span className="font-mono-num font-bold text-teal-800 dark:text-blue-300 bg-teal-50 dark:bg-blue-950/50 rounded-lg px-2.5 py-1 whitespace-nowrap shrink-0">
                               {appt.startTime} – {appt.endTime}
                             </span>
-                            <div className="min-w-0">
-                              <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="font-bold leading-snug text-slate-900 dark:text-slate-100 break-words">
                                 {appt.customerName} · {appt.serviceName}
                               </div>
                               {(appt.resourceName || appt.staffName) && (
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                <div className="text-[11px] leading-5 text-slate-500 dark:text-slate-400 break-words">
                                   {terms.isCafeOrRestaurant ? 'میز' : terms.isGameNet ? 'سیستم' : 'متخصص / فضا'}: {appt.resourceName || appt.staffName}
                                 </div>
                               )}
@@ -1562,11 +1562,11 @@ export function ManagerPanelView({
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <QrCode className="w-5 h-5 text-teal-700 dark:text-blue-400 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-sm font-bold leading-snug text-slate-900 dark:text-slate-50 break-words">
                           کد QR و پوستر میز پذیرش
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        <div className="text-[11px] leading-5 text-slate-500 dark:text-slate-400 break-words">
                           {canUseQrPoster
                             ? 'آماده دانلود PNG/SVG و چاپ'
                             : 'نیازمند ارتقا به پلن حرفه‌ای'}
@@ -1585,11 +1585,11 @@ export function ManagerPanelView({
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <CalendarPlus className="w-5 h-5 text-teal-700 dark:text-blue-400 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-sm font-bold leading-snug text-slate-900 dark:text-slate-50 break-words">
                           خروجی آفلاین تقویم (.ics)
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        <div className="text-[11px] leading-5 text-slate-500 dark:text-slate-400 break-words">
                           {canUseOfflineCalendar
                             ? 'فعال برای مشتریان و پنل مدیر'
                             : 'نیازمند ارتقا به پلن حرفه‌ای'}
@@ -1988,14 +1988,14 @@ export function ManagerPanelView({
                                         جدید
                                       </span>
                                     )}
-                                    <span className="text-[13px] font-extrabold text-slate-950 dark:text-slate-50 truncate">
+                                    <span className="text-[13px] font-extrabold leading-snug text-slate-950 dark:text-slate-50 break-words">
                                       {appt.customerName}
                                     </span>
                                   </div>
                                   <InkStampBadge status={appt.status} label={sMeta.label} compact />
                                 </div>
-                                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
-                                  <span className="truncate">{appt.serviceName}</span>
+                                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
+                                  <span className="break-words">{appt.serviceName}</span>
                                   <span className="font-mono-num whitespace-nowrap shrink-0 text-slate-700 dark:text-slate-300 font-semibold">
                                     {toPersianDigits(appt.startTime)} · {formatJalaliDate(appt.date)}
                                   </span>
@@ -2584,4 +2584,4 @@ export function ManagerPanelView({
       <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
     </div>
   );
-}
+});

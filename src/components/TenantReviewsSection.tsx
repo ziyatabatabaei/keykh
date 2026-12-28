@@ -292,7 +292,7 @@ export const TenantReviewsSection = memo(function TenantReviewsSection({
                       </span>
                     )}
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                      <div className="text-xs font-bold leading-snug text-slate-900 dark:text-slate-100 break-words">
                         {rev.customerName}
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">

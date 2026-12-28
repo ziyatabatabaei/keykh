@@ -280,7 +280,7 @@ export const AdminCategoriesTab = memo(function AdminCategoriesTab({
                   className="w-full h-full object-cover object-bottom"
                 />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent px-2.5 pt-6 pb-2">
-                  <div className="text-[11px] font-bold text-white truncate">
+                  <div className="text-[11px] font-bold leading-snug text-white break-words">
                     {catName.trim() || 'نام دسته‌بندی'}
                   </div>
                 </div>
@@ -351,7 +351,7 @@ export const AdminCategoriesTab = memo(function AdminCategoriesTab({
                   <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {cat.name}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  <div className="text-xs leading-5 text-slate-500 dark:text-slate-400 break-words">
                     اسلاگ: {cat.slug} · خدمت: {cat.serviceLabel} · واژه: {cat.bookingNoun ?? 'نوبت'} · دکمه: {cat.bookingVerb}
                   </div>
                   {onUpdateCategory && (

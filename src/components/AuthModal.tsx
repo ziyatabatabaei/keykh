@@ -712,7 +712,7 @@ export function AuthModal({
                   <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 )}
               </span>
-              <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 truncate">
+              <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 break-words leading-snug">
                 {mode === 'login'
                   ? 'ورود به حساب کی خالیه'
                   : mode === 'claim-admin'
@@ -1152,7 +1152,7 @@ export function AuthModal({
                           <UserIcon className="w-4 h-4 shrink-0" />
                           <div className="min-w-0">
                             <div className="text-xs font-extrabold">حساب مشتری</div>
-                            <div className="text-[10px] opacity-80 truncate">رزرو نوبت سریع</div>
+                            <div className="text-[10px] opacity-80 break-words leading-snug">رزرو نوبت سریع</div>
                           </div>
                         </button>
 
@@ -1171,7 +1171,7 @@ export function AuthModal({
                           <Store className="w-4 h-4 shrink-0" />
                           <div className="min-w-0">
                             <div className="text-xs font-extrabold">مدیر کسب‌وکار</div>
-                            <div className="text-[10px] opacity-80 truncate">صفحه و تقویم رزرو</div>
+                            <div className="text-[10px] opacity-80 break-words leading-snug">صفحه و تقویم رزرو</div>
                           </div>
                         </button>
                       </div>
@@ -1483,7 +1483,7 @@ export function AuthModal({
                       }}
                       className="kk-press flex flex-col items-start gap-0.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-teal-600 dark:hover:border-blue-400 px-3 py-1.5 sm:py-2 text-right transition-colors cursor-pointer shrink-0 min-w-[138px] sm:min-w-0"
                     >
-                      <span className="text-xs font-bold text-slate-900 dark:text-slate-50 truncate w-full">
+                      <span className="text-xs font-bold text-slate-900 dark:text-slate-50 break-words leading-snug w-full">
                         {acc.name}
                       </span>
                       <span className="text-[10px] font-medium text-teal-700 dark:text-blue-300">

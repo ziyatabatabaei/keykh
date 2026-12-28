@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ArrowRight, Home, Search } from 'lucide-react';
 
 interface NotFoundViewProps {
@@ -13,7 +14,7 @@ interface NotFoundViewProps {
  * Features an inline SVG empty appointment-slot illustration synced to Light/Dark themes,
  * respects prefers-reduced-motion, avoids duplicate/nested cards, and uses zero heavy 3D/GSAP.
  */
-export function NotFoundView({
+export const NotFoundView = memo(function NotFoundView({
   requestedPath,
   canGoBack = false,
   onGoHome,
@@ -180,4 +181,4 @@ export function NotFoundView({
       </div>
     </section>
   );
-}
+});

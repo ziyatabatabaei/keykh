@@ -85,7 +85,7 @@ export function AdminTenantInsightsModal({
               )}
               <div className="min-w-0 space-y-0.5">
                 <div className="flex items-center gap-2 min-w-0">
-                  <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-50 truncate">
+                  <h2 className="text-base sm:text-lg font-black leading-snug text-slate-900 dark:text-slate-50 break-words">
                     {tenant.name}
                   </h2>
                   <span
@@ -120,7 +120,7 @@ export function AdminTenantInsightsModal({
               <section className="px-5 py-3 bg-amber-50/80 dark:bg-amber-950/30 flex items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2 text-amber-800 dark:text-amber-200 font-bold min-w-0">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span className="truncate">
+                  <span className="break-words leading-5">
                     نزدیک سقف سهمیه (پیشنهاد ارتقا): {insights.readiness.quotaAlerts.join('، ')}
                   </span>
                 </div>
@@ -586,7 +586,7 @@ export function AdminTenantInsightsModal({
                     {insights.topServices.map((svc, idx) => (
                       <div key={svc.serviceId} className="space-y-1">
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                          <span className="font-bold leading-snug text-slate-900 dark:text-slate-100 break-words">
                             {toPersianDigits(idx + 1)}. {svc.serviceName}
                           </span>
                           <span className="shrink-0 text-[11px] text-slate-600 dark:text-slate-300 font-mono-num">

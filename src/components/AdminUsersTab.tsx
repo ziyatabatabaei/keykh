@@ -220,7 +220,7 @@ export const AdminUsersTab = memo(function AdminUsersTab({
                   <div key={`mob-u-${u.id}`} className="p-4 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 space-y-0.5">
-                        <div className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
+                        <div className="font-bold text-sm leading-snug text-slate-900 dark:text-slate-100 break-words">
                           {u.name}
                         </div>
                         <div className="text-[11px] font-mono-num text-slate-500 dark:text-slate-400">

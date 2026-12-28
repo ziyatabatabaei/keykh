@@ -528,18 +528,21 @@ test('Headless WordPress REST adapter safely maps posts/pages and blocks XSS', a
   assert.equal(wpPage.sections.length, 2);
   assert.equal(wpPage.showInHeader, true);
 
-  // Partial WordPress bootstrap merges onto seed fallback without losing core catalogs
-  const merged = mergeWpBootstrapWithFallback({
-    version: 1,
-    siteConfig: {
-      header: {
-        brandFirst: 'کی',
-        brandSecond: 'خالیه',
-        primaryCtaLabel: 'دیدن سالن‌ها',
-        loginCtaLabel: 'ورود کاربر',
+  // Partial WordPress bootstrap merges onto explicit sandbox fallback without losing core catalogs
+  const merged = mergeWpBootstrapWithFallback(
+    {
+      version: 1,
+      siteConfig: {
+        header: {
+          brandFirst: 'کی',
+          brandSecond: 'خالیه',
+          primaryCtaLabel: 'دیدن سالن‌ها',
+          loginCtaLabel: 'ورود کاربر',
+        },
       },
     },
-  });
+    { fallbackDb: createSeedDatabase() },
+  );
   assert.equal(merged.siteConfig?.header.primaryCtaLabel, 'دیدن سالن‌ها');
   assert.ok(merged.categories.length >= 5);
   assert.ok(merged.plans.length >= 3);
@@ -2494,7 +2497,12 @@ test('Phase 5: visual overhaul, separated portfolio/gallery, extended profiles, 
   assert.ok(profileSrc.includes('kk-ribbon-sheen'));
   assert.ok(profileSrc.includes('rounded-full'));
 
-  const customerSrc = read('src/pages/CustomerPanelView.tsx');
+  const customerSrc =
+    read('src/pages/CustomerPanelView.tsx') +
+    '\n' +
+    read('src/components/CustomerProfileTab.tsx') +
+    '\n' +
+    read('src/components/CustomerFavoritesTab.tsx');
   assert.ok(customerSrc.includes('کسب‌وکارهای سریع و محبوب من'));
   assert.ok(customerSrc.includes('onToggleFavoriteTenant'));
   assert.ok(customerSrc.includes('avatarImage'));
@@ -2601,7 +2609,10 @@ test('Phase 7: MobilePanelNav, editable header CTA targets, admin user editor, c
   const authSrc = read('src/components/AuthModal.tsx');
   assert.ok(authSrc.includes('candidate.isDisabled'));
 
-  const profileSrc = read('src/pages/TenantProfileView.tsx');
+  const profileSrc =
+    read('src/pages/TenantProfileView.tsx') +
+    '\n' +
+    read('src/components/TenantBookingSidebarPanel.tsx');
   assert.ok(profileSrc.includes('kk-scrollbar-none'));
   assert.ok(profileSrc.includes('promoExpanded'));
 
@@ -4855,7 +4866,10 @@ test('Phase 2 Motion & Audio: RhythmicPhoneInput, morphing layoutId tabs, 3D Ani
   assert.ok(labSrc.includes('rotateY'));
   assert.ok(labSrc.includes("playUiSound('progress'"));
 
-  const profileSrc = read('src/pages/TenantProfileView.tsx');
+  const profileSrc =
+    read('src/pages/TenantProfileView.tsx') +
+    '\n' +
+    read('src/components/TenantReceiptModal.tsx');
   assert.ok(profileSrc.includes('<ReceiptFlipPass') || profileSrc.includes('<PerforatedTicketCard'));
   assert.ok(read('src/components/ReceiptFlipPass.tsx').includes('<ConfirmationBurstEmblem'));
   assert.ok(profileSrc.includes('<MotionPortalModal'));
@@ -5310,7 +5324,13 @@ test('Stage 1 Booking & Ticket: gateway-return safe receipt parsing, 3D flip the
   assert.ok(read('src/components/PersianCalendarPicker.tsx').includes('dayAvailability'));
 
   const tenantSrc =
-    read('src/pages/TenantProfileView.tsx') + '\n' + read('src/components/TenantPaymentGatewayBox.tsx');
+    read('src/pages/TenantProfileView.tsx') +
+    '\n' +
+    read('src/components/TenantBookingSidebarPanel.tsx') +
+    '\n' +
+    read('src/components/TenantReceiptModal.tsx') +
+    '\n' +
+    read('src/components/TenantPaymentGatewayBox.tsx');
   assert.ok(tenantSrc.includes('<ReceiptFlipPass'));
   assert.ok(tenantSrc.includes('<LiveHorizonScrubber'));
   assert.ok(tenantSrc.includes('<SlideToConfirm'));
@@ -5412,7 +5432,12 @@ test('82. UX polish: inline mobile cafe floor plan, centered 3D-flip receipt pop
   assert.ok(!floorSrc.includes("'hidden lg:block kk-surface rounded-2xl p-5 sm:p-6 space-y-4'"));
   assert.ok(floorSrc.includes('بزرگ‌نمایی'));
 
-  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  const tenantSrc =
+    read('src/pages/TenantProfileView.tsx') +
+    '\n' +
+    read('src/components/TenantBookingSidebarPanel.tsx') +
+    '\n' +
+    read('src/components/TenantReceiptModal.tsx');
   assert.ok(tenantSrc.includes('isOpen={isReceiptPopupOpen}'));
   assert.ok(tenantSrc.includes('activeTenantBookings'));
   assert.ok(tenantSrc.includes('شما در این مجموعه یک رزرو فعال دارید'));
@@ -5579,7 +5604,10 @@ test('Phase 27: ref-based quick-book, URL deep-link appointments, portfolio ligh
   const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
   // 1. Quick-book uses React ref + CSS scroll-mt-24 + focus pulse (zero JS height math, no stale #kk-mobile-booking-lab)
-  const tenantSrc = read('src/pages/TenantProfileView.tsx');
+  const tenantSrc =
+    read('src/pages/TenantProfileView.tsx') +
+    '\n' +
+    read('src/components/TenantBookingSidebarPanel.tsx');
   assert.ok(!tenantSrc.includes('kk-mobile-booking-lab'), 'Stale #kk-mobile-booking-lab lookup must be removed');
   assert.ok(tenantSrc.includes('mobileBookingAnchorNode'));
   assert.ok(tenantSrc.includes('desktopBookingAnchorRef'));
@@ -6695,6 +6723,13 @@ test('Phase 48: AdminPanelView, ManagerPanelView, and TenantProfileView modular 
       modules: [
         { file: 'src/components/TenantPortfolioGallerySection.tsx', symbol: 'TenantPortfolioGallerySection' },
         { file: 'src/components/TenantReviewsSection.tsx', symbol: 'TenantReviewsSection' },
+        { file: 'src/components/TenantBookingSidebarPanel.tsx', symbol: 'TenantBookingSidebarPanel' },
+        { file: 'src/components/TenantReceiptModal.tsx', symbol: 'TenantReceiptModal' },
+      ],
+    },
+    {
+      host: 'src/components/TenantBookingSidebarPanel.tsx',
+      modules: [
         { file: 'src/components/TenantPaymentGatewayBox.tsx', symbol: 'TenantPaymentGatewayBox' },
       ],
     },
@@ -6743,3 +6778,60 @@ test('Phase 49: AGENTS.md, RULES.md, GEMINI.md & HANDOFF.md enforce cross-device
   const handoffLines = read('.antigravity/HANDOFF.md').trimEnd().split('\n');
   assert.ok(handoffLines.length <= 25, `HANDOFF.md must stay <= 25 lines, got ${handoffLines.length}`);
 });
+
+test('Phase 51: Zero static seed.ts entry imports, CustomerPanelView lazy tabs, full page React.memo parity & CSS/rule hygiene', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // Entry/production modules must never statically import heavy seed fixtures
+  for (const rel of ['src/App.tsx', 'src/lib/apiClient.ts', 'src/lib/wpRepository.ts', 'src/lib/storage.ts']) {
+    const src = read(rel);
+    assert.ok(!/from\s+['"]@?\.?\.?\/?.*data\/seed['"]/.test(src), `${rel} must not statically import src/data/seed`);
+  }
+  assert.ok(read('src/data/defaults.ts').includes('export const DEFAULT_NAV_MENU'));
+  assert.ok(read('src/lib/storage.ts').includes('export function loadCachedDatabaseSync'));
+  assert.ok(read('src/App.tsx').includes("import('@/src/lib/repository')"));
+  assert.ok(read('src/lib/apiClient.ts').includes("await import('./repository')"));
+
+  // Every page view in src/pages/ must be wrapped in React.memo
+  const pagesDir = path.resolve(process.cwd(), 'src/pages');
+  for (const entry of fs.readdirSync(pagesDir).filter((f) => f.endsWith('.tsx'))) {
+    const src = fs.readFileSync(path.join(pagesDir, entry), 'utf8');
+    assert.ok(src.includes('= memo('), `src/pages/${entry} must be wrapped in React.memo`);
+  }
+
+  // CustomerPanelView lazy-loads extracted memo tabs
+  const custSrc = read('src/pages/CustomerPanelView.tsx');
+  for (const mod of [
+    { file: 'src/components/CustomerProfileTab.tsx', symbol: 'CustomerProfileTab' },
+    { file: 'src/components/CustomerFavoritesTab.tsx', symbol: 'CustomerFavoritesTab' },
+  ]) {
+    assert.ok(fs.existsSync(path.resolve(process.cwd(), mod.file)), `${mod.file} must exist`);
+    assert.ok(read(mod.file).includes('= memo('), `${mod.file} must be wrapped in React.memo`);
+    assert.ok(custSrc.includes(`const ${mod.symbol} = lazy(`), `CustomerPanelView must lazy-import ${mod.symbol}`);
+  }
+
+  // Key content views/modals have zero leftover truncate/line-clamp classes
+  for (const rel of [
+    'src/pages/AboutView.tsx',
+    'src/pages/BusinessesDirectoryView.tsx',
+    'src/components/GuidesSection.tsx',
+    'src/components/CustomerCrmTab.tsx',
+    'src/components/AuthModal.tsx',
+    'src/components/FeaturesTabShowcase.tsx',
+  ]) {
+    assert.ok(!/\b(truncate|line-clamp-\d+)\b/.test(read(rel)), `${rel} must not contain truncate or line-clamp classes`);
+  }
+
+  // Unused CSS helpers pruned and AGENTS.md updated with explicit rules
+  const cssSrc = read('src/index.css');
+  for (const unused of ['.kk-heading-bar', '.kk-full-bleed', '.kk-heading-delay-1', '.kk-heading-delay-2']) {
+    assert.ok(!cssSrc.includes(unused), `src/index.css should not retain unused ${unused}`);
+  }
+  const agentsSrc = read('AGENTS.md');
+  assert.ok(agentsSrc.includes('Permitted `truncate` exceptions'));
+  assert.ok(agentsSrc.includes('src/lib/storage.ts'));
+  assert.ok(agentsSrc.includes('never statically import `src/data/seed.ts`'));
+});
+

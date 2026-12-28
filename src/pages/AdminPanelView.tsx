@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Building2,
   Check,
@@ -182,7 +182,7 @@ interface AdminPanelViewProps {
   onActiveTabChange?: (tab: AdminTab) => void;
 }
 
-export function AdminPanelView({
+export const AdminPanelView = memo(function AdminPanelView({
   db,
   currentUser,
   requestedTab,
@@ -794,7 +794,7 @@ export function AdminPanelView({
                               }
                               className="accent-teal-600 shrink-0"
                             />
-                            <span className="truncate">{feat.name}</span>
+                            <span className="break-words leading-snug">{feat.name}</span>
                           </label>
                         );
                       })}
@@ -1061,7 +1061,7 @@ export function AdminPanelView({
                                     }
                                     className="accent-teal-600 shrink-0"
                                   />
-                                  <span className="truncate">{feat.name}</span>
+                                  <span className="break-words leading-snug">{feat.name}</span>
                                 </label>
                               );
                             })}
@@ -1354,11 +1354,11 @@ export function AdminPanelView({
                                   )}
                                 </span>
                               )}
-                              <div className="min-w-0">
-                                <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="text-sm font-bold leading-snug text-slate-900 dark:text-slate-100 break-words">
                                   {menu.label}
                                 </div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num truncate">
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num break-all">
                                   {menu.actionType}: {menu.target}
                                 </div>
                               </div>
@@ -1857,7 +1857,7 @@ export function AdminPanelView({
                                           key={feat.key}
                                           className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 flex items-center justify-between gap-2 text-xs"
                                         >
-                                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                          <span className="font-semibold leading-snug text-slate-800 dark:text-slate-200 break-words">
                                             {feat.name}
                                           </span>
                                           <div className="w-[135px] shrink-0">
@@ -2008,4 +2008,4 @@ export function AdminPanelView({
       <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
     </div>
   );
-}
+});

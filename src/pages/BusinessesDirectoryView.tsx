@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -45,7 +45,7 @@ interface BusinessesDirectoryViewProps {
 
 export type SortMode = 'recommended' | 'top_rated' | 'services' | 'nearest';
 
-export function BusinessesDirectoryView({
+export const BusinessesDirectoryView = memo(function BusinessesDirectoryView({
   db,
   initialCategoryId = 'all',
   initialQuery = '',
@@ -543,7 +543,7 @@ export function BusinessesDirectoryView({
                 ) : (
                   <LayoutGrid className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 shrink-0" />
                 )}
-                <span className="truncate">
+                <span className="break-words leading-snug text-right">
                   {selectedCategory ? selectedCategory.name : 'همه اصناف'}
                 </span>
                 <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
@@ -608,7 +608,7 @@ export function BusinessesDirectoryView({
                     : 'bg-slate-100/90 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200'
                 }`}
               >
-                <span className="truncate">همه اصناف</span>
+                <span className="break-words leading-snug">همه اصناف</span>
                 <span className="inline-flex items-center gap-1 shrink-0 text-[10.5px] opacity-80 tabular-nums">
                   {selectedCategoryId === 'all' && <Check className="w-3.5 h-3.5" />}
                   {toPersianDigits(categoryCounts.total)}
@@ -640,7 +640,7 @@ export function BusinessesDirectoryView({
                           backgroundColor: active ? 'currentColor' : tone.accentHex,
                         }}
                       />
-                      <span className="truncate">{cat.name}</span>
+                      <span className="break-words leading-snug">{cat.name}</span>
                     </span>
                     <span className="inline-flex items-center gap-1 shrink-0 text-[10.5px] opacity-80 tabular-nums">
                       {active && <Check className="w-3.5 h-3.5" />}
@@ -856,7 +856,7 @@ export function BusinessesDirectoryView({
                       {tenant.name}
                     </h2>
 
-                    <p className="hidden sm:line-clamp-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                    <p className="hidden sm:block text-sm leading-6 text-slate-600 dark:text-slate-300 break-words">
                       {tenant.tagline}
                     </p>
                   </div>
@@ -906,4 +906,4 @@ export function BusinessesDirectoryView({
       )}
     </div>
   );
-}
+});

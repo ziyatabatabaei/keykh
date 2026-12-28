@@ -240,11 +240,11 @@ export const ManagerProfileTab = memo(function ManagerProfileTab({
                       className="w-4 h-4 rounded-full border border-white/60 shrink-0"
                       style={{ backgroundColor: preset.swatchHex }}
                     />
-                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                    <span className="text-xs font-bold leading-snug text-slate-900 dark:text-slate-100 break-words">
                       {preset.label}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
+                  <div className="text-[11px] leading-5 text-slate-500 dark:text-slate-400 mt-1 break-words">
                     {preset.moodNote}
                   </div>
                 </button>

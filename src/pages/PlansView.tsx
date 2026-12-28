@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -104,7 +104,7 @@ interface PlansViewProps {
   onOpenManagerTicket: () => void;
 }
 
-export function PlansView({
+export const PlansView = memo(function PlansView({
   db,
   currentUser,
   onUpgradeTenantPlan,
@@ -1033,4 +1033,4 @@ export function PlansView({
       </div>
     </div>
   );
-}
+});

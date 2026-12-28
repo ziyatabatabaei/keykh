@@ -1,5 +1,6 @@
-import { KeyKhalieDatabase, NavMenuItem } from '@/src/types/contracts';
-import { createSeedDatabase, DEFAULT_NAV_MENU } from '@/src/data/seed';
+import { KeyKhalieDatabase } from '@/src/types/contracts';
+import { createSeedDatabase } from '@/src/data/seed';
+import { DEFAULT_NAV_MENU } from '@/src/data/defaults';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
 import { isPasswordHashed } from '@/src/lib/crypto';
 import { sanitizeSafeHref, stripDangerousKeys } from '@/src/lib/security';
@@ -8,63 +9,15 @@ import {
   createEmptyProductionDatabase,
   isProductionMode,
 } from '@/src/lib/runtimeMode';
+import {
+  DB_STORAGE_KEY,
+  loadSessionUserId,
+  migrateNavMenu,
+  saveDatabase,
+  saveSessionUserId,
+} from '@/src/lib/storage';
 
-const DB_STORAGE_KEY = 'keykhalie_mvp_db_v1';
-const SESSION_STORAGE_KEY = 'keykhalie_session_user_id_v1';
-
-/**
- * Migrate stored navMenu safely:
- * - Remove legacy 'راهنما' (nav-how) per updated header structure
- * - Ensure 'درباره ما' (about) and 'تماس با ما' (contact) exist
- */
-export function migrateNavMenu(existing?: NavMenuItem[]): { items: NavMenuItem[]; changed: boolean } {
-  if (!Array.isArray(existing) || existing.length === 0) {
-    return {
-      items: DEFAULT_NAV_MENU.map((item) => ({
-        ...item,
-        children: item.children.map((sub) => ({ ...sub })),
-      })),
-      changed: true,
-    };
-  }
-
-  let changed = false;
-  const filtered = existing.filter((m) => {
-    if (m.id === 'nav-how' || m.actionType === 'scroll_how') {
-      changed = true;
-      return false;
-    }
-    return true;
-  });
-
-  const normalized = filtered.map((m) => {
-    if (m.id === 'nav-businesses' && m.actionType === 'scroll_directory') {
-      changed = true;
-      return { ...m, actionType: 'view' as const, target: 'businesses' };
-    }
-    return m;
-  });
-
-  const hasAbout = normalized.some((m) => m.id === 'nav-about' || (m.actionType === 'view' && m.target === 'about'));
-  const hasContact = normalized.some((m) => m.id === 'nav-contact' || (m.actionType === 'view' && m.target === 'contact'));
-
-  if (!hasAbout) {
-    const defAbout = DEFAULT_NAV_MENU.find((m) => m.id === 'nav-about');
-    if (defAbout) {
-      normalized.push({ ...defAbout, children: [] });
-      changed = true;
-    }
-  }
-  if (!hasContact) {
-    const defContact = DEFAULT_NAV_MENU.find((m) => m.id === 'nav-contact');
-    if (defContact) {
-      normalized.push({ ...defContact, children: [] });
-      changed = true;
-    }
-  }
-
-  return { items: normalized, changed };
-}
+export { loadSessionUserId, migrateNavMenu, saveDatabase, saveSessionUserId };
 
 /**
  * Repository Adapter Pattern (lib/repository)
@@ -382,38 +335,9 @@ export function loadDatabase(): KeyKhalieDatabase {
   }
 }
 
-export function saveDatabase(db: KeyKhalieDatabase): void {
-  if (isProductionMode()) return;
-  try {
-    localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
-  } catch {
-    console.warn('Could not persist KeyKhalie database to localStorage.');
-  }
-}
-
 export function resetDatabase(): KeyKhalieDatabase {
   assertSandboxAllowed('resetDatabase');
   const seed = createSeedDatabase();
   saveDatabase(seed);
   return seed;
-}
-
-export function loadSessionUserId(): string | null {
-  try {
-    return localStorage.getItem(SESSION_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function saveSessionUserId(userId: string | null): void {
-  try {
-    if (userId) {
-      localStorage.setItem(SESSION_STORAGE_KEY, userId);
-    } else {
-      localStorage.removeItem(SESSION_STORAGE_KEY);
-    }
-  } catch {
-    // Ignore storage errors
-  }
 }

@@ -25,12 +25,11 @@ import {
   WorkingDay,
 } from '@/src/types/contracts';
 import {
-  loadDatabase,
+  loadCachedDatabaseSync,
   loadSessionUserId,
-  resetDatabase,
   saveDatabase,
   saveSessionUserId,
-} from '@/src/lib/repository';
+} from '@/src/lib/storage';
 import { DEFAULT_WORKING_DAYS, GENERATED_IMAGES } from '@/src/data/defaults';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
 import {
@@ -185,8 +184,13 @@ function inferResourceKindForPreset(preset?: string): ResourceKind {
 
 export default function App() {
   const isSandboxRuntime = isPreviewSandboxMode() && !isWordPressApiEnabled();
-  const [db, setDb] = useState<KeyKhalieDatabase>(() =>
-    isSandboxRuntime ? loadDatabase() : createEmptyProductionDatabase(),
+  const initialCachedDbRef = useRef<KeyKhalieDatabase | null | undefined>(undefined);
+  if (initialCachedDbRef.current === undefined) {
+    initialCachedDbRef.current = isSandboxRuntime ? loadCachedDatabaseSync() : null;
+  }
+  const sandboxHydratedRef = useRef<boolean>(!isSandboxRuntime || initialCachedDbRef.current !== null);
+  const [db, setDb] = useState<KeyKhalieDatabase>(
+    () => initialCachedDbRef.current ?? createEmptyProductionDatabase(),
   );
   const [theme, setTheme] = useState<ColorMode>(() => loadInitialTheme());
   const [initialRoute] = useState<RouteState>(() => {
@@ -381,7 +385,20 @@ export default function App() {
   const pendingDbSaveRef = useRef(false);
 
   useEffect(() => {
-    if (!isSandboxRuntime) return;
+    if (!isSandboxRuntime || sandboxHydratedRef.current) return;
+    let cancelled = false;
+    void import('@/src/lib/repository').then(({ loadDatabase }) => {
+      if (cancelled) return;
+      sandboxHydratedRef.current = true;
+      setDb(loadDatabase());
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isSandboxRuntime]);
+
+  useEffect(() => {
+    if (!isSandboxRuntime || !sandboxHydratedRef.current) return;
     if (!hasMountedDbRef.current) {
       hasMountedDbRef.current = true;
       return;
@@ -2038,14 +2055,17 @@ export default function App() {
 
   const handleResetDemo = useCallback(() => {
     if (!isSandboxRuntime) return;
-    const fresh = resetDatabase();
-    setDb(fresh);
-    setCurrentUserId(null);
-    setManagerTabRequest(null);
-    clearCachedCustomerAppointments();
-    setActiveView('home');
-    syncBrowserUrl({ view: 'home' });
-    pushToast('داده‌های نمونه به حالت اولیه بازگردانده شدند.', 'info');
+    void import('@/src/lib/repository').then(({ resetDatabase }) => {
+      const fresh = resetDatabase();
+      sandboxHydratedRef.current = true;
+      setDb(fresh);
+      setCurrentUserId(null);
+      setManagerTabRequest(null);
+      clearCachedCustomerAppointments();
+      setActiveView('home');
+      syncBrowserUrl({ view: 'home' });
+      pushToast('داده‌های نمونه به حالت اولیه بازگردانده شدند.', 'info');
+    });
   }, [isSandboxRuntime, pushToast, syncBrowserUrl]);
 
   const handleOpenAuthDefault = useCallback((mode?: 'login' | 'register') => openAuth(mode), [openAuth]);
