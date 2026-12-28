@@ -207,35 +207,33 @@ for (const { rel, maxLines } of lineCeilings) {
 recordPass('Anti-monolith orchestrator line ceilings');
 
 // ---------------------------------------------------------------------------
-// 5. Pre-Server Readiness Audit (Build Bloat & WP/Next Parity)
+// 5. Pre-Server Readiness Checks (Build Hygiene & WP Visual Schema Parity)
 // ---------------------------------------------------------------------------
 const chatAttachments = walkFiles('public/assets/aistudio');
 if (chatAttachments.length > 0) {
   let totalBytes = 0;
   for (const { abs } of chatAttachments) totalBytes += fs.statSync(abs).size;
   const mb = (totalBytes / (1024 * 1024)).toFixed(2);
-  recordWarn(
+  recordFail(
     `Build bloat: ${chatAttachments.length} unreferenced chat attachments (${mb} MB) in public/assets/aistudio/ get copied to dist/`,
   );
 } else {
   recordPass('Build output clean (zero chat attachments in public/assets/aistudio/)');
 }
 
-const wpSyncCorpus = [
-  readRel('src/lib/wpRepository.ts'),
-  readRel('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php'),
-  readRel('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php'),
-].join('\n');
+const wpRepoSrc = readRel('src/lib/wpRepository.ts');
+const wpSyncPhp = readRel('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+const wpRestPhp = readRel('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
 
-const missingVisualKeys = ['featureTabs', 'bookingBoard', 'heroScenarios', 'mediaSlots'].filter(
-  (k) => !wpSyncCorpus.includes(k),
-);
-if (missingVisualKeys.length > 0) {
-  recordWarn(
-    `WordPress SiteConfig parity pending for visual keys: ${missingVisualKeys.join(', ')}`,
+const visualKeys = ['featureTabs', 'bookingBoard', 'heroScenarios', 'mediaSlots'];
+const missingInRepo = visualKeys.filter((k) => !wpRepoSrc.includes(k));
+const missingInWp = visualKeys.filter((k) => !wpSyncPhp.includes(k));
+if (missingInRepo.length > 0 || missingInWp.length > 0 || !wpRestPhp.includes('apply_site_config_merge')) {
+  recordFail(
+    `WordPress SiteConfig parity drift (wpRepository missing: ${missingInRepo.join(', ') || 'none'}; class-kk-wp-sync.php missing: ${missingInWp.join(', ') || 'none'})`,
   );
 } else {
-  recordPass('WordPress SiteConfig visual keys synced (featureTabs, bookingBoard, heroScenarios, mediaSlots)');
+  recordPass('WordPress & frontend SiteConfig visual keys synced and sanitized');
 }
 
 // ---------------------------------------------------------------------------
@@ -250,19 +248,28 @@ if (!AUDIT_ONLY) {
     recordFail(`TypeScript check failed:\n${out}`);
   }
 
+  const formatCompactTestError = (raw) => {
+    const lines = String(raw || '').split('\n');
+    const filtered = lines.filter(
+      (line) => !/^\s*ok\s+\d+\s+-/.test(line) && !/^\s*#\s+Subtest:/.test(line) && line.trim() !== '...',
+    );
+    const compact = filtered.slice(0, 28).join('\n').trim();
+    return filtered.length > 28 ? `${compact}\n... (${filtered.length - 28} more lines truncated)` : compact;
+  };
+
   try {
     const testOut = execSync('npm test', { cwd: ROOT, stdio: 'pipe' }).toString();
     const matchPass = testOut.match(/# pass (\d+)/);
     const matchFail = testOut.match(/# fail (\d+)/);
     const failCount = matchFail ? Number(matchFail[1]) : 0;
     if (failCount > 0) {
-      recordFail(`Unit/architecture tests had ${failCount} failure(s)`);
+      recordFail(`Unit/architecture tests had ${failCount} failure(s):\n${formatCompactTestError(testOut)}`);
     } else {
       recordPass(`Test suite (${matchPass ? matchPass[1] : 'all'} tests passed, 0 failed)`);
     }
   } catch (err) {
     const out = `${err.stdout?.toString() || ''}\n${err.stderr?.toString() || ''}`.trim();
-    recordFail(`Test suite failed:\n${out}`);
+    recordFail(`Test suite failed:\n${formatCompactTestError(out)}`);
   }
 
   try {

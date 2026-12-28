@@ -286,6 +286,115 @@ class KK_WP_Sync {
 	}
 
 	/**
+	 * Sanitize image URLs embedded inside SiteConfig visual payloads.
+	 *
+	 * @param array<string, mixed> $config
+	 * @return array<string, mixed>
+	 */
+	public static function sanitize_site_config_payload( array $config ): array {
+		if ( isset( $config['roadmap']['steps'] ) && is_array( $config['roadmap']['steps'] ) ) {
+			foreach ( $config['roadmap']['steps'] as $i => $step ) {
+				if ( is_array( $step ) && isset( $step['imageUrl'] ) ) {
+					$config['roadmap']['steps'][ $i ]['imageUrl'] = KK_Security::sanitize_safe_image_src( (string) $step['imageUrl'], '' );
+				}
+			}
+		}
+		if ( isset( $config['featureTabs'] ) && is_array( $config['featureTabs'] ) ) {
+			foreach ( $config['featureTabs'] as $i => $tab ) {
+				if ( is_array( $tab ) && isset( $tab['imageUrl'] ) ) {
+					$config['featureTabs'][ $i ]['imageUrl'] = KK_Security::sanitize_safe_image_src( (string) $tab['imageUrl'], '' );
+				}
+			}
+		}
+		if ( isset( $config['bookingBoard']['stories'] ) && is_array( $config['bookingBoard']['stories'] ) ) {
+			foreach ( $config['bookingBoard']['stories'] as $i => $story ) {
+				if ( is_array( $story ) && isset( $story['imageUrl'] ) ) {
+					$config['bookingBoard']['stories'][ $i ]['imageUrl'] = KK_Security::sanitize_safe_image_src( (string) $story['imageUrl'], '/images/biz-barber.webp' );
+				}
+			}
+		}
+		if ( isset( $config['heroScenarios'] ) && is_array( $config['heroScenarios'] ) ) {
+			foreach ( $config['heroScenarios'] as $i => $scenario ) {
+				if ( is_array( $scenario ) && isset( $scenario['image'] ) ) {
+					$config['heroScenarios'][ $i ]['image'] = KK_Security::sanitize_safe_image_src( (string) $scenario['image'], '/images/hero-studio.webp' );
+				}
+			}
+		}
+		if ( isset( $config['mediaSlots'] ) && is_array( $config['mediaSlots'] ) ) {
+			foreach ( array( 'heroMobileBackdrop', 'plansBanner', 'contactStudio', 'registerVisual' ) as $slot_key ) {
+				if ( isset( $config['mediaSlots'][ $slot_key ] ) ) {
+					$config['mediaSlots'][ $slot_key ] = KK_Security::sanitize_safe_image_src( (string) $config['mediaSlots'][ $slot_key ], '' );
+				}
+			}
+		}
+		return $config;
+	}
+
+	/**
+	 * Merge SiteConfig arrays safely without numeric-index collisions and sanitize visual image fields.
+	 *
+	 * @param array<string, mixed> $base
+	 * @param array<string, mixed> $incoming
+	 * @return array<string, mixed>
+	 */
+	public static function apply_site_config_merge( array $base, array $incoming ): array {
+		$merged = array_replace_recursive( $base, $incoming );
+
+		// Replace list-based configs instead of recursive index merge so deleted items stay deleted.
+		if ( isset( $incoming['mobileNav'] ) && is_array( $incoming['mobileNav'] ) ) {
+			$merged['mobileNav'] = array_values( $incoming['mobileNav'] );
+		}
+		if ( isset( $incoming['mobileNavByRole'] ) && is_array( $incoming['mobileNavByRole'] ) ) {
+			foreach ( array( 'guest', 'customer', 'manager', 'admin' ) as $role_key ) {
+				if ( isset( $incoming['mobileNavByRole'][ $role_key ] ) && is_array( $incoming['mobileNavByRole'][ $role_key ] ) ) {
+					$merged['mobileNavByRole'][ $role_key ] = array_values( $incoming['mobileNavByRole'][ $role_key ] );
+				}
+			}
+		}
+		if ( isset( $incoming['homeLayout'] ) && is_array( $incoming['homeLayout'] ) ) {
+			$merged['homeLayout'] = array_values( $incoming['homeLayout'] );
+		}
+		if ( isset( $incoming['themePalette'] ) && is_array( $incoming['themePalette'] ) ) {
+			$merged['themePalette'] = $incoming['themePalette'];
+		}
+		if ( isset( $incoming['panelMenus'] ) && is_array( $incoming['panelMenus'] ) ) {
+			foreach ( array( 'manager', 'customer' ) as $panel_scope ) {
+				if ( isset( $incoming['panelMenus'][ $panel_scope ] ) && is_array( $incoming['panelMenus'][ $panel_scope ] ) ) {
+					$merged['panelMenus'][ $panel_scope ] = array(
+						'groups' => isset( $incoming['panelMenus'][ $panel_scope ]['groups'] ) && is_array( $incoming['panelMenus'][ $panel_scope ]['groups'] )
+							? array_values( $incoming['panelMenus'][ $panel_scope ]['groups'] )
+							: array(),
+						'items'  => isset( $incoming['panelMenus'][ $panel_scope ]['items'] ) && is_array( $incoming['panelMenus'][ $panel_scope ]['items'] )
+							? array_values( $incoming['panelMenus'][ $panel_scope ]['items'] )
+							: array(),
+					);
+				}
+			}
+		}
+		if ( isset( $incoming['roadmap']['steps'] ) && is_array( $incoming['roadmap']['steps'] ) ) {
+			$merged['roadmap']['steps'] = array_values( $incoming['roadmap']['steps'] );
+		}
+		if ( isset( $incoming['featureTabs'] ) && is_array( $incoming['featureTabs'] ) ) {
+			$merged['featureTabs'] = array_values( $incoming['featureTabs'] );
+		}
+		if ( isset( $incoming['heroScenarios'] ) && is_array( $incoming['heroScenarios'] ) ) {
+			$merged['heroScenarios'] = array_values( $incoming['heroScenarios'] );
+		}
+		if ( isset( $incoming['bookingBoard']['highlights'] ) && is_array( $incoming['bookingBoard']['highlights'] ) ) {
+			$merged['bookingBoard']['highlights'] = array_values( $incoming['bookingBoard']['highlights'] );
+		}
+		if ( isset( $incoming['bookingBoard']['stories'] ) && is_array( $incoming['bookingBoard']['stories'] ) ) {
+			$merged['bookingBoard']['stories'] = array_values( $incoming['bookingBoard']['stories'] );
+		}
+		if ( isset( $incoming['mediaSlots'] ) && is_array( $incoming['mediaSlots'] ) ) {
+			$base_slots           = isset( $base['mediaSlots'] ) && is_array( $base['mediaSlots'] ) ? $base['mediaSlots'] : array();
+			$merged['mediaSlots'] = array_merge( $base_slots, $incoming['mediaSlots'] );
+		}
+
+		return self::sanitize_site_config_payload( $merged );
+	}
+
+	/**
 	 * Build complete SiteConfig merging WP Options + live WP Posts + live WP Pages.
 	 *
 	 * @return array<string, mixed>
@@ -293,42 +402,7 @@ class KK_WP_Sync {
 	public static function get_merged_site_config(): array {
 		$defaults = self::default_site_config();
 		$stored   = self::get_json_option( self::OPT_SITE_CONFIG, $defaults );
-		$merged   = array_replace_recursive( $defaults, $stored );
-
-		// Replace list-based configs instead of recursive index merge so deleted items stay deleted.
-		if ( isset( $stored['mobileNav'] ) && is_array( $stored['mobileNav'] ) ) {
-			$merged['mobileNav'] = array_values( $stored['mobileNav'] );
-		}
-		if ( isset( $stored['mobileNavByRole'] ) && is_array( $stored['mobileNavByRole'] ) ) {
-			foreach ( array( 'guest', 'customer', 'manager', 'admin' ) as $role_key ) {
-				if ( isset( $stored['mobileNavByRole'][ $role_key ] ) && is_array( $stored['mobileNavByRole'][ $role_key ] ) ) {
-					$merged['mobileNavByRole'][ $role_key ] = array_values( $stored['mobileNavByRole'][ $role_key ] );
-				}
-			}
-		}
-		if ( isset( $stored['homeLayout'] ) && is_array( $stored['homeLayout'] ) ) {
-			$merged['homeLayout'] = array_values( $stored['homeLayout'] );
-		}
-		if ( isset( $stored['themePalette'] ) && is_array( $stored['themePalette'] ) ) {
-			$merged['themePalette'] = $stored['themePalette'];
-		}
-		if ( isset( $stored['panelMenus'] ) && is_array( $stored['panelMenus'] ) ) {
-			foreach ( array( 'manager', 'customer' ) as $panel_scope ) {
-				if ( isset( $stored['panelMenus'][ $panel_scope ] ) && is_array( $stored['panelMenus'][ $panel_scope ] ) ) {
-					$merged['panelMenus'][ $panel_scope ] = array(
-						'groups' => isset( $stored['panelMenus'][ $panel_scope ]['groups'] ) && is_array( $stored['panelMenus'][ $panel_scope ]['groups'] )
-							? array_values( $stored['panelMenus'][ $panel_scope ]['groups'] )
-							: array(),
-						'items'  => isset( $stored['panelMenus'][ $panel_scope ]['items'] ) && is_array( $stored['panelMenus'][ $panel_scope ]['items'] )
-							? array_values( $stored['panelMenus'][ $panel_scope ]['items'] )
-							: array(),
-					);
-				}
-			}
-		}
-		if ( isset( $stored['roadmap']['steps'] ) && is_array( $stored['roadmap']['steps'] ) ) {
-			$merged['roadmap']['steps'] = array_values( $stored['roadmap']['steps'] );
-		}
+		$merged   = self::apply_site_config_merge( $defaults, is_array( $stored ) ? $stored : array() );
 
 		// Live WordPress Posts take priority when published; otherwise keep configured articles.
 		$wp_articles = self::get_wp_articles();
@@ -972,7 +1046,19 @@ class KK_WP_Sync {
 				'about'             => array( 'title' => 'درباره ما', 'subtitle' => 'آشنایی با کی خالیه', 'seoTitle' => 'درباره ما | کی خالیه', 'metaDescription' => 'درباره پلتفرم نوبت‌دهی کی خالیه و نظرات مدیران.' ),
 				'contact'           => array( 'title' => 'تماس با ما', 'subtitle' => 'راه‌های ارتباطی و فرم پیام', 'seoTitle' => 'تماس با ما | کی خالیه', 'metaDescription' => 'فرم تماس مستقیم و راه‌های پشتیبانی کی خالیه.' ),
 			),
-			'customPages' => array(),
+			'featureTabs'     => array(),
+			'bookingBoard'    => array(
+				'highlights' => array(),
+				'stories'    => array(),
+			),
+			'heroScenarios'   => array(),
+			'mediaSlots'      => array(
+				'heroMobileBackdrop' => '/images/hero-mobile-backdrop.webp',
+				'plansBanner'        => '/images/3d-plans-growth.webp',
+				'contactStudio'      => '/images/contact-studio-scene.webp',
+				'registerVisual'     => '/images/3d-store-launch.webp',
+			),
+			'customPages'     => array(),
 		);
 	}
 }

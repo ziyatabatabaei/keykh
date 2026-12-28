@@ -334,10 +334,73 @@ export function mergeWpBootstrapWithFallback(
               steps:
                 Array.isArray(payload.siteConfig.roadmap.steps) &&
                 payload.siteConfig.roadmap.steps.length > 0
-                  ? payload.siteConfig.roadmap.steps
+                  ? payload.siteConfig.roadmap.steps.map((st) => ({
+                      ...st,
+                      ...(st.imageUrl && isSafeImageSrc(st.imageUrl) ? { imageUrl: st.imageUrl } : { imageUrl: undefined }),
+                    }))
                   : defaultSiteConfig.roadmap!.steps,
             }
           : defaultSiteConfig.roadmap,
+        featureTabs:
+          Array.isArray(payload.siteConfig.featureTabs) &&
+          payload.siteConfig.featureTabs.length > 0
+            ? payload.siteConfig.featureTabs.map((tab) => ({
+                ...tab,
+                ...(tab.imageUrl && isSafeImageSrc(tab.imageUrl)
+                  ? { imageUrl: tab.imageUrl }
+                  : { imageUrl: undefined }),
+              }))
+            : defaultSiteConfig.featureTabs,
+        bookingBoard: payload.siteConfig.bookingBoard
+          ? {
+              ...(defaultSiteConfig.bookingBoard!),
+              ...payload.siteConfig.bookingBoard,
+              highlights:
+                Array.isArray(payload.siteConfig.bookingBoard.highlights) &&
+                payload.siteConfig.bookingBoard.highlights.length > 0
+                  ? payload.siteConfig.bookingBoard.highlights
+                  : defaultSiteConfig.bookingBoard!.highlights,
+              stories:
+                Array.isArray(payload.siteConfig.bookingBoard.stories) &&
+                payload.siteConfig.bookingBoard.stories.length > 0
+                  ? payload.siteConfig.bookingBoard.stories.map((st) => ({
+                      ...st,
+                      imageUrl: isSafeImageSrc(st.imageUrl)
+                        ? st.imageUrl
+                        : '/images/biz-barber.webp',
+                    }))
+                  : defaultSiteConfig.bookingBoard!.stories,
+            }
+          : defaultSiteConfig.bookingBoard,
+        heroScenarios:
+          Array.isArray(payload.siteConfig.heroScenarios) &&
+          payload.siteConfig.heroScenarios.length > 0
+            ? payload.siteConfig.heroScenarios.map((sc) => ({
+                ...sc,
+                image: isSafeImageSrc(sc.image) ? sc.image : '/images/hero-studio.webp',
+              }))
+            : defaultSiteConfig.heroScenarios,
+        mediaSlots: payload.siteConfig.mediaSlots
+          ? {
+              ...(defaultSiteConfig.mediaSlots ?? {}),
+              ...(payload.siteConfig.mediaSlots.heroMobileBackdrop &&
+              isSafeImageSrc(payload.siteConfig.mediaSlots.heroMobileBackdrop)
+                ? { heroMobileBackdrop: payload.siteConfig.mediaSlots.heroMobileBackdrop }
+                : {}),
+              ...(payload.siteConfig.mediaSlots.plansBanner &&
+              isSafeImageSrc(payload.siteConfig.mediaSlots.plansBanner)
+                ? { plansBanner: payload.siteConfig.mediaSlots.plansBanner }
+                : {}),
+              ...(payload.siteConfig.mediaSlots.contactStudio &&
+              isSafeImageSrc(payload.siteConfig.mediaSlots.contactStudio)
+                ? { contactStudio: payload.siteConfig.mediaSlots.contactStudio }
+                : {}),
+              ...(payload.siteConfig.mediaSlots.registerVisual &&
+              isSafeImageSrc(payload.siteConfig.mediaSlots.registerVisual)
+                ? { registerVisual: payload.siteConfig.mediaSlots.registerVisual }
+                : {}),
+            }
+          : defaultSiteConfig.mediaSlots,
         customPages:
           Array.isArray(payload.siteConfig.customPages) && payload.siteConfig.customPages.length > 0
             ? payload.siteConfig.customPages

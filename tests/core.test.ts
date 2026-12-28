@@ -7133,6 +7133,7 @@ test('Phase 57: automated whole-site verification gate (npm run verify) and AGEN
     'Anti-monolith',
     'public/assets/aistudio',
     'featureTabs',
+    'formatCompactTestError',
     'npm run lint',
     'npm test',
     'npm run build',
@@ -7142,6 +7143,7 @@ test('Phase 57: automated whole-site verification gate (npm run verify) and AGEN
 
   const agentsSrc = read('AGENTS.md');
   for (const clause of [
+    'npm run audit',
     'npm run verify',
     'public/assets/aistudio/',
     'anti-monolith line ceilings',
@@ -7150,6 +7152,66 @@ test('Phase 57: automated whole-site verification gate (npm run verify) and AGEN
     assert.ok(agentsSrc.includes(clause), `AGENTS.md missing clause: ${clause}`);
   }
 });
+
+test('Phase 58: build hygiene (zero public/assets/aistudio bloat) and full WordPress SiteConfig visual schema parity & image sanitization', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) No temporary chat attachments remain under public/assets/aistudio
+  assert.equal(
+    fs.existsSync(path.resolve(process.cwd(), 'public/assets/aistudio')),
+    false,
+    'public/assets/aistudio must not remain in public/ build artifacts',
+  );
+
+  // 2) wpRepository, class-kk-wp-sync.php, and class-kk-rest-api.php keep all visual SiteConfig keys synced & sanitized
+  const wpRepoSrc = read('src/lib/wpRepository.ts');
+  const wpSyncSrc = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  const wpRestSrc = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  for (const key of ['featureTabs', 'bookingBoard', 'heroScenarios', 'mediaSlots']) {
+    assert.ok(wpRepoSrc.includes(key), `wpRepository.ts missing ${key}`);
+    assert.ok(wpSyncSrc.includes(key), `class-kk-wp-sync.php missing ${key}`);
+  }
+  assert.ok(wpSyncSrc.includes('sanitize_site_config_payload'));
+  assert.ok(wpSyncSrc.includes('apply_site_config_merge'));
+  assert.ok(wpRestSrc.includes('KK_WP_Sync::apply_site_config_merge'));
+
+  // 3) Verify mergeWpBootstrapWithFallback preserves custom visual SiteConfig fields and rejects unsafe image URLs
+  const { mergeWpBootstrapWithFallback } = await import('../src/lib/wpRepository');
+  const merged = mergeWpBootstrapWithFallback(
+    {
+      version: 1,
+      siteConfig: {
+        heroScenarios: [
+          {
+            id: 'barber',
+            businessName: 'تست',
+            categoryLabel: 'آرایشگاه',
+            serviceName: 'اصلاح',
+            duration: '۳۰ دقیقه',
+            priceLabel: '۲۰۰,۰۰۰ تومان',
+            dayLabel: 'امروز',
+            image: 'javascript:alert(1)',
+            imageAlt: 'تست',
+            slots: [{ time: '۱۰:۰۰' }],
+            selectedSlotIndex: 0,
+            icon: 'scissors',
+          },
+        ],
+        mediaSlots: {
+          plansBanner: '/images/3d-plans-growth.webp',
+          registerVisual: 'javascript:alert(2)',
+        },
+      },
+    },
+    { allowSeedFallback: false },
+  );
+  assert.equal(merged.siteConfig?.heroScenarios?.[0]?.image, '/images/hero-studio.webp');
+  assert.equal(merged.siteConfig?.mediaSlots?.plansBanner, '/images/3d-plans-growth.webp');
+  assert.equal(merged.siteConfig?.mediaSlots?.registerVisual, '/images/3d-store-launch.webp');
+});
+
 
 
 

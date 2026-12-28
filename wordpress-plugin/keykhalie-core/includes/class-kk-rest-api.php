@@ -528,40 +528,8 @@ class KK_REST_API {
 
 		$current = KK_WP_Sync::get_json_option( KK_WP_Sync::OPT_SITE_CONFIG, KK_WP_Sync::default_site_config() );
 		$clean   = self::sanitize_recursive_text( $body );
-		$updated = array_replace_recursive( $current, $clean );
-		if ( isset( $clean['mobileNav'] ) && is_array( $clean['mobileNav'] ) ) {
-			$updated['mobileNav'] = array_values( $clean['mobileNav'] );
-		}
-		if ( isset( $clean['mobileNavByRole'] ) && is_array( $clean['mobileNavByRole'] ) ) {
-			foreach ( array( 'guest', 'customer', 'manager', 'admin' ) as $role_key ) {
-				if ( isset( $clean['mobileNavByRole'][ $role_key ] ) && is_array( $clean['mobileNavByRole'][ $role_key ] ) ) {
-					$updated['mobileNavByRole'][ $role_key ] = array_values( $clean['mobileNavByRole'][ $role_key ] );
-				}
-			}
-		}
-		if ( isset( $clean['homeLayout'] ) && is_array( $clean['homeLayout'] ) ) {
-			$updated['homeLayout'] = array_values( $clean['homeLayout'] );
-		}
-		if ( isset( $clean['themePalette'] ) && is_array( $clean['themePalette'] ) ) {
-			$updated['themePalette'] = $clean['themePalette'];
-		}
-		if ( isset( $clean['panelMenus'] ) && is_array( $clean['panelMenus'] ) ) {
-			foreach ( array( 'manager', 'customer' ) as $panel_scope ) {
-				if ( isset( $clean['panelMenus'][ $panel_scope ] ) && is_array( $clean['panelMenus'][ $panel_scope ] ) ) {
-					$updated['panelMenus'][ $panel_scope ] = array(
-						'groups' => isset( $clean['panelMenus'][ $panel_scope ]['groups'] ) && is_array( $clean['panelMenus'][ $panel_scope ]['groups'] )
-							? array_values( $clean['panelMenus'][ $panel_scope ]['groups'] )
-							: array(),
-						'items'  => isset( $clean['panelMenus'][ $panel_scope ]['items'] ) && is_array( $clean['panelMenus'][ $panel_scope ]['items'] )
-							? array_values( $clean['panelMenus'][ $panel_scope ]['items'] )
-							: array(),
-					);
-				}
-			}
-		}
-		if ( isset( $clean['roadmap']['steps'] ) && is_array( $clean['roadmap']['steps'] ) ) {
-			$updated['roadmap']['steps'] = array_values( $clean['roadmap']['steps'] );
-		}
+		// Safely merge list/visual keys ('mobileNav', 'mobileNavByRole', 'homeLayout', 'themePalette', 'panelMenus', 'roadmap', 'featureTabs', 'bookingBoard', 'heroScenarios', 'mediaSlots').
+		$updated = KK_WP_Sync::apply_site_config_merge( is_array( $current ) ? $current : array(), $clean );
 		KK_WP_Sync::save_json_option( KK_WP_Sync::OPT_SITE_CONFIG, $updated );
 
 		if ( isset( $body['navMenu'] ) && is_array( $body['navMenu'] ) ) {
