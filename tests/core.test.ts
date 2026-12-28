@@ -7119,4 +7119,37 @@ test('Phase 56: reliable lazy Home heading reveals, unclipped FeaturesTabShowcas
   assert.ok(howSrc.includes('space-y-6 md:space-y-14 py-3 md:py-8'));
 });
 
+test('Phase 57: automated whole-site verification gate (npm run verify) and AGENTS.md auto-audit + asset/WP-parity rules', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const pkg = JSON.parse(read('package.json')) as { scripts?: Record<string, string> };
+  assert.equal(pkg.scripts?.verify, 'node scripts/site-audit.mjs');
+  assert.equal(pkg.scripts?.audit, 'node scripts/site-audit.mjs --audit-only');
+
+  const auditSrc = read('scripts/site-audit.mjs');
+  for (const check of [
+    'Anti-monolith',
+    'public/assets/aistudio',
+    'featureTabs',
+    'npm run lint',
+    'npm test',
+    'npm run build',
+  ]) {
+    assert.ok(auditSrc.includes(check), `scripts/site-audit.mjs missing check for ${check}`);
+  }
+
+  const agentsSrc = read('AGENTS.md');
+  for (const clause of [
+    'npm run verify',
+    'public/assets/aistudio/',
+    'anti-monolith line ceilings',
+    'without waiting for the user to ask',
+  ]) {
+    assert.ok(agentsSrc.includes(clause), `AGENTS.md missing clause: ${clause}`);
+  }
+});
+
+
 
