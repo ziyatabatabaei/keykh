@@ -419,7 +419,7 @@ export function HowItWorksStrip({
     <section
       id="kk-how-it-works"
       ref={sectionRef}
-      className="relative overflow-x-clip py-14 sm:py-20"
+      className="relative overflow-x-clip py-7 sm:py-12 lg:py-16"
     >
       {/* Subtle full-bleed ambient tint wash transitioning softly per active/hovered step */}
       <div
@@ -429,11 +429,11 @@ export function HowItWorksStrip({
       {/* Top & bottom soft edge fade so section blends seamlessly into the page */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#F4F6F9] dark:from-[#080C16] to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-12 sm:h-20 bg-gradient-to-b from-[#F4F6F9] dark:from-[#080C16] to-transparent"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#F4F6F9] dark:from-[#080C16] to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-12 sm:h-20 bg-gradient-to-t from-[#F4F6F9] dark:from-[#080C16] to-transparent"
       />
 
       <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -458,7 +458,7 @@ export function HowItWorksStrip({
           )}
 
           {/* Circular scribble draw-on + center checkmark pop */}
-          <div className="relative mt-4 w-36 h-36 sm:w-44 sm:h-44 flex items-center justify-center kk-roadmap-scribble">
+          <div className="relative mt-2.5 w-24 h-24 sm:w-40 sm:h-40 flex items-center justify-center kk-roadmap-scribble">
             <svg
               viewBox="0 0 220 220"
               fill="none"
@@ -486,21 +486,21 @@ export function HowItWorksStrip({
 
             {/* Solid checkmark circle popping into the center as scribble completes */}
             <div
-              className={`absolute inset-0 m-auto w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-[0_14px_30px_-8px_rgba(15,118,110,0.6)] dark:shadow-[0_14px_30px_-8px_rgba(59,130,246,0.55)] flex items-center justify-center transition-all duration-500 ${
+              className={`absolute inset-0 m-auto w-10 h-10 sm:w-16 sm:h-16 rounded-full bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-[0_14px_30px_-8px_rgba(15,118,110,0.6)] dark:shadow-[0_14px_30px_-8px_rgba(59,130,246,0.55)] flex items-center justify-center transition-all duration-500 ${
                 checkPopped
                   ? 'scale-100 opacity-100'
                   : 'scale-50 opacity-0'
               }`}
               aria-hidden="true"
             >
-              <Check className="w-7 h-7 sm:w-8 sm:h-8" strokeWidth={3} />
+              <Check className="w-5 h-5 sm:w-8 sm:h-8" strokeWidth={3} />
             </div>
           </div>
 
           {/* Vertical connector stub linking intro checkmark straight into the roadmap curve */}
           <div
             aria-hidden="true"
-            className={`w-0.5 h-8 sm:h-10 transition-colors duration-500 ${
+            className={`w-0.5 h-4 sm:h-9 transition-colors duration-500 ${
               checkPopped
                 ? 'bg-teal-700/75 dark:bg-blue-400/80'
                 : 'bg-slate-300/80 dark:bg-slate-700'
@@ -572,7 +572,7 @@ export function HowItWorksStrip({
           </div>
 
           {/* Alternating Step Rows */}
-          <div className="relative z-10 space-y-10 md:space-y-16 py-6 md:py-10">
+          <div className="relative z-10 space-y-6 md:space-y-14 py-3 md:py-8">
             {steps.map((step, idx) => {
               const isLit = idx < litCount;
               const isHovered = hoveredIdx === idx;

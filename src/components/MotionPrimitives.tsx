@@ -196,38 +196,83 @@ export function ScrollChoreography({
   className = '',
   children,
 }: ScrollChoreographyProps) {
+  const elRef = useRef<HTMLDivElement>(null);
   const hasPlayedRef = useRef(false);
   const spec = SCROLL_CHOREOGRAPHY_VARIANTS[variant];
   const canObserve =
     typeof window !== 'undefined' && typeof IntersectionObserver !== 'undefined';
+  const [isVisible, setIsVisible] = useState<boolean>(() => !canObserve || prefersReducedMotion());
 
   useEffect(() => {
     ensureScrollEngagementTracked();
   }, []);
 
+  useEffect(() => {
+    if (!canObserve || isVisible) return;
+    const node = elRef.current;
+    if (!node) return;
+
+    const triggerReveal = () => {
+      setIsVisible(true);
+      if (hasPlayedRef.current || !revealSound) return;
+      hasPlayedRef.current = true;
+      if (
+        !scrollChoreographyEngaged &&
+        typeof window !== 'undefined' &&
+        window.scrollY <= 48
+      ) {
+        return;
+      }
+      playUiSound(revealSound, { pan });
+    };
+
+    const checkVisibleNow = () => {
+      if (typeof window === 'undefined') return false;
+      const rect = node.getBoundingClientRect();
+      return rect.top <= (window.innerHeight || 800) + 100;
+    };
+
+    if (prefersReducedMotion() || checkVisibleNow()) {
+      triggerReveal();
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting || entry.boundingClientRect.top <= (window.innerHeight || 800) + 100) {
+            triggerReveal();
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      { threshold: 0.01, rootMargin: '100px 0px 100px 0px' },
+    );
+
+    observer.observe(node);
+
+    // Safety fallback if rapid programmatic scroll or layout shift puts node at/above fold
+    const safetyTimer = window.setTimeout(() => {
+      if (checkVisibleNow()) {
+        triggerReveal();
+        observer.disconnect();
+      }
+    }, 650);
+
+    return () => {
+      window.clearTimeout(safetyTimer);
+      observer.disconnect();
+    };
+  }, [canObserve, isVisible, pan, revealSound]);
+
   return (
     <m.div
+      ref={elRef}
       data-scroll-choreography={variant}
-      initial={canObserve ? spec.initial : false}
-      whileInView={canObserve ? spec.visible : undefined}
-      viewport={canObserve ? { once: true, amount: 0.12 } : undefined}
+      initial={canObserve && !isVisible ? spec.initial : false}
+      animate={isVisible ? spec.visible : spec.initial}
       transition={{ duration: spec.duration, ease: KK_EASE_OUT }}
-      onViewportEnter={
-        canObserve
-          ? () => {
-              if (hasPlayedRef.current || !revealSound) return;
-              hasPlayedRef.current = true;
-              if (
-                !scrollChoreographyEngaged &&
-                typeof window !== 'undefined' &&
-                window.scrollY <= 48
-              ) {
-                return;
-              }
-              playUiSound(revealSound, { pan });
-            }
-          : undefined
-      }
       className={className}
     >
       {children}

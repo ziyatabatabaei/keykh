@@ -804,7 +804,7 @@ export function FeaturesTabShowcase({
 
   return (
     <section ref={sectionRef} id="kk-features-showcase" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-      <div className="kk-reveal flex items-center gap-2.5">
+      <div className="flex items-center gap-2.5">
         <Layers className="w-5 h-5 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
         <div className="space-y-0.5">
           <h2 className="text-lg sm:text-xl lg:text-[1.45rem] font-extrabold text-slate-900 dark:text-slate-50">
@@ -882,10 +882,10 @@ export function FeaturesTabShowcase({
         </div>
 
         {/* Fixed-height Explanatory Animation Stage (non-interactive showcase, zero layout jump) */}
-        <div className="lg:col-span-8 bg-slate-50/85 dark:bg-slate-950/55 px-4 sm:px-8 py-4 flex flex-col justify-between gap-3 h-[438px] sm:h-[448px] lg:h-[456px] overflow-hidden select-none pointer-events-none">
-          <div className="min-h-[34px] sm:min-h-[22px] shrink-0 flex items-center justify-center">
+        <div className="lg:col-span-8 bg-slate-50/85 dark:bg-slate-950/55 px-3.5 sm:px-8 py-2.5 sm:py-4 flex flex-col justify-between gap-1.5 sm:gap-3 h-[438px] sm:h-[448px] lg:h-[456px] overflow-hidden select-none pointer-events-none">
+          <div className="min-h-[28px] sm:min-h-[22px] shrink-0 flex items-center justify-center">
             {activeTab.description && (
-              <p className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 text-center leading-relaxed">
+              <p className="text-[10.5px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 text-center leading-[1.45] sm:leading-relaxed">
                 {activeTab.description}
               </p>
             )}
@@ -896,7 +896,7 @@ export function FeaturesTabShowcase({
           >
             {renderStageById(activeTab.sceneId, activeTab.imageUrl)}
           </div>
-          <div className="h-[46px] sm:h-[34px] shrink-0 pt-2.5 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-center content-center gap-x-4 sm:gap-x-5 gap-y-1 text-[10.5px] sm:text-[11px] font-semibold text-slate-600 dark:text-slate-300 overflow-hidden">
+          <div className="min-h-[38px] sm:min-h-[36px] shrink-0 pt-2.5 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-center content-center gap-x-3 sm:gap-x-5 gap-y-0.5 text-[10px] sm:text-[11px] font-semibold text-slate-600 dark:text-slate-300 leading-snug">
             {(activeTab.highlights ?? []).slice(0, 3).map((item) => (
               <span key={item} className="inline-flex items-center gap-1 whitespace-nowrap">
                 <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />

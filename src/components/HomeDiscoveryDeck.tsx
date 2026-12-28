@@ -275,7 +275,7 @@ export function HomeDiscoveryDeck({
       aria-label="جستجو و کشف سریع کسب‌وکارها"
       className={`max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 ${
         floatingUnderHero ? 'pt-0 lg:pt-6' : 'pt-2 sm:pt-4 lg:pt-6'
-      } pb-2 lg:pb-4 space-y-5 sm:space-y-6 lg:space-y-8`}
+      } pb-1 lg:pb-4 space-y-4 sm:space-y-6 lg:space-y-8`}
     >
       {/* 1. App-Style Search Pill Trigger (Jajiga / Jabama ergonomics — floats cleanly on Hero edge on mobile) */}
       <div
@@ -333,7 +333,7 @@ export function HomeDiscoveryDeck({
       </div>
 
       {/* 2. Tactile Squircle Icon Category Grid (1-line shortName + razor-straight baseline) */}
-      <div className="grid grid-cols-4 lg:grid-cols-8 items-stretch gap-x-2 gap-y-4 sm:gap-x-3">
+      <div className="grid grid-cols-4 lg:grid-cols-8 items-stretch gap-x-2 gap-y-3 sm:gap-x-3 sm:gap-y-4">
         {visibleCategories.map((cat) => {
           const { Icon, animClass } = resolveCategoryVisual(cat);
           const count = businessCountByCategory[cat.id] ?? 0;

@@ -7074,3 +7074,49 @@ test('Phase 55: full-field compact AdminCategoryEditModal, clean responsive Admi
   assert.ok(wpRestSrc.includes('sanitize_recursive_text'));
 });
 
+test('Phase 56: reliable lazy Home heading reveals, unclipped FeaturesTabShowcase highlights, and compact mobile band-aware spacing', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Lazy Home section headings do not start hidden with .kk-reveal; HomeView adds MutationObserver fallback
+  for (const rel of [
+    'src/components/NearbyMapSection.tsx',
+    'src/components/FeaturesTabShowcase.tsx',
+    'src/components/ShowcaseTenantsSection.tsx',
+    'src/components/GuidesSection.tsx',
+  ]) {
+    const src = read(rel);
+    assert.ok(!src.includes('kk-reveal'), `${rel} must not use mount-locked .kk-reveal`);
+  }
+
+  const homeSrc = read('src/pages/HomeView.tsx');
+  assert.ok(homeSrc.includes('new MutationObserver('), 'HomeView must attach MutationObserver for any dynamic .kk-reveal');
+  assert.ok(!homeSrc.includes('kk-reveal text-center'), 'HomeView final_cta heading must not start hidden with kk-reveal');
+  assert.ok(homeSrc.includes('amount: 0.02'), 'HomeView final_cta cards must use low mobile viewport threshold');
+
+  // 2) ScrollChoreography uses IntersectionObserver + above-fold safety fallback so tall sections never stall
+  const motionSrc = read('src/components/MotionPrimitives.tsx');
+  assert.ok(motionSrc.includes("rootMargin: '100px 0px 100px 0px'"));
+  assert.ok(motionSrc.includes('checkVisibleNow'));
+  assert.ok(motionSrc.includes('window.setTimeout'));
+
+  // 3) FeaturesTabShowcase highlights bar removes fixed height/clipping while keeping stage contract intact
+  const featSrc = read('src/components/FeaturesTabShowcase.tsx');
+  assert.ok(!featSrc.includes('h-[46px] sm:h-[34px]'), 'FeaturesTabShowcase highlights bar must not fix height and clip 3rd line on mobile');
+  assert.ok(featSrc.includes('h-[438px] sm:h-[448px] lg:h-[456px] overflow-hidden'));
+  assert.equal((featSrc.match(/h-\[288px\] sm:h-\[300px\]/g) ?? []).length, 7);
+
+  // 4) Eliminate double band padding on how_it_works and tighten mobile section gaps
+  assert.ok(!homeSrc.includes('<div className="kk-surface-band py-12'), 'HomeView must not double-pad how_it_works band');
+  assert.ok(homeSrc.includes('<div className="kk-surface-band">'));
+  assert.ok(!homeSrc.includes('mt-14 lg:mt-20'), 'HomeView must use band-aware compact mobile vertical spacing');
+  assert.ok(homeSrc.includes('mt-5 sm:mt-9 lg:mt-14'));
+  assert.ok(homeSrc.includes('mt-7 sm:mt-11 lg:mt-16'));
+
+  const howSrc = read('src/components/HowItWorksStrip.tsx');
+  assert.ok(howSrc.includes('py-7 sm:py-12 lg:py-16'));
+  assert.ok(howSrc.includes('space-y-6 md:space-y-14 py-3 md:py-8'));
+});
+
+

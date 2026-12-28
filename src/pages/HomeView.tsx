@@ -180,29 +180,55 @@ export const HomeView = memo(function HomeView({
   useEffect(() => {
     const root = containerRef.current;
     if (!root) return;
-    const items = root.querySelectorAll('.kk-reveal');
-    if (items.length === 0) return;
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced || typeof IntersectionObserver === 'undefined') {
-      items.forEach((el) => el.classList.add('is-visible'));
+      root.querySelectorAll('.kk-reveal').forEach((el) => el.classList.add('is-visible'));
       return;
     }
 
+    const observed = new WeakSet<Element>();
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
+          if (
+            entry.isIntersecting ||
+            entry.boundingClientRect.top <= (window.innerHeight || 800) + 80
+          ) {
             entry.target.classList.add('is-visible');
             observer.unobserve(entry.target);
           }
         });
       },
-      { threshold: 0.12, rootMargin: '0px 0px -32px 0px' },
+      { threshold: 0.01, rootMargin: '80px 0px 80px 0px' },
     );
 
-    items.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    const scanReveals = () => {
+      const vh = window.innerHeight || 800;
+      root.querySelectorAll('.kk-reveal:not(.is-visible)').forEach((el) => {
+        if (el.getBoundingClientRect().top <= vh + 80) {
+          el.classList.add('is-visible');
+          return;
+        }
+        if (!observed.has(el)) {
+          observed.add(el);
+          observer.observe(el);
+        }
+      });
+    };
+
+    scanReveals();
+
+    const mutationObserver =
+      typeof MutationObserver !== 'undefined'
+        ? new MutationObserver(() => scanReveals())
+        : null;
+    mutationObserver?.observe(root, { childList: true, subtree: true });
+
+    return () => {
+      mutationObserver?.disconnect();
+      observer.disconnect();
+    };
   }, []);
 
   const orderedLayout = useMemo<HomeSectionConfig[]>(() => {
@@ -368,9 +394,9 @@ export const HomeView = memo(function HomeView({
       </ScrollChoreography>
     ),
     animated_board: (
-      <div className="kk-surface-band py-12 sm:py-16 lg:py-20">
+      <div className="kk-surface-band py-6 sm:py-11 lg:py-16">
         <ScrollChoreography variant="board-glide">
-          <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[280px]" aria-hidden="true" />}>
+          <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[180px] sm:h-[260px]" aria-hidden="true" />}>
             <AnimatedBookingBoard
               config={db.siteConfig?.bookingBoard}
               onOpenBusinesses={() => onOpenBusinesses()}
@@ -380,7 +406,7 @@ export const HomeView = memo(function HomeView({
       </div>
     ),
     street_showcase: (
-      <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[320px]" aria-hidden="true" />}>
+      <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[200px] sm:h-[280px]" aria-hidden="true" />}>
         <BusinessStreetShowcase
           categories={db.categories}
           businessCountByCategory={businessCountByCategory}
@@ -389,8 +415,8 @@ export const HomeView = memo(function HomeView({
       </Suspense>
     ),
     how_it_works: (
-      <div className="kk-surface-band py-12 sm:py-16 lg:py-20">
-        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[240px]" aria-hidden="true" />}>
+      <div className="kk-surface-band">
+        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[180px] sm:h-[240px]" aria-hidden="true" />}>
           <HowItWorksStrip
             title={homeText.stepsTitle}
             subtitle={homeText.stepsSubtitle}
@@ -422,7 +448,7 @@ export const HomeView = memo(function HomeView({
     ),
     features_showcase: (
       <ScrollChoreography variant="spotlight-rise">
-        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[280px]" aria-hidden="true" />}>
+        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[180px] sm:h-[260px]" aria-hidden="true" />}>
           <FeaturesTabShowcase
             title={homeText.featuresTitle}
             subtitle={homeText.featuresSubtitle}
@@ -433,7 +459,7 @@ export const HomeView = memo(function HomeView({
     ),
     showcase_tenants: (
       <ScrollChoreography variant="showcase-stage">
-        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[260px]" aria-hidden="true" />}>
+        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[180px] sm:h-[250px]" aria-hidden="true" />}>
           <ShowcaseTenantsSection
             db={db}
             title={homeText.showcaseTitle}
@@ -446,7 +472,7 @@ export const HomeView = memo(function HomeView({
     ),
     faq: (
       <ScrollChoreography variant="faq-unfold">
-        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[220px]" aria-hidden="true" />}>
+        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[160px] sm:h-[220px]" aria-hidden="true" />}>
           <FaqSection
             title={homeText.faqTitle}
             subtitle={homeText.faqSubtitle}
@@ -458,7 +484,7 @@ export const HomeView = memo(function HomeView({
     ),
     guides: (
       <ScrollChoreography variant="spotlight-rise">
-        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[220px]" aria-hidden="true" />}>
+        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[160px] sm:h-[220px]" aria-hidden="true" />}>
           <GuidesSection
             articles={db.siteConfig?.articles}
             title={homeText.guidesTitle}
@@ -470,10 +496,10 @@ export const HomeView = memo(function HomeView({
       </ScrollChoreography>
     ),
     final_cta: (
-      <div className="kk-surface-band-accent py-9 sm:py-12 lg:py-16">
+      <div className="kk-surface-band-accent py-6 sm:py-10 lg:py-14">
         <ScrollChoreography variant="cta-lift">
-          <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
-            <div className="kk-reveal text-center space-y-1.5 max-w-2xl mx-auto">
+          <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
+            <div className="text-center space-y-1.5 max-w-2xl mx-auto">
               <div className="inline-flex items-center gap-2 text-[11px] font-bold text-teal-700 dark:text-blue-400">
                 <span className="h-px w-5 bg-teal-700/60 dark:bg-blue-400/60" aria-hidden="true" />
                 <span>شروع سریع</span>
@@ -492,7 +518,7 @@ export const HomeView = memo(function HomeView({
                 type="button"
                 initial={typeof IntersectionObserver !== 'undefined' ? { opacity: 0, y: 18 } : false}
                 whileInView={typeof IntersectionObserver !== 'undefined' ? { opacity: 1, y: 0 } : undefined}
-                viewport={typeof IntersectionObserver !== 'undefined' ? { once: true, amount: 0.2 } : undefined}
+                viewport={typeof IntersectionObserver !== 'undefined' ? { once: true, amount: 0.02 } : undefined}
                 transition={{ duration: 0.44, ease: KK_EASE_OUT }}
                 onPointerMove={(e) => {
                   handleSpotlightMove(e);
@@ -536,7 +562,7 @@ export const HomeView = memo(function HomeView({
                 type="button"
                 initial={typeof IntersectionObserver !== 'undefined' ? { opacity: 0, y: 18 } : false}
                 whileInView={typeof IntersectionObserver !== 'undefined' ? { opacity: 1, y: 0 } : undefined}
-                viewport={typeof IntersectionObserver !== 'undefined' ? { once: true, amount: 0.2 } : undefined}
+                viewport={typeof IntersectionObserver !== 'undefined' ? { once: true, amount: 0.02 } : undefined}
                 transition={{ duration: 0.44, delay: 0.08, ease: KK_EASE_OUT }}
                 onPointerMove={(e) => {
                   handleSpotlightMove(e);
@@ -616,13 +642,18 @@ export const HomeView = memo(function HomeView({
       )}
       {activeSections.map((sec, idx) => {
         const isHero = sec.id === 'hero';
+        const prevSec = idx > 0 ? activeSections[idx - 1] : null;
+        const isBand = (id?: HomeSectionId) =>
+          id === 'animated_board' || id === 'how_it_works' || id === 'final_cta';
         const spacingClass = isHero
           ? ''
           : idx === 0
             ? ''
-            : sec.id === 'map_directory' && activeSections[idx - 1]?.id === 'hero'
+            : sec.id === 'map_directory' && prevSec?.id === 'hero'
               ? 'mt-5 sm:mt-6 lg:mt-6'
-              : 'mt-14 lg:mt-20 empty:hidden';
+              : isBand(sec.id) || isBand(prevSec?.id)
+                ? 'mt-5 sm:mt-9 lg:mt-14 empty:hidden'
+                : 'mt-7 sm:mt-11 lg:mt-16 empty:hidden';
 
         if (isHero) {
           return (
@@ -637,7 +668,7 @@ export const HomeView = memo(function HomeView({
               >
                 {discoveryDeckNode}
               </div>
-              <div className="lg:hidden max-w-7xl mx-auto w-full px-4 sm:px-6 mt-5">
+              <div className="lg:hidden max-w-7xl mx-auto w-full px-4 sm:px-6 mt-4">
                 <LiveBookingScene compact scenarios={db.siteConfig?.heroScenarios} />
               </div>
             </div>

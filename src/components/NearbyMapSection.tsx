@@ -327,7 +327,7 @@ export function NearbyMapSection({
 
   return (
     <section id="kk-nearby-map" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-      <div className="kk-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="flex items-start sm:items-center gap-2.5 w-full flex-1 min-w-0 lg:max-w-4xl">
           <MapPin className="w-5 h-5 text-teal-700 dark:text-teal-400 shrink-0 mt-1 sm:mt-0" aria-hidden="true" />
           <div className="space-y-0.5 w-full min-w-0">
