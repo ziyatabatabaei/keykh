@@ -368,7 +368,7 @@ export function StreetPedestrian3D({
     renderer.toneMappingExposure = 1.03;
     renderer.setPixelRatio(resolvePixelRatio());
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.setClearColor(0x000000, 0);
 
     const initW = Math.max(container.clientWidth || 144, 100);
@@ -1071,7 +1071,10 @@ export function StreetPedestrian3D({
       renderer.compile(scene, camera);
     }
 
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
+    if (typeof document !== 'undefined') {
+      timer.connect(document);
+    }
     let stridePhase = 0;
     let walkBlend = 0;
     let currentYaw = -Math.PI * 0.44;
@@ -1214,7 +1217,7 @@ export function StreetPedestrian3D({
       arm.wrist.rotation.x = THREE.MathUtils.damp(arm.wrist.rotation.x, wristFollow, 10, dt);
     };
 
-    const tick = () => {
+    const tick = (timestamp?: number) => {
       if (
         disposed ||
         contextLost ||
@@ -1225,8 +1228,9 @@ export function StreetPedestrian3D({
         frameId = 0;
         return;
       }
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.getElapsedTime();
+      timer.update(typeof timestamp === 'number' ? timestamp : undefined);
+      const dt = Math.min(timer.getDelta(), 0.05);
+      const elapsed = timer.getElapsed();
       const s = stateRef.current;
 
       keyLight.color.lerp(s.isNight ? _nightKeyColor : _dayKeyColor, Math.min(1, dt * 6));
@@ -1341,7 +1345,7 @@ export function StreetPedestrian3D({
       renderer.render(scene, camera);
 
       if (isSoftwareGl) {
-        afterDraw(tick);
+        afterDraw(() => tick());
       } else {
         frameId = window.requestAnimationFrame(tick);
       }
@@ -1360,10 +1364,10 @@ export function StreetPedestrian3D({
         renderStaticPose();
         return;
       }
-      clock.getDelta();
+      timer.reset();
       if (isSoftwareGl) {
         renderer.render(scene, camera);
-        afterDraw(tick);
+        afterDraw(() => tick());
       } else {
         frameId = window.requestAnimationFrame(tick);
       }
@@ -1429,6 +1433,7 @@ export function StreetPedestrian3D({
     return () => {
       disposed = true;
       stopLoop();
+      timer.dispose();
       ro?.disconnect();
       io?.disconnect();
       canvas.removeEventListener('webglcontextlost', onContextLost);
