@@ -2,11 +2,14 @@ import { useMemo } from 'react';
 import {
   AlertTriangle,
   Award,
+  BadgeCheck,
   Building2,
   CalendarDays,
+  Check,
   CheckCircle2,
   Clock,
   ExternalLink,
+  GitBranch,
   HardDrive,
   LifeBuoy,
   MapPin,
@@ -21,7 +24,7 @@ import {
 } from 'lucide-react';
 import { KeyKhalieDatabase, Tenant } from '@/src/types/contracts';
 import { computeTenantAdminInsights } from '@/src/lib/adminTenantInsights';
-import { formatLimitValue } from '@/src/lib/access';
+import { formatLimitValue, getTenantBranchFamily } from '@/src/lib/access';
 import {
   formatJalaliDate,
   formatPersianPrice,
@@ -41,6 +44,8 @@ interface AdminTenantInsightsModalProps {
   onClose: () => void;
   onOpenTenant: (slug: string) => void;
   onJumpToOverrides: (tenantId: string) => void;
+  onToggleTenantVerified?: (tenantId: string) => void;
+  onReviewBranchLink?: (childTenantId: string, decision: 'approved' | 'rejected') => void;
 }
 
 export function AdminTenantInsightsModal({
@@ -49,10 +54,23 @@ export function AdminTenantInsightsModal({
   onClose,
   onOpenTenant,
   onJumpToOverrides,
+  onToggleTenantVerified,
+  onReviewBranchLink,
 }: AdminTenantInsightsModalProps) {
   const insights = useMemo(
     () => (tenant ? computeTenantAdminInsights(db, tenant) : null),
     [db, tenant],
+  );
+  const branchFamily = useMemo(
+    () => (tenant ? getTenantBranchFamily(db, tenant.id) : null),
+    [db, tenant],
+  );
+  const parentBrand = useMemo(
+    () =>
+      tenant?.parentTenantId
+        ? db.tenants.find((t) => t.id === tenant.parentTenantId) ?? null
+        : null,
+    [db.tenants, tenant?.parentTenantId],
   );
 
   return (
@@ -84,10 +102,16 @@ export function AdminTenantInsightsModal({
                 </div>
               )}
               <div className="min-w-0 space-y-0.5">
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
                   <h2 className="text-base sm:text-lg font-black leading-snug text-slate-900 dark:text-slate-50 break-words">
                     {tenant.name}
                   </h2>
+                  {tenant.isVerifiedByAdmin && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 dark:bg-blue-950/50 px-2 py-0.5 text-[10.5px] font-bold text-teal-800 dark:text-blue-300 shrink-0">
+                      <BadgeCheck className="w-3.5 h-3.5" />
+                      <span>تایید پلتفرم</span>
+                    </span>
+                  )}
                   <span
                     className={`shrink-0 text-[10.5px] font-bold px-2 py-0.5 rounded-full ${
                       tenant.isActive
@@ -206,6 +230,71 @@ export function AdminTenantInsightsModal({
                       .join('، ') || 'ثبت‌نشده'}
                   </span>
                 </div>
+              </div>
+            </section>
+
+            {/* 1b. Brand Verification & Multi-Branch Governance */}
+            <section className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-slate-50/55 dark:bg-slate-950/35 text-xs">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 font-extrabold text-slate-900 dark:text-slate-100">
+                  <GitBranch className="w-4 h-4 text-teal-700 dark:text-blue-400 shrink-0" />
+                  <span>ساختار شعب و نشان تایید اصالت پلتفرم</span>
+                </div>
+                <div className="text-slate-600 dark:text-slate-300 leading-5">
+                  {tenant.parentTenantId
+                    ? `شعبه زیرمجموعه «${parentBrand?.name ?? 'برند مادر'}»${tenant.branchLabel ? ` (${tenant.branchLabel})` : ''} · وضعیت اتصال: ${
+                        tenant.branchLinkStatus === 'pending'
+                          ? 'در انتظار تایید'
+                          : tenant.branchLinkStatus === 'rejected'
+                            ? 'ردشده'
+                            : 'تاییدشده'
+                      }`
+                    : tenant.businessStructure === 'multi_branch'
+                      ? `شعبه مرکزی برند چندشعبه‌ای (${toPersianDigits(branchFamily?.branches.length ?? 1)} شعبه فعال)${
+                          tenant.branchInviteCode ? ` · کد دعوت: ${tenant.branchInviteCode}` : ''
+                        }`
+                      : 'کسب‌وکار مستقل تک‌شعبه‌ای'}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {tenant.parentTenantId &&
+                  tenant.branchLinkStatus === 'pending' &&
+                  onReviewBranchLink && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onReviewBranchLink(tenant.id, 'approved')}
+                        className="min-h-[36px] inline-flex items-center gap-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-xs font-bold cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>تایید اتصال شعبه</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onReviewBranchLink(tenant.id, 'rejected')}
+                        className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 px-3 py-1.5 text-xs font-bold cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>رد درخواست</span>
+                      </button>
+                    </>
+                  )}
+                {onToggleTenantVerified && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleTenantVerified(tenant.id)}
+                    className={`min-h-[36px] inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                      tenant.isVerifiedByAdmin
+                        ? 'border border-teal-700 bg-teal-50 dark:bg-blue-950/50 text-teal-800 dark:text-blue-300 dark:border-blue-400'
+                        : 'bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950'
+                    }`}
+                  >
+                    <BadgeCheck className="w-4 h-4" />
+                    <span>
+                      {tenant.isVerifiedByAdmin ? 'نشان تایید فعال (لغو)' : 'اعطای نشان تایید پلتفرم'}
+                    </span>
+                  </button>
+                )}
               </div>
             </section>
 

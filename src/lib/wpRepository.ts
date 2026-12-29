@@ -1,7 +1,12 @@
 import {
+  BranchBaseRole,
+  BranchLinkStatus,
+  BranchPermissionKey,
+  BranchRoleDefinition,
   CustomPage,
   GuideArticleRecord,
   KeyKhalieDatabase,
+  TenantMembership,
 } from '@/src/types/contracts';
 import { createDefaultSiteConfig, DEFAULT_ARTICLE_IMAGE } from '@/src/data/landingContent';
 import { isSafeImageSrc } from '@/src/components/SafeImage';
@@ -232,6 +237,142 @@ export function sanitizeCustomChannels(raw: unknown): NonNullable<import('@/src/
   return result;
 }
 
+const ALLOWED_BRANCH_PERMISSIONS = new Set<BranchPermissionKey>([
+  '*',
+  'tab:overview',
+  'tab:appointments',
+  'tab:customers',
+  'tab:analytics',
+  'tab:marketing',
+  'tab:offers',
+  'tab:spaces',
+  'tab:services',
+  'tab:hours',
+  'tab:profile',
+  'tab:gallery',
+  'tab:contact',
+  'tab:qr',
+  'tab:branches',
+  'tab:account',
+  'tab:tickets',
+  'action:manage_appointments',
+  'action:edit_catalog',
+  'action:manage_branches',
+]);
+
+export function sanitizeBranchRoleDefinitions(
+  raw: unknown,
+  defaultScope: 'platform' | 'brand' = 'platform',
+): BranchRoleDefinition[] {
+  if (!Array.isArray(raw)) return [];
+  const result: BranchRoleDefinition[] = [];
+  const seen = new Set<string>();
+  for (const item of raw.slice(0, 30)) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const id = (typeof rec.id === 'string' ? rec.id : '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+    const name = (typeof rec.name === 'string' ? rec.name : '').trim().slice(0, 50);
+    if (!id || !name || seen.has(id)) continue;
+    seen.add(id);
+    const rawBase = typeof rec.baseRole === 'string' ? rec.baseRole : 'staff';
+    const baseRole: BranchBaseRole =
+      id === 'owner'
+        ? 'owner'
+        : rawBase === 'owner' || rawBase === 'manager' || rawBase === 'staff'
+          ? rawBase
+          : 'staff';
+    const permissions: BranchPermissionKey[] =
+      id === 'owner'
+        ? ['*']
+        : Array.isArray(rec.permissions)
+          ? Array.from(
+              new Set(
+                rec.permissions
+                  .map((p) => (typeof p === 'string' ? p.trim() : ''))
+                  .filter((p): p is BranchPermissionKey =>
+                    ALLOWED_BRANCH_PERMISSIONS.has(p as BranchPermissionKey),
+                  ),
+              ),
+            )
+          : [];
+    const description =
+      typeof rec.description === 'string' && rec.description.trim()
+        ? rec.description.trim().slice(0, 200)
+        : undefined;
+    const scope: 'platform' | 'brand' =
+      rec.scope === 'brand' || rec.scope === 'platform' ? rec.scope : defaultScope;
+    result.push({
+      id,
+      name,
+      ...(description ? { description } : {}),
+      baseRole,
+      permissions,
+      isSystem: Boolean(rec.isSystem) || id === 'owner' || id === 'manager' || id === 'staff',
+      scope,
+    });
+  }
+  return result;
+}
+
+export function sanitizeTenantMemberships(raw: unknown): TenantMembership[] {
+  if (!Array.isArray(raw)) return [];
+  const result: TenantMembership[] = [];
+  const seen = new Set<string>();
+  for (const item of raw.slice(0, 500)) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const userId = (typeof rec.userId === 'string' ? rec.userId : '').trim().slice(0, 64);
+    const tenantId = (typeof rec.tenantId === 'string' ? rec.tenantId : '').trim().slice(0, 64);
+    if (!userId || !tenantId) continue;
+    const dedupKey = `${tenantId}:${userId}`;
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+    const roleRaw = typeof rec.role === 'string' ? rec.role.trim() : 'staff';
+    const role: BranchBaseRole =
+      roleRaw === 'owner' || roleRaw === 'manager' || roleRaw === 'staff' ? roleRaw : 'staff';
+    const roleId =
+      typeof rec.roleId === 'string' && rec.roleId.trim()
+        ? rec.roleId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48)
+        : undefined;
+    const customRoleName =
+      typeof rec.customRoleName === 'string' && rec.customRoleName.trim()
+        ? rec.customRoleName.trim().slice(0, 60)
+        : undefined;
+    const permissions = (
+      role === 'owner'
+        ? ['*']
+        : Array.isArray(rec.permissions)
+          ? Array.from(
+              new Set(
+                rec.permissions
+                  .map((p) => (typeof p === 'string' ? p.trim() : ''))
+                  .filter((p) => p !== '*' && ALLOWED_BRANCH_PERMISSIONS.has(p as BranchPermissionKey)),
+              ),
+            )
+          : []
+    ) as BranchPermissionKey[];
+    const id =
+      typeof rec.id === 'string' && rec.id.trim()
+        ? rec.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
+        : `mem-${result.length + 1}`;
+    const createdAt =
+      typeof rec.createdAt === 'string' && rec.createdAt.trim()
+        ? rec.createdAt.trim().slice(0, 40)
+        : new Date().toISOString();
+    result.push({
+      id,
+      userId,
+      tenantId,
+      role,
+      ...(roleId ? { roleId } : {}),
+      ...(customRoleName ? { customRoleName } : {}),
+      permissions,
+      createdAt,
+    });
+  }
+  return result;
+}
+
 /**
  * Merges a Headless WordPress `/wp-json/kk/v1/bootstrap` response.
  * - Production callers never inject demo seed entities (defaults to empty baseline).
@@ -405,6 +546,11 @@ export function mergeWpBootstrapWithFallback(
           Array.isArray(payload.siteConfig.customPages) && payload.siteConfig.customPages.length > 0
             ? payload.siteConfig.customPages
             : defaultSiteConfig.customPages,
+        roleDefinitions:
+          Array.isArray(payload.siteConfig.roleDefinitions) &&
+          payload.siteConfig.roleDefinitions.length > 0
+            ? sanitizeBranchRoleDefinitions(payload.siteConfig.roleDefinitions, 'platform')
+            : defaultSiteConfig.roleDefinitions,
       }
     : fallback.siteConfig;
 
@@ -424,19 +570,56 @@ export function mergeWpBootstrapWithFallback(
         : fallback.plans,
     tenants:
       Array.isArray(payload.tenants) && payload.tenants.length > 0
-        ? payload.tenants.map((t) => ({
-            ...t,
-            heroBgColor:
-              typeof t.heroBgColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(t.heroBgColor.trim())
-                ? t.heroBgColor.trim()
-                : undefined,
-            ...(t.profileSectionOrder
-              ? { profileSectionOrder: normalizeProfileSectionOrder(t.profileSectionOrder) }
-              : {}),
-            ...(Array.isArray(t.customChannels)
-              ? { customChannels: sanitizeCustomChannels(t.customChannels) }
-              : {}),
-          }))
+        ? payload.tenants.map((t) => {
+            const parentTenantId =
+              typeof t.parentTenantId === 'string' && t.parentTenantId.trim()
+                ? t.parentTenantId.trim()
+                : undefined;
+            const branchLabel =
+              typeof t.branchLabel === 'string' && t.branchLabel.trim()
+                ? t.branchLabel.trim().slice(0, 60)
+                : undefined;
+            const branchLinkStatus: BranchLinkStatus | undefined =
+              t.branchLinkStatus === 'approved' ||
+              t.branchLinkStatus === 'pending' ||
+              t.branchLinkStatus === 'rejected'
+                ? t.branchLinkStatus
+                : undefined;
+            const branchInviteCode =
+              typeof t.branchInviteCode === 'string' && t.branchInviteCode.trim()
+                ? t.branchInviteCode.trim().slice(0, 32)
+                : undefined;
+            const normalizedRoles =
+              Array.isArray(t.roleDefinitions) && t.roleDefinitions.length > 0
+                ? sanitizeBranchRoleDefinitions(t.roleDefinitions, 'brand')
+                : undefined;
+
+            return {
+              ...t,
+              businessStructure: t.businessStructure === 'multi_branch' ? 'multi_branch' : 'single',
+              ...(parentTenantId ? { parentTenantId } : { parentTenantId: undefined }),
+              ...(branchLabel ? { branchLabel } : { branchLabel: undefined }),
+              ...(branchLinkStatus ? { branchLinkStatus } : { branchLinkStatus: undefined }),
+              ...(typeof t.isPrimaryBranch === 'boolean' ? { isPrimaryBranch: t.isPrimaryBranch } : {}),
+              ...(branchInviteCode ? { branchInviteCode } : { branchInviteCode: undefined }),
+              ...(typeof t.isVerifiedByAdmin === 'boolean'
+                ? { isVerifiedByAdmin: t.isVerifiedByAdmin }
+                : {}),
+              ...(normalizedRoles && normalizedRoles.length > 0
+                ? { roleDefinitions: normalizedRoles }
+                : { roleDefinitions: undefined }),
+              heroBgColor:
+                typeof t.heroBgColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(t.heroBgColor.trim())
+                  ? t.heroBgColor.trim()
+                  : undefined,
+              ...(t.profileSectionOrder
+                ? { profileSectionOrder: normalizeProfileSectionOrder(t.profileSectionOrder) }
+                : {}),
+              ...(Array.isArray(t.customChannels)
+                ? { customChannels: sanitizeCustomChannels(t.customChannels) }
+                : {}),
+            };
+          })
         : fallback.tenants,
     services:
       Array.isArray(payload.services) && payload.services.length > 0
@@ -448,7 +631,7 @@ export function mergeWpBootstrapWithFallback(
         : fallback.resources,
     memberships:
       Array.isArray(payload.memberships) && payload.memberships.length > 0
-        ? payload.memberships
+        ? sanitizeTenantMemberships(payload.memberships)
         : fallback.memberships,
     gallery:
       Array.isArray(payload.gallery) && payload.gallery.length > 0

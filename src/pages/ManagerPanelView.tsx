@@ -53,6 +53,8 @@ import {
   WorkingDay,
 } from '@/src/types/contracts';
 import { getCategoryTerms, getVerticalResourceConfig } from '@/src/lib/terminology';
+import { ManagerBranchSwitcher } from '@/src/components/ManagerBranchSwitcher';
+import type { BranchActionsApi } from '@/src/hooks/useBranchActions';
 import type { OffersSubTab } from '@/src/components/OffersAndGiftCardsTab';
 
 const SpaceAndStationManager = lazy(() =>
@@ -137,9 +139,14 @@ const ManagerApptDetailModal = lazy(() =>
   })),
 );
 import {
+  canUserAccessManagerTab,
+  canUserManageTenant,
   formatLimitValue,
   getFeatureGateReason,
+  getManageableTenants,
+  getMergedRoleCatalog,
   getPlanUsage,
+  getUserBranchRole,
   hasFeature,
 } from '@/src/lib/access';
 import {
@@ -193,6 +200,7 @@ interface ManagerPanelViewProps {
     tab: ManagerTab;
     sectionId?: string;
     appointmentId?: string;
+    tenantId?: string;
     nonce: number;
   } | null;
   onOpenAuth: (mode?: 'login' | 'register') => void;
@@ -303,6 +311,7 @@ interface ManagerPanelViewProps {
   onSaveGiftCard?: (item: GiftCard) => void;
   onDeleteGiftCard?: (id: string) => void;
   onGoToRegisterBranch?: () => void;
+  branchActions?: BranchActionsApi;
   onCreateTicket: (payload: {
     tenantId: string;
     subject: string;
@@ -325,50 +334,19 @@ interface ManagerPanelViewProps {
 }
 
 export const ManagerPanelView = memo(function ManagerPanelView({
-  db,
-  currentUser,
-  requestedTab,
-  onOpenAuth,
-  onOpenTenant,
-  onGoToPlans,
-  onUpdateAppointmentStatus,
-  onRescheduleAppointment,
-  onCreateManualAppointment,
-  onAddService,
-  onUpdateService,
-  onDeleteService,
-  onUpdateWorkingDays,
-  onSaveResource,
-  onDeleteResource,
-  onReplaceZoneTables,
-  onAddGalleryItem,
-  onSaveGalleryAlbum,
-  onDeleteGalleryAlbum,
-  onUpdateGalleryItemAlbum,
-  onToggleGalleryVisibility,
-  onDeleteGalleryItem,
-  onUpdateTenantProfile,
-  onUpdateUserProfile,
-  onSaveCustomerCrm,
-  onHydrateTenantCrm,
-  onHydrateTenantGrowth,
-  onSaveFinanceConfig,
-  onSaveSmsAndLoyalty,
-  onSaveNfcAndBranch,
-  onSaveDiscountCode,
-  onDeleteDiscountCode,
-  onSaveServicePackage,
-  onDeleteServicePackage,
-  onSaveGiftCard,
-  onDeleteGiftCard,
-  onGoToRegisterBranch,
-  onCreateTicket,
-  onReplyTicket,
-  onUpdateTicketStatus,
-  onSendAppointmentMessage,
-  onMarkNotificationsRead,
-  onActiveTabChange,
-  onActiveTenantChange,
+  db, currentUser, requestedTab, onOpenAuth, onOpenTenant, onGoToPlans,
+  onUpdateAppointmentStatus, onRescheduleAppointment, onCreateManualAppointment,
+  onAddService, onUpdateService, onDeleteService, onUpdateWorkingDays,
+  onSaveResource, onDeleteResource, onReplaceZoneTables, onAddGalleryItem,
+  onSaveGalleryAlbum, onDeleteGalleryAlbum, onUpdateGalleryItemAlbum,
+  onToggleGalleryVisibility, onDeleteGalleryItem, onUpdateTenantProfile,
+  onUpdateUserProfile, onSaveCustomerCrm, onHydrateTenantCrm, onHydrateTenantGrowth,
+  onSaveFinanceConfig, onSaveSmsAndLoyalty, onSaveNfcAndBranch,
+  onSaveDiscountCode, onDeleteDiscountCode, onSaveServicePackage, onDeleteServicePackage,
+  onSaveGiftCard, onDeleteGiftCard, onGoToRegisterBranch,
+  branchActions,
+  onCreateTicket, onReplyTicket, onUpdateTicketStatus,
+  onSendAppointmentMessage, onMarkNotificationsRead, onActiveTabChange, onActiveTenantChange,
 }: ManagerPanelViewProps) {
   const [tab, setTab] = useState<ManagerTab>(requestedTab?.tab ?? 'overview');
   const [offersSubTab, setOffersSubTab] = useState<OffersSubTab>('codes');
@@ -392,8 +370,8 @@ export const ManagerPanelView = memo(function ManagerPanelView({
   ]);
   const prevTabRef = useRef<ManagerTab>(tab);
   const [crmJumpPhone, setCrmJumpPhone] = useState<{ phone: string; nonce: number } | null>(null);
-  const [adminPreviewTenantId, setAdminPreviewTenantId] = useState<string>(
-    db.tenants[0]?.id ?? '',
+  const [selectedTenantId, setSelectedTenantId] = useState<string>(
+    requestedTab?.tenantId ?? db.tenants[0]?.id ?? '',
   );
   const [apptFilter, setApptFilter] = useState<'all' | AppointmentStatus>('all');
   const [apptTimeframe, setApptTimeframe] = useState<
@@ -417,6 +395,10 @@ export const ManagerPanelView = memo(function ManagerPanelView({
   const [simpleNavMode, setSimpleNavMode] = useState(false);
 
   useEffect(() => {
+    if (requestedTab?.tenantId) {
+      setSelectedTenantId(requestedTab.tenantId);
+      setProfileDraft(null);
+    }
     if (requestedTab?.tab) {
       setTab(requestedTab.tab);
       if (requestedTab.appointmentId) {
@@ -467,17 +449,15 @@ export const ManagerPanelView = memo(function ManagerPanelView({
     }
   }, [tab, onActiveTabChange, requestedTab]);
 
-  // Determine which tenant is being managed
-  const activeTenant: Tenant | undefined = useMemo(() => {
-    if (!currentUser) return undefined;
-    if (currentUser.role === 'manager' && currentUser.tenantId) {
-      return db.tenants.find((t) => t.id === currentUser.tenantId);
-    }
-    if (currentUser.role === 'admin') {
-      return db.tenants.find((t) => t.id === adminPreviewTenantId) ?? db.tenants[0];
-    }
-    return undefined;
-  }, [currentUser, db.tenants, adminPreviewTenantId]);
+  // Determine manageable tenants & active branch
+  const manageableTenants = useMemo(
+    () => getManageableTenants(db, currentUser),
+    [db, currentUser],
+  );
+  const activeTenant: Tenant | undefined = useMemo(
+    () => manageableTenants.find((t) => t.id === selectedTenantId) ?? manageableTenants[0],
+    [manageableTenants, selectedTenantId],
+  );
 
   useEffect(() => {
     onActiveTenantChange?.(activeTenant?.id ?? null);
@@ -552,7 +532,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
       ? profileDraft
       : activeTenant ?? null;
 
-  if (!currentUser || (currentUser.role !== 'manager' && currentUser.role !== 'admin')) {
+  if (!currentUser || (currentUser.role !== 'manager' && currentUser.role !== 'admin' && manageableTenants.length === 0)) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5">
         <Layers className="w-10 h-10 text-teal-600 dark:text-teal-400 mx-auto" strokeWidth={1.5} />
@@ -596,6 +576,8 @@ export const ManagerPanelView = memo(function ManagerPanelView({
   const canUseOfflineCalendar = hasFeature(db, activeTenant, 'offline_calendar');
   const canUseCafePlanner = hasFeature(db, activeTenant, 'cafe_seating_planner');
   const canUseGameNetPlanner = hasFeature(db, activeTenant, 'gamenet_station_planner');
+  const canManageAppointments = canUserManageTenant(db, currentUser, activeTenant.id, 'action:manage_appointments');
+  const canEditCatalog = canUserManageTenant(db, currentUser, activeTenant.id, 'action:edit_catalog');
   const activeCategoryObj = db.categories.find((c) => c.id === activeTenant.categoryId);
   const activeCategoryName = activeCategoryObj?.name;
   const terms = getCategoryTerms(activeCategoryObj);
@@ -707,7 +689,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
       : [];
 
   const mergedSpacesAndServices = terms.isCafeOrRestaurant || terms.isGameNet;
-  const activeTab: ManagerTab = mergedSpacesAndServices && tab === 'services' ? 'spaces' : tab;
+  const rawActiveTab: ManagerTab = mergedSpacesAndServices && tab === 'services' ? 'spaces' : tab;
 
   const spacesTabLabel = terms.isCafeOrRestaurant
     ? 'فضا، میز و منوی رزرو'
@@ -868,16 +850,29 @@ export const ManagerPanelView = memo(function ManagerPanelView({
     'profile',
     'tickets',
   ]);
+  const rbacFilteredGroups = navGroups
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((i) => canUserAccessManagerTab(db, currentUser, activeTenant.id, i.id)),
+    }))
+    .filter((g) => g.items.length > 0);
   const visibleNavGroups = simpleNavMode
-    ? navGroups
+    ? rbacFilteredGroups
         .map((g) => ({
           ...g,
-          items: g.items.filter((i) => CORE_MANAGER_TABS.has(i.id) || i.id === activeTab),
+          items: g.items.filter((i) => CORE_MANAGER_TABS.has(i.id) || i.id === rawActiveTab),
         }))
         .filter((g) => g.items.length > 0)
-    : navGroups;
+    : rbacFilteredGroups;
 
   orderedTabIdsRef.current = visibleNavGroups.flatMap((g) => g.items.map((i) => i.id));
+  const activeTab: ManagerTab = orderedTabIdsRef.current.includes(rawActiveTab)
+    ? rawActiveTab
+    : (orderedTabIdsRef.current[0] ?? 'overview');
+
+  useEffect(() => {
+    if (activeTab !== tab && orderedTabIdsRef.current.includes(activeTab)) setTab(activeTab);
+  }, [activeTab, tab]);
 
   const presetGalleryChoices = [
     { label: 'آرایشگاه', url: GENERATED_IMAGES.barber },
@@ -912,6 +907,17 @@ export const ManagerPanelView = memo(function ManagerPanelView({
           setMobileNavExpanded(false);
         }}
       />
+      <ManagerBranchSwitcher
+        db={db}
+        currentUser={currentUser}
+        tenants={manageableTenants}
+        activeTenant={activeTenant}
+        variant="mobile"
+        onSelectTenant={(val) => {
+          setSelectedTenantId(val);
+          setProfileDraft(null);
+        }}
+      />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Sidebar */}
         <aside className="lg:col-span-3 space-y-5">
@@ -928,29 +934,17 @@ export const ManagerPanelView = memo(function ManagerPanelView({
               </div>
             </div>
 
-            {/* Admin quick business switcher */}
-            {currentUser.role === 'admin' && (
-              <div className="space-y-1 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  مشاهده پنل کسب‌وکار (حالت ادمین کل):
-                </label>
-                <SmartSelect
-                  compact
-                  searchable
-                  value={activeTenant.id}
-                  title="انتخاب کسب‌وکار برای پیش‌نمایش پنل"
-                  onChange={(val) => {
-                    setAdminPreviewTenantId(val);
-                    setProfileDraft(null);
-                  }}
-                  options={db.tenants.map((t) => ({
-                    value: t.id,
-                    label: `${t.name} (${t.slug})`,
-                    hint: t.city,
-                  }))}
-                />
-              </div>
-            )}
+            <ManagerBranchSwitcher
+              db={db}
+              currentUser={currentUser}
+              tenants={manageableTenants}
+              activeTenant={activeTenant}
+              variant="sidebar"
+              onSelectTenant={(val) => {
+                setSelectedTenantId(val);
+                setProfileDraft(null);
+              }}
+            />
 
             <button
               type="button"
@@ -1070,7 +1064,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
               </div>
             );
           })()}
-          {tab === 'overview' && (
+          {activeTab === 'overview' && (
             <div className="space-y-6 kk-tab-panel-enter">
               {/* Header row without extra wrapper box */}
               <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1227,25 +1221,29 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                       </div>
 
                       <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => applyTodayOverride(!isTodayOpen, todayQuickStart, todayQuickEnd)}
-                          className={`kk-press min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap text-center ${
-                            isTodayOpen
-                              ? 'border-rose-300 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300'
-                              : 'border-emerald-300 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
-                          }`}
-                        >
-                          {isTodayOpen ? 'تعطیل کردن امروز' : 'باز کردن امروز'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setTab('hours')}
-                          className="kk-press min-h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-teal-600 cursor-pointer whitespace-nowrap text-center"
-                        >
-                          تنظیم کل هفته
-                        </button>
-                        {onCreateManualAppointment && (
+                        {canEditCatalog && (
+                          <button
+                            type="button"
+                            onClick={() => applyTodayOverride(!isTodayOpen, todayQuickStart, todayQuickEnd)}
+                            className={`kk-press min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap text-center ${
+                              isTodayOpen
+                                ? 'border-rose-300 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300'
+                                : 'border-emerald-300 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
+                            }`}
+                          >
+                            {isTodayOpen ? 'تعطیل کردن امروز' : 'باز کردن امروز'}
+                          </button>
+                        )}
+                        {canUserAccessManagerTab(db, currentUser, activeTenant.id, 'hours') && (
+                          <button
+                            type="button"
+                            onClick={() => setTab('hours')}
+                            className="kk-press min-h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-teal-600 cursor-pointer whitespace-nowrap text-center"
+                          >
+                            تنظیم کل هفته
+                          </button>
+                        )}
+                        {canManageAppointments && onCreateManualAppointment && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1260,7 +1258,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                       </div>
                     </div>
 
-                    {isTodayOpen && (
+                    {isTodayOpen && canEditCatalog && (
                       <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-end gap-3 text-xs">
                         <div className="space-y-1">
                           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
@@ -1704,7 +1702,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
             </div>
           )}
 
-          {tab === 'appointments' && (
+          {activeTab === 'appointments' && (
             <div className="space-y-3.5 kk-tab-panel-enter">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center justify-between gap-2">
@@ -1736,7 +1734,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                         className="w-full min-h-[40px] sm:min-h-0 rounded-xl sm:rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pr-8 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-600"
                       />
                     </div>
-                    {onCreateManualAppointment && (
+                    {canManageAppointments && onCreateManualAppointment && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1935,7 +1933,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                         const sMeta = getAppointmentStatusMeta(appt.status);
                         const isUnread = unreadApptIds.has(appt.id);
                         const swipeActions: SwipeActionItem[] = [];
-                        if (appt.status === 'pending' || appt.status === 'pending_payment') {
+                        if (canManageAppointments && (appt.status === 'pending' || appt.status === 'pending_payment')) {
                           swipeActions.push({
                             id: 'confirm',
                             label: 'تایید',
@@ -1943,7 +1941,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                             onAction: () => onUpdateAppointmentStatus(appt.id, 'confirmed'),
                           });
                         }
-                        if (appt.status === 'confirmed' || appt.status === 'pending') {
+                        if (canManageAppointments && (appt.status === 'confirmed' || appt.status === 'pending')) {
                           swipeActions.push({
                             id: 'complete',
                             label: 'تکمیل',
@@ -1951,7 +1949,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                             onAction: () => onUpdateAppointmentStatus(appt.id, 'completed'),
                           });
                         }
-                        if (appt.status !== 'cancelled' && appt.status !== 'completed') {
+                        if (canManageAppointments && appt.status !== 'cancelled' && appt.status !== 'completed') {
                           swipeActions.push({
                             id: 'cancel',
                             label: 'لغو',
@@ -2112,33 +2110,35 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                                       <MessageSquare className="w-3.5 h-3.5" />
                                       <span>جزئیات و پیام</span>
                                     </button>
-                                    <div className="min-w-[136px]">
-                                      <SmartSelect
-                                        compact
-                                        value={appt.status}
-                                        title={`تغییر وضعیت ${terms.noun} ${appt.trackingCode}`}
-                                        onChange={(val) => {
-                                          const nextStatus = val as AppointmentStatus;
-                                          const nextMeta = getAppointmentStatusMeta(nextStatus);
-                                          setConfirmDialog({
-                                            title: 'تایید تغییر وضعیت نوبت',
-                                            message: `وضعیت نوبت «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
-                                            confirmLabel: 'ثبت وضعیت جدید',
-                                            tone: nextStatus === 'cancelled' ? 'danger' : 'default',
-                                            onConfirm: () =>
-                                              onUpdateAppointmentStatus(appt.id, nextStatus),
-                                          });
-                                        }}
-                                        options={[
-                                          { value: 'pending', label: 'در انتظار تایید' },
-                                          { value: 'confirmed', label: 'تایید شده' },
-                                          { value: 'completed', label: 'تکمیل شده' },
-                                          { value: 'no_show', label: 'عدم حضور (No-Show)' },
-                                          { value: 'cancelled', label: 'لغو شده' },
-                                        ]}
-                                      />
-                                    </div>
-                                    {onRescheduleAppointment && appt.status !== 'cancelled' && appt.status !== 'completed' && (
+                                    {canManageAppointments && (
+                                      <div className="min-w-[136px]">
+                                        <SmartSelect
+                                          compact
+                                          value={appt.status}
+                                          title={`تغییر وضعیت ${terms.noun} ${appt.trackingCode}`}
+                                          onChange={(val) => {
+                                            const nextStatus = val as AppointmentStatus;
+                                            const nextMeta = getAppointmentStatusMeta(nextStatus);
+                                            setConfirmDialog({
+                                              title: 'تایید تغییر وضعیت نوبت',
+                                              message: `وضعیت نوبت «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
+                                              confirmLabel: 'ثبت وضعیت جدید',
+                                              tone: nextStatus === 'cancelled' ? 'danger' : 'default',
+                                              onConfirm: () =>
+                                                onUpdateAppointmentStatus(appt.id, nextStatus),
+                                            });
+                                          }}
+                                          options={[
+                                            { value: 'pending', label: 'در انتظار تایید' },
+                                            { value: 'confirmed', label: 'تایید شده' },
+                                            { value: 'completed', label: 'تکمیل شده' },
+                                            { value: 'no_show', label: 'عدم حضور (No-Show)' },
+                                            { value: 'cancelled', label: 'لغو شده' },
+                                          ]}
+                                        />
+                                      </div>
+                                    )}
+                                    {canManageAppointments && onRescheduleAppointment && appt.status !== 'cancelled' && appt.status !== 'completed' && (
                                       <button
                                         type="button"
                                         onClick={() => {
@@ -2386,21 +2386,27 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                 tenant={activeTenant}
                 allTenants={db.tenants}
                 appointments={db.appointments}
+                users={db.users}
+                memberships={db.memberships}
                 fallbackPreset={activeCategoryObj?.themePreset}
                 nfcStand={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.nfcStand}
-                branchLabel={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.branchLabel}
-                onSaveNfcAndBranch={
-                  onSaveNfcAndBranch
-                    ? (payload) => onSaveNfcAndBranch(activeTenant.id, payload)
-                    : undefined
-                }
+                branchLabel={activeTenant.branchLabel ?? db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.branchLabel}
+                userBranchRole={getUserBranchRole(db, currentUser, activeTenant.id)}
+                canManageBranches={canUserManageTenant(db, currentUser, activeTenant.id, 'action:manage_branches')}
+                mergedRoles={getMergedRoleCatalog(db, activeTenant.id)}
+                branchActions={branchActions}
+                onSaveNfcAndBranch={onSaveNfcAndBranch ? (payload) => onSaveNfcAndBranch(activeTenant.id, payload) : undefined}
                 onOpenTenant={onOpenTenant}
+                onSwitchBranch={(nextId) => {
+                  setSelectedTenantId(nextId);
+                  setProfileDraft(null);
+                }}
                 onCreateBranch={onGoToRegisterBranch}
               />
             </Suspense>
           )}
 
-          {!mergedSpacesAndServices && tab === 'services' && (
+          {!mergedSpacesAndServices && activeTab === 'services' && (
             <Suspense fallback={<div className="kk-surface rounded-2xl h-64 animate-pulse" />}>
               <ManagerServicesTab
                 mode="full"
@@ -2419,7 +2425,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
             </Suspense>
           )}
 
-          {tab === 'hours' && (
+          {activeTab === 'hours' && (
             <Suspense fallback={<div className="kk-surface rounded-2xl h-64 animate-pulse" />}>
               <ManagerHoursTab
                 activeTenant={activeTenant}
@@ -2448,7 +2454,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
             </Suspense>
           )}
 
-          {tab === 'gallery' && (
+          {activeTab === 'gallery' && (
             <Suspense fallback={<div className="kk-surface rounded-2xl h-64 animate-pulse" />}>
               <ManagerGalleryTab
                 db={db}
@@ -2471,7 +2477,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
             </Suspense>
           )}
 
-          {tab === 'profile' && currentDraft && (
+          {activeTab === 'profile' && currentDraft && (
             <Suspense fallback={<div className="kk-surface rounded-2xl h-64 animate-pulse" />}>
               <ManagerProfileTab
                 currentDraft={currentDraft}
@@ -2486,7 +2492,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
             </Suspense>
           )}
 
-          {tab === 'account' && onUpdateUserProfile && (
+          {activeTab === 'account' && tab === 'account' && onUpdateUserProfile && (
             <Suspense fallback={<div className="kk-surface rounded-2xl h-64 animate-pulse" />}>
               <ManagerAccountTab
                 currentUser={currentUser}
@@ -2495,7 +2501,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
             </Suspense>
           )}
 
-          {tab === 'tickets' && (
+          {activeTab === 'tickets' && (
             <Suspense fallback={<div className="kk-surface rounded-2xl h-64 animate-pulse" />}>
               <ManagerTicketsTab
                 tenantId={activeTenant.id}
@@ -2506,7 +2512,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
               />
             </Suspense>
           )}
-          {tab === 'contact' && currentDraft && (
+          {activeTab === 'contact' && tab === 'contact' && currentDraft && (
             <Suspense fallback={<div className="kk-surface rounded-2xl h-64 animate-pulse" />}>
               <ManagerContactTab
                 currentDraft={currentDraft}
@@ -2516,7 +2522,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
               />
             </Suspense>
           )}
-          {tab === 'qr' && (
+          {activeTab === 'qr' && (
             <Suspense fallback={<div className="kk-surface rounded-2xl h-44 animate-pulse" />}>
               <TenantQrPosterCard
                 tenant={activeTenant}
@@ -2557,7 +2563,8 @@ export const ManagerPanelView = memo(function ManagerPanelView({
             notifications={db.notifications}
             terms={terms}
             canUseOfflineCalendar={canUseOfflineCalendar}
-            hasReschedule={Boolean(onRescheduleAppointment)}
+            canManageAppointments={canManageAppointments}
+            hasReschedule={canManageAppointments && Boolean(onRescheduleAppointment)}
             onClose={() => setSelectedApptModalId(null)}
             onUpdateAppointmentStatus={onUpdateAppointmentStatus}
             onStartReschedule={(appt) => {

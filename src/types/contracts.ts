@@ -89,11 +89,51 @@ export interface User {
   createdAt: string;
 }
 
+export type BusinessStructure = 'single' | 'multi_branch';
+
+export type BranchLinkStatus = 'approved' | 'pending' | 'rejected';
+
+export type BranchBaseRole = 'owner' | 'manager' | 'staff';
+
+export type BranchPermissionKey =
+  | '*'
+  | 'tab:overview'
+  | 'tab:appointments'
+  | 'tab:customers'
+  | 'tab:analytics'
+  | 'tab:marketing'
+  | 'tab:offers'
+  | 'tab:spaces'
+  | 'tab:services'
+  | 'tab:hours'
+  | 'tab:profile'
+  | 'tab:gallery'
+  | 'tab:contact'
+  | 'tab:qr'
+  | 'tab:branches'
+  | 'tab:account'
+  | 'tab:tickets'
+  | 'action:manage_appointments'
+  | 'action:edit_catalog'
+  | 'action:manage_branches';
+
+export interface BranchRoleDefinition {
+  id: string;
+  name: string;
+  description?: string;
+  baseRole: BranchBaseRole;
+  permissions: BranchPermissionKey[];
+  isSystem?: boolean;
+  scope?: 'platform' | 'brand';
+}
+
 export interface TenantMembership {
   id: string;
   userId: string;
   tenantId: string;
-  role: 'owner' | 'manager' | 'staff';
+  role: BranchBaseRole;
+  roleId?: string;
+  customRoleName?: string;
   permissions: string[];
   createdAt: string;
 }
@@ -245,6 +285,14 @@ export interface Tenant {
   }[];
   featureOverrides?: Record<string, boolean>; // Admin per-manager feature customization
   limitOverrides?: Partial<PlanLimits>; // Admin per-manager quota customization
+  businessStructure?: BusinessStructure; // 'single' (default) vs 'multi_branch'
+  parentTenantId?: string; // Root/parent brand tenant ID for child branches
+  branchLabel?: string; // Branch display label (e.g. "شعبه سعادت‌آباد")
+  branchLinkStatus?: BranchLinkStatus; // Approval state when requesting link to an existing brand
+  isPrimaryBranch?: boolean; // True for root/flagship branch
+  branchInviteCode?: string; // Invite code issued by brand owner for adding new branch managers
+  isVerifiedByAdmin?: boolean; // Platform trust verification badge
+  roleDefinitions?: BranchRoleDefinition[]; // Brand-level customizable role templates & permissions
   isActive: boolean;
   createdAt: string;
 }
@@ -951,6 +999,7 @@ export interface SiteConfig {
   bookingBoard?: BookingBoardConfig;
   heroScenarios?: HeroBookingScenarioRecord[];
   mediaSlots?: SiteMediaSlotsConfig;
+  roleDefinitions?: BranchRoleDefinition[]; // Platform-wide role templates customizable by Super Admin
   pageMeta: Record<
     'home' | 'businesses' | 'plans' | 'register-business' | 'about' | 'contact',
     BuiltInPageMeta

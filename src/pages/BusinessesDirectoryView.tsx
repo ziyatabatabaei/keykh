@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  BadgeCheck,
   Check,
   ChevronDown,
   Clock,
@@ -852,8 +853,17 @@ export const BusinessesDirectoryView = memo(function BusinessesDirectoryView({
                       )}
                     </div>
 
-                    <h2 className="text-[12.5px] sm:text-lg font-extrabold sm:font-bold text-slate-900 dark:text-slate-50 leading-snug">
-                      {tenant.name}
+                    <h2 className="text-[12.5px] sm:text-lg font-extrabold sm:font-bold text-slate-900 dark:text-slate-50 leading-snug flex flex-wrap items-center gap-1.5">
+                      <span>{tenant.name}</span>
+                      {tenant.isVerifiedByAdmin && (
+                        <span
+                          title="تاییدشده توسط پلتفرم"
+                          className="inline-flex items-center gap-0.5 text-[10px] sm:text-[11px] font-bold text-teal-700 dark:text-blue-400 shrink-0"
+                        >
+                          <BadgeCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                          <span>تاییدشده</span>
+                        </span>
+                      )}
                     </h2>
 
                     <p className="hidden sm:block text-sm leading-6 text-slate-600 dark:text-slate-300 break-words">

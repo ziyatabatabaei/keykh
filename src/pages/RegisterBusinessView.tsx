@@ -35,6 +35,8 @@ interface RegisterBusinessViewProps {
     neighborhood: string;
     address: string;
     tagline: string;
+    branchInviteCode?: string;
+    branchLabel?: string;
     skipRedirect?: boolean;
   }) => { error?: string };
   visualImage?: string;
@@ -61,6 +63,9 @@ export const RegisterBusinessView = memo(function RegisterBusinessView({
   const [province, setProvince] = useState('تهران');
   const [city, setCity] = useState('تهران');
   const [neighborhood, setNeighborhood] = useState('');
+  const [joinExistingBrand, setJoinExistingBrand] = useState(false);
+  const [branchInviteCode, setBranchInviteCode] = useState('');
+  const [branchLabel, setBranchLabel] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDone, setIsDone] = useState(false);
@@ -105,6 +110,10 @@ export const RegisterBusinessView = memo(function RegisterBusinessView({
       setError(slugCheck.error ?? 'شناسه انگلیسی باید ۳ تا ۲۴ حرف انگلیسی کوچک، عدد یا خط تیره باشد و جزو نام‌های رزروشده نباشد.');
       return false;
     }
+    if (joinExistingBrand && branchInviteCode.trim().length < 4) {
+      setError('کد دعوت برند مادر را صحیح وارد کنید یا گزینه اتصال به برند را بردارید.');
+      return false;
+    }
     return true;
   };
 
@@ -143,6 +152,12 @@ export const RegisterBusinessView = memo(function RegisterBusinessView({
         neighborhood: neighborhood.trim(),
         address: `${province}، ${city}، ${neighborhood.trim()}`,
         tagline: 'رزرو آنلاین سریع و بدون معطلی',
+        ...(joinExistingBrand && branchInviteCode.trim()
+          ? {
+              branchInviteCode: branchInviteCode.trim(),
+              ...(branchLabel.trim() ? { branchLabel: branchLabel.trim() } : {}),
+            }
+          : {}),
         skipRedirect: true,
       });
       if (result.error) {
@@ -350,6 +365,46 @@ export const RegisterBusinessView = memo(function RegisterBusinessView({
                         .keykhalie.ir
                       </span>
                     </div>
+                  </div>
+                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                    <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-800 dark:text-slate-100">
+                      <input
+                        type="checkbox"
+                        checked={joinExistingBrand}
+                        onChange={(e) => setJoinExistingBrand(e.target.checked)}
+                        className="w-4 h-4 accent-teal-700 dark:accent-blue-500 rounded"
+                      />
+                      <span>این صفحه شعبه جدید یک برند موجود در کی خالیه است (اتصال با کد دعوت)</span>
+                    </label>
+                    {joinExistingBrand && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div className="space-y-1">
+                          <label htmlFor="reg-invite-code" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                            کد دعوت برند مادر (مثلاً KKB-XXXXXX)
+                          </label>
+                          <input
+                            id="reg-invite-code"
+                            type="text"
+                            dir="ltr"
+                            value={branchInviteCode}
+                            onChange={(e) => setBranchInviteCode(e.target.value.toUpperCase())}
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm font-mono-num text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label htmlFor="reg-branch-label" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                            عنوان کوتاه شعبه (اختیاری)
+                          </label>
+                          <input
+                            id="reg-branch-label"
+                            type="text"
+                            value={branchLabel}
+                            onChange={(e) => setBranchLabel(e.target.value)}
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

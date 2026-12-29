@@ -41,7 +41,10 @@ export function useManagerCatalogActions({
   pushToast,
 }: UseManagerCatalogActionsArgs) {
   const canManageTenantId = useCallback(
-    (tenantId: string) => canUserManageTenant(db, currentUser, tenantId),
+    (
+      tenantId: string,
+      permission: import('@/src/types/contracts').BranchPermissionKey = 'action:edit_catalog',
+    ) => canUserManageTenant(db, currentUser, tenantId, permission),
     [db, currentUser],
   );
 
@@ -466,7 +469,7 @@ export function useManagerCatalogActions({
   };
 
   const handleSaveCustomerCrm = (record: CustomerCrmRecord) => {
-    if (!canManageTenantId(record.tenantId)) {
+    if (!canManageTenantId(record.tenantId, 'tab:customers')) {
       pushToast('شما مجاز به ویرایش پرونده مشتریان این کسب‌وکار نیستید.', 'error');
       return;
     }
@@ -489,7 +492,7 @@ export function useManagerCatalogActions({
 
   const handleHydrateTenantCrm = useCallback(
     (tenantId: string) => {
-      if (!isWordPressApiEnabled() || !canManageTenantId(tenantId)) return;
+      if (!isWordPressApiEnabled() || !canManageTenantId(tenantId, 'tab:customers')) return;
       void apiClient
         .fetchTenantCrm(tenantId)
         .then((records) => {
@@ -508,8 +511,9 @@ export function useManagerCatalogActions({
     tenantId: string,
     patch: Partial<TenantGrowthConfig>,
     successMsg: string,
+    requiredPermission: import('@/src/types/contracts').BranchPermissionKey = 'action:edit_catalog',
   ) => {
-    if (!canManageTenantId(tenantId)) {
+    if (!canManageTenantId(tenantId, requiredPermission)) {
       pushToast('شما مجاز به ویرایش این تنظیمات نیستید.', 'error');
       return;
     }
@@ -541,7 +545,15 @@ export function useManagerCatalogActions({
 
   const handleHydrateTenantGrowth = useCallback(
     (tenantId: string) => {
-      if (!isWordPressApiEnabled() || !canManageTenantId(tenantId)) return;
+      if (
+        !isWordPressApiEnabled() ||
+        (!canManageTenantId(tenantId, 'tab:analytics') &&
+          !canManageTenantId(tenantId, 'tab:marketing') &&
+          !canManageTenantId(tenantId, 'tab:offers') &&
+          !canManageTenantId(tenantId, 'tab:branches'))
+      ) {
+        return;
+      }
       void apiClient
         .fetchTenantGrowth(tenantId)
         .then((res) => {
@@ -588,20 +600,20 @@ export function useManagerCatalogActions({
   );
 
   const handleSaveFinanceConfig = (tenantId: string, finance: TenantFinanceConfig) =>
-    upsertTenantGrowth(tenantId, { finance }, 'تنظیمات محاسبه سود و هزینه ذخیره شد.');
+    upsertTenantGrowth(tenantId, { finance }, 'تنظیمات محاسبه سود و هزینه ذخیره شد.', 'tab:analytics');
 
   const handleSaveSmsAndLoyalty = (
     tenantId: string,
     payload: { smsRules: SmsAutomationRule[]; loyalty: LoyaltyConfig },
-  ) => upsertTenantGrowth(tenantId, payload, 'تنظیمات اتوماسیون پیامک و وفاداری ذخیره شد.');
+  ) => upsertTenantGrowth(tenantId, payload, 'تنظیمات اتوماسیون پیامک و وفاداری ذخیره شد.', 'tab:marketing');
 
   const handleSaveNfcAndBranch = (
     tenantId: string,
     payload: { nfcStand: NfcStandConfig; branchLabel?: string },
-  ) => upsertTenantGrowth(tenantId, payload, 'تنظیمات استند NFC و شعبه ذخیره شد.');
+  ) => upsertTenantGrowth(tenantId, payload, 'تنظیمات استند NFC و شعبه ذخیره شد.', 'tab:branches');
 
   const handleSaveDiscountCode = (item: DiscountCode) => {
-    if (!canManageTenantId(item.tenantId)) return;
+    if (!canManageTenantId(item.tenantId, 'tab:offers')) return;
     let nextList: DiscountCode[] = [];
     updateDb((prev) => {
       const existing = prev.discountCodes ?? [];
@@ -620,7 +632,7 @@ export function useManagerCatalogActions({
 
   const handleDeleteDiscountCode = (id: string) => {
     const target = (db.discountCodes ?? []).find((d) => d.id === id);
-    if (!target || !canManageTenantId(target.tenantId)) return;
+    if (!target || !canManageTenantId(target.tenantId, 'tab:offers')) return;
     const nextList = (db.discountCodes ?? []).filter(
       (d) => d.tenantId === target.tenantId && d.id !== id,
     );
@@ -635,7 +647,7 @@ export function useManagerCatalogActions({
   };
 
   const handleSaveServicePackage = (item: ServicePackage) => {
-    if (!canManageTenantId(item.tenantId)) return;
+    if (!canManageTenantId(item.tenantId, 'tab:offers')) return;
     let nextList: ServicePackage[] = [];
     updateDb((prev) => {
       const existing = prev.servicePackages ?? [];
@@ -654,7 +666,7 @@ export function useManagerCatalogActions({
 
   const handleDeleteServicePackage = (id: string) => {
     const target = (db.servicePackages ?? []).find((p) => p.id === id);
-    if (!target || !canManageTenantId(target.tenantId)) return;
+    if (!target || !canManageTenantId(target.tenantId, 'tab:offers')) return;
     const nextList = (db.servicePackages ?? []).filter(
       (p) => p.tenantId === target.tenantId && p.id !== id,
     );
@@ -669,7 +681,7 @@ export function useManagerCatalogActions({
   };
 
   const handleSaveGiftCard = (item: GiftCard) => {
-    if (!canManageTenantId(item.tenantId)) return;
+    if (!canManageTenantId(item.tenantId, 'tab:offers')) return;
     let nextList: GiftCard[] = [];
     updateDb((prev) => {
       const existing = prev.giftCards ?? [];
@@ -688,7 +700,7 @@ export function useManagerCatalogActions({
 
   const handleDeleteGiftCard = (id: string) => {
     const target = (db.giftCards ?? []).find((g) => g.id === id);
-    if (!target || !canManageTenantId(target.tenantId)) return;
+    if (!target || !canManageTenantId(target.tenantId, 'tab:offers')) return;
     const nextList = (db.giftCards ?? []).filter(
       (g) => g.tenantId === target.tenantId && g.id !== id,
     );

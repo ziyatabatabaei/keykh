@@ -7209,6 +7209,501 @@ test('Phase 58: build hygiene (zero public/assets/aistudio bloat) and full WordP
   assert.equal(merged.siteConfig?.mediaSlots?.registerVisual, '/images/3d-store-launch.webp');
 });
 
+test('Phase 1 Multi-Branch & Dynamic RBAC: role inheritance, custom roles, UI wiring & WP parity', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
+  const access = await import('../src/lib/access');
+  const wpRepo = await import('../src/lib/wpRepository');
+  const { sanitizeRoleDefinitionsInput } = await import('../src/hooks/useBranchActions');
+  const { createEmptyProductionDatabase } = await import('../src/lib/runtimeMode');
 
+  const baseDb = createEmptyProductionDatabase();
+  const ownerUser = {
+    id: 'u-owner-1',
+    name: 'مالک برند',
+    phone: '09121110001',
+    passwordHash: 'hash',
+    role: 'manager' as const,
+    tenantId: 't-root',
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+  const accountantUser = {
+    id: 'u-acc-1',
+    name: 'حسابدار شعبه',
+    phone: '09121110002',
+    passwordHash: 'hash',
+    role: 'manager' as const,
+    tenantIds: ['t-child-ok'],
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+
+  const rootTenant = {
+    id: 't-root',
+    slug: 'brand-root',
+    name: 'برند نمونه',
+    tagline: 'شعبه مرکزی',
+    categoryId: 'cat-barber',
+    planId: 'growth',
+    ownerUserId: 'u-owner-1',
+    businessStructure: 'multi_branch' as const,
+    isPrimaryBranch: true,
+    branchLabel: 'شعبه مرکزی',
+    province: 'تهران',
+    city: 'تهران',
+    neighborhood: 'جردن',
+    address: 'خیابان آفریقا',
+    phone: '02122001122',
+    description: 'شعبه اصلی',
+    coverImage: '/images/biz-barber.webp',
+    logoText: 'ب',
+    slotIntervalMinutes: 30,
+    workingDays: [],
+    visibleSections: { showDescription: true, showGallery: true, showHours: true, showContact: true },
+    staffMembers: [],
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    roleDefinitions: [
+      {
+        id: 'role-accountant',
+        name: 'حسابدار شعبه',
+        baseRole: 'staff' as const,
+        permissions: ['tab:overview', 'tab:analytics', 'tab:offers', 'tab:account'] as const,
+        scope: 'brand' as const,
+      },
+    ],
+  };
+
+  const approvedChild = {
+    ...rootTenant,
+    id: 't-child-ok',
+    slug: 'brand-west',
+    name: 'برند نمونه - غرب',
+    ownerUserId: 'u-other-manager',
+    parentTenantId: 't-root',
+    branchLabel: 'شعبه غرب',
+    branchLinkStatus: 'approved' as const,
+    isPrimaryBranch: false,
+    roleDefinitions: undefined,
+  };
+
+  const pendingChild = {
+    ...rootTenant,
+    id: 't-child-pending',
+    slug: 'brand-east',
+    name: 'برند نمونه - شرق',
+    ownerUserId: 'u-other-manager-2',
+    parentTenantId: 't-root',
+    branchLabel: 'شعبه شرق',
+    branchLinkStatus: 'pending' as const,
+    isPrimaryBranch: false,
+    roleDefinitions: undefined,
+  };
+
+  const db = {
+    ...baseDb,
+    tenants: [rootTenant, approvedChild, pendingChild] as unknown as typeof baseDb.tenants,
+    memberships: [
+      {
+        id: 'mem-acc-1',
+        userId: 'u-acc-1',
+        tenantId: 't-child-ok',
+        role: 'staff' as const,
+        roleId: 'role-accountant',
+        customRoleName: 'حسابدار شعبه',
+        permissions: [],
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    ],
+  };
+
+  // 1) Branch family & owner inheritance
+  assert.equal(access.getTenantRoot(db, 't-child-ok')?.id, 't-root');
+  const family = access.getTenantBranchFamily(db, 't-child-ok');
+  assert.equal(family.branches.length, 3);
+  assert.equal(family.approvedBranches.length, 2);
+  assert.equal(family.pendingBranches.length, 1);
+
+  assert.equal(access.getUserBranchRole(db, ownerUser, 't-child-ok'), 'owner');
+  assert.equal(access.getUserBranchRole(db, ownerUser, 't-child-pending'), null);
+  assert.equal(access.canUserManageTenant(db, ownerUser, 't-child-ok', 'action:manage_branches'), true);
+  assert.equal(access.canUserManageTenant(db, ownerUser, 't-child-pending'), false);
+  assert.deepEqual(
+    access.getManageableTenants(db, ownerUser).map((t) => t.id),
+    ['t-root', 't-child-ok'],
+  );
+
+  // 2) Custom role permissions & tab gating
+  const accEffective = access.getEffectiveRolePermissions(db, accountantUser, 't-child-ok');
+  assert.equal(accEffective.roleDefinition?.id, 'role-accountant');
+  assert.equal(access.canUserAccessManagerTab(db, accountantUser, 't-child-ok', 'analytics'), true);
+  assert.equal(access.canUserAccessManagerTab(db, accountantUser, 't-child-ok', 'offers'), true);
+  assert.equal(access.canUserAccessManagerTab(db, accountantUser, 't-child-ok', 'branches'), false);
+  assert.equal(access.hasBranchPermission(db, accountantUser, 't-child-ok', 'action:edit_catalog'), false);
+
+  // 3) Role definition sanitization enforces owner '*' and removes unknown keys
+  const sanitizedInput = sanitizeRoleDefinitionsInput(
+    [
+      { id: 'owner', name: 'مالک', baseRole: 'staff', permissions: ['tab:overview'] },
+      { id: 'custom-1', name: 'نقش تست', baseRole: 'manager', permissions: ['*', 'tab:overview'] },
+    ],
+    'brand',
+  );
+  assert.deepEqual(sanitizedInput[0].permissions, ['*']);
+  assert.deepEqual(sanitizedInput[1].permissions, ['tab:overview']);
+
+  const wpNormalized = wpRepo.mergeWpBootstrapWithFallback(
+    {
+      version: 1,
+      siteConfig: {
+        roleDefinitions: [
+          {
+            id: 'role-shift',
+            name: 'پذیرش شیفت',
+            baseRole: 'staff',
+            permissions: ['tab:appointments', 'invalid:perm' as never],
+            scope: 'platform',
+          },
+        ],
+      },
+      tenants: [
+        {
+          ...rootTenant,
+          businessStructure: 'multi_branch',
+          roleDefinitions: [
+            {
+              id: 'owner',
+              name: 'مالک',
+              baseRole: 'staff',
+              permissions: ['tab:overview'],
+            },
+          ],
+        },
+      ],
+    },
+    { allowSeedFallback: false },
+  );
+  assert.deepEqual(wpNormalized.siteConfig?.roleDefinitions?.[0].permissions, ['tab:appointments']);
+  assert.deepEqual(wpNormalized.tenants[0].roleDefinitions?.[0].permissions, ['*']);
+
+  // 4) Legacy tenantId checks migrated & modular files / WP parity intact
+  const appSrc = read('src/App.tsx');
+  const plansSrc = read('src/pages/PlansView.tsx');
+  assert.ok(!appSrc.includes('currentUser.tenantId ==='), 'App.tsx must use canUserManageTenant/getManageableTenants');
+  assert.ok(!plansSrc.includes('currentUser.tenantId'), 'PlansView.tsx must use getManageableTenants');
+
+  for (const rel of [
+    'src/hooks/useBranchActions.ts',
+    'src/components/ManagerBranchSwitcher.tsx',
+    'src/components/RolePermissionsEditor.tsx',
+    'wordpress-plugin/keykhalie-core/includes/class-kk-branch-api.php',
+  ]) {
+    assert.ok(fs.existsSync(path.resolve(process.cwd(), rel)), `Missing modular file: ${rel}`);
+  }
+
+  const pluginEntry = read('wordpress-plugin/keykhalie-core/keykhalie-core.php');
+  const wpSecurity = read('wordpress-plugin/keykhalie-core/includes/class-kk-security.php');
+  const wpSync = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  const apiClientSrc = read('src/lib/apiClient.ts');
+
+  assert.ok(pluginEntry.includes('KK_Branch_API::init()'));
+  assert.ok(wpSecurity.includes('get_actor_tenant_role'));
+  assert.ok(wpSecurity.includes('_kk_parent_tenant_id'));
+  assert.ok(wpSync.includes('sanitize_role_definitions'));
+  assert.ok(wpSync.includes('businessStructure'));
+  assert.ok(apiClientSrc.includes('/branch-meta'));
+});
+
+test('Phase 61 / Multi-Branch Phase 2: enforces invite code helpers, child branch modal/registration/directory/admin wiring, WP Phase 2 routes & file ceilings', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const branchActionsMod = await import('../src/hooks/useBranchActions');
+  const { createSeedDatabase } = await import('../src/data/seed');
+
+  const seed = createSeedDatabase();
+  const rootTenant = seed.tenants[0];
+  assert.ok(rootTenant);
+
+  // 1) Invite code format & case-insensitive resolution
+  const generatedCode = branchActionsMod.generateBranchInviteCodeValue();
+  assert.match(generatedCode, /^KKB-[A-Z2-9]{6}$/);
+  assert.equal(branchActionsMod.normalizeBranchInviteCode(`  ${generatedCode.toLowerCase()} `), generatedCode);
+
+  const dbWithInvite = {
+    tenants: seed.tenants.map((t, idx) =>
+      idx === 0
+        ? {
+            ...t,
+            isActive: true,
+            businessStructure: 'multi_branch' as const,
+            parentTenantId: undefined,
+            branchInviteCode: generatedCode,
+          }
+        : t,
+    ),
+  };
+
+  const invalidLink = branchActionsMod.resolveInviteLinkForRegistration(dbWithInvite, 'KKB-BAD999', 'شعبه غرب');
+  assert.ok(invalidLink.error);
+  assert.equal(invalidLink.fields, undefined);
+
+  const validLink = branchActionsMod.resolveInviteLinkForRegistration(
+    dbWithInvite,
+    generatedCode.toLowerCase(),
+    'شعبه غرب',
+  );
+  assert.equal(validLink.error, undefined);
+  assert.equal(validLink.rootName, rootTenant.name);
+  assert.deepEqual(validLink.fields, {
+    businessStructure: 'multi_branch',
+    parentTenantId: rootTenant.id,
+    branchLinkStatus: 'pending',
+    isPrimaryBranch: false,
+    branchLabel: 'شعبه غرب',
+  });
+
+  // 2) UI & Hook Wiring checks
+  const branchCreateModalSrc = read('src/components/BranchCreateModal.tsx');
+  const branchesTabSrc = read('src/components/BranchesAndNfcTab.tsx');
+  const registerSrc = read('src/pages/RegisterBusinessView.tsx');
+  const managerPanelSrc = read('src/pages/ManagerPanelView.tsx');
+  const adminPanelSrc = read('src/pages/AdminPanelView.tsx');
+  const insightsModalSrc = read('src/components/AdminTenantInsightsModal.tsx');
+  const directorySrc = read('src/pages/BusinessesDirectoryView.tsx');
+  const apiClientSrc = read('src/lib/apiClient.ts');
+  const adminActionsSrc = read('src/hooks/useAdminActions.ts');
+
+  assert.ok(branchCreateModalSrc.includes('BranchCreateModal'));
+  assert.ok(branchesTabSrc.includes('BranchCreateModal'));
+  assert.ok(branchesTabSrc.includes('handleGenerateBranchInviteCode'));
+  assert.ok(branchesTabSrc.includes('handleRequestBranchLinkByInvite'));
+  assert.ok(branchesTabSrc.includes('handleReviewBranchLink'));
+  assert.ok(branchesTabSrc.includes('handleUnlinkBranch'));
+  assert.ok(registerSrc.includes('branchInviteCode'));
+  assert.ok(registerSrc.includes('joinExistingBrand'));
+  assert.ok(managerPanelSrc.includes('branchActions={branchActions}'));
+  assert.ok(adminPanelSrc.includes('onToggleTenantVerified'));
+  assert.ok(insightsModalSrc.includes('onToggleTenantVerified'));
+  assert.ok(insightsModalSrc.includes('onReviewBranchLink'));
+  assert.ok(directorySrc.includes('isVerifiedByAdmin'));
+  assert.ok(adminActionsSrc.includes('handleToggleTenantVerified'));
+
+  // 3) API client & WordPress endpoints parity
+  for (const route of ['/branches', '/invite-code', '/link-branch', '/branch-link', '/verify']) {
+    assert.ok(apiClientSrc.includes(route), `apiClient.ts missing ${route}`);
+  }
+  const wpBranchApi = read('wordpress-plugin/keykhalie-core/includes/class-kk-branch-api.php');
+  const wpAuth = read('wordpress-plugin/keykhalie-core/includes/class-kk-auth.php');
+  for (const handler of [
+    'handle_create_child_branch',
+    'handle_generate_invite_code',
+    'handle_request_branch_link',
+    'handle_review_branch_link',
+    'handle_toggle_verified',
+    '_kk_is_verified_by_admin',
+  ]) {
+    assert.ok(wpBranchApi.includes(handler), `class-kk-branch-api.php missing ${handler}`);
+  }
+  assert.ok(wpAuth.includes('branchInviteCode'));
+
+  // 4) Strict anti-monolith line ceilings check
+  const countLines = (rel: string) => read(rel).split(/\r?\n/).length;
+  assert.ok(countLines('src/App.tsx') <= 2830, `App.tsx exceeded ceiling: ${countLines('src/App.tsx')}`);
+  assert.ok(countLines('src/pages/ManagerPanelView.tsx') <= 2600, `ManagerPanelView.tsx exceeded ceiling: ${countLines('src/pages/ManagerPanelView.tsx')}`);
+  assert.ok(countLines('src/pages/AdminPanelView.tsx') <= 2030, `AdminPanelView.tsx exceeded ceiling: ${countLines('src/pages/AdminPanelView.tsx')}`);
+  assert.ok(countLines('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php') <= 2420, 'class-kk-rest-api.php exceeded ceiling');
+});
+
+test('Phase 62 / Multi-Branch Phase 3: enforces team memberships, custom role permissions, UI gating & WP member APIs', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const accessMod = await import('../src/lib/access');
+  const wpRepo = await import('../src/lib/wpRepository');
+  const { createSeedDatabase } = await import('../src/data/seed');
+
+  const seed = createSeedDatabase();
+  const rootTenant = seed.tenants[0];
+  assert.ok(rootTenant);
+  assert.ok(seed.siteConfig);
+
+  const ownerUser = {
+    ...seed.users.find((u) => u.id === rootTenant.ownerUserId)!,
+    role: 'manager' as const,
+  };
+  const receptionUser = {
+    id: 'u-recept-p3',
+    name: 'سارا پذیرش',
+    phone: '09120001122',
+    passwordHash: 'hashed',
+    role: 'manager' as const,
+    tenantId: rootTenant.id,
+    tenantIds: [rootTenant.id],
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+  const legacyMgrUser = {
+    id: 'u-legacy-p3',
+    name: 'مدیر قدیمی',
+    phone: '09120003344',
+    passwordHash: 'hashed',
+    role: 'manager' as const,
+    tenantId: rootTenant.id,
+    tenantIds: [rootTenant.id],
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+
+  const childBranch = {
+    ...rootTenant,
+    id: 't-child-p3',
+    slug: 'child-p3-branch',
+    name: 'شعبه غرب',
+    parentTenantId: rootTenant.id,
+    branchLinkStatus: 'approved' as const,
+    businessStructure: 'multi_branch' as const,
+    ownerUserId: ownerUser.id,
+  };
+
+  const seedSiteConfig = seed.siteConfig;
+  if (!seedSiteConfig) throw new Error('seed.siteConfig missing');
+
+  const customRoles = [
+    ...(seedSiteConfig.roleDefinitions ?? []),
+    {
+      id: 'role-reception-view',
+      name: 'پذیرش مشاهده‌گر',
+      baseRole: 'staff' as const,
+      permissions: ['tab:overview', 'tab:appointments'] as any,
+      scope: 'brand' as const,
+    },
+  ];
+
+  const mockDb = {
+    ...seed,
+    siteConfig: {
+      ...seedSiteConfig,
+      roleDefinitions: customRoles,
+    },
+    tenants: [
+      { ...rootTenant, businessStructure: 'multi_branch' as const },
+      childBranch,
+    ],
+    users: [...seed.users, receptionUser, legacyMgrUser],
+    memberships: [
+      {
+        id: 'mem-p3-owner',
+        userId: ownerUser.id,
+        tenantId: rootTenant.id,
+        role: 'owner' as const,
+        roleId: 'owner',
+        permissions: ['*'] as any,
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'mem-p3-recept',
+        userId: receptionUser.id,
+        tenantId: rootTenant.id,
+        role: 'staff' as const,
+        roleId: 'role-reception-view',
+        customRoleName: 'پذیرش مشاهده‌گر',
+        permissions: [] as any,
+        createdAt: '2026-01-02T00:00:00Z',
+      },
+    ],
+  };
+
+  // 1) Resolved branch members includes primary owner, custom-role staff, and legacy tenantId manager
+  const rootMembers = accessMod.getBranchMembers(mockDb, rootTenant.id);
+  assert.ok(rootMembers.some((m) => m.user?.id === ownerUser.id && m.isPrimaryOwner));
+  const receptMember = rootMembers.find((m) => m.user?.id === receptionUser.id);
+  assert.ok(receptMember);
+  assert.equal(receptMember.roleId, 'role-reception-view');
+  assert.ok(rootMembers.some((m) => m.user?.id === legacyMgrUser.id && m.role === 'manager'));
+
+  // Child branch inherits primary/brand owner cleanly
+  const childMembers = accessMod.getBranchMembers(mockDb, childBranch.id);
+  assert.ok(childMembers.some((m) => m.user?.id === ownerUser.id));
+
+  // 2) Custom role enforcement: reception-view sees overview/appointments, blocked from services & action mutations
+  assert.equal(accessMod.canUserAccessManagerTab(mockDb, receptionUser, rootTenant.id, 'overview'), true);
+  assert.equal(accessMod.canUserAccessManagerTab(mockDb, receptionUser, rootTenant.id, 'appointments'), true);
+  assert.equal(accessMod.canUserAccessManagerTab(mockDb, receptionUser, rootTenant.id, 'services'), false);
+  assert.equal(accessMod.canUserManageTenant(mockDb, receptionUser, rootTenant.id, 'action:manage_appointments'), false);
+  assert.equal(accessMod.canUserManageTenant(mockDb, receptionUser, rootTenant.id, 'action:edit_catalog'), false);
+  assert.equal(accessMod.canUserManageTenant(mockDb, ownerUser, rootTenant.id, 'action:manage_branches'), true);
+
+  // 3) wpRepository membership sanitizer strips unknown/wildcard permissions on non-owner roles
+  const cleanMems = wpRepo.sanitizeTenantMemberships([
+    {
+      id: 'mem-1',
+      userId: receptionUser.id,
+      tenantId: rootTenant.id,
+      role: 'staff',
+      roleId: 'role-reception-view',
+      customRoleName: 'پذیرش',
+      permissions: ['tab:appointments', '*', 'hack:perm' as any],
+      createdAt: '2026-01-01T00:00:00Z',
+    },
+    {
+      id: 'mem-2',
+      userId: ownerUser.id,
+      tenantId: rootTenant.id,
+      role: 'owner',
+      roleId: 'owner',
+      permissions: ['*'],
+      createdAt: '2026-01-01T00:00:00Z',
+    },
+  ]);
+  assert.deepEqual(cleanMems[0].permissions, ['tab:appointments']);
+  assert.deepEqual(cleanMems[1].permissions, ['*']);
+
+  // 4) UI, hook & WordPress Phase 3 parity checks
+  const teamCardSrc = read('src/components/BranchTeamMembersCard.tsx');
+  const branchesTabSrc = read('src/components/BranchesAndNfcTab.tsx');
+  const managerPanelSrc = read('src/pages/ManagerPanelView.tsx');
+  const apptModalSrc = read('src/components/ManagerApptDetailModal.tsx');
+  const adminUsersSrc = read('src/components/AdminUsersTab.tsx');
+  const adminPanelSrc = read('src/pages/AdminPanelView.tsx');
+  const branchHookSrc = read('src/hooks/useBranchActions.ts');
+  const apiClientSrc = read('src/lib/apiClient.ts');
+
+  assert.ok(teamCardSrc.includes('BranchTeamMembersCard'));
+  assert.ok(branchesTabSrc.includes('BranchTeamMembersCard'));
+  assert.ok(managerPanelSrc.includes('canManageAppointments'));
+  assert.ok(managerPanelSrc.includes('canEditCatalog'));
+  assert.ok(apptModalSrc.includes('canManageAppointments'));
+  assert.ok(adminUsersSrc.includes('liveEditingUser'));
+  assert.ok(adminUsersSrc.includes('getUserBranchSummaries'));
+  assert.ok(adminPanelSrc.includes('branchActions={branchActions}'));
+  assert.ok(branchHookSrc.includes('handleUpsertBranchMember'));
+  assert.ok(branchHookSrc.includes('handleRemoveBranchMember'));
+  for (const method of ['fetchTenantMembers', 'upsertBranchMember', 'removeBranchMember']) {
+    assert.ok(apiClientSrc.includes(method), `apiClient.ts missing ${method}`);
+  }
+
+  const wpMigrations = read('wordpress-plugin/keykhalie-core/includes/class-kk-migrations.php');
+  const wpBranchApi = read('wordpress-plugin/keykhalie-core/includes/class-kk-branch-api.php');
+  const wpSync = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  const wpAuth = read('wordpress-plugin/keykhalie-core/includes/class-kk-auth.php');
+
+  assert.match(wpMigrations, /DB_VERSION\s*=\s*'1\.2\.0'/);
+  assert.ok(wpMigrations.includes('role_id varchar(64)'));
+  assert.ok(wpMigrations.includes('permissions_json longtext'));
+  for (const token of [
+    'handle_list_branch_members',
+    'handle_upsert_branch_member',
+    'handle_remove_branch_member',
+    'kk_manager',
+    'kk_customer',
+  ]) {
+    assert.ok(wpBranchApi.includes(token), `class-kk-branch-api.php missing ${token}`);
+  }
+  assert.ok(wpSync.includes('allowed_branch_permissions'));
+  assert.ok(wpSync.includes('sanitize_branch_permissions'));
+  assert.equal((wpSync.match(/function sanitize_role_definitions/g) ?? []).length, 1);
+  assert.ok(wpAuth.includes('_kk_tenant_ids'));
+});
 

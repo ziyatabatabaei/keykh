@@ -24,6 +24,7 @@ interface ManagerApptDetailModalProps {
     isGameNet: boolean;
   };
   canUseOfflineCalendar: boolean;
+  canManageAppointments?: boolean;
   hasReschedule: boolean;
   onClose: () => void;
   onUpdateAppointmentStatus: (id: string, status: AppointmentStatus) => void;
@@ -39,6 +40,7 @@ export const ManagerApptDetailModal = memo(function ManagerApptDetailModal({
   notifications,
   terms,
   canUseOfflineCalendar,
+  canManageAppointments = true,
   hasReschedule,
   onClose,
   onUpdateAppointmentStatus,
@@ -188,31 +190,33 @@ export const ManagerApptDetailModal = memo(function ManagerApptDetailModal({
 
           {/* Actions bar */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex-1 min-w-[140px]">
-              <SmartSelect
-                ariaLabel={`تغییر وضعیت ${appt.customerName}`}
-                title={`تغییر وضعیت ${terms.noun}`}
-                value={appt.status}
-                onChange={(val) => {
-                  const nextStatus = val as AppointmentStatus;
-                  const nextMeta = getAppointmentStatusMeta(nextStatus);
-                  setConfirmDialog({
-                    title: `تایید تغییر وضعیت ${terms.noun}`,
-                    message: `وضعیت ${terms.noun} «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
-                    confirmLabel: 'ثبت وضعیت جدید',
-                    tone: nextStatus === 'cancelled' ? 'danger' : 'default',
-                    onConfirm: () => onUpdateAppointmentStatus(appt.id, nextStatus),
-                  });
-                }}
-                options={[
-                  { value: 'pending', label: 'در انتظار تایید' },
-                  { value: 'confirmed', label: 'تایید شده' },
-                  { value: 'completed', label: 'تکمیل شده' },
-                  { value: 'no_show', label: 'عدم حضور' },
-                  { value: 'cancelled', label: 'لغو شده' },
-                ]}
-              />
-            </div>
+            {canManageAppointments && (
+              <div className="flex-1 min-w-[140px]">
+                <SmartSelect
+                  ariaLabel={`تغییر وضعیت ${appt.customerName}`}
+                  title={`تغییر وضعیت ${terms.noun}`}
+                  value={appt.status}
+                  onChange={(val) => {
+                    const nextStatus = val as AppointmentStatus;
+                    const nextMeta = getAppointmentStatusMeta(nextStatus);
+                    setConfirmDialog({
+                      title: `تایید تغییر وضعیت ${terms.noun}`,
+                      message: `وضعیت ${terms.noun} «${appt.trackingCode}» به «${nextMeta.label}» تغییر کند؟`,
+                      confirmLabel: 'ثبت وضعیت جدید',
+                      tone: nextStatus === 'cancelled' ? 'danger' : 'default',
+                      onConfirm: () => onUpdateAppointmentStatus(appt.id, nextStatus),
+                    });
+                  }}
+                  options={[
+                    { value: 'pending', label: 'در انتظار تایید' },
+                    { value: 'confirmed', label: 'تایید شده' },
+                    { value: 'completed', label: 'تکمیل شده' },
+                    { value: 'no_show', label: 'عدم حضور' },
+                    { value: 'cancelled', label: 'لغو شده' },
+                  ]}
+                />
+              </div>
+            )}
             {hasReschedule &&
               appt.status !== 'cancelled' &&
               appt.status !== 'completed' && (

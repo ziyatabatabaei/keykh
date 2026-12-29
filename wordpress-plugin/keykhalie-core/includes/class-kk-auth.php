@@ -205,6 +205,32 @@ class KK_Auth {
 			}
 		}
 
+		$invite_root_id = 0;
+		$branch_label   = '';
+		if ( 'manager' === $role && ! empty( $body['branchInviteCode'] ) ) {
+			$invite_code = strtoupper( preg_replace( '/[^A-Za-z0-9-]/', '', sanitize_text_field( (string) $body['branchInviteCode'] ) ) );
+			if ( '' !== $invite_code ) {
+				$invite_roots = get_posts(
+					array(
+						'post_type'      => 'kk_tenant',
+						'post_status'    => 'publish',
+						'posts_per_page' => 1,
+						'meta_query'     => array(
+							array(
+								'key'   => '_kk_branch_invite_code',
+								'value' => $invite_code,
+							),
+						),
+					)
+				);
+				if ( empty( $invite_roots ) || '' !== trim( (string) get_post_meta( $invite_roots[0]->ID, '_kk_parent_tenant_id', true ) ) ) {
+					return new WP_Error( 'kk_invalid_invite_code', 'کد دعوت برند واردشده معتبر نیست یا برند مادر فعال نیست.', array( 'status' => 422 ) );
+				}
+				$invite_root_id = (int) $invite_roots[0]->ID;
+				$branch_label   = mb_substr( sanitize_text_field( (string) ( $body['branchLabel'] ?? '' ) ), 0, 60 );
+			}
+		}
+
 		$wp_role = 'manager' === $role ? 'kk_manager' : 'kk_customer';
 		$user_id = wp_create_user( $phone, $password, $phone . '@users.keykhalie.ir' );
 		if ( is_wp_error( $user_id ) ) {
@@ -259,6 +285,15 @@ class KK_Auth {
 				update_post_meta( $tenant_post_id, '_kk_buffer_minutes', 0 );
 				update_post_meta( $tenant_post_id, '_kk_working_days', wp_json_encode( KK_WP_Sync::default_working_days(), JSON_UNESCAPED_UNICODE ) );
 				update_post_meta( $tenant_post_id, '_kk_is_active', '1' );
+				if ( $invite_root_id > 0 ) {
+					update_post_meta( $tenant_post_id, '_kk_business_structure', 'multi_branch' );
+					update_post_meta( $tenant_post_id, '_kk_parent_tenant_id', 'wp-tenant-' . $invite_root_id );
+					update_post_meta( $tenant_post_id, '_kk_branch_link_status', 'pending' );
+					update_post_meta( $tenant_post_id, '_kk_is_primary_branch', '0' );
+					if ( '' !== $branch_label ) {
+						update_post_meta( $tenant_post_id, '_kk_branch_label', $branch_label );
+					}
+				}
 				update_user_meta( $user_id, '_kk_tenant_id', $tenant_id );
 
 				global $wpdb;
@@ -340,8 +375,18 @@ class KK_Auth {
 			$role = 'manager';
 		}
 
-		$phone     = (string) get_user_meta( $user->ID, '_kk_phone', true ) ?: $user->user_login;
-		$tenant_id = (string) get_user_meta( $user->ID, '_kk_tenant_id', true );
+		$phone      = (string) get_user_meta( $user->ID, '_kk_phone', true ) ?: $user->user_login;
+		$tenant_id  = (string) get_user_meta( $user->ID, '_kk_tenant_id', true );
+		$raw_tids   = get_user_meta( $user->ID, '_kk_tenant_ids', true );
+		$tenant_ids = is_array( $raw_tids )
+			? array_values( array_filter( array_map( 'sanitize_text_field', $raw_tids ) ) )
+			: array();
+		if ( '' !== $tenant_id && ! in_array( $tenant_id, $tenant_ids, true ) ) {
+			array_unshift( $tenant_ids, $tenant_id );
+		}
+		if ( '' === $tenant_id && ! empty( $tenant_ids ) ) {
+			$tenant_id = $tenant_ids[0];
+		}
 
 		$out = array(
 			'id'           => 'wp-' . $user->ID,
@@ -353,8 +398,10 @@ class KK_Auth {
 			'createdAt'    => mysql2date( 'c', $user->user_registered ) ?: gmdate( 'c' ),
 		);
 		if ( '' !== $tenant_id ) {
-			$out['tenantId']  = $tenant_id;
-			$out['tenantIds'] = array( $tenant_id );
+			$out['tenantId'] = $tenant_id;
+		}
+		if ( ! empty( $tenant_ids ) ) {
+			$out['tenantIds'] = $tenant_ids;
 		}
 		return $out;
 	}

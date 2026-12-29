@@ -133,6 +133,28 @@ export function useAdminActions({
     pushToast('وضعیت فعال بودن کسب‌وکار تغییر کرد.', 'info');
   };
 
+  const handleToggleTenantVerified = (tenantId: string) => {
+    if (currentUser?.role !== 'admin') return;
+    const target = db.tenants.find((t) => t.id === tenantId);
+    if (!target) return;
+    const nextVerified = !target.isVerifiedByAdmin;
+    updateDb((prev) => ({
+      ...prev,
+      tenants: prev.tenants.map((t) =>
+        t.id === tenantId ? { ...t, isVerifiedByAdmin: nextVerified } : t,
+      ),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient.toggleTenantVerified(tenantId, nextVerified).catch(() => undefined);
+    }
+    pushToast(
+      nextVerified
+        ? `نشان تایید پلتفرم برای «${target.name}» فعال شد.`
+        : `نشان تایید پلتفرم از «${target.name}» برداشته شد.`,
+      nextVerified ? 'success' : 'info',
+    );
+  };
+
   const handleAddCategory = (cat: Omit<BusinessCategory, 'id'>) => {
     if (currentUser?.role !== 'admin') return;
     const slugCheck = validateStrictSlug(cat.slug, { required: true, minLength: 2 });
@@ -449,6 +471,9 @@ export function useAdminActions({
               specialtyTitle: patch.specialtyTitle?.trim() || undefined,
               role: patch.role,
               tenantId: linkedTenantId,
+              tenantIds: linkedTenantId
+                ? Array.from(new Set([...(u.tenantIds ?? []), linkedTenantId]))
+                : u.tenantIds,
               isDisabled: Boolean(patch.isDisabled),
               adminNote: patch.adminNote?.trim() || undefined,
               passwordHash: nextPasswordHash,
@@ -699,6 +724,7 @@ export function useAdminActions({
     handleMarkContactMessageReviewed,
     handleChangeTenantPlan,
     handleToggleTenantActive,
+    handleToggleTenantVerified,
     handleAddCategory,
     handleToggleCategoryActive,
     handleUpdateCategory,

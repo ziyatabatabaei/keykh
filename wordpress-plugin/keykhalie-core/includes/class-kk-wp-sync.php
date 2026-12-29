@@ -327,6 +327,9 @@ class KK_WP_Sync {
 				}
 			}
 		}
+		if ( isset( $config['roleDefinitions'] ) && is_array( $config['roleDefinitions'] ) ) {
+			$config['roleDefinitions'] = self::sanitize_role_definitions( $config['roleDefinitions'], 'platform' );
+		}
 		return $config;
 	}
 
@@ -390,6 +393,9 @@ class KK_WP_Sync {
 			$base_slots           = isset( $base['mediaSlots'] ) && is_array( $base['mediaSlots'] ) ? $base['mediaSlots'] : array();
 			$merged['mediaSlots'] = array_merge( $base_slots, $incoming['mediaSlots'] );
 		}
+		if ( isset( $incoming['roleDefinitions'] ) && is_array( $incoming['roleDefinitions'] ) ) {
+			$merged['roleDefinitions'] = array_values( $incoming['roleDefinitions'] );
+		}
 
 		return self::sanitize_site_config_payload( $merged );
 	}
@@ -450,12 +456,22 @@ class KK_WP_Sync {
 		$holiday_dates     = json_decode( (string) get_post_meta( $post->ID, '_kk_holiday_dates', true ), true );
 		$feature_overrides = json_decode( (string) get_post_meta( $post->ID, '_kk_feature_overrides', true ), true );
 		$limit_overrides   = json_decode( (string) get_post_meta( $post->ID, '_kk_limit_overrides', true ), true );
+		$role_defs_raw     = json_decode( (string) get_post_meta( $post->ID, '_kk_role_definitions', true ), true );
 
 		$lat_raw = get_post_meta( $post->ID, '_kk_lat', true );
 		$lng_raw = get_post_meta( $post->ID, '_kk_lng', true );
 
 		$raw_plan_id = sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_plan_id', true ) ?: 'free' );
 		$plan_id     = str_replace( 'plan-', '', $raw_plan_id );
+
+		$biz_structure_raw = sanitize_key( (string) get_post_meta( $post->ID, '_kk_business_structure', true ) );
+		$biz_structure     = 'multi_branch' === $biz_structure_raw ? 'multi_branch' : 'single';
+		$parent_tid        = sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_parent_tenant_id', true ) );
+		$branch_label      = sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_branch_label', true ) );
+		$link_status       = sanitize_key( (string) get_post_meta( $post->ID, '_kk_branch_link_status', true ) );
+		$is_primary_raw    = (string) get_post_meta( $post->ID, '_kk_is_primary_branch', true );
+		$invite_code       = sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_branch_invite_code', true ) );
+		$role_definitions  = is_array( $role_defs_raw ) ? self::sanitize_role_definitions( $role_defs_raw, 'brand' ) : array();
 
 		return array(
 			'id'                  => 'wp-tenant-' . $post->ID,
@@ -465,6 +481,14 @@ class KK_WP_Sync {
 			'categoryId'          => sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_category_id', true ) ?: 'cat-barber' ),
 			'planId'              => $plan_id ?: 'free',
 			'ownerUserId'         => sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_owner_user_id', true ) ?: ( 'wp-' . $post->post_author ) ),
+			'businessStructure'   => $biz_structure,
+			'parentTenantId'      => '' !== $parent_tid ? $parent_tid : null,
+			'branchLabel'         => '' !== $branch_label ? $branch_label : null,
+			'branchLinkStatus'    => in_array( $link_status, array( 'approved', 'pending', 'rejected' ), true ) ? $link_status : null,
+			'isPrimaryBranch'     => '' !== $is_primary_raw ? ( '1' === $is_primary_raw ) : null,
+			'branchInviteCode'    => '' !== $invite_code ? $invite_code : null,
+			'isVerifiedByAdmin'   => '1' === (string) get_post_meta( $post->ID, '_kk_is_verified_by_admin', true ),
+			'roleDefinitions'     => $role_definitions,
 			'province'            => sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_province', true ) ?: 'تهران' ),
 			'city'                => sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_city', true ) ?: 'تهران' ),
 			'neighborhood'        => sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_neighborhood', true ) ),
@@ -499,6 +523,112 @@ class KK_WP_Sync {
 			'isActive'            => '0' !== (string) get_post_meta( $post->ID, '_kk_is_active', true ),
 			'createdAt'           => get_post_time( 'c', true, $post ) ?: gmdate( 'c' ),
 		);
+	}
+
+	/**
+	 * Canonical allowlist of granular branch permission keys.
+	 *
+	 * @return array<int, string>
+	 */
+	public static function allowed_branch_permissions(): array {
+		return array(
+			'*',
+			'tab:overview',
+			'tab:appointments',
+			'tab:customers',
+			'tab:analytics',
+			'tab:marketing',
+			'tab:offers',
+			'tab:spaces',
+			'tab:services',
+			'tab:hours',
+			'tab:profile',
+			'tab:gallery',
+			'tab:contact',
+			'tab:qr',
+			'tab:branches',
+			'tab:account',
+			'tab:tickets',
+			'action:manage_appointments',
+			'action:edit_catalog',
+			'action:manage_branches',
+		);
+	}
+
+	/**
+	 * Filter raw permission list against canonical allowlist.
+	 *
+	 * @param array<int, mixed> $raw
+	 * @return array<int, string>
+	 */
+	public static function sanitize_branch_permissions( array $raw, bool $allow_wildcard = false ): array {
+		$allowed = self::allowed_branch_permissions();
+		$clean   = array();
+		foreach ( array_slice( $raw, 0, 40 ) as $perm ) {
+			$p = trim( (string) $perm );
+			if ( '*' === $p && ! $allow_wildcard ) {
+				continue;
+			}
+			if ( in_array( $p, $allowed, true ) && ! in_array( $p, $clean, true ) ) {
+				$clean[] = $p;
+			}
+		}
+		return $clean;
+	}
+
+	public static function sanitize_role_definitions( array $raw, string $default_scope = 'platform' ): array {
+		$allowed_perms = self::allowed_branch_permissions();
+		$allowed_base  = array( 'owner', 'manager', 'staff' );
+		$scope         = 'brand' === $default_scope ? 'brand' : 'platform';
+		$clean         = array();
+		$seen_ids      = array();
+
+		foreach ( array_slice( $raw, 0, 30 ) as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$id = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) ( $item['id'] ?? '' ) );
+			if ( '' === $id || in_array( $id, $seen_ids, true ) ) {
+				continue;
+			}
+			$name = mb_substr( sanitize_text_field( (string) ( $item['name'] ?? '' ) ), 0, 50 );
+			if ( '' === $name ) {
+				continue;
+			}
+			$seen_ids[] = $id;
+			$base_role  = sanitize_key( (string) ( $item['baseRole'] ?? 'staff' ) );
+			if ( ! in_array( $base_role, $allowed_base, true ) ) {
+				$base_role = 'staff';
+			}
+			if ( 'owner' === $id ) {
+				$base_role = 'owner';
+			}
+
+			$perms = array();
+			if ( 'owner' === $id ) {
+				$perms = array( '*' );
+			} elseif ( isset( $item['permissions'] ) && is_array( $item['permissions'] ) ) {
+				foreach ( $item['permissions'] as $perm ) {
+					$p = trim( (string) $perm );
+					if ( in_array( $p, $allowed_perms, true ) && ! in_array( $p, $perms, true ) ) {
+						$perms[] = $p;
+					}
+				}
+			}
+
+			$item_scope = sanitize_key( (string) ( $item['scope'] ?? $scope ) );
+			$clean[]    = array(
+				'id'          => $id,
+				'name'        => $name,
+				'description' => mb_substr( sanitize_text_field( (string) ( $item['description'] ?? '' ) ), 0, 200 ),
+				'baseRole'    => $base_role,
+				'permissions' => $perms,
+				'isSystem'    => ! empty( $item['isSystem'] ) || in_array( $id, array( 'owner', 'manager', 'staff' ), true ),
+				'scope'       => in_array( $item_scope, array( 'platform', 'brand' ), true ) ? $item_scope : $scope,
+			);
+		}
+
+		return $clean;
 	}
 
 	/**
@@ -1058,6 +1188,7 @@ class KK_WP_Sync {
 				'contactStudio'      => '/images/contact-studio-scene.webp',
 				'registerVisual'     => '/images/3d-store-launch.webp',
 			),
+			'roleDefinitions' => array(),
 			'customPages'     => array(),
 		);
 	}

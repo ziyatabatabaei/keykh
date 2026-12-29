@@ -3,7 +3,9 @@ import {
   AppointmentStatus,
   ArticleComment,
   BookingResource,
+  BranchRoleDefinition,
   BusinessCategory,
+  BusinessStructure,
   ContactMessage,
   CustomerCrmRecord,
   DateScheduleOverride,
@@ -35,6 +37,7 @@ import { isProductionMode, resolveAppRuntimeMode } from './runtimeMode';
 import {
   getConfiguredWpBaseUrl,
   mergeWpBootstrapWithFallback,
+  sanitizeBranchRoleDefinitions,
   sanitizeCustomChannels,
   WpBootstrapPayload,
 } from './wpRepository';
@@ -608,6 +611,132 @@ export const apiClient = {
     });
   },
 
+  async updateTenantBranchMeta(
+    tenantId: string,
+    payload: {
+      businessStructure?: BusinessStructure;
+      branchLabel?: string;
+      roleDefinitions?: BranchRoleDefinition[];
+    },
+  ): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/tenants/${encodeURIComponent(tenantId)}/branch-meta`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        ...payload,
+        ...(Array.isArray(payload.roleDefinitions)
+          ? { roleDefinitions: sanitizeBranchRoleDefinitions(payload.roleDefinitions, 'brand') }
+          : {}),
+      }),
+    });
+  },
+
+  async createChildBranch(
+    rootTenantId: string,
+    payload: {
+      name: string;
+      slug: string;
+      branchLabel: string;
+      province: string;
+      city: string;
+      neighborhood: string;
+      address?: string;
+      phone?: string;
+      cloneServices?: boolean;
+    },
+  ): Promise<{ tenant?: Tenant } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ tenant?: Tenant }>(
+      `/tenants/${encodeURIComponent(rootTenantId)}/branches`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  async generateBranchInviteCode(rootTenantId: string): Promise<{ inviteCode?: string } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ inviteCode?: string }>(
+      `/tenants/${encodeURIComponent(rootTenantId)}/invite-code`,
+      { method: 'POST' },
+    );
+  },
+
+  async requestBranchLink(
+    tenantId: string,
+    payload: { inviteCode: string; branchLabel?: string },
+  ): Promise<{ tenant?: Tenant } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ tenant?: Tenant }>(
+      `/tenants/${encodeURIComponent(tenantId)}/link-branch`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  async reviewBranchLink(
+    childTenantId: string,
+    decision: 'approved' | 'rejected' | 'unlink',
+  ): Promise<{ tenant?: Tenant } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ tenant?: Tenant }>(
+      `/tenants/${encodeURIComponent(childTenantId)}/branch-link`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ decision }),
+      },
+    );
+  },
+
+  async toggleTenantVerified(
+    tenantId: string,
+    isVerifiedByAdmin: boolean,
+  ): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(`/tenants/${encodeURIComponent(tenantId)}/verify`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isVerifiedByAdmin }),
+    });
+  },
+
+  async fetchTenantMembers(
+    tenantId: string,
+  ): Promise<{ members?: import('@/src/types/contracts').TenantMembership[] } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson(`/tenants/${encodeURIComponent(tenantId)}/members`, {
+      method: 'GET',
+    });
+  },
+
+  async upsertBranchMember(
+    tenantId: string,
+    payload: {
+      userId?: string;
+      phone?: string;
+      roleId: string;
+      role: import('@/src/types/contracts').BranchBaseRole;
+      customRoleName?: string;
+      permissions?: string[];
+    },
+  ): Promise<{ membership?: import('@/src/types/contracts').TenantMembership } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson(`/tenants/${encodeURIComponent(tenantId)}/members`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async removeBranchMember(tenantId: string, userId: string): Promise<void> {
+    if (!isWordPressApiEnabled()) return;
+    await requestJson(
+      `/tenants/${encodeURIComponent(tenantId)}/members/${encodeURIComponent(userId)}`,
+      { method: 'DELETE' },
+    );
+  },
+
   async updateWorkingDays(
     tenantId: string,
     workingDays: WorkingDay[],
@@ -838,7 +967,12 @@ export const apiClient = {
     if (!isWordPressApiEnabled()) return;
     await requestJson('/site-config', {
       method: 'PATCH',
-      body: JSON.stringify(siteConfig),
+      body: JSON.stringify({
+        ...siteConfig,
+        ...(Array.isArray(siteConfig.roleDefinitions)
+          ? { roleDefinitions: sanitizeBranchRoleDefinitions(siteConfig.roleDefinitions, 'platform') }
+          : {}),
+      }),
     });
   },
 

@@ -279,6 +279,66 @@ class KK_Security {
 	}
 
 	/**
+	 * Resolve actor's effective role on a specific tenant post (`admin | owner | manager | staff | null`).
+	 * Supports direct ownership, kk_tenant_memberships table, and approved parent-branch owner inheritance.
+	 */
+	public static function get_actor_tenant_role( array $actor, int $tenant_post_id ): ?string {
+		if ( ! $actor['authenticated'] || $tenant_post_id <= 0 ) {
+			return null;
+		}
+		if ( 'admin' === $actor['role'] ) {
+			return 'admin';
+		}
+
+		$owner_id = (string) get_post_meta( $tenant_post_id, '_kk_owner_user_id', true );
+		$wp_post  = get_post( $tenant_post_id );
+
+		if ( '' !== $owner_id && $owner_id === $actor['user_id'] ) {
+			return 'owner';
+		}
+
+		if ( $wp_post instanceof WP_Post && 0 === strpos( $actor['user_id'], 'wp-' ) ) {
+			$wp_uid = absint( substr( $actor['user_id'], 3 ) );
+			if ( $wp_uid > 0 && (int) $wp_post->post_author === $wp_uid ) {
+				return 'owner';
+			}
+		}
+
+		global $wpdb;
+		$tenant_id = 'wp-tenant-' . $tenant_post_id;
+		$tbl       = $wpdb->prefix . 'kk_tenant_memberships';
+		$mem_role  = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT role FROM {$tbl} WHERE tenant_id IN (%s, %s) AND user_id = %s LIMIT 1",
+				$tenant_id,
+				(string) $tenant_post_id,
+				$actor['user_id']
+			)
+		);
+		if ( is_string( $mem_role ) && '' !== $mem_role ) {
+			$clean_role = sanitize_key( $mem_role );
+			if ( in_array( $clean_role, array( 'owner', 'manager', 'staff' ), true ) ) {
+				return $clean_role;
+			}
+		}
+
+		// Multi-branch parent brand owner inheritance on approved child branches.
+		$parent_raw  = trim( (string) get_post_meta( $tenant_post_id, '_kk_parent_tenant_id', true ) );
+		$link_status = sanitize_key( (string) get_post_meta( $tenant_post_id, '_kk_branch_link_status', true ) );
+		if ( '' !== $parent_raw && ! in_array( $link_status, array( 'pending', 'rejected' ), true ) && class_exists( 'KK_Booking_Engine' ) ) {
+			$parent_post_id = KK_Booking_Engine::resolve_tenant_post_id( $parent_raw );
+			if ( $parent_post_id > 0 && $parent_post_id !== $tenant_post_id ) {
+				$parent_role = self::get_actor_tenant_role( $actor, $parent_post_id );
+				if ( 'owner' === $parent_role ) {
+					return 'owner';
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/**
 	 * Verify ownership/membership of a tenant post.
 	 */
 	public static function actor_owns_tenant( array $actor, int $tenant_post_id ): bool {
@@ -288,38 +348,7 @@ class KK_Security {
 		if ( 'admin' === $actor['role'] ) {
 			return true;
 		}
-		if ( 'manager' !== $actor['role'] ) {
-			return false;
-		}
-
-		global $wpdb;
-		$tenant_id = 'wp-tenant-' . $tenant_post_id;
-		$tbl       = $wpdb->prefix . 'kk_tenant_memberships';
-		$has_member = $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT id FROM {$tbl} WHERE tenant_id IN (%s, %s) AND user_id = %s LIMIT 1",
-				$tenant_id,
-				(string) $tenant_post_id,
-				$actor['user_id']
-			)
-		);
-		if ( $has_member ) {
-			return true;
-		}
-
-		$owner_id = (string) get_post_meta( $tenant_post_id, '_kk_owner_user_id', true );
-		$wp_post  = get_post( $tenant_post_id );
-
-		if ( '' !== $owner_id && $owner_id === $actor['user_id'] ) {
-			return true;
-		}
-
-		if ( $wp_post instanceof WP_Post && 0 === strpos( $actor['user_id'], 'wp-' ) ) {
-			$wp_uid = absint( substr( $actor['user_id'], 3 ) );
-			return $wp_uid > 0 && (int) $wp_post->post_author === $wp_uid;
-		}
-
-		return false;
+		return null !== self::get_actor_tenant_role( $actor, $tenant_post_id );
 	}
 
 	/**

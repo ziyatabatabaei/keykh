@@ -13,7 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { AppView, FeatureCatalogItem, KeyKhalieDatabase, User } from '@/src/types/contracts';
-import { formatLimitValue } from '@/src/lib/access';
+import { formatLimitValue, getManageableTenants } from '@/src/lib/access';
 import { formatPersianPrice } from '@/src/lib/booking';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { playUiSound } from '@/src/lib/soundEffects';
@@ -149,10 +149,12 @@ export const PlansView = memo(function PlansView({
     [db.featureCatalog, mobileGroupFilter],
   );
 
+  const manageableTenants = useMemo(
+    () => getManageableTenants(db, currentUser),
+    [db, currentUser],
+  );
   const currentTenant =
-    currentUser?.role === 'manager' && currentUser.tenantId
-      ? db.tenants.find((t) => t.id === currentUser.tenantId)
-      : undefined;
+    manageableTenants.length > 0 ? manageableTenants[0] : undefined;
 
   const groupLabels: Record<string, string> = {
     profile: 'پروفایل و نمایش خدمات',

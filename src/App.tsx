@@ -47,7 +47,7 @@ import {
 } from '@/src/lib/booking';
 import { getAppointmentStatusMeta } from '@/src/lib/statusLabels';
 import { generateSecureId } from '@/src/lib/crypto';
-import { canUserManageTenant, getPlanUsage, hasFeature } from '@/src/lib/access';
+import { canUserManageTenant, getManageableTenants, getPlanUsage, hasFeature } from '@/src/lib/access';
 import { validateReviewInput } from '@/src/lib/reviews';
 import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
 import {
@@ -65,6 +65,7 @@ import {
 } from '@/src/lib/routing';
 import { useDocumentSeoSync } from '@/src/hooks/useDocumentSeoSync';
 import { useManagerCatalogActions } from '@/src/hooks/useManagerCatalogActions';
+import { resolveInviteLinkForRegistration, useBranchActions } from '@/src/hooks/useBranchActions';
 import { useAdminActions } from '@/src/hooks/useAdminActions';
 import { Navbar } from '@/src/components/Navbar';
 import { Footer } from '@/src/components/Footer';
@@ -271,6 +272,7 @@ export default function App() {
     tab: ManagerTab;
     sectionId?: string;
     appointmentId?: string;
+    tenantId?: string;
     nonce: number;
   } | null>(null);
   const [activeManagerTab, setActiveManagerTab] = useState<string>('overview');
@@ -358,7 +360,8 @@ export default function App() {
       const managerUser = db.users.find((u) => u.id === currentUserId);
       const targetId =
         managerActiveTenantId ??
-        (managerUser?.role === 'manager' ? managerUser.tenantId : db.tenants[0]?.id);
+        getManageableTenants(db, managerUser)[0]?.id ??
+        (managerUser?.role === 'admin' ? db.tenants[0]?.id : undefined);
       if (targetId) {
         scopedTenant = db.tenants.find((t) => t.id === targetId) ?? null;
       }
@@ -1060,6 +1063,8 @@ export default function App() {
     neighborhood?: string;
     address?: string;
     tagline?: string;
+    branchInviteCode?: string;
+    branchLabel?: string;
     skipRedirect?: boolean;
   }): { error?: string } => {
     // Strictly enforce least-privilege allowlist; self-registration can never grant admin role
@@ -1077,6 +1082,8 @@ export default function App() {
       if (db.tenants.some((t) => t.slug === slug)) {
         return { error: 'این آدرس ساب‌دامین قبلاً انتخاب شده است.' };
       }
+      const inviteLink = resolveInviteLinkForRegistration(db, payload.branchInviteCode, payload.branchLabel);
+      if (inviteLink.error) return { error: inviteLink.error };
       const tenantId = `t-${Date.now()}`;
       const chosenCity = payload.city ?? 'تهران';
       const cityPreset = IRAN_CITY_PRESETS.find((c) => c.name === chosenCity);
@@ -1103,12 +1110,8 @@ export default function App() {
         bufferMinutes: 0,
         holidayDates: [],
         workingDays: DEFAULT_WORKING_DAYS.map((d) => ({ ...d })),
-        visibleSections: {
-          showDescription: true,
-          showGallery: true,
-          showHours: true,
-          showContact: true,
-        },
+        visibleSections: { showDescription: true, showGallery: true, showHours: true, showContact: true },
+        ...(inviteLink.fields ?? {}),
         isActive: true,
         createdAt: nowIso,
       };
@@ -1241,8 +1244,7 @@ export default function App() {
 
     const isAuthorizedManual =
       Boolean(payload.manualCustomer) &&
-      (currentUser.role === 'admin' ||
-        (currentUser.role === 'manager' && currentUser.tenantId === payload.tenantId));
+      canUserManageTenant(db, currentUser, payload.tenantId, 'action:manage_appointments');
 
     const targetCustomerId = isAuthorizedManual
       ? payload.manualCustomer?.customerId?.trim() || `manual-${Date.now()}`
@@ -1432,8 +1434,7 @@ export default function App() {
     const appt = db.appointments.find((a) => a.id === id);
     if (!appt) return;
     const isAdmin = currentUser.role === 'admin';
-    const isOwnerManager =
-      currentUser.role === 'manager' && currentUser.tenantId === appt.tenantId;
+    const isOwnerManager = canUserManageTenant(db, currentUser, appt.tenantId, 'action:manage_appointments');
     const isOwnerCustomer = appt.customerId === currentUser.id && status === 'cancelled';
     if (!isAdmin && !isOwnerManager && !isOwnerCustomer) {
       pushToast('شما مجاز به تغییر وضعیت این نوبت نیستید.', 'error');
@@ -1483,8 +1484,7 @@ export default function App() {
     const appt = db.appointments.find((a) => a.id === payload.appointmentId);
     if (!appt) return false;
     const isAuthorized =
-      currentUser.role === 'admin' ||
-      (currentUser.role === 'manager' && currentUser.tenantId === appt.tenantId) ||
+      canUserManageTenant(db, currentUser, appt.tenantId, 'action:manage_appointments') ||
       appt.customerId === currentUser.id;
     if (!isAuthorized) {
       pushToast('شما مجاز به تغییر زمان این نوبت نیستید.', 'error');
@@ -1571,8 +1571,7 @@ export default function App() {
     const appt = db.appointments.find((a) => a.id === appointmentId);
     if (!appt) return false;
     const isAdmin = currentUser.role === 'admin';
-    const isOwnerManager =
-      currentUser.role === 'manager' && currentUser.tenantId === appt.tenantId;
+    const isOwnerManager = canUserManageTenant(db, currentUser, appt.tenantId, 'action:manage_appointments');
     const isOwnerCustomer =
       currentUser.role === 'customer' &&
       (appt.customerId === currentUser.id ||
@@ -1628,6 +1627,7 @@ export default function App() {
   const handleMarkNotificationsRead = (filter: {
     role: 'manager' | 'customer';
     tenantId?: string;
+    tenantIds?: string[];
     userId?: string;
     phone?: string;
     appointmentId?: string;
@@ -1638,8 +1638,9 @@ export default function App() {
         if (n.isRead !== false) return n;
         if (n.recipientRole !== filter.role) return n;
         if (filter.appointmentId && n.appointmentId !== filter.appointmentId) return n;
-        if (filter.role === 'manager' && filter.tenantId && n.tenantId !== filter.tenantId) {
-          return n;
+        if (filter.role === 'manager') {
+          if (filter.tenantIds?.length && !filter.tenantIds.includes(n.tenantId)) return n;
+          if (filter.tenantId && n.tenantId !== filter.tenantId) return n;
         }
         if (filter.role === 'customer') {
           const matchesUser =
@@ -1900,6 +1901,8 @@ export default function App() {
     pushToast,
   });
 
+  const branchActions = useBranchActions({ db, updateDb, currentUser, pushToast });
+
   const {
     handleUpdateTenantOverrides,
     handleUpdateSiteConfig,
@@ -1907,6 +1910,7 @@ export default function App() {
     handleMarkContactMessageReviewed,
     handleChangeTenantPlan,
     handleToggleTenantActive,
+    handleToggleTenantVerified,
     handleAddCategory,
     handleToggleCategoryActive,
     handleUpdateCategory,
@@ -1945,7 +1949,7 @@ export default function App() {
       bookingWindowDays?: number;
     },
   ) => {
-    if (!canUserManageTenant(db, currentUser, tenantId)) {
+    if (!canUserManageTenant(db, currentUser, tenantId, 'action:edit_catalog')) {
       pushToast('شما مجاز به تغییر تقویم کاری این کسب‌وکار نیستید.', 'error');
       return;
     }
@@ -2154,12 +2158,14 @@ export default function App() {
     navigate('manager');
   }, [navigate]);
   const handleOpenManagerPageFromBar = useCallback(() => {
-    const ownTenant = currentUser?.tenantId
-      ? db.tenants.find((t) => t.id === currentUser.tenantId)
-      : db.tenants[0];
+    const manageable = getManageableTenants(db, currentUser);
+    const ownTenant =
+      (managerActiveTenantId && manageable.find((t) => t.id === managerActiveTenantId)) ??
+      manageable[0] ??
+      db.tenants[0];
     if (ownTenant) openTenant(ownTenant.slug);
     else navigate('manager');
-  }, [currentUser?.tenantId, db.tenants, navigate, openTenant]);
+  }, [currentUser, db, managerActiveTenantId, navigate, openTenant]);
   const handleOpenPanelOrAuthFromBar = useCallback(() => {
     if (!currentUser) {
       openAuth('login');
@@ -2266,13 +2272,16 @@ export default function App() {
     return { name: activeTenant.name, channels: list };
   }, [activeTenant, db]);
 
+  const manageableTenantIds = useMemo(() => {
+    if (!currentUser || currentUser.role === 'admin') return [] as string[];
+    return getManageableTenants(db, currentUser).map((t) => t.id);
+  }, [currentUser, db]);
+
   const activeUnreadAlerts = useMemo(() => {
-    if (currentUser?.role === 'manager' && currentUser.tenantId) {
+    if (currentUser?.role === 'manager' && manageableTenantIds.length > 0) {
+      const idSet = new Set(manageableTenantIds);
       return db.notifications.filter(
-        (n) =>
-          n.recipientRole === 'manager' &&
-          n.tenantId === currentUser.tenantId &&
-          n.isRead === false,
+        (n) => n.recipientRole === 'manager' && idSet.has(n.tenantId) && n.isRead === false,
       );
     }
     if (currentUser?.role === 'customer') {
@@ -2285,7 +2294,7 @@ export default function App() {
       );
     }
     return [];
-  }, [currentUser?.id, currentUser?.phone, currentUser?.role, currentUser?.tenantId, db.notifications]);
+  }, [currentUser?.id, currentUser?.phone, currentUser?.role, db.notifications, manageableTenantIds]);
 
   const unreadAlertsSig = useMemo(
     () => activeUnreadAlerts.map((n) => n.id).sort().join('|'),
@@ -2581,6 +2590,7 @@ export default function App() {
             onSaveGiftCard={handleSaveGiftCard}
             onDeleteGiftCard={handleDeleteGiftCard}
             onGoToRegisterBranch={() => navigate('register-business')}
+            branchActions={branchActions}
             onCreateTicket={handleCreateTicket}
             onReplyTicket={handleReplyTicket}
             onUpdateTicketStatus={handleUpdateTicketStatus}
@@ -2600,6 +2610,8 @@ export default function App() {
             onOpenCustomPage={openCustomPage}
             onChangeTenantPlan={handleChangeTenantPlan}
             onToggleTenantActive={handleToggleTenantActive}
+            onToggleTenantVerified={handleToggleTenantVerified}
+            onReviewBranchLink={branchActions.handleReviewBranchLink} branchActions={branchActions}
             onUpdateTenantOverrides={handleUpdateTenantOverrides}
             onAddCategory={handleAddCategory}
             onUpdateCategory={handleUpdateCategory}
@@ -2765,6 +2777,7 @@ export default function App() {
                   setManagerTabRequest({
                     tab: 'appointments',
                     appointmentId: alert.appointmentId,
+                    tenantId: alert.tenantId,
                     nonce: Date.now(),
                   });
                   navigate('manager');
@@ -2778,8 +2791,8 @@ export default function App() {
                 }
               }}
               onMarkAllRead={() => {
-                if (currentUser.role === 'manager' && currentUser.tenantId) {
-                  handleMarkNotificationsRead({ role: 'manager', tenantId: currentUser.tenantId });
+                if (currentUser.role === 'manager' && manageableTenantIds.length > 0) {
+                  handleMarkNotificationsRead({ role: 'manager', tenantIds: manageableTenantIds });
                 } else if (currentUser.role === 'customer') {
                   handleMarkNotificationsRead({
                     role: 'customer',

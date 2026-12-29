@@ -1,22 +1,36 @@
-import { memo, useEffect, useState } from 'react';
-import { Bell, Check, Pencil, Search, X } from 'lucide-react';
+import { lazy, memo, Suspense, useEffect, useMemo, useState } from 'react';
+import { Bell, Check, Pencil, Search, Shield, Users, X } from 'lucide-react';
 import {
   Appointment,
   NotificationLog,
+  SiteConfig,
   Tenant,
+  TenantMembership,
   User,
   UserRole,
 } from '@/src/types/contracts';
+import { getMergedRoleCatalog, getPlatformRoleCatalog } from '@/src/lib/access';
+import type { BranchActionsApi } from '@/src/hooks/useBranchActions';
 import { formatJalaliDate, toPersianDigits } from '@/src/lib/booking';
 import { SmartSelect } from '@/src/components/SmartSelectField';
 import { ValidatedInput } from '@/src/components/ValidatedInputs';
 import { playUiSound } from '@/src/lib/soundEffects';
 
+const RolePermissionsEditor = lazy(() =>
+  import('@/src/components/RolePermissionsEditor').then((m) => ({
+    default: m.RolePermissionsEditor,
+  })),
+);
+
 interface AdminUsersTabProps {
   users: User[];
   tenants: Tenant[];
+  memberships?: TenantMembership[];
   appointments: Appointment[];
   notifications: NotificationLog[];
+  siteConfig?: SiteConfig;
+  branchActions?: BranchActionsApi;
+  onUpdateSiteConfig?: (siteConfig: SiteConfig) => void;
   onAdminUpdateUser?: (
     userId: string,
     patch: {
@@ -39,12 +53,21 @@ interface AdminUsersTabProps {
 export const AdminUsersTab = memo(function AdminUsersTab({
   users,
   tenants,
+  memberships = [],
   appointments,
   notifications,
+  siteConfig,
+  branchActions,
+  onUpdateSiteConfig,
   onAdminUpdateUser,
   onEditModalOpenChange,
 }: AdminUsersTabProps) {
+  const [subTab, setSubTab] = useState<'users' | 'roles'>('users');
   const [userSearch, setUserSearch] = useState('');
+  const platformRoles = useMemo(
+    () => getPlatformRoleCatalog({ siteConfig }),
+    [siteConfig],
+  );
   const [userRoleFilter, setUserRoleFilter] = useState<'all' | UserRole>('all');
   const [userStatusFilter, setUserStatusFilter] = useState<'all' | 'active' | 'disabled'>('all');
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -61,6 +84,8 @@ export const AdminUsersTab = memo(function AdminUsersTab({
   const [editUserNewPassword, setEditUserNewPassword] = useState('');
   const [editUserError, setEditUserError] = useState('');
   const [editUserSaving, setEditUserSaving] = useState(false);
+  const [assignTenantId, setAssignTenantId] = useState('');
+  const [assignRoleId, setAssignRoleId] = useState('manager');
 
   useEffect(() => {
     onEditModalOpenChange?.(Boolean(editingUser));
@@ -86,6 +111,8 @@ export const AdminUsersTab = memo(function AdminUsersTab({
     setEditUserAdminNote(target.adminNote ?? '');
     setEditUserNewPassword('');
     setEditUserError('');
+    setAssignTenantId('');
+    setAssignRoleId('manager');
   };
 
   const handleSaveEditedUser = async (e: React.FormEvent) => {
@@ -137,10 +164,110 @@ export const AdminUsersTab = memo(function AdminUsersTab({
     appointments.filter((a) => a.customerId === u.id || a.customerPhone === u.phone).length;
   const getTenantName = (tenantId?: string) =>
     tenantId ? tenants.find((t) => t.id === tenantId)?.name : undefined;
+  const getUserBranchSummaries = (u: User) => {
+    const map = new Map<string, { tenantId: string; tenantName: string; roleId: string; roleName: string; isOwner: boolean }>();
+    for (const m of memberships) {
+      if (m.userId !== u.id) continue;
+      const t = tenants.find((item) => item.id === m.tenantId);
+      if (!t) continue;
+      const catalog = getMergedRoleCatalog({ siteConfig, tenants }, t.id);
+      const roleDef = catalog.find((r) => r.id === (m.roleId || m.role));
+      map.set(t.id, {
+        tenantId: t.id,
+        tenantName: t.branchLabel ? `${t.name} (${t.branchLabel})` : t.name,
+        roleId: m.roleId || m.role,
+        roleName: roleDef?.name ?? m.customRoleName ?? (m.role === 'owner' ? 'مالک کل برند' : m.role === 'staff' ? 'همکار / پذیرش' : 'مدیر شعبه'),
+        isOwner: t.ownerUserId === u.id,
+      });
+    }
+    for (const t of tenants) {
+      if (t.ownerUserId === u.id && !map.has(t.id)) {
+        map.set(t.id, {
+          tenantId: t.id,
+          tenantName: t.branchLabel ? `${t.name} (${t.branchLabel})` : t.name,
+          roleId: 'owner',
+          roleName: 'مالک کل برند',
+          isOwner: true,
+        });
+      }
+    }
+    if (u.role === 'manager' && u.tenantId && !map.has(u.tenantId)) {
+      const name = getTenantName(u.tenantId);
+      if (name) {
+        map.set(u.tenantId, {
+          tenantId: u.tenantId,
+          tenantName: name,
+          roleId: 'manager',
+          roleName: 'مدیر شعبه',
+          isOwner: false,
+        });
+      }
+    }
+    return Array.from(map.values());
+  };
 
   return (
     <>
-      <div key="admin-users" className="space-y-8 kk-tab-panel-enter">
+      <div key="admin-users" className="space-y-6 kk-tab-panel-enter">
+        <div
+          role="tablist"
+          aria-label="مدیریت کاربران و سطوح دسترسی"
+          className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'users'}
+            onClick={() => {
+              playUiSound('tap');
+              setSubTab('users');
+            }}
+            className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+              subTab === 'users'
+                ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>کاربران و پیامک‌ها ({toPersianDigits(users.length)})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'roles'}
+            onClick={() => {
+              playUiSound('tap');
+              setSubTab('roles');
+            }}
+            className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+              subTab === 'roles'
+                ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Shield className="w-3.5 h-3.5" />
+            <span>نقش‌ها و سطوح دسترسی پلتفرم ({toPersianDigits(platformRoles.length)})</span>
+          </button>
+        </div>
+
+        {subTab === 'roles' && siteConfig && onUpdateSiteConfig && (
+          <Suspense fallback={<div className="kk-surface rounded-2xl h-56 animate-pulse" />}>
+            <RolePermissionsEditor
+              scope="platform"
+              roles={platformRoles}
+              canEdit
+              onSaveRoles={(nextRoles) => {
+                onUpdateSiteConfig({
+                  ...siteConfig,
+                  roleDefinitions: nextRoles,
+                });
+              }}
+            />
+          </Suspense>
+        )}
+
+        {subTab === 'users' && (
+        <div className="space-y-8">
         <div className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
@@ -214,7 +341,8 @@ export const AdminUsersTab = memo(function AdminUsersTab({
               </div>
             ) : (
               filteredUsers.map((u) => {
-                const linkedName = getTenantName(u.tenantId);
+                const branchSummaries = getUserBranchSummaries(u);
+                const linkedName = branchSummaries[0]?.tenantName ?? getTenantName(u.tenantId);
                 const bookingCount = getUserBookingCount(u);
                 return (
                   <div key={`mob-u-${u.id}`} className="p-4 space-y-2.5">
@@ -240,7 +368,13 @@ export const AdminUsersTab = memo(function AdminUsersTab({
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-slate-600 dark:text-slate-300">
                       <span className="font-semibold text-teal-700 dark:text-blue-400">{roleLabel(u.role)}</span>
                       {u.city && <span>{u.city}</span>}
-                      {linkedName && <span>مجموعه: {linkedName}</span>}
+                      {linkedName && (
+                        <span>
+                          {branchSummaries.length > 1
+                            ? `${toPersianDigits(branchSummaries.length)} شعبه (${branchSummaries[0].roleName})`
+                            : `مجموعه: ${linkedName}${branchSummaries[0] ? ` (${branchSummaries[0].roleName})` : ''}`}
+                        </span>
+                      )}
                       <span>{toPersianDigits(bookingCount)} رزرو/نوبت</span>
                     </div>
                     {onAdminUpdateUser && (
@@ -282,7 +416,8 @@ export const AdminUsersTab = memo(function AdminUsersTab({
                     </tr>
                   ) : (
                     filteredUsers.map((u) => {
-                      const linkedName = getTenantName(u.tenantId);
+                      const branchSummaries = getUserBranchSummaries(u);
+                      const linkedName = branchSummaries[0]?.tenantName ?? getTenantName(u.tenantId);
                       const bookingCount = getUserBookingCount(u);
                       return (
                         <tr key={u.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
@@ -302,7 +437,11 @@ export const AdminUsersTab = memo(function AdminUsersTab({
                           <td className="py-3 px-4 text-xs">
                             <div className="font-semibold text-teal-700 dark:text-blue-400">{roleLabel(u.role)}</div>
                             {linkedName && (
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">{linkedName}</div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 break-words">
+                                {branchSummaries.length > 1
+                                  ? `${linkedName} و ${toPersianDigits(branchSummaries.length - 1)} شعبه دیگر`
+                                  : `${linkedName}${branchSummaries[0] ? ` · ${branchSummaries[0].roleName}` : ''}`}
+                              </div>
                             )}
                           </td>
                           <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
@@ -379,6 +518,8 @@ export const AdminUsersTab = memo(function AdminUsersTab({
             )}
           </div>
         </div>
+        </div>
+        )}
       </div>
 
       {editingUser && (
@@ -502,7 +643,7 @@ export const AdminUsersTab = memo(function AdminUsersTab({
                 {editUserRole === 'manager' && (
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      کسب‌وکار متصل به مدیر
+                      کسب‌وکار اصلی متصل به مدیر
                     </label>
                     <SmartSelect
                       searchable
@@ -518,6 +659,148 @@ export const AdminUsersTab = memo(function AdminUsersTab({
                         })),
                       ]}
                     />
+                  </div>
+                )}
+
+                {editingUser.role !== 'admin' && branchActions?.handleUpsertBranchMember && (
+                  <div className="sm:col-span-2 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      دسترسی شعب و نقش‌های اختصاصی کاربر
+                    </div>
+                    {(() => {
+                      const liveEditingUser = users.find((x) => x.id === editingUser.id) ?? editingUser;
+                      const assigned = getUserBranchSummaries(liveEditingUser);
+                      const roleCatalogForAssign = getMergedRoleCatalog(
+                        { siteConfig, tenants },
+                        assignTenantId || undefined,
+                      );
+                      return (
+                        <div className="space-y-3">
+                          {assigned.length > 0 && (
+                            <div className="divide-y divide-slate-200/80 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
+                              {assigned.map((item) => {
+                                const tenantCatalog = getMergedRoleCatalog(
+                                  { siteConfig, tenants },
+                                  item.tenantId,
+                                );
+                                return (
+                                  <div
+                                    key={`umem-${item.tenantId}`}
+                                    className="px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="font-bold text-slate-900 dark:text-slate-100 break-words">
+                                        {item.tenantName}
+                                      </div>
+                                      {item.isOwner && (
+                                        <span className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">
+                                          مالک اصلی برند
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      {item.isOwner ? (
+                                        <span className="font-bold text-amber-700 dark:text-amber-300">
+                                          {item.roleName}
+                                        </span>
+                                      ) : (
+                                        <>
+                                          <div className="min-w-[155px]">
+                                            <SmartSelect
+                                              compact
+                                              value={item.roleId}
+                                              title={`نقش در ${item.tenantName}`}
+                                              onChange={(nextRoleId) => {
+                                                const res = branchActions.handleUpsertBranchMember(
+                                                  item.tenantId,
+                                                  { userId: editingUser.id, roleId: nextRoleId },
+                                                );
+                                                if (!res.ok && res.error) setEditUserError(res.error);
+                                              }}
+                                              options={tenantCatalog.map((r) => ({
+                                                value: r.id,
+                                                label: r.name,
+                                              }))}
+                                            />
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              const res = branchActions.handleRemoveBranchMember(
+                                                item.tenantId,
+                                                editingUser.id,
+                                              );
+                                              if (!res.ok && res.error) setEditUserError(res.error);
+                                            }}
+                                            className="rounded-lg border border-rose-300 dark:border-rose-800 px-2.5 py-1 text-[11px] font-bold text-rose-700 dark:text-rose-300 cursor-pointer"
+                                          >
+                                            حذف
+                                          </button>
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                            <div className="sm:col-span-5">
+                              <SmartSelect
+                                searchable
+                                compact
+                                value={assignTenantId}
+                                title="انتخاب شعبه جدید برای کاربر"
+                                onChange={setAssignTenantId}
+                                options={[
+                                  { value: '', label: 'انتخاب شعبه یا کسب‌وکار' },
+                                  ...tenants.map((t) => ({
+                                    value: t.id,
+                                    label: t.branchLabel ? `${t.name} (${t.branchLabel})` : t.name,
+                                    keywords: `${t.slug} ${t.city}`,
+                                  })),
+                                ]}
+                              />
+                            </div>
+                            <div className="sm:col-span-4">
+                              <SmartSelect
+                                compact
+                                value={assignRoleId}
+                                title="انتخاب نقش در شعبه"
+                                onChange={setAssignRoleId}
+                                options={roleCatalogForAssign.map((r) => ({
+                                  value: r.id,
+                                  label: r.name,
+                                }))}
+                              />
+                            </div>
+                            <div className="sm:col-span-3">
+                              <button
+                                type="button"
+                                disabled={!assignTenantId}
+                                onClick={() => {
+                                  if (!assignTenantId) return;
+                                  setEditUserError('');
+                                  const res = branchActions.handleUpsertBranchMember(
+                                    assignTenantId,
+                                    { userId: editingUser.id, roleId: assignRoleId },
+                                  );
+                                  if (!res.ok) {
+                                    setEditUserError(res.error ?? 'خطا در تخصیص نقش.');
+                                  } else {
+                                    setAssignTenantId('');
+                                  }
+                                }}
+                                className="w-full min-h-[36px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 text-white dark:text-slate-950 px-3 py-1.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
+                              >
+                                افزودن دسترسی
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
 

@@ -1,5 +1,6 @@
 import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  BadgeCheck,
   Building2,
   Check,
   ExternalLink,
@@ -40,6 +41,7 @@ import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
 import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { formatLimitValue } from '@/src/lib/access';
+import type { BranchActionsApi } from '@/src/hooks/useBranchActions';
 import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
 
 const AdminMenusAndRoadmapEditor = lazy(() =>
@@ -120,6 +122,8 @@ interface AdminPanelViewProps {
   onOpenCustomPage: (slug: string) => void;
   onChangeTenantPlan: (tenantId: string, planId: string) => void;
   onToggleTenantActive: (tenantId: string) => void;
+  onToggleTenantVerified?: (tenantId: string) => void;
+  onReviewBranchLink?: (childTenantId: string, decision: 'approved' | 'rejected') => void; branchActions?: BranchActionsApi;
   onUpdateTenantOverrides: (
     tenantId: string,
     featureOverrides: Record<string, boolean>,
@@ -191,6 +195,8 @@ export const AdminPanelView = memo(function AdminPanelView({
   onOpenCustomPage,
   onChangeTenantPlan,
   onToggleTenantActive,
+  onToggleTenantVerified,
+  onReviewBranchLink, branchActions,
   onUpdateTenantOverrides,
   onAddCategory,
   onUpdateCategory,
@@ -1712,8 +1718,9 @@ export const AdminPanelView = memo(function AdminPanelView({
                           <Fragment key={t.id}>
                             <tr className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
                               <td className="py-3.5 px-5">
-                                <div className="font-semibold text-slate-900 dark:text-slate-100">
-                                  {t.name}
+                                <div className="font-semibold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-1">
+                                  <span>{t.name}</span>
+                                  {t.isVerifiedByAdmin && <BadgeCheck className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400 shrink-0" />}
                                 </div>
                                 <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num">
                                   /business/{t.slug}
@@ -1962,8 +1969,12 @@ export const AdminPanelView = memo(function AdminPanelView({
               <AdminUsersTab
                 users={db.users}
                 tenants={db.tenants}
+                memberships={db.memberships}
                 appointments={db.appointments}
                 notifications={db.notifications}
+                siteConfig={siteConfig}
+                branchActions={branchActions}
+                onUpdateSiteConfig={onUpdateSiteConfig}
                 onAdminUpdateUser={onAdminUpdateUser}
                 onEditModalOpenChange={setIsEditingUserOpen}
               />
@@ -2005,6 +2016,8 @@ export const AdminPanelView = memo(function AdminPanelView({
             onClose={() => setInsightsTenantId(null)}
             onOpenTenant={onOpenTenant}
             onJumpToOverrides={(tenantId) => setExpandedTenantOverrideId(tenantId)}
+            onToggleTenantVerified={onToggleTenantVerified}
+            onReviewBranchLink={onReviewBranchLink}
           />
         </Suspense>
       )}

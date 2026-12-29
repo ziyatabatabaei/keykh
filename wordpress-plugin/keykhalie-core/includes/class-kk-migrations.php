@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class KK_Migrations {
 
-	const DB_VERSION        = '1.1.0';
+	const DB_VERSION        = '1.2.0';
 	const OPT_DB_VERSION    = 'kk_db_version';
 
 	public static function maybe_migrate(): void {
@@ -78,6 +78,8 @@ class KK_Migrations {
 			tenant_id varchar(64) NOT NULL,
 			user_id varchar(64) NOT NULL,
 			role varchar(32) NOT NULL DEFAULT 'owner',
+			role_id varchar(64) NULL,
+			permissions_json longtext NULL,
 			branch_label varchar(120) NULL,
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),
