@@ -24,7 +24,7 @@ const ProfileLayoutBuilder = lazy(() =>
   })),
 );
 const CustomDomainSettingsCard = lazy(() =>
-  import('@/src/components/branch/CustomDomainSettingsCard').then((m) => ({
+  import('@/src/components/manager/CustomDomainSettingsCard').then((m) => ({
     default: m.CustomDomainSettingsCard,
   })),
 );

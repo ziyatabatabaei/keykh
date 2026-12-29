@@ -38,6 +38,7 @@ import {
   RollingNumberTicker,
 } from '@/src/components/ui/DataMotionPrimitives';
 import { SafeImage } from '@/src/components/ui/SafeImage';
+import { AdminDomainApprovalRow } from '@/src/components/admin/AdminDomainApprovalRow';
 
 interface AdminTenantInsightsModalProps {
   db: KeyKhalieDatabase;
@@ -46,6 +47,10 @@ interface AdminTenantInsightsModalProps {
   onOpenTenant: (slug: string) => void;
   onJumpToOverrides: (tenantId: string) => void;
   onToggleTenantVerified?: (tenantId: string) => void;
+  onUpdateTenantDomainStatus?: (
+    tenantId: string,
+    status: 'pending_dns' | 'active' | 'unconfigured',
+  ) => void;
   onReviewBranchLink?: (childTenantId: string, decision: 'approved' | 'rejected') => void;
   onEnterSupportPanel?: (tenantId: string) => void;
   onOpenBranchActions?: (tenantId: string) => void;
@@ -58,6 +63,7 @@ export function AdminTenantInsightsModal({
   onOpenTenant,
   onJumpToOverrides,
   onToggleTenantVerified,
+  onUpdateTenantDomainStatus,
   onReviewBranchLink,
   onEnterSupportPanel,
   onOpenBranchActions,
@@ -273,6 +279,12 @@ export function AdminTenantInsightsModal({
                     تیم مدیریتی:{' '}
                     {teamSummary.map((m) => `${m.name} (${m.roleLabel})`).join(' · ')}
                   </div>
+                )}
+                {tenant.customDomain && onUpdateTenantDomainStatus && (
+                  <AdminDomainApprovalRow
+                    tenant={tenant}
+                    onUpdateDomainStatus={onUpdateTenantDomainStatus}
+                  />
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">

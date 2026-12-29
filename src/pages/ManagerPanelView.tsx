@@ -158,6 +158,11 @@ const TenantQrPosterCard = lazy(() =>
     default: m.TenantQrPosterCard,
   })),
 );
+const NfcStandDesignerCard = lazy(() =>
+  import('@/src/components/manager/NfcStandDesignerCard').then((m) => ({
+    default: m.NfcStandDesignerCard,
+  })),
+);
 import { scrollElementBelowStickyChrome } from '@/src/lib/scroll';
 
 export type ManagerTab =
@@ -553,9 +558,18 @@ export const ManagerPanelView = memo(function ManagerPanelView({
   const canSeeAnalytics = hasFeature(db, activeTenant, 'analytics_panel');
   const canUseGallery = hasFeature(db, activeTenant, 'gallery_portfolio');
   const canUseQrPoster = hasFeature(db, activeTenant, 'qr_poster');
+  const canUseNfcStand = hasFeature(db, activeTenant, 'nfc_stand_card');
+  const canUseWalkInQueue = hasFeature(db, activeTenant, 'walk_in_live_queue');
+  const canUseDelayCascade = hasFeature(db, activeTenant, 'delay_cascade_alert');
+  const canUseZeroWait = hasFeature(db, activeTenant, 'zero_wait_guarantee');
+  const canUseServicePassport = hasFeature(db, activeTenant, 'service_passport');
+  const canUseSmsCreditPacks = hasFeature(db, activeTenant, 'sms_credit_packs');
   const canUseOfflineCalendar = hasFeature(db, activeTenant, 'offline_calendar');
   const canUseCafePlanner = hasFeature(db, activeTenant, 'cafe_seating_planner');
   const canUseGameNetPlanner = hasFeature(db, activeTenant, 'gamenet_station_planner');
+  const isMultiBranchTenant =
+    activeTenant.businessStructure === 'multi_branch' || Boolean(activeTenant.parentTenantId);
+  const branchesNavLabel = isMultiBranchTenant ? 'شعب و تیم' : 'ساختار و تیم';
   const canManageAppointments = canUserManageTenant(db, currentUser, activeTenant.id, 'action:manage_appointments');
   const canEditCatalog = canUserManageTenant(db, currentUser, activeTenant.id, 'action:edit_catalog');
   const activeCategoryObj = db.categories.find((c) => c.id === activeTenant.categoryId);
@@ -733,8 +747,8 @@ export const ManagerPanelView = memo(function ManagerPanelView({
         { id: 'profile', label: 'ظاهر و پروفایل', icon: <Settings className="w-4 h-4" /> },
         { id: 'gallery', label: 'گالری و نمونه‌کار', icon: <ImageIcon className="w-4 h-4" />, locked: !canUseGallery },
         { id: 'contact', label: 'راه‌های ارتباطی', icon: <Phone className="w-4 h-4" /> },
-        { id: 'qr', label: 'کد QR و پوستر', icon: <QrCode className="w-4 h-4" />, locked: !canUseQrPoster },
-        { id: 'branches', label: 'شعب و استند NFC', icon: <Building2 className="w-4 h-4" /> },
+        { id: 'qr', label: 'QR، استند NFC و لینک‌ها', icon: <QrCode className="w-4 h-4" />, locked: !canUseQrPoster && !canUseNfcStand },
+        { id: 'branches', label: branchesNavLabel, icon: <Building2 className="w-4 h-4" /> },
       ],
     },
     ...(onUpdateUserProfile
@@ -801,9 +815,16 @@ export const ManagerPanelView = memo(function ManagerPanelView({
       if (!targetGroupId) continue;
       const bucket = groupBuckets.get(targetGroupId);
       if (!bucket) continue;
+      const rawLabel = ci?.label?.trim() ? ci.label.trim() : baseItem.label;
+      const resolvedLabel =
+        itemId === 'branches' && (rawLabel === 'شعب و استند NFC' || rawLabel === 'ساختار، شعب و تیم')
+          ? branchesNavLabel
+          : itemId === 'qr' && rawLabel === 'کد QR و پوستر'
+            ? 'QR، استند NFC و لینک‌ها'
+            : rawLabel;
       bucket.items.push({
         ...baseItem,
-        label: ci?.label?.trim() ? ci.label.trim() : baseItem.label,
+        label: resolvedLabel,
         _order: ci ? ci.order : 99,
       });
     }
@@ -1173,7 +1194,11 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                 totalApptPages={totalApptPages}
                 canManageAppointments={canManageAppointments}
                 canUseOfflineCalendar={canUseOfflineCalendar}
+                canUseWalkInQueue={canUseWalkInQueue}
                 hasManualBookingHandler={Boolean(onCreateManualAppointment)}
+                walkInQueue={db.walkInQueue}
+                phase6Actions={phase6Actions}
+                onGoToPlans={onGoToPlans}
                 upcomingDates={upcomingDates}
                 rescheduleTarget={rescheduleTarget}
                 setRescheduleTarget={setRescheduleTarget}
@@ -1204,7 +1229,11 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                 initialSelectedPhone={crmJumpPhone}
                 onSaveCustomerCrm={onSaveCustomerCrm}
                 servicePassports={db.servicePassports}
-                onSaveServicePassport={onSaveServicePassport ? (payload) => onSaveServicePassport(activeTenant.id, payload) : undefined}
+                onSaveServicePassport={
+                  canUseServicePassport && onSaveServicePassport
+                    ? (payload) => onSaveServicePassport(activeTenant.id, payload)
+                    : undefined
+                }
               />
             </Suspense>
           )}
@@ -1238,7 +1267,11 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                 loyalty={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.loyalty}
                 smsCredits={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.smsCredits}
                 smsCreditsTotalPurchased={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.smsCreditsTotalPurchased}
-                onPurchaseSmsCredits={onPurchaseSmsCredits ? (packId) => onPurchaseSmsCredits(activeTenant.id, packId) : undefined}
+                onPurchaseSmsCredits={
+                  canUseSmsCreditPacks && onPurchaseSmsCredits
+                    ? (packId) => onPurchaseSmsCredits(activeTenant.id, packId)
+                    : undefined
+                }
                 onSaveSmsAndLoyalty={onSaveSmsAndLoyalty ? (payload) => onSaveSmsAndLoyalty(activeTenant.id, payload) : undefined}
               />
             </Suspense>
@@ -1274,14 +1307,11 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                 appointments={db.appointments}
                 users={db.users}
                 memberships={db.memberships}
-                fallbackPreset={activeCategoryObj?.themePreset}
-                nfcStand={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.nfcStand}
                 branchLabel={activeTenant.branchLabel ?? db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.branchLabel}
                 userBranchRole={getUserBranchRole(db, currentUser, activeTenant.id)}
                 canManageBranches={canUserManageTenant(db, currentUser, activeTenant.id, 'action:manage_branches')}
                 mergedRoles={getMergedRoleCatalog(db, activeTenant.id)}
-                branchActions={branchActions} walkInQueue={db.walkInQueue} phase6Actions={phase6Actions}
-                onSaveNfcAndBranch={onSaveNfcAndBranch ? (payload) => onSaveNfcAndBranch(activeTenant.id, payload) : undefined}
+                branchActions={branchActions}
                 onOpenTenant={onOpenTenant}
                 onSwitchBranch={(nextId) => {
                   setSelectedTenantId(nextId);
@@ -1409,15 +1439,29 @@ export const ManagerPanelView = memo(function ManagerPanelView({
             </Suspense>
           )}
           {activeTab === 'qr' && (
-            <Suspense fallback={<div className="kk-surface rounded-2xl h-44 animate-pulse" />}>
-              <TenantQrPosterCard
-                tenant={activeTenant}
-                categoryName={activeCategoryName}
-                fallbackPreset={activeCategoryObj?.themePreset}
-                isFeatureEnabled={canUseQrPoster}
-                onUpgradePlan={onGoToPlans}
-              />
-            </Suspense>
+            <div className="space-y-6">
+              <Suspense fallback={<div className="kk-surface rounded-2xl h-44 animate-pulse" />}>
+                <TenantQrPosterCard
+                  tenant={activeTenant}
+                  categoryName={activeCategoryName}
+                  fallbackPreset={activeCategoryObj?.themePreset}
+                  isFeatureEnabled={canUseQrPoster}
+                  onUpgradePlan={onGoToPlans}
+                />
+              </Suspense>
+              <Suspense fallback={<div className="kk-surface rounded-2xl h-56 animate-pulse" />}>
+                <NfcStandDesignerCard
+                  key={activeTenant.id}
+                  tenant={activeTenant}
+                  fallbackPreset={activeCategoryObj?.themePreset}
+                  nfcStand={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.nfcStand}
+                  branchLabel={activeTenant.branchLabel ?? db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.branchLabel}
+                  isFeatureEnabled={canUseNfcStand}
+                  onUpgradePlan={onGoToPlans}
+                  onSaveNfcAndBranch={onSaveNfcAndBranch ? (payload) => onSaveNfcAndBranch(activeTenant.id, payload) : undefined}
+                />
+              </Suspense>
+            </div>
           )}
         </div>
       </div>
@@ -1469,7 +1513,8 @@ export const ManagerPanelView = memo(function ManagerPanelView({
               setTab('customers');
             }}
             onSendAppointmentMessage={onSendAppointmentMessage}
-            onShiftDaySchedule={onShiftDaySchedule} phase6Actions={phase6Actions}
+            onShiftDaySchedule={canUseDelayCascade ? onShiftDaySchedule : undefined}
+            phase6Actions={canUseZeroWait ? phase6Actions : undefined}
             setConfirmDialog={setConfirmDialog}
           />
         </Suspense>

@@ -676,6 +676,31 @@ export default function App() {
     [db.users, currentUserId],
   );
 
+  const manageableTenantIdsKey = useMemo(() => {
+    if (activeView !== 'manager' || !currentUser) return '';
+    return getManageableTenants(db, currentUser)
+      .map((t) => t.id)
+      .join(',');
+  }, [activeView, currentUser, db]);
+
+  useEffect(() => {
+    if (!isWordPressApiEnabled() || activeView !== 'manager' || !manageableTenantIdsKey) return;
+    let cancelled = false;
+    const ids = manageableTenantIdsKey.split(',').filter(Boolean).slice(0, 6);
+    Promise.all([
+      import('@/src/lib/wpRepository'),
+      ...ids.map((tid) => apiClient.fetchTenantGrowthSnapshot(tid).catch(() => null)),
+    ]).then(([repo, ...snapshots]) => {
+      if (cancelled) return;
+      const valid = snapshots.filter((s): s is NonNullable<typeof s> => Boolean(s));
+      if (valid.length === 0) return;
+      setDb((prev) => valid.reduce((acc, snap) => repo.mergeTenantGrowthSnapshot(acc, snap), prev));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView, manageableTenantIdsKey]);
+
   const updateDb = useCallback((updater: (prev: KeyKhalieDatabase) => KeyKhalieDatabase) => {
     setDb((prev) => updater(prev));
   }, []);
@@ -1136,6 +1161,7 @@ export default function App() {
     handleChangeTenantPlan,
     handleToggleTenantActive,
     handleToggleTenantVerified,
+    handleUpdateTenantDomainStatus,
     handleAddCategory,
     handleToggleCategoryActive,
     handleUpdateCategory,
@@ -1866,6 +1892,7 @@ export default function App() {
             onChangeTenantPlan={handleChangeTenantPlan}
             onToggleTenantActive={handleToggleTenantActive}
             onToggleTenantVerified={handleToggleTenantVerified}
+            onUpdateTenantDomainStatus={handleUpdateTenantDomainStatus}
             onReviewBranchLink={branchActions.handleReviewBranchLink} branchActions={branchActions}
             onUpdateTenantOverrides={handleUpdateTenantOverrides}
             onAddCategory={handleAddCategory}

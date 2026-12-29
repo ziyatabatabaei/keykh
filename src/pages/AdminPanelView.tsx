@@ -124,6 +124,10 @@ interface AdminPanelViewProps {
   onChangeTenantPlan: (tenantId: string, planId: string) => void;
   onToggleTenantActive: (tenantId: string) => void;
   onToggleTenantVerified?: (tenantId: string) => void;
+  onUpdateTenantDomainStatus?: (
+    tenantId: string,
+    status: 'pending_dns' | 'active' | 'unconfigured',
+  ) => void;
   onReviewBranchLink?: (childTenantId: string, decision: 'approved' | 'rejected') => void; branchActions?: BranchActionsApi;
   onUpdateTenantOverrides: (
     tenantId: string,
@@ -198,6 +202,7 @@ export const AdminPanelView = memo(function AdminPanelView({
   onChangeTenantPlan,
   onToggleTenantActive,
   onToggleTenantVerified,
+  onUpdateTenantDomainStatus,
   onReviewBranchLink, branchActions,
   onUpdateTenantOverrides,
   onAddCategory,
@@ -319,27 +324,50 @@ export const AdminPanelView = memo(function AdminPanelView({
   const unreadContactCount = contactMessages.filter((m) => m.status === 'new').length;
   const siteConfig = db.siteConfig ?? createDefaultSiteConfig();
 
-  const navItems: { id: AdminTab; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: 'overview', label: 'نمای کلی', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: 'plans', label: 'پلن‌ها و محدودیت‌ها', icon: <Sliders className="w-4 h-4" /> },
-    { id: 'menus', label: 'منوها و زیرمنوها', icon: <ListTree className="w-4 h-4" /> },
+  const navGroups: {
+    id: string;
+    title: string;
+    items: { id: AdminTab; label: string; icon: React.ReactNode; badge?: number }[];
+  }[] = [
     {
-      id: 'cms',
-      label: 'محتوای سایت و صفحات',
-      icon: <FileEdit className="w-4 h-4" />,
-      badge: unreadContactCount > 0 ? unreadContactCount : undefined,
+      id: 'platform',
+      title: 'مدیریت پلتفرم',
+      items: [
+        { id: 'overview', label: 'نمای کلی', icon: <LayoutDashboard className="w-4 h-4" /> },
+        { id: 'tenants', label: 'کسب‌وکارها', icon: <Building2 className="w-4 h-4" /> },
+        { id: 'users', label: 'کاربران و یادآورها', icon: <Users className="w-4 h-4" /> },
+        {
+          id: 'tickets',
+          label: 'تیکت‌های مدیران',
+          icon: <LifeBuoy className="w-4 h-4" />,
+          badge: pendingTicketCount > 0 ? pendingTicketCount : undefined,
+        },
+      ],
     },
-    { id: 'catalog', label: 'کاتالوگ امکانات', icon: <Layers className="w-4 h-4" /> },
-    { id: 'tenants', label: 'کسب‌وکارها', icon: <Building2 className="w-4 h-4" /> },
-    { id: 'categories', label: 'دسته‌بندی‌های شغلی', icon: <Tag className="w-4 h-4" /> },
     {
-      id: 'tickets',
-      label: 'تیکت‌های مدیران',
-      icon: <LifeBuoy className="w-4 h-4" />,
-      badge: pendingTicketCount > 0 ? pendingTicketCount : undefined,
+      id: 'commerce',
+      title: 'فروش و ساختار',
+      items: [
+        { id: 'plans', label: 'پلن‌ها و محدودیت‌ها', icon: <Sliders className="w-4 h-4" /> },
+        { id: 'catalog', label: 'کاتالوگ امکانات', icon: <Layers className="w-4 h-4" /> },
+        { id: 'categories', label: 'دسته‌بندی‌های شغلی', icon: <Tag className="w-4 h-4" /> },
+      ],
     },
-    { id: 'users', label: 'کاربران و یادآورها', icon: <Users className="w-4 h-4" /> },
+    {
+      id: 'content',
+      title: 'محتوا و ظاهر',
+      items: [
+        { id: 'menus', label: 'منوها و زیرمنوها', icon: <ListTree className="w-4 h-4" /> },
+        {
+          id: 'cms',
+          label: 'محتوای سایت و صفحات',
+          icon: <FileEdit className="w-4 h-4" />,
+          badge: unreadContactCount > 0 ? unreadContactCount : undefined,
+        },
+      ],
+    },
   ];
+  const navItems = navGroups.flatMap((g) => g.items);
 
   const adminTabIds: AdminTab[] = navItems.map((i) => i.id);
   const { swipeHandlers: adminSwipeHandlers, swipeContainerStyle: adminSwipeStyle } =
@@ -378,34 +406,44 @@ export const AdminPanelView = memo(function AdminPanelView({
                 ادمین کل کی خالیه
               </h2>
             </div>
-            <nav className="hidden lg:flex lg:flex-col gap-1 pt-2 border-t border-slate-100 dark:border-slate-800">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`min-h-[44px] w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
-                    tab === item.id
-                      ? 'bg-teal-700 dark:bg-teal-600 text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
+            <nav className="hidden lg:flex lg:flex-col gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+              {navGroups.map((group, gIdx) => (
+                <div
+                  key={group.id}
+                  className={gIdx > 0 ? 'pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-1' : 'space-y-1'}
                 >
-                  <span className="flex items-center gap-2.5">
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </span>
-                  {item.badge !== undefined && (
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                  <div className="px-3 pb-1 text-[11px] font-bold text-slate-400 dark:text-slate-500">
+                    {group.title}
+                  </div>
+                  {group.items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setTab(item.id)}
+                      className={`min-h-[42px] w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer ${
                         tab === item.id
-                          ? 'bg-slate-950/25 text-white'
-                          : TOPIC_STYLES.rose.numberBox
+                          ? 'bg-teal-700 dark:bg-teal-600 text-white'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
-                      {toPersianDigits(item.badge)}
-                    </span>
-                  )}
-                </button>
+                      <span className="flex items-center gap-2.5">
+                        {item.icon}
+                        <span>{item.label}</span>
+                      </span>
+                      {item.badge !== undefined && (
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                            tab === item.id
+                              ? 'bg-slate-950/25 text-white'
+                              : TOPIC_STYLES.rose.numberBox
+                          }`}
+                        >
+                          {toPersianDigits(item.badge)}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
               ))}
             </nav>
           </div>
@@ -1650,6 +1688,7 @@ export const AdminPanelView = memo(function AdminPanelView({
             onOpenTenant={onOpenTenant}
             onJumpToOverrides={(tenantId) => setExpandedTenantOverrideId(tenantId)}
             onToggleTenantVerified={onToggleTenantVerified}
+            onUpdateTenantDomainStatus={onUpdateTenantDomainStatus}
             onReviewBranchLink={onReviewBranchLink}
             onEnterSupportPanel={onEnterSupportPanel}
             onOpenBranchActions={(tid) => setBranchActionsTenantId(tid)}

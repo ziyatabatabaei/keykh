@@ -175,6 +175,7 @@ export const CustomerPanelView = memo(function CustomerPanelView({
   onRepeatBooking,
 }: CustomerPanelViewProps) {
   const [activeTab, setActiveTab] = useState<'appointments' | 'wallet' | 'passport' | 'favorites' | 'profile'>('appointments');
+  const [passportSubTab, setPassportSubTab] = useState<'passport' | 'waitlist'>('passport');
   const [filter, setFilter] = useState<'all' | 'active' | 'unread' | 'past'>('all');
   const [focusTenantSlug, setFocusTenantSlug] = useState<string | null>(null);
   const [highlightedApptId, setHighlightedApptId] = useState<string | null>(null);
@@ -758,69 +759,115 @@ export const CustomerPanelView = memo(function CustomerPanelView({
 
       {/* Service Passport & Waitlist Requests Tab */}
       {activeTab === 'passport' && (
-        <div className="space-y-5 kk-tab-panel-enter">
-          <Suspense fallback={<div className="kk-surface rounded-2xl h-32 animate-pulse" />}>
-            <CustomerServicePassportCard db={db} currentUser={currentUser} />
-          </Suspense>
+        <div className="space-y-4 kk-tab-panel-enter">
+          <div
+            role="tablist"
+            aria-label="زیربخش‌های پاسپورت خدمات و لیست انتظار"
+            className="kk-surface rounded-2xl p-1.5 inline-flex flex-wrap items-center gap-1.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={passportSubTab === 'passport'}
+              onClick={() => setPassportSubTab('passport')}
+              className={`min-h-[38px] rounded-xl px-4 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                passportSubTab === 'passport'
+                  ? 'bg-teal-700 dark:bg-teal-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              سوابق و پاسپورت خدمات
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={passportSubTab === 'waitlist'}
+              onClick={() => setPassportSubTab('waitlist')}
+              className={`min-h-[38px] rounded-xl px-4 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                passportSubTab === 'waitlist'
+                  ? 'bg-teal-700 dark:bg-teal-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <span>لیست انتظار من</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-bold font-mono-num ${
+                  passportSubTab === 'waitlist'
+                    ? 'bg-slate-950/25 text-white'
+                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                }`}
+              >
+                {toPersianDigits(myWaitlist.length)}
+              </span>
+            </button>
+          </div>
 
-          <section aria-label="درخواست‌های لیست انتظار من" className="space-y-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-50">
-              <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span>درخواست‌های لیست انتظار من ({toPersianDigits(myWaitlist.length)})</span>
-            </div>
-            {myWaitlist.length === 0 ? (
-              <div className="kk-surface rounded-2xl p-6 text-center text-xs leading-6 text-slate-600 dark:text-slate-400">
-                در حال حاضر در لیست انتظار هیچ کسب‌وکاری ثبت نشده‌اید. هرگاه نوبت‌های یک بازه پر باشد، می‌توانید از صفحه همان مجموعه درخواست اطلاع‌رسانی ثبت کنید.
+          {passportSubTab === 'passport' && (
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-32 animate-pulse" />}>
+              <CustomerServicePassportCard db={db} currentUser={currentUser} />
+            </Suspense>
+          )}
+
+          {passportSubTab === 'waitlist' && (
+            <section aria-label="درخواست‌های لیست انتظار من" className="space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-50">
+                <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <span>درخواست‌های لیست انتظار من ({toPersianDigits(myWaitlist.length)})</span>
               </div>
-            ) : (
-              <div className="kk-surface rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-                {myWaitlist.map((item) => {
-                  const t = db.tenants.find((tn) => tn.id === item.tenantId);
-                  return (
-                    <div
-                      key={item.id}
-                      className="p-4 flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <div>
-                        <div className="font-bold text-slate-900 dark:text-slate-100">
-                          {t?.name ?? 'کسب‌وکار'} · {item.serviceName}
+              {myWaitlist.length === 0 ? (
+                <div className="kk-surface rounded-2xl p-6 text-center text-xs leading-6 text-slate-600 dark:text-slate-400">
+                  در حال حاضر در لیست انتظار هیچ کسب‌وکاری ثبت نشده‌اید. هرگاه نوبت‌های یک بازه پر باشد، می‌توانید از صفحه همان مجموعه درخواست اطلاع‌رسانی ثبت کنید.
+                </div>
+              ) : (
+                <div className="kk-surface rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
+                  {myWaitlist.map((item) => {
+                    const t = db.tenants.find((tn) => tn.id === item.tenantId);
+                    return (
+                      <div
+                        key={item.id}
+                        className="p-4 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <div className="font-bold text-slate-900 dark:text-slate-100">
+                            {t?.name ?? 'کسب‌وکار'} · {item.serviceName}
+                          </div>
+                          <div className="text-slate-500 dark:text-slate-400 mt-0.5">
+                            {formatJalaliDate(item.date)} · ساعت <span className="font-mono-num">{toPersianDigits(item.desiredTime)}</span>
+                          </div>
                         </div>
-                        <div className="text-slate-500 dark:text-slate-400 mt-0.5">
-                          {formatJalaliDate(item.date)} · ساعت <span className="font-mono-num">{toPersianDigits(item.desiredTime)}</span>
-                        </div>
-                      </div>
-                      {item.status === 'notified' ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                            نوبت خالی شد!
+                        {item.status === 'notified' ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                              نوبت خالی شد!
+                            </span>
+                            {t && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (onRepeatBooking) {
+                                    onRepeatBooking({ tenantSlug: t.slug, serviceId: item.serviceId });
+                                  } else {
+                                    onOpenTenant(t.slug);
+                                  }
+                                }}
+                                className="rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 font-bold cursor-pointer whitespace-nowrap"
+                              >
+                                رزرو سریع
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="font-semibold text-amber-700 dark:text-amber-300">
+                            در انتظار آزاد شدن ساعت
                           </span>
-                          {t && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (onRepeatBooking) {
-                                  onRepeatBooking({ tenantSlug: t.slug, serviceId: item.serviceId });
-                                } else {
-                                  onOpenTenant(t.slug);
-                                }
-                              }}
-                              className="rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 font-bold cursor-pointer whitespace-nowrap"
-                            >
-                              رزرو سریع
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="font-semibold text-amber-700 dark:text-amber-300">
-                          در انتظار آزاد شدن ساعت
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
         </div>
       )}
 

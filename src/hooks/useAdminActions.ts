@@ -169,6 +169,51 @@ export function useAdminActions({
     );
   };
 
+  const handleUpdateTenantDomainStatus = (
+    tenantId: string,
+    status: 'pending_dns' | 'active' | 'unconfigured',
+  ) => {
+    if (currentUser?.role !== 'admin') return;
+    const target = db.tenants.find((t) => t.id === tenantId);
+    if (!target || !target.customDomain) return;
+    const prevStatus = target.customDomainStatus ?? 'pending_dns';
+    updateDb((prev) => ({
+      ...prev,
+      tenants: prev.tenants.map((t) =>
+        t.id === tenantId ? { ...t, customDomainStatus: status } : t,
+      ),
+    }));
+    if (isWordPressApiEnabled()) {
+      void apiClient
+        .updateTenant({
+          ...target,
+          customDomainStatus: status,
+        })
+        .catch((err: unknown) => {
+          updateDb((prev) => ({
+            ...prev,
+            tenants: prev.tenants.map((t) =>
+              t.id === tenantId ? { ...t, customDomainStatus: prevStatus } : t,
+            ),
+          }));
+          pushToast(
+            err instanceof Error && err.message.trim()
+              ? err.message
+              : 'خطا در به‌روزرسانی وضعیت دامنه اختصاصی روی سرور.',
+            'error',
+          );
+        });
+    }
+    pushToast(
+      status === 'active'
+        ? `دامنه اختصاصی «${target.customDomain}» تایید و فعال شد.`
+        : status === 'pending_dns'
+          ? `دامنه «${target.customDomain}» به حالت انتظار DNS بازگشت.`
+          : `دامنه «${target.customDomain}» غیرفعال شد.`,
+      status === 'active' ? 'success' : 'info',
+    );
+  };
+
   const handleAddCategory = (cat: Omit<BusinessCategory, 'id'>) => {
     if (currentUser?.role !== 'admin') return;
     const slugCheck = validateStrictSlug(cat.slug, { required: true, minLength: 2 });
@@ -739,6 +784,7 @@ export function useAdminActions({
     handleChangeTenantPlan,
     handleToggleTenantActive,
     handleToggleTenantVerified,
+    handleUpdateTenantDomainStatus,
     handleAddCategory,
     handleToggleCategoryActive,
     handleUpdateCategory,

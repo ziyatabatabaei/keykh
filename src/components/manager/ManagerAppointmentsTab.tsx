@@ -1,8 +1,9 @@
-import { memo } from 'react';
+import { lazy, memo, Suspense } from 'react';
 import {
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
+  Lock,
   MessageSquare,
   Plus,
   Radio,
@@ -23,13 +24,21 @@ import {
 import { getAppointmentStatusMeta, getPaymentStatusMeta } from '@/src/lib/statusLabels';
 import { downloadAppointmentIcs } from '@/src/lib/calendarExport';
 import { getCategoryTerms } from '@/src/lib/terminology';
+import type { Phase6ActionsApi } from '@/src/hooks/usePlatformGrowthActions';
 import type { ManagerTab } from '@/src/pages/ManagerPanelView';
 import type {
   Appointment,
   AppointmentStatus,
   NotificationLog,
   Tenant,
+  WalkInQueueEntry,
 } from '@/src/types/contracts';
+
+const WalkInLiveQueueCard = lazy(() =>
+  import('@/src/components/growth/WalkInLiveQueueCard').then((m) => ({
+    default: m.WalkInLiveQueueCard,
+  })),
+);
 
 interface ManagerAppointmentsTabProps {
   activeTenant: Tenant;
@@ -57,7 +66,11 @@ interface ManagerAppointmentsTabProps {
   totalApptPages: number;
   canManageAppointments: boolean;
   canUseOfflineCalendar: boolean;
+  canUseWalkInQueue?: boolean;
   hasManualBookingHandler: boolean;
+  walkInQueue?: WalkInQueueEntry[];
+  phase6Actions?: Phase6ActionsApi;
+  onGoToPlans?: () => void;
   upcomingDates: ReturnType<typeof getUpcomingDates>;
   rescheduleTarget: Appointment | null;
   setRescheduleTarget: (appt: Appointment | null) => void;
@@ -107,7 +120,11 @@ export const ManagerAppointmentsTab = memo(function ManagerAppointmentsTab({
   totalApptPages,
   canManageAppointments,
   canUseOfflineCalendar,
+  canUseWalkInQueue = true,
   hasManualBookingHandler,
+  walkInQueue = [],
+  phase6Actions,
+  onGoToPlans,
   upcomingDates,
   rescheduleTarget,
   setRescheduleTarget,
@@ -166,23 +183,22 @@ export const ManagerAppointmentsTab = memo(function ManagerAppointmentsTab({
                 <span>{terms.isCafeOrRestaurant ? 'رزرو دستی' : 'نوبت دستی'}</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                setTab('branches');
-                if (typeof document !== 'undefined') {
-                  window.setTimeout(() => {
+            {canManageAppointments && phase6Actions && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof document !== 'undefined') {
                     document
                       .getElementById('kk-walk-in-queue-section')
                       ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }, 180);
-                }
-              }}
-              className="min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1 rounded-xl sm:rounded-lg border border-teal-600/35 dark:border-blue-400/35 bg-teal-50/75 dark:bg-blue-950/40 text-teal-800 dark:text-blue-300 px-3 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 hover:bg-teal-100/80 dark:hover:bg-blue-950/60 transition-colors"
-            >
-              <Radio className="w-3.5 h-3.5 shrink-0" />
-              <span>صف زنده حضوری</span>
-            </button>
+                  }
+                }}
+                className="min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1 rounded-xl sm:rounded-lg border border-teal-600/35 dark:border-blue-400/35 bg-teal-50/75 dark:bg-blue-950/40 text-teal-800 dark:text-blue-300 px-3 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 hover:bg-teal-100/80 dark:hover:bg-blue-950/60 transition-colors"
+              >
+                <Radio className="w-3.5 h-3.5 shrink-0" />
+                <span>صف زنده حضوری</span>
+              </button>
+            )}
           </div>
 
           {/* Desktop status select */}
@@ -740,6 +756,41 @@ export const ManagerAppointmentsTab = memo(function ManagerAppointmentsTab({
           >
             ذخیره زمان جدید
           </button>
+        </div>
+      )}
+
+      {canManageAppointments && phase6Actions && (
+        <div id="kk-walk-in-queue-section" className="scroll-mt-32 pt-2">
+          {canUseWalkInQueue ? (
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-48 animate-pulse" />}>
+              <WalkInLiveQueueCard
+                tenant={activeTenant}
+                queueEntries={walkInQueue}
+                phase6Actions={phase6Actions}
+              />
+            </Suspense>
+          ) : (
+            <section className="kk-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-50">
+                  <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>صف زنده حضوری (Walk-In) در پلن فعلی قفل است</span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-5">
+                  برای صدور شماره نوبت دیجیتال حضوری، فراخوانی نفر بعدی و لینک زنده صف، پلن اشتراک خود را ارتقا دهید.
+                </p>
+              </div>
+              {onGoToPlans && (
+                <button
+                  type="button"
+                  onClick={onGoToPlans}
+                  className="min-h-[38px] rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-4 py-2 text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  مشاهده و ارتقای پلن
+                </button>
+              )}
+            </section>
+          )}
         </div>
       )}
     </div>

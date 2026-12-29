@@ -28,6 +28,7 @@ import { BookingIntakeFormCard } from '@/src/components/booking/BookingIntakeFor
 import { SmartSlotAlternativesBox } from '@/src/components/booking/SmartSlotAlternativesBox';
 import { playUiSound } from '@/src/lib/soundEffects';
 import { computeGoldenHourPrice, getLastRepeatableBooking } from '@/src/lib/phase4Helpers';
+import { hasFeature } from '@/src/lib/access';
 
 const TenantPaymentGatewayBox = lazy(() =>
   import('@/src/components/booking/TenantPaymentGatewayBox').then((m) => ({
@@ -810,7 +811,7 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
               )}
             </div>
 
-            {selectedService && (
+            {selectedService && hasFeature(db, tenant, 'group_adjacent_booking') && (
               <Suspense fallback={null}>
                 <GroupBookingPlannerCard db={db} tenantId={tenant.id} date={selectedDate} startTime={selectedSlot?.startTime} durationMinutes={effectiveBookingDuration} unitPrice={effectiveBookingPrice} showPrices={showPrices} note={note} onNoteChange={onNoteChange} />
               </Suspense>

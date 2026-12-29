@@ -809,11 +809,23 @@ class KK_REST_API {
 			update_post_meta( $tenant_id, '_kk_seating_config', wp_json_encode( self::sanitize_recursive_text( $body['seatingConfig'] ), JSON_UNESCAPED_UNICODE ) );
 		}
 		if ( array_key_exists( 'customDomain', $body ) ) {
-			$dom = strtolower( trim( sanitize_text_field( (string) ( $body['customDomain'] ?? '' ) ) ) );
-			$valid_dom = '' !== $dom && preg_match( '/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/', $dom ) && 'keykhalie.ir' !== $dom && ! str_ends_with( $dom, '.keykhalie.ir' );
+			$dom        = strtolower( trim( sanitize_text_field( (string) ( $body['customDomain'] ?? '' ) ) ) );
+			$valid_dom  = '' !== $dom && preg_match( '/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/', $dom ) && 'keykhalie.ir' !== $dom && ! str_ends_with( $dom, '.keykhalie.ir' );
+			$prev_dom   = strtolower( trim( (string) get_post_meta( $tenant_id, '_kk_custom_domain', true ) ) );
+			$prev_st    = sanitize_key( (string) get_post_meta( $tenant_id, '_kk_custom_domain_status', true ) );
 			update_post_meta( $tenant_id, '_kk_custom_domain', $valid_dom ? $dom : '' );
-			$st = sanitize_key( (string) ( $body['customDomainStatus'] ?? 'pending_dns' ) );
-			update_post_meta( $tenant_id, '_kk_custom_domain_status', $valid_dom && in_array( $st, array( 'pending_dns', 'active' ), true ) ? $st : 'unconfigured' );
+			if ( ! $valid_dom ) {
+				update_post_meta( $tenant_id, '_kk_custom_domain_status', 'unconfigured' );
+			} else {
+				$req_st = sanitize_key( (string) ( $body['customDomainStatus'] ?? 'pending_dns' ) );
+				if ( 'admin' === ( $actor['role'] ?? '' ) && in_array( $req_st, array( 'pending_dns', 'active', 'unconfigured' ), true ) ) {
+					update_post_meta( $tenant_id, '_kk_custom_domain_status', $req_st );
+				} elseif ( $dom === $prev_dom && 'active' === $prev_st ) {
+					update_post_meta( $tenant_id, '_kk_custom_domain_status', 'active' );
+				} else {
+					update_post_meta( $tenant_id, '_kk_custom_domain_status', 'pending_dns' );
+				}
+			}
 		}
 
 		KK_Security::write_audit_log( $actor, 'update_tenant', 'tenant', 'wp-tenant-' . $tenant_id, 'Tenant profile or schedule updated' );

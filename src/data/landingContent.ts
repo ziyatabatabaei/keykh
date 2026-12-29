@@ -1221,8 +1221,8 @@ export const DEFAULT_PANEL_MENUS: PanelMenusConfig = {
       { id: 'profile', label: 'ظاهر و پروفایل', groupId: 'brand', visible: true, order: 0 },
       { id: 'gallery', label: 'گالری و نمونه‌کار', groupId: 'brand', visible: true, order: 1 },
       { id: 'contact', label: 'راه‌های ارتباطی', groupId: 'brand', visible: true, order: 2 },
-      { id: 'qr', label: 'کد QR و پوستر', groupId: 'brand', visible: true, order: 3 },
-      { id: 'branches', label: 'شعب و استند NFC', groupId: 'brand', visible: true, order: 4 },
+      { id: 'qr', label: 'QR، استند NFC و لینک‌ها', groupId: 'brand', visible: true, order: 3 },
+      { id: 'branches', label: 'ساختار، شعب و تیم', groupId: 'brand', visible: true, order: 4 },
       { id: 'account', label: 'پروفایل شخصی من', groupId: 'account', visible: true, order: 0 },
       { id: 'tickets', label: 'تیکت و پشتیبانی', groupId: 'support', visible: true, order: 0 },
     ],
@@ -1231,8 +1231,10 @@ export const DEFAULT_PANEL_MENUS: PanelMenusConfig = {
     groups: [{ id: 'main', title: 'بخش‌های پنل مشتری', order: 0 }],
     items: [
       { id: 'appointments', label: 'نوبت‌های من', groupId: 'main', visible: true, order: 0 },
-      { id: 'favorites', label: 'محبوب‌ها', groupId: 'main', visible: true, order: 1 },
-      { id: 'profile', label: 'پروفایل', groupId: 'main', visible: true, order: 2 },
+      { id: 'wallet', label: 'کیف پول', groupId: 'main', visible: true, order: 1 },
+      { id: 'passport', label: 'پاسپورت و انتظار', groupId: 'main', visible: true, order: 2 },
+      { id: 'favorites', label: 'محبوب‌ها', groupId: 'main', visible: true, order: 3 },
+      { id: 'profile', label: 'پروفایل', groupId: 'main', visible: true, order: 4 },
     ],
   },
 };

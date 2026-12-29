@@ -62,6 +62,11 @@ export interface WpBootstrapPayload {
   reviews?: KeyKhalieDatabase['reviews'];
   articleComments?: KeyKhalieDatabase['articleComments'];
   navMenu?: KeyKhalieDatabase['navMenu'];
+  tenantGrowth?: KeyKhalieDatabase['tenantGrowth'];
+  customerWallets?: KeyKhalieDatabase['customerWallets'];
+  walletTransactions?: KeyKhalieDatabase['walletTransactions'];
+  servicePassports?: KeyKhalieDatabase['servicePassports'];
+  walkInQueue?: KeyKhalieDatabase['walkInQueue'];
   siteConfig?: Partial<KeyKhalieDatabase['siteConfig']>;
 }
 
@@ -680,6 +685,34 @@ export function mergeWpBootstrapWithFallback(
       Array.isArray(payload.navMenu) && payload.navMenu.length > 0
         ? payload.navMenu
         : fallback.navMenu,
+    tenantGrowth:
+      Array.isArray(payload.tenantGrowth) && payload.tenantGrowth.length > 0
+        ? payload.tenantGrowth.map((g) => ({
+            ...g,
+            ...(typeof g.smsCredits === 'number' && Number.isFinite(g.smsCredits)
+              ? { smsCredits: Math.max(0, Math.round(g.smsCredits)) }
+              : {}),
+            ...(typeof g.smsCreditsTotalPurchased === 'number' && Number.isFinite(g.smsCreditsTotalPurchased)
+              ? { smsCreditsTotalPurchased: Math.max(0, Math.round(g.smsCreditsTotalPurchased)) }
+              : {}),
+          }))
+        : fallback.tenantGrowth,
+    customerWallets:
+      Array.isArray(payload.customerWallets) && payload.customerWallets.length > 0
+        ? payload.customerWallets
+        : fallback.customerWallets,
+    walletTransactions:
+      Array.isArray(payload.walletTransactions) && payload.walletTransactions.length > 0
+        ? payload.walletTransactions
+        : fallback.walletTransactions,
+    servicePassports:
+      Array.isArray(payload.servicePassports) && payload.servicePassports.length > 0
+        ? payload.servicePassports
+        : fallback.servicePassports,
+    walkInQueue:
+      Array.isArray(payload.walkInQueue) && payload.walkInQueue.length > 0
+        ? payload.walkInQueue
+        : fallback.walkInQueue,
     siteConfig: mergedSiteConfig,
   };
 }
@@ -708,3 +741,78 @@ export async function fetchWpBootstrap(
   const data = (await res.json()) as WpBootstrapPayload;
   return mergeWpBootstrapWithFallback(data, { allowSeedFallback: false });
 }
+
+export interface TenantGrowthSnapshotPayload {
+  tenantId: string;
+  scopeTenantId: string;
+  smsCredits?: number;
+  smsCreditsTotalPurchased?: number;
+  walkInQueue?: KeyKhalieDatabase['walkInQueue'];
+  servicePassports?: KeyKhalieDatabase['servicePassports'];
+  customerWallets?: KeyKhalieDatabase['customerWallets'];
+}
+
+/**
+ * Merges an authenticated tenant growth snapshot into the local database
+ * scoped strictly to the requested tenantId and brand-root scopeTenantId.
+ */
+export function mergeTenantGrowthSnapshot(
+  db: KeyKhalieDatabase,
+  snapshot: TenantGrowthSnapshotPayload,
+): KeyKhalieDatabase {
+  const tid = snapshot.tenantId;
+  const scopeId = snapshot.scopeTenantId || tid;
+  if (!tid) return db;
+
+  const existingGrowth = db.tenantGrowth ?? [];
+  const hasGrowth = existingGrowth.some((g) => g.tenantId === tid);
+  const nextCredits =
+    typeof snapshot.smsCredits === 'number' && Number.isFinite(snapshot.smsCredits)
+      ? Math.max(0, Math.round(snapshot.smsCredits))
+      : undefined;
+  const nextPurchased =
+    typeof snapshot.smsCreditsTotalPurchased === 'number' &&
+    Number.isFinite(snapshot.smsCreditsTotalPurchased)
+      ? Math.max(0, Math.round(snapshot.smsCreditsTotalPurchased))
+      : undefined;
+
+  const nextTenantGrowth = hasGrowth
+    ? existingGrowth.map((g) =>
+        g.tenantId === tid
+          ? {
+              ...g,
+              ...(nextCredits !== undefined ? { smsCredits: nextCredits } : {}),
+              ...(nextPurchased !== undefined ? { smsCreditsTotalPurchased: nextPurchased } : {}),
+              updatedAt: new Date().toISOString(),
+            }
+          : g,
+      )
+    : existingGrowth;
+
+  const nextWalkIn = Array.isArray(snapshot.walkInQueue)
+    ? [...(db.walkInQueue ?? []).filter((q) => q.tenantId !== tid), ...snapshot.walkInQueue]
+    : db.walkInQueue;
+
+  const nextPassports = Array.isArray(snapshot.servicePassports)
+    ? [
+        ...(db.servicePassports ?? []).filter((p) => p.scopeTenantId !== scopeId),
+        ...snapshot.servicePassports,
+      ]
+    : db.servicePassports;
+
+  const nextWallets = Array.isArray(snapshot.customerWallets)
+    ? [
+        ...(db.customerWallets ?? []).filter((w) => w.scopeTenantId !== scopeId),
+        ...snapshot.customerWallets,
+      ]
+    : db.customerWallets;
+
+  return {
+    ...db,
+    tenantGrowth: nextTenantGrowth,
+    walkInQueue: nextWalkIn,
+    servicePassports: nextPassports,
+    customerWallets: nextWallets,
+  };
+}
+

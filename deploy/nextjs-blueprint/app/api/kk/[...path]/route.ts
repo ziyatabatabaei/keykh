@@ -34,6 +34,15 @@ const PRIVATE_GET_SEGMENTS = new Set([
   'contact-messages',
 ]);
 
+const PRIVATE_TENANT_GET_SUBROUTES = new Set([
+  'growth-snapshot',
+  'wallet',
+  'waitlist',
+  'walk-in-queue',
+  'members',
+  'health',
+]);
+
 const ALLOWED_QUERY_PARAMS = new Set([
   'tenantId',
   'slug',
@@ -47,10 +56,16 @@ const ALLOWED_QUERY_PARAMS = new Set([
 ]);
 
 function validateRouteSegments(segments: string[]): string | null {
-  if (!Array.isArray(segments) || segments.length === 0 || segments.length > 3) {
+  if (!Array.isArray(segments) || segments.length === 0 || segments.length > 4) {
     return null;
   }
   if (!ALLOWED_FIRST_SEGMENTS.has(segments[0])) {
+    return null;
+  }
+  if (
+    segments.length === 4 &&
+    !(segments[0] === 'tenants' && segments[2] === 'walk-in-queue' && segments[3] === 'public')
+  ) {
     return null;
   }
   for (const seg of segments) {
@@ -83,7 +98,19 @@ async function proxyToWordPress(req: NextRequest, segments: string[]) {
     return NextResponse.json({ error: 'Origin mismatch (CSRF blocked)' }, { status: 403 });
   }
 
-  const isPrivateGet = !isMutation && PRIVATE_GET_SEGMENTS.has(segments[0]);
+  const isPublicWalkInQueue =
+    !isMutation &&
+    segments.length === 4 &&
+    segments[0] === 'tenants' &&
+    segments[2] === 'walk-in-queue' &&
+    segments[3] === 'public';
+  const isPrivateTenantSubroute =
+    !isPublicWalkInQueue &&
+    segments[0] === 'tenants' &&
+    segments.length >= 3 &&
+    PRIVATE_TENANT_GET_SUBROUTES.has(segments[2]);
+  const isPrivateGet =
+    !isMutation && (PRIVATE_GET_SEGMENTS.has(segments[0]) || isPrivateTenantSubroute);
   const isPublicMutation =
     req.method === 'POST' && safePath === 'contact-messages';
 

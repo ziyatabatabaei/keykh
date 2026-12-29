@@ -1212,4 +1212,19 @@ export const apiClient = {
       body: JSON.stringify(payload),
     });
   },
+
+  async fetchTenantGrowthSnapshot(tenantId: string): Promise<{
+    tenantId: string;
+    scopeTenantId: string;
+    smsCredits: number;
+    smsCreditsTotalPurchased: number;
+    walkInQueue: import('@/src/types/contracts').WalkInQueueEntry[];
+    servicePassports: import('@/src/types/contracts').ServicePassportEntry[];
+    customerWallets: import('@/src/types/contracts').CustomerWallet[];
+  } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson(`/tenants/${encodeURIComponent(tenantId)}/growth-snapshot`, {
+      method: 'GET',
+    });
+  },
 };

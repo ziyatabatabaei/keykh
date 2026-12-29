@@ -824,7 +824,7 @@ export function usePlatformGrowthActions({
       }
       const canManage =
         currentUser.role === 'admin' ||
-        canUserManageTenant(db, currentUser, tenantId, 'tab:branches');
+        canUserManageTenant(db, currentUser, tenantId, 'action:manage_appointments');
       if (!canManage) {
         pushToast('شما دسترسی مدیریت صف حضوری این شعبه را ندارید.', 'error');
         return { ok: false, error: 'عدم دسترسی.' };
@@ -887,7 +887,7 @@ export function usePlatformGrowthActions({
       }
       const canManage =
         currentUser.role === 'admin' ||
-        canUserManageTenant(db, currentUser, tenantId, 'tab:branches');
+        canUserManageTenant(db, currentUser, tenantId, 'action:manage_appointments');
       if (!canManage) {
         pushToast('شما دسترسی تغییر وضعیت صف حضوری را ندارید.', 'error');
         return { ok: false, error: 'عدم دسترسی.' };

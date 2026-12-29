@@ -1,7 +1,9 @@
 <?php
 /**
- * Phase 4 Growth, Wallet, SMS Credit Packs & Waitlist Auto-Fill REST API.
+ * Phase 4 Growth, Wallet, SMS Credit Packs, Service Passport & Walk-In Queue REST API.
  * Registered independently of class-kk-rest-api.php to keep modules modular.
+ * Enforces KK_Security::get_actor_context() (WP session OR trusted Next.js BFF proxy)
+ * and KK_Security::get_actor_tenant_role() (direct owner, kk_tenant_memberships, brand parent owner).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -24,6 +26,16 @@ class KK_Growth_API {
 	}
 
 	public static function register_routes(): void {
+		register_rest_route(
+			self::NAMESPACE,
+			'/tenants/(?P<id>[a-zA-Z0-9_-]+)/growth-snapshot',
+			[
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => [ __CLASS__, 'get_growth_snapshot' ],
+				'permission_callback' => [ __CLASS__, 'require_tenant_manager' ],
+			]
+		);
+
 		register_rest_route(
 			self::NAMESPACE,
 			'/tenants/(?P<id>[a-zA-Z0-9_-]+)/wallet',
@@ -80,7 +92,7 @@ class KK_Growth_API {
 			[
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => [ __CLASS__, 'trigger_delay_cascade' ],
-				'permission_callback' => [ __CLASS__, 'require_tenant_manager' ],
+				'permission_callback' => [ __CLASS__, 'require_appointments_operator' ],
 			]
 		);
 
@@ -90,7 +102,7 @@ class KK_Growth_API {
 			[
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => [ __CLASS__, 'check_in_appointment' ],
-				'permission_callback' => [ __CLASS__, 'require_tenant_manager' ],
+				'permission_callback' => [ __CLASS__, 'require_appointments_operator' ],
 			]
 		);
 
@@ -101,12 +113,12 @@ class KK_Growth_API {
 				[
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => [ __CLASS__, 'get_walk_in_queue' ],
-					'permission_callback' => [ __CLASS__, 'require_tenant_manager' ],
+					'permission_callback' => [ __CLASS__, 'require_appointments_operator' ],
 				],
 				[
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => [ __CLASS__, 'mutate_walk_in_queue' ],
-					'permission_callback' => [ __CLASS__, 'require_tenant_manager' ],
+					'permission_callback' => [ __CLASS__, 'require_appointments_operator' ],
 				],
 			]
 		);
@@ -122,57 +134,271 @@ class KK_Growth_API {
 		);
 	}
 
-	public static function require_authenticated(): bool|WP_Error {
-		if ( get_current_user_id() <= 0 ) {
+	/**
+	 * Resolve authenticated actor via WP session OR verified Next.js BFF headers.
+	 *
+	 * @return array{authenticated: bool, user_id: string, role: string}
+	 */
+	private static function get_actor( WP_REST_Request $request ): array {
+		if ( class_exists( 'KK_Security' ) && method_exists( 'KK_Security', 'get_actor_context' ) ) {
+			return KK_Security::get_actor_context( $request );
+		}
+		return [
+			'authenticated' => false,
+			'user_id'       => '',
+			'role'          => '',
+		];
+	}
+
+	/**
+	 * Resolve tenant post ID from slug, raw ID, or `wp-tenant-{postId}` format.
+	 */
+	private static function resolve_tenant_post_id( string $raw_tenant_id ): int {
+		$clean = sanitize_key( $raw_tenant_id );
+		if ( '' === $clean ) {
+			return 0;
+		}
+		if ( class_exists( 'KK_Booking_Engine' ) && method_exists( 'KK_Booking_Engine', 'resolve_tenant_post_id' ) ) {
+			$pid = (int) KK_Booking_Engine::resolve_tenant_post_id( $clean );
+			if ( $pid > 0 ) {
+				return $pid;
+			}
+		}
+		if ( 0 === strpos( $clean, 'wp-tenant-' ) ) {
+			$pid = absint( substr( $clean, 10 ) );
+			if ( $pid > 0 && 'kk_tenant' === get_post_type( $pid ) ) {
+				return $pid;
+			}
+		}
+		if ( ctype_digit( $clean ) ) {
+			$pid = absint( $clean );
+			if ( $pid > 0 && 'kk_tenant' === get_post_type( $pid ) ) {
+				return $pid;
+			}
+		}
+		$found = get_page_by_path( $clean, OBJECT, 'kk_tenant' );
+		return $found instanceof WP_Post ? (int) $found->ID : 0;
+	}
+
+	private static function canonical_tenant_id( string $raw_tenant_id, int $tenant_post_id ): string {
+		if ( $tenant_post_id > 0 ) {
+			return 'wp-tenant-' . $tenant_post_id;
+		}
+		return sanitize_key( $raw_tenant_id );
+	}
+
+	/**
+	 * Derive brand-root scope server-side for shared wallets & service passports.
+	 * Never trusts client-supplied scopeTenantId.
+	 */
+	private static function resolve_brand_scope_id( string $canonical_id, int $tenant_post_id ): string {
+		if ( $tenant_post_id <= 0 ) {
+			return $canonical_id;
+		}
+		$parent_raw  = trim( (string) get_post_meta( $tenant_post_id, '_kk_parent_tenant_id', true ) );
+		$link_status = sanitize_key( (string) get_post_meta( $tenant_post_id, '_kk_branch_link_status', true ) );
+		if ( '' !== $parent_raw && 'approved' === $link_status ) {
+			$parent_post_id = self::resolve_tenant_post_id( $parent_raw );
+			if ( $parent_post_id > 0 && $parent_post_id !== $tenant_post_id ) {
+				return 'wp-tenant-' . $parent_post_id;
+			}
+		}
+		return $canonical_id;
+	}
+
+	/**
+	 * Check whether a staff/manager membership carries a granular permission key.
+	 */
+	private static function membership_has_permission( array $actor, string $canonical_id, int $tenant_post_id, string $permission_key ): bool {
+		if ( ! $actor['authenticated'] || '' === $actor['user_id'] ) {
+			return false;
+		}
+		global $wpdb;
+		$tbl  = $wpdb->prefix . 'kk_tenant_memberships';
+		$json = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT permissions_json FROM {$tbl} WHERE tenant_id IN (%s, %s) AND user_id = %s LIMIT 1",
+				$canonical_id,
+				(string) $tenant_post_id,
+				$actor['user_id']
+			)
+		);
+		if ( ! is_string( $json ) || '' === $json ) {
+			return false;
+		}
+		$perms = json_decode( $json, true );
+		if ( ! is_array( $perms ) ) {
+			return false;
+		}
+		return in_array( '*', $perms, true ) || in_array( $permission_key, $perms, true );
+	}
+
+	public static function require_authenticated( WP_REST_Request $request ): bool|WP_Error {
+		$actor = self::get_actor( $request );
+		if ( ! $actor['authenticated'] ) {
 			return new WP_Error( 'kk_unauthorized', 'لطفاً ابتدا وارد حساب کاربری شوید.', [ 'status' => 401 ] );
 		}
 		return true;
 	}
 
+	/**
+	 * Strict tenant manager gate: platform admin, owner, parent-brand owner, or branch manager.
+	 */
 	public static function require_tenant_manager( WP_REST_Request $request ): bool|WP_Error {
-		$user_id = get_current_user_id();
-		if ( $user_id <= 0 ) {
+		$actor = self::get_actor( $request );
+		if ( ! $actor['authenticated'] ) {
 			return new WP_Error( 'kk_unauthorized', 'لطفاً ابتدا وارد حساب کاربری شوید.', [ 'status' => 401 ] );
 		}
-		if ( class_exists( 'KK_Security' ) && method_exists( 'KK_Security', 'can_manage_platform' ) && KK_Security::can_manage_platform( $user_id ) ) {
+		if ( class_exists( 'KK_Security' ) && KK_Security::can_manage_platform( $request ) ) {
 			return true;
 		}
-		$tenant_id = sanitize_key( (string) $request->get_param( 'id' ) );
-		$tenant_ids = get_user_meta( $user_id, '_kk_tenant_ids', true );
-		if ( is_array( $tenant_ids ) && in_array( $tenant_id, $tenant_ids, true ) ) {
-			return true;
-		}
-		$single_tenant = (string) get_user_meta( $user_id, '_kk_tenant_id', true );
-		if ( $single_tenant !== '' && $single_tenant === $tenant_id ) {
-			return true;
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		if ( $tenant_post_id > 0 && class_exists( 'KK_Security' ) ) {
+			$role = KK_Security::get_actor_tenant_role( $actor, $tenant_post_id );
+			if ( in_array( $role, [ 'admin', 'owner', 'manager' ], true ) ) {
+				return true;
+			}
 		}
 		return new WP_Error( 'kk_forbidden', 'شما دسترسی مدیریت این مجموعه را ندارید.', [ 'status' => 403 ] );
 	}
 
+	/**
+	 * Operator gate for walk-in queue, check-in, and delay cascade:
+	 * allows platform admin, owner, manager, OR staff with `action:manage_appointments`.
+	 */
+	public static function require_appointments_operator( WP_REST_Request $request ): bool|WP_Error {
+		$mgr = self::require_tenant_manager( $request );
+		if ( true === $mgr ) {
+			return true;
+		}
+		$actor = self::get_actor( $request );
+		if ( ! $actor['authenticated'] ) {
+			return new WP_Error( 'kk_unauthorized', 'لطفاً ابتدا وارد حساب کاربری شوید.', [ 'status' => 401 ] );
+		}
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		if ( $tenant_post_id > 0 && class_exists( 'KK_Security' ) ) {
+			$role = KK_Security::get_actor_tenant_role( $actor, $tenant_post_id );
+			if ( 'staff' === $role ) {
+				$canonical_id = self::canonical_tenant_id( $raw_id, $tenant_post_id );
+				if ( self::membership_has_permission( $actor, $canonical_id, $tenant_post_id, 'action:manage_appointments' ) ) {
+					return true;
+				}
+			}
+		}
+		return new WP_Error( 'kk_forbidden', 'شما مجوز مدیریت صف و نوبت‌های این مجموعه را ندارید.', [ 'status' => 403 ] );
+	}
+
+	/**
+	 * Public privacy-safe growth summary for bootstrap (never returns phones, wallets, passports, or credits).
+	 *
+	 * @param array<int, array<string, mixed>> $tenants Serialized active tenants.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function get_public_tenant_growth_summary( array $tenants ): array {
+		$rows = [];
+		foreach ( $tenants as $tenant ) {
+			if ( ! is_array( $tenant ) || empty( $tenant['id'] ) ) {
+				continue;
+			}
+			$tid       = sanitize_key( (string) $tenant['id'] );
+			$nfc_stand = get_option( 'kk_nfc_stand_' . $tid, null );
+			$branch_lb = isset( $tenant['branchLabel'] ) ? sanitize_text_field( (string) $tenant['branchLabel'] ) : '';
+			if ( ! is_array( $nfc_stand ) && '' === $branch_lb ) {
+				continue;
+			}
+			$item = [
+				'tenantId'  => $tid,
+				'updatedAt' => gmdate( 'c' ),
+			];
+			if ( '' !== $branch_lb ) {
+				$item['branchLabel'] = $branch_lb;
+			}
+			if ( is_array( $nfc_stand ) ) {
+				$item['nfcStand'] = [
+					'enabled'        => ! empty( $nfc_stand['enabled'] ),
+					'headline'       => sanitize_text_field( (string) ( $nfc_stand['headline'] ?? '' ) ),
+					'subtitle'       => sanitize_text_field( (string) ( $nfc_stand['subtitle'] ?? '' ) ),
+					'ctaLabel'       => sanitize_text_field( (string) ( $nfc_stand['ctaLabel'] ?? 'اسکن برای رزرو نوبت' ) ),
+					'accentColor'    => sanitize_hex_color( (string) ( $nfc_stand['accentColor'] ?? '#0F766E' ) ) ?: '#0F766E',
+					'theme'          => in_array( (string) ( $nfc_stand['theme'] ?? 'light' ), [ 'light', 'dark' ], true ) ? (string) $nfc_stand['theme'] : 'light',
+					'includeQr'      => ! isset( $nfc_stand['includeQr'] ) || ! empty( $nfc_stand['includeQr'] ),
+					'nfcSerialLabel' => sanitize_text_field( (string) ( $nfc_stand['nfcSerialLabel'] ?? '' ) ),
+				];
+			}
+			$rows[] = $item;
+		}
+		return $rows;
+	}
+
+	/**
+	 * Authenticated manager/admin snapshot of private tenant-scoped growth records.
+	 */
+	public static function get_growth_snapshot( WP_REST_Request $request ): WP_REST_Response {
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		$canonical_id   = self::canonical_tenant_id( $raw_id, $tenant_post_id );
+		$scope_id       = self::resolve_brand_scope_id( $canonical_id, $tenant_post_id );
+
+		$sms_state = get_option( 'kk_sms_credits_' . $canonical_id, [ 'smsCredits' => 100, 'smsCreditsTotalPurchased' => 100 ] );
+		if ( ! is_array( $sms_state ) ) {
+			$sms_state = [ 'smsCredits' => 100, 'smsCreditsTotalPurchased' => 100 ];
+		}
+
+		$walk_in = get_option( 'kk_walkin_queue_' . $canonical_id, [] );
+		$walk_in = is_array( $walk_in ) ? array_values( $walk_in ) : [];
+
+		$passports_raw = get_option( 'kk_service_passports_' . $scope_id, [] );
+		$passports     = is_array( $passports_raw ) ? array_values( $passports_raw ) : [];
+
+		$wallets_raw = get_option( 'kk_wallets_' . $scope_id, [] );
+		$wallets     = is_array( $wallets_raw ) ? array_values( $wallets_raw ) : [];
+
+		return new WP_REST_Response(
+			[
+				'tenantId'                 => $canonical_id,
+				'scopeTenantId'            => $scope_id,
+				'smsCredits'               => max( 0, (int) ( $sms_state['smsCredits'] ?? 100 ) ),
+				'smsCreditsTotalPurchased' => max( 0, (int) ( $sms_state['smsCreditsTotalPurchased'] ?? 100 ) ),
+				'walkInQueue'              => $walk_in,
+				'servicePassports'         => $passports,
+				'customerWallets'          => $wallets,
+			],
+			200
+		);
+	}
+
 	public static function get_customer_wallet( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$tenant_id   = sanitize_key( (string) $request->get_param( 'id' ) );
-		$actor_id    = get_current_user_id();
+		$actor          = self::get_actor( $request );
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		$canonical_id   = self::canonical_tenant_id( $raw_id, $tenant_post_id );
+		$scope_id       = self::resolve_brand_scope_id( $canonical_id, $tenant_post_id );
+
 		$customer_id = sanitize_text_field( (string) $request->get_param( 'customerId' ) );
-		if ( $customer_id === '' ) {
-			$customer_id = (string) $actor_id;
+		if ( '' === $customer_id ) {
+			$customer_id = $actor['user_id'];
 		}
 
 		// Customers may only inspect their own wallet.
-		if ( $customer_id !== (string) $actor_id ) {
+		$is_self = $customer_id === $actor['user_id']
+			|| ( 0 === strpos( $actor['user_id'], 'wp-' ) && $customer_id === substr( $actor['user_id'], 3 ) );
+		if ( ! $is_self ) {
 			$mgr_check = self::require_tenant_manager( $request );
 			if ( is_wp_error( $mgr_check ) ) {
 				return $mgr_check;
 			}
 		}
 
-		$option_key = 'kk_wallets_' . $tenant_id;
+		$option_key = 'kk_wallets_' . $scope_id;
 		$wallets    = get_option( $option_key, [] );
 		$wallet     = ( is_array( $wallets ) && isset( $wallets[ $customer_id ] ) )
 			? $wallets[ $customer_id ]
 			: [
-				'id'            => 'wal-' . $customer_id . '-' . $tenant_id,
+				'id'            => 'wal-' . $customer_id . '-' . $scope_id,
 				'customerId'    => $customer_id,
-				'scopeTenantId' => $tenant_id,
+				'scopeTenantId' => $scope_id,
 				'balance'       => 0,
 				'totalEarned'   => 0,
 				'totalSpent'    => 0,
@@ -183,17 +409,20 @@ class KK_Growth_API {
 	}
 
 	public static function adjust_customer_wallet( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$tenant_id   = sanitize_key( (string) $request->get_param( 'id' ) );
-		$body        = $request->get_json_params();
-		$customer_id = sanitize_text_field( (string) ( $body['customerId'] ?? '' ) );
-		$delta       = (int) round( (float) ( $body['delta'] ?? 0 ) );
-		$description = sanitize_text_field( (string) ( $body['description'] ?? '' ) );
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		$canonical_id   = self::canonical_tenant_id( $raw_id, $tenant_post_id );
+		$scope_id       = self::resolve_brand_scope_id( $canonical_id, $tenant_post_id );
+		$body           = $request->get_json_params();
+		$customer_id    = sanitize_text_field( (string) ( $body['customerId'] ?? '' ) );
+		$delta          = (int) round( (float) ( $body['delta'] ?? 0 ) );
+		$description    = sanitize_text_field( (string) ( $body['description'] ?? '' ) );
 
-		if ( $customer_id === '' || $delta === 0 || abs( $delta ) > 100000000 ) {
+		if ( '' === $customer_id || 0 === $delta || abs( $delta ) > 100000000 ) {
 			return new WP_Error( 'kk_invalid_wallet_delta', 'مبلغ یا شناسه مشتری نامعتبر است.', [ 'status' => 400 ] );
 		}
 
-		$option_key = 'kk_wallets_' . $tenant_id;
+		$option_key = 'kk_wallets_' . $scope_id;
 		$wallets    = get_option( $option_key, [] );
 		if ( ! is_array( $wallets ) ) {
 			$wallets = [];
@@ -201,9 +430,9 @@ class KK_Growth_API {
 
 		$now      = gmdate( 'c' );
 		$existing = $wallets[ $customer_id ] ?? [
-			'id'            => 'wal-' . $customer_id . '-' . $tenant_id,
+			'id'            => 'wal-' . $customer_id . '-' . $scope_id,
 			'customerId'    => $customer_id,
-			'scopeTenantId' => $tenant_id,
+			'scopeTenantId' => $scope_id,
 			'balance'       => 0,
 			'totalEarned'   => 0,
 			'totalSpent'    => 0,
@@ -232,16 +461,18 @@ class KK_Growth_API {
 	}
 
 	public static function purchase_sms_credits( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$tenant_id = sanitize_key( (string) $request->get_param( 'id' ) );
-		$body      = $request->get_json_params();
-		$pack_id   = sanitize_key( (string) ( $body['packId'] ?? '' ) );
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		$canonical_id   = self::canonical_tenant_id( $raw_id, $tenant_post_id );
+		$body           = $request->get_json_params();
+		$pack_id        = sanitize_key( (string) ( $body['packId'] ?? '' ) );
 
 		if ( ! isset( self::SMS_PACKS[ $pack_id ] ) ) {
 			return new WP_Error( 'kk_invalid_sms_pack', 'بسته پیامک انتخاب‌شده معتبر نیست.', [ 'status' => 400 ] );
 		}
 
 		$pack       = self::SMS_PACKS[ $pack_id ];
-		$option_key = 'kk_sms_credits_' . $tenant_id;
+		$option_key = 'kk_sms_credits_' . $canonical_id;
 		$state      = get_option( $option_key, [ 'smsCredits' => 100, 'smsCreditsTotalPurchased' => 100 ] );
 		if ( ! is_array( $state ) ) {
 			$state = [ 'smsCredits' => 100, 'smsCreditsTotalPurchased' => 100 ];
@@ -266,9 +497,11 @@ class KK_Growth_API {
 	}
 
 	public static function get_waitlist_auto_fill( WP_REST_Request $request ): WP_REST_Response {
-		$tenant_id = sanitize_key( (string) $request->get_param( 'id' ) );
-		$date      = sanitize_text_field( (string) $request->get_param( 'date' ) );
-		$entries   = get_option( 'kk_waitlist_' . $tenant_id, [] );
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		$canonical_id   = self::canonical_tenant_id( $raw_id, $tenant_post_id );
+		$date           = sanitize_text_field( (string) $request->get_param( 'date' ) );
+		$entries        = get_option( 'kk_waitlist_' . $canonical_id, [] );
 		if ( ! is_array( $entries ) ) {
 			$entries = [];
 		}
@@ -283,14 +516,14 @@ class KK_Growth_API {
 					if ( ( $item['status'] ?? '' ) !== 'waiting' ) {
 						return false;
 					}
-					return $date === '' || ( ( $item['date'] ?? '' ) === $date );
+					return '' === $date || ( ( $item['date'] ?? '' ) === $date );
 				}
 			)
 		);
 
 		return new WP_REST_Response(
 			[
-				'tenantId' => $tenant_id,
+				'tenantId' => $canonical_id,
 				'date'     => $date,
 				'entries'  => $filtered,
 			],
@@ -299,24 +532,26 @@ class KK_Growth_API {
 	}
 
 	public static function save_service_passport( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$tenant_id = sanitize_key( (string) $request->get_param( 'id' ) );
-		$body      = $request->get_json_params();
-		$phone     = sanitize_text_field( (string) ( $body['customerPhone'] ?? '' ) );
-		if ( $phone === '' ) {
+		$actor          = self::get_actor( $request );
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		$canonical_id   = self::canonical_tenant_id( $raw_id, $tenant_post_id );
+		// Server-derived brand root scope prevents cross-tenant overwrite via client body.
+		$scope_id       = self::resolve_brand_scope_id( $canonical_id, $tenant_post_id );
+
+		$body  = $request->get_json_params();
+		$phone = sanitize_text_field( (string) ( $body['customerPhone'] ?? '' ) );
+		if ( '' === $phone ) {
 			return new WP_Error( 'kk_invalid_passport_phone', 'شماره مشتری نامعتبر است.', [ 'status' => 400 ] );
 		}
 
-		$scope_id = sanitize_key( (string) ( $body['scopeTenantId'] ?? $tenant_id ) );
-		if ( $scope_id === '' ) {
-			$scope_id = $tenant_id;
-		}
-		$vertical = sanitize_key( (string) ( $body['vertical'] ?? 'generic' ) );
-		$notes    = sanitize_textarea_field( (string) ( $body['notes'] ?? '' ) );
+		$vertical   = sanitize_key( (string) ( $body['vertical'] ?? 'generic' ) );
+		$notes      = sanitize_textarea_field( (string) ( $body['notes'] ?? '' ) );
 		$raw_fields = is_array( $body['fields'] ?? null ) ? $body['fields'] : [];
-		$fields   = [];
+		$fields     = [];
 		foreach ( $raw_fields as $k => $v ) {
 			$ck = sanitize_key( (string) $k );
-			if ( $ck !== '' ) {
+			if ( '' !== $ck ) {
 				$fields[ $ck ] = sanitize_text_field( (string) $v );
 			}
 		}
@@ -335,7 +570,7 @@ class KK_Growth_API {
 			'fields'        => $fields,
 			'notes'         => $notes,
 			'updatedAt'     => gmdate( 'c' ),
-			'updatedBy'     => (string) get_current_user_id(),
+			'updatedBy'     => $actor['user_id'],
 		];
 		$all[ $phone ] = $entry;
 		update_option( $option_key, $all, false );
@@ -344,27 +579,30 @@ class KK_Growth_API {
 	}
 
 	public static function trigger_delay_cascade( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$tenant_id     = sanitize_key( (string) $request->get_param( 'id' ) );
-		$body          = $request->get_json_params();
-		$date          = sanitize_text_field( (string) ( $body['date'] ?? '' ) );
-		$from_time     = sanitize_text_field( (string) ( $body['fromStartTime'] ?? '' ) );
-		$delay_minutes = max( 5, min( 120, (int) round( (float) ( $body['delayMinutes'] ?? 15 ) ) ) );
+		$actor          = self::get_actor( $request );
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		$canonical_id   = self::canonical_tenant_id( $raw_id, $tenant_post_id );
+		$body           = $request->get_json_params();
+		$date           = sanitize_text_field( (string) ( $body['date'] ?? '' ) );
+		$from_time      = sanitize_text_field( (string) ( $body['fromStartTime'] ?? '' ) );
+		$delay_minutes  = max( 5, min( 120, (int) round( (float) ( $body['delayMinutes'] ?? 15 ) ) ) );
 
 		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) || ! preg_match( '/^\d{2}:\d{2}$/', $from_time ) ) {
 			return new WP_Error( 'kk_invalid_delay_payload', 'تاریخ یا ساعت شروع نامعتبر است.', [ 'status' => 400 ] );
 		}
 
-		$log_key = 'kk_delay_events_' . $tenant_id;
+		$log_key = 'kk_delay_events_' . $canonical_id;
 		$events  = get_option( $log_key, [] );
 		if ( ! is_array( $events ) ) {
 			$events = [];
 		}
 		$event = [
-			'tenantId'      => $tenant_id,
+			'tenantId'      => $canonical_id,
 			'date'          => $date,
 			'fromStartTime' => $from_time,
 			'delayMinutes'  => $delay_minutes,
-			'actorUserId'   => get_current_user_id(),
+			'actorUserId'   => $actor['user_id'],
 			'createdAt'     => gmdate( 'c' ),
 		];
 		array_unshift( $events, $event );
@@ -374,25 +612,27 @@ class KK_Growth_API {
 	}
 
 	public static function check_in_appointment( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$tenant_id = sanitize_key( (string) $request->get_param( 'id' ) );
-		$appt_id   = sanitize_key( (string) $request->get_param( 'apptId' ) );
-		$body      = $request->get_json_params();
-		$phase     = sanitize_key( (string) ( $body['phase'] ?? 'check_in' ) );
-		$timestamp = sanitize_text_field( (string) ( $body['timestamp'] ?? gmdate( 'c' ) ) );
-		$threshold = max( 1, min( 120, (int) round( (float) ( $body['thresholdMinutes'] ?? 15 ) ) ) );
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		$canonical_id   = self::canonical_tenant_id( $raw_id, $tenant_post_id );
+		$appt_id        = sanitize_key( (string) $request->get_param( 'apptId' ) );
+		$body           = $request->get_json_params();
+		$phase          = sanitize_key( (string) ( $body['phase'] ?? 'check_in' ) );
+		$timestamp      = sanitize_text_field( (string) ( $body['timestamp'] ?? gmdate( 'c' ) ) );
+		$threshold      = max( 1, min( 120, (int) round( (float) ( $body['thresholdMinutes'] ?? 15 ) ) ) );
 
-		if ( $appt_id === '' || ! in_array( $phase, [ 'check_in', 'start' ], true ) ) {
+		if ( '' === $appt_id || ! in_array( $phase, [ 'check_in', 'start' ], true ) ) {
 			return new WP_Error( 'kk_invalid_checkin', 'درخواست چک‌این نامعتبر است.', [ 'status' => 400 ] );
 		}
 
-		$option_key = 'kk_checkins_' . $tenant_id;
+		$option_key = 'kk_checkins_' . $canonical_id;
 		$records    = get_option( $option_key, [] );
 		if ( ! is_array( $records ) ) {
 			$records = [];
 		}
 
 		$current = is_array( $records[ $appt_id ] ?? null ) ? $records[ $appt_id ] : [];
-		if ( $phase === 'check_in' ) {
+		if ( 'check_in' === $phase ) {
 			$current['checkedInAt']              = $current['checkedInAt'] ?? $timestamp;
 			$current['zeroWaitThresholdMinutes'] = $threshold;
 		} else {
@@ -421,8 +661,10 @@ class KK_Growth_API {
 	}
 
 	public static function get_walk_in_queue( WP_REST_Request $request ): WP_REST_Response {
-		$tenant_id = sanitize_key( (string) $request->get_param( 'id' ) );
-		$entries   = get_option( 'kk_walkin_queue_' . $tenant_id, [] );
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		$canonical_id   = self::canonical_tenant_id( $raw_id, $tenant_post_id );
+		$entries        = get_option( 'kk_walkin_queue_' . $canonical_id, [] );
 		if ( ! is_array( $entries ) ) {
 			$entries = [];
 		}
@@ -430,8 +672,10 @@ class KK_Growth_API {
 	}
 
 	public static function get_public_walk_in_queue( WP_REST_Request $request ): WP_REST_Response {
-		$tenant_id = sanitize_key( (string) $request->get_param( 'id' ) );
-		$entries   = get_option( 'kk_walkin_queue_' . $tenant_id, [] );
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		$canonical_id   = self::canonical_tenant_id( $raw_id, $tenant_post_id );
+		$entries        = get_option( 'kk_walkin_queue_' . $canonical_id, [] );
 		if ( ! is_array( $entries ) ) {
 			$entries = [];
 		}
@@ -441,12 +685,12 @@ class KK_Growth_API {
 				continue;
 			}
 			$status = (string) ( $item['status'] ?? '' );
-			if ( $status !== 'waiting' && $status !== 'called' ) {
+			if ( 'waiting' !== $status && 'called' !== $status ) {
 				continue;
 			}
-			$raw_name   = trim( sanitize_text_field( (string) ( $item['customerName'] ?? '' ) ) );
-			$parts      = preg_split( '/\s+/', $raw_name );
-			$first_name = ( is_array( $parts ) && isset( $parts[0] ) && $parts[0] !== '' ) ? $parts[0] : 'مراجع';
+			$raw_name      = trim( sanitize_text_field( (string) ( $item['customerName'] ?? '' ) ) );
+			$parts         = preg_split( '/\s+/', $raw_name );
+			$first_name    = ( is_array( $parts ) && isset( $parts[0] ) && '' !== $parts[0] ) ? $parts[0] : 'مراجع';
 			$public_rows[] = [
 				'number'       => (int) ( $item['number'] ?? 0 ),
 				'status'       => $status,
@@ -457,20 +701,22 @@ class KK_Growth_API {
 	}
 
 	public static function mutate_walk_in_queue( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$tenant_id  = sanitize_key( (string) $request->get_param( 'id' ) );
-		$body       = $request->get_json_params();
-		$action     = sanitize_key( (string) ( $body['action'] ?? '' ) );
-		$option_key = 'kk_walkin_queue_' . $tenant_id;
-		$entries    = get_option( $option_key, [] );
+		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
+		$canonical_id   = self::canonical_tenant_id( $raw_id, $tenant_post_id );
+		$body           = $request->get_json_params();
+		$action         = sanitize_key( (string) ( $body['action'] ?? '' ) );
+		$option_key     = 'kk_walkin_queue_' . $canonical_id;
+		$entries        = get_option( $option_key, [] );
 		if ( ! is_array( $entries ) ) {
 			$entries = [];
 		}
 
-		if ( $action === 'add' ) {
+		if ( 'add' === $action ) {
 			$customer_name  = sanitize_text_field( (string) ( $body['customerName'] ?? '' ) );
 			$customer_phone = sanitize_text_field( (string) ( $body['customerPhone'] ?? '' ) );
 			$service_name   = sanitize_text_field( (string) ( $body['serviceName'] ?? '' ) );
-			if ( $customer_name === '' ) {
+			if ( '' === $customer_name ) {
 				return new WP_Error( 'kk_invalid_queue_name', 'نام مشتری الزامی است.', [ 'status' => 400 ] );
 			}
 			$max_num = 0;
@@ -481,7 +727,7 @@ class KK_Growth_API {
 			}
 			$entry = [
 				'id'            => 'wkq-' . wp_generate_password( 10, false, false ),
-				'tenantId'      => $tenant_id,
+				'tenantId'      => $canonical_id,
 				'number'        => $max_num + 1,
 				'customerName'  => $customer_name,
 				'customerPhone' => $customer_phone,
@@ -494,11 +740,11 @@ class KK_Growth_API {
 			return new WP_REST_Response( [ 'ok' => true, 'entry' => $entry ], 200 );
 		}
 
-		if ( $action === 'status' ) {
+		if ( 'status' === $action ) {
 			$ticket_id = sanitize_text_field( (string) ( $body['ticketId'] ?? '' ) );
 			$status    = sanitize_key( (string) ( $body['status'] ?? '' ) );
 			$allowed   = [ 'waiting', 'called', 'done', 'cancelled' ];
-			if ( $ticket_id === '' || ! in_array( $status, $allowed, true ) ) {
+			if ( '' === $ticket_id || ! in_array( $status, $allowed, true ) ) {
 				return new WP_Error( 'kk_invalid_queue_status', 'وضعیت صف نامعتبر است.', [ 'status' => 400 ] );
 			}
 			$found = false;

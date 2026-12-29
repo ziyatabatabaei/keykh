@@ -929,18 +929,23 @@ class KK_WP_Sync {
 			}
 		}
 
+		$public_growth = ( class_exists( 'KK_Growth_API' ) && method_exists( 'KK_Growth_API', 'get_public_tenant_growth_summary' ) )
+			? KK_Growth_API::get_public_tenant_growth_summary( $tenants )
+			: array();
+
 		return array(
-			'version'        => 1,
-			'categories'     => self::get_json_option( self::OPT_CATEGORIES, self::default_categories() ),
-			'featureCatalog' => self::get_json_option( self::OPT_FEATURE_CATALOG, self::default_feature_catalog() ),
-			'plans'          => self::get_json_option( self::OPT_PLANS, self::default_plans() ),
-			'tenants'        => $tenants,
-			'services'       => $services,
-			'resources'      => $resources,
+			'version'         => 1,
+			'categories'      => self::get_json_option( self::OPT_CATEGORIES, self::default_categories() ),
+			'featureCatalog'  => self::get_json_option( self::OPT_FEATURE_CATALOG, self::default_feature_catalog() ),
+			'plans'           => self::get_json_option( self::OPT_PLANS, self::default_plans() ),
+			'tenants'         => $tenants,
+			'services'        => $services,
+			'resources'       => $resources,
 			'gallery'         => $gallery,
 			'reviews'         => $reviews,
 			'articleComments' => self::get_json_option( self::OPT_ARTICLE_COMMENTS, array() ),
 			'navMenu'         => self::get_nav_menu(),
+			'tenantGrowth'    => $public_growth,
 			'siteConfig'      => self::get_merged_site_config(),
 		);
 	}

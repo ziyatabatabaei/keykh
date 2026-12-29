@@ -2641,7 +2641,7 @@ test('Phase 6: cache backfill migration, slim plans matrix, circular avatars, mo
   const appSrc = read('src/App.tsx');
   assert.ok(appSrc.includes('<MobileBottomTabBar'));
 
-  const nfcTabSrc = read('src/components/branch/BranchesAndNfcTab.tsx');
+  const nfcTabSrc = read('src/components/manager/NfcStandDesignerCard.tsx');
   assert.ok(nfcTabSrc.includes('nfc-cta'));
   assert.ok(nfcTabSrc.includes('patternStyle'));
   assert.ok(nfcTabSrc.includes('downloadNfcStandPng'));
@@ -5724,7 +5724,7 @@ test('Phase 27: ref-based quick-book, URL deep-link appointments, portfolio ligh
   // 6. Admin-editable panel menus + WordPress kk/v1 parity
   const { DEFAULT_PANEL_MENUS, cloneDefaultPanelMenus } = await import('../src/data/landingContent');
   assert.ok(DEFAULT_PANEL_MENUS.manager.groups.length >= 5);
-  assert.ok(DEFAULT_PANEL_MENUS.customer.items.length === 3);
+  assert.ok(DEFAULT_PANEL_MENUS.customer.items.length === 5);
   const cloned = cloneDefaultPanelMenus();
   assert.notEqual(cloned.manager.groups, DEFAULT_PANEL_MENUS.manager.groups);
   assert.ok(read('src/pages/AdminPanelView.tsx').includes('<AdminPanelMenusEditor'));
@@ -5770,7 +5770,7 @@ test('Phase 28: desktop/mobile overlap fixes, opaque sticky nav vs isolated wall
   const { DEFAULT_PANEL_MENUS } = await import('../src/data/landingContent');
   assert.deepEqual(
     DEFAULT_PANEL_MENUS.customer.items.map((i) => i.label),
-    ['نوبت‌های من', 'محبوب‌ها', 'پروفایل'],
+    ['نوبت‌های من', 'کیف پول', 'پاسپورت و انتظار', 'محبوب‌ها', 'پروفایل'],
   );
   assert.ok(custSrc.includes('LEGACY_SHORT_LABELS'));
   assert.ok(custSrc.includes('flex-auto lg:flex-initial'));
@@ -5841,7 +5841,7 @@ test('Phase 32: unified popup SmartSelect, SmartMultiSelect & creatable Combobox
     'src/components/ui/Time24Select.tsx',
     'src/components/manager/OffersAndGiftCardsTab.tsx',
     'src/components/manager/CustomerCrmTab.tsx',
-    'src/components/branch/BranchesAndNfcTab.tsx',
+    'src/components/manager/NfcStandDesignerCard.tsx',
     'src/components/manager/SpaceAndStationManager.tsx',
     'src/components/admin/AdminPanelMenusEditor.tsx',
     'src/components/admin/AdminMenusAndRoadmapEditor.tsx',
@@ -8401,7 +8401,7 @@ test('Part 2 Phase 6: zero-wait check-in compensation, adjacent group booking, w
   // 4) Modular UI wiring, WP REST parity, zero silent catches & anti-monolith ceilings
   assert.ok(read('src/components/manager/ManagerApptDetailModal.tsx').includes('ZeroWaitCheckInCard'));
   assert.ok(read('src/components/booking/TenantBookingSidebarPanel.tsx').includes('GroupBookingPlannerCard'));
-  assert.ok(read('src/components/branch/BranchesAndNfcTab.tsx').includes('WalkInLiveQueueCard'));
+  assert.ok(read('src/components/manager/ManagerAppointmentsTab.tsx').includes('WalkInLiveQueueCard'));
   assert.ok(read('src/lib/apiClient.ts').includes('checkInAppointment'));
   assert.ok(read('src/lib/apiClient.ts').includes('mutateWalkInQueue'));
   const wpGrowth = read('wordpress-plugin/keykhalie-core/includes/class-kk-growth-api.php');
@@ -8794,9 +8794,7 @@ test('Trust & Polish: legal pages, footer links, register consent, customer wall
   assert.ok(custSrc.includes("activeTab === 'passport'"));
 
   const mgrAppts = read('src/components/manager/ManagerAppointmentsTab.tsx');
-  const branchesTab = read('src/components/branch/BranchesAndNfcTab.tsx');
-  assert.ok(mgrAppts.includes('kk-walk-in-queue-section'));
-  assert.ok(branchesTab.includes('id="kk-walk-in-queue-section"'));
+  assert.ok(mgrAppts.includes('id="kk-walk-in-queue-section"'));
 
   const db = createSeedDatabase();
   assert.ok((db.walkInQueue ?? []).some((q) => q.tenantId === 't-cafe'));
@@ -8963,7 +8961,7 @@ test('Stage 3: multi-map routing, CRM ledger, intake->passport sync, smart alter
     'src/components/booking/SmartSlotAlternativesBox.tsx',
     'src/components/manager/CustomerLedgerBox.tsx',
     'src/components/manager/ServiceIntakeFormBuilder.tsx',
-    'src/components/branch/CustomDomainSettingsCard.tsx',
+    'src/components/manager/CustomDomainSettingsCard.tsx',
   ];
   for (const rel of stage3Components) {
     const src = read(rel);
@@ -8981,5 +8979,137 @@ test('Stage 3: multi-map routing, CRM ledger, intake->passport sync, smart alter
   assert.ok(lineCount('src/components/manager/CustomerCrmTab.tsx') <= 900, `CustomerCrmTab=${lineCount('src/components/manager/CustomerCrmTab.tsx')}`);
   assert.ok(lineCount('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php') <= 2420, `RestApi=${lineCount('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php')}`);
   assert.ok(lineCount('.antigravity/HANDOFF.md') <= 25, `HANDOFF=${lineCount('.antigravity/HANDOFF.md')}`);
+});
+
+test('Site Audit Packages 1-3: duplicate cleanup, walk-in RBAC, domain approval hardening, panel reorg, feature gates, wp hydration & home radar shortcut', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+  const lineCount = (rel: string) => read(rel).split('\n').length;
+
+  // 1) Zero leftover duplicate flat .tsx files in src/components/
+  const rootComponentEntries = fs
+    .readdirSync(path.join(process.cwd(), 'src/components'), { withFileTypes: true })
+    .filter((d) => d.isFile() && d.name.endsWith('.tsx'));
+  assert.equal(rootComponentEntries.length, 0, 'src/components/*.tsx must have no duplicate flat files');
+
+  // 2) Walk-In Queue RBAC allows staff with action:manage_appointments
+  const growthActions = read('src/hooks/usePlatformGrowthActions.ts');
+  assert.ok(!growthActions.includes("'tab:branches'"), 'Walk-in queue must check action:manage_appointments, not tab:branches');
+  assert.ok(growthActions.includes("'action:manage_appointments'"));
+
+  // 3) Manager cannot self-approve customDomainStatus = active (FE + WP PHP); Admin has approval controls
+  const domainCard = read('src/components/manager/CustomDomainSettingsCard.tsx');
+  assert.ok(!domainCard.includes("value: 'active'"), 'Manager domain card must not allow selecting active');
+  const wpRest = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(wpRest.includes("pending_dns"), 'WP REST must guard _kk_custom_domain_status');
+  const insightsModal = read('src/components/admin/AdminTenantInsightsModal.tsx');
+  assert.ok(insightsModal.includes('onUpdateTenantDomainStatus'));
+  assert.ok(read('src/hooks/useAdminActions.ts').includes('handleUpdateTenantDomainStatus'));
+
+  // 4) Panel reorganization: NfcStandDesignerCard in qr tab, WalkInLiveQueueCard in appointments, grouped admin nav, customer passport sub-tabs
+  assert.ok(lineCount('src/components/branch/BranchesAndNfcTab.tsx') <= 900);
+  const mgrSrc = read('src/pages/ManagerPanelView.tsx');
+  assert.ok(mgrSrc.includes('NfcStandDesignerCard'));
+  assert.ok(mgrSrc.includes('canUseNfcStand'));
+  assert.ok(mgrSrc.includes('canUseWalkInQueue'));
+  assert.ok(mgrSrc.includes('canUseDelayCascade'));
+  assert.ok(mgrSrc.includes('canUseZeroWait'));
+  assert.ok(mgrSrc.includes('canUseServicePassport'));
+  assert.ok(mgrSrc.includes('canUseSmsCreditPacks'));
+  const adminSrc = read('src/pages/AdminPanelView.tsx');
+  assert.ok(adminSrc.includes('مدیریت پلتفرم') && adminSrc.includes('فروش و ساختار') && adminSrc.includes('محتوا و ظاهر'));
+  const custSrc = read('src/pages/CustomerPanelView.tsx');
+  assert.ok(custSrc.includes('passportSubTab'));
+  assert.ok(custSrc.includes('سوابق و پاسپورت خدمات'));
+  assert.ok(custSrc.includes('لیست انتظار من'));
+
+  // 5) Group booking gate + wpRepository growth hydration + Home radar shortcut
+  assert.ok(read('src/components/booking/TenantBookingSidebarPanel.tsx').includes("hasFeature(db, tenant, 'group_adjacent_booking')"));
+  const wpRepo = read('src/lib/wpRepository.ts');
+  for (const field of ['tenantGrowth', 'customerWallets', 'walletTransactions', 'servicePassports', 'walkInQueue']) {
+    assert.ok(wpRepo.includes(field), `wpRepository must hydrate ${field}`);
+  }
+  assert.ok(read('src/pages/HomeView.tsx').includes('الان چه کسی خالیه؟'));
+});
+
+test('Pre-Server Sync: hardened WP growth API RBAC/BFF auth, /growth-snapshot, bootstrap tenantGrowth & Next.js SSR blueprint parity', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+
+  const wpGrowth = read('wordpress-plugin/keykhalie-core/includes/class-kk-growth-api.php');
+  assert.ok(!wpGrowth.includes('can_manage_platform( $user_id )'), 'Must not pass int $user_id to can_manage_platform(WP_REST_Request)');
+  assert.ok(wpGrowth.includes('KK_Security::get_actor_context( $request )'), 'Must resolve WP or BFF actor context');
+  assert.ok(wpGrowth.includes('KK_Security::get_actor_tenant_role( $actor, $tenant_post_id )'), 'Must check memberships and brand owner inheritance');
+  assert.ok(wpGrowth.includes('action:manage_appointments'), 'Walk-in/check-in/delay routes must allow authorized staff');
+  assert.ok(wpGrowth.includes('/growth-snapshot'), 'Must register authenticated /growth-snapshot route');
+  assert.ok(wpGrowth.includes('get_public_tenant_growth_summary'), 'Must provide privacy-safe public tenantGrowth summary');
+  assert.ok(wpGrowth.includes('resolve_brand_scope_id'), 'Must derive brand scope server-side instead of trusting client body');
+
+  const wpSync = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  assert.ok(wpSync.includes('get_public_tenant_growth_summary'), 'build_public_bootstrap must call get_public_tenant_growth_summary');
+  assert.ok(wpSync.includes("'tenantGrowth'"), 'build_public_bootstrap must include tenantGrowth key');
+
+  const nextHome = read('deploy/nextjs-blueprint/app/page.tsx');
+  assert.ok(nextHome.includes("'@type': 'WebSite'") && nextHome.includes('SearchAction'));
+  assert.ok(nextHome.includes('/page/terms') || nextHome.includes("slug: 'terms'"));
+  assert.ok(nextHome.includes('refund-policy') && nextHome.includes('collaboration-guide'));
+  assert.ok(nextHome.includes('customDomain'));
+
+  const nextBiz = read('deploy/nextjs-blueprint/app/business/[slug]/page.tsx');
+  assert.ok(nextBiz.includes('customDomain') && nextBiz.includes('isValidCustomDomain'));
+  assert.ok(nextBiz.includes('neshan.org/maps/routing') && nextBiz.includes('balad.ir/route') && nextBiz.includes('waze.com/ul'));
+  assert.ok(nextBiz.includes('walk-in-queue/public'));
+  assert.ok(nextBiz.includes('GeoCoordinates') && nextBiz.includes('sameAs'));
+  assert.ok(nextBiz.includes('refund-policy') && nextBiz.includes('collaboration-guide'));
+  assert.ok(!nextBiz.includes('dangerouslySetInnerHTML'));
+  assert.ok(!nextHome.includes('dangerouslySetInnerHTML'));
+
+  // Docs stay synced with 1.2.0 & /growth-snapshot
+  assert.ok(read('API.md').includes('/growth-snapshot'));
+  assert.ok(read('API.md').includes('1.2.0'));
+  assert.ok(read('DATABASE.md').includes('1.2.0'));
+  assert.ok(read('PROJECT_STATUS.md').includes('class-kk-growth-api.php'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/keykhalie-core.php').includes("define( 'KK_CORE_VERSION', '1.2.0' )"));
+
+  // Client growth snapshot wiring + pure mergeTenantGrowthSnapshot scoping
+  assert.ok(read('src/lib/apiClient.ts').includes('fetchTenantGrowthSnapshot'));
+  assert.ok(read('src/App.tsx').includes('fetchTenantGrowthSnapshot'));
+  const { mergeTenantGrowthSnapshot } = await import('../src/lib/wpRepository');
+  const seedDb = createSeedDatabase();
+  const merged = mergeTenantGrowthSnapshot(seedDb, {
+    tenantId: 't-barber',
+    scopeTenantId: 't-barber',
+    smsCredits: 777,
+    walkInQueue: [
+      {
+        id: 'wkq-test-1',
+        tenantId: 't-barber',
+        number: 99,
+        customerName: 'تست صف',
+        status: 'waiting',
+        createdAt: '2026-12-29T09:00:00.000Z',
+      },
+    ],
+  });
+  assert.equal(merged.tenantGrowth?.find((g) => g.tenantId === 't-barber')?.smsCredits, 777);
+  assert.ok(merged.walkInQueue?.some((q) => q.id === 'wkq-test-1'));
+  // Other tenants remain untouched
+  assert.ok(merged.walkInQueue?.some((q) => q.tenantId === 't-cafe'));
+
+  // Next.js BFF proxy & new SSR routes (/businesses/[slug], /page/[slug])
+  const proxySrc = read('deploy/nextjs-blueprint/app/api/kk/[...path]/route.ts');
+  assert.ok(proxySrc.includes('PRIVATE_TENANT_GET_SUBROUTES'));
+  assert.ok(proxySrc.includes("'growth-snapshot'"));
+  assert.ok(proxySrc.includes('isPublicWalkInQueue'));
+
+  const nextCat = read('deploy/nextjs-blueprint/app/businesses/[slug]/page.tsx');
+  assert.ok(nextCat.includes('CollectionPage') && nextCat.includes('BreadcrumbList'));
+  assert.ok(!nextCat.includes('dangerouslySetInnerHTML'));
+
+  const nextCustomPage = read('deploy/nextjs-blueprint/app/page/[slug]/page.tsx');
+  assert.ok(nextCustomPage.includes('WebPage') && nextCustomPage.includes('isPublished !== false'));
+  assert.ok(!nextCustomPage.includes('dangerouslySetInnerHTML'));
 });
 

@@ -328,6 +328,18 @@ export const HomeView = memo(function HomeView({
                 </button>
               </div>
 
+              <button
+                type="button"
+                onClick={() => {
+                  playUiSound('tap');
+                  onOpenBusinesses({ sortMode: 'recommended' });
+                }}
+                className="kk-hero-stagger inline-flex items-center gap-1.5 text-xs font-bold text-teal-200 hover:text-white lg:text-teal-700 lg:hover:text-teal-900 lg:dark:text-blue-400 lg:dark:hover:text-blue-300 underline underline-offset-4 decoration-teal-400/50 cursor-pointer"
+              >
+                <span className="h-2 w-2 rounded-full bg-emerald-400 lg:bg-emerald-500 animate-pulse shrink-0" aria-hidden="true" />
+                <span>الان چه کسی خالیه؟ مشاهده رادار لحظه‌ای</span>
+              </button>
+
               <div className="hidden lg:grid kk-hero-stagger grid-cols-3 gap-4 pt-4 border-t border-slate-300/70 dark:border-slate-700/70">
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
