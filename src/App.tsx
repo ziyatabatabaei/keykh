@@ -1905,6 +1905,7 @@ export default function App() {
           onNavigate={navigate}
           onJumpToSection={handleJumpToSection}
           onOpenManagerTicket={handleOpenManagerTickets}
+          onOpenCustomPage={openCustomPage}
           onResetDemo={isSandboxRuntime ? handleResetDemo : undefined}
         />
       )}

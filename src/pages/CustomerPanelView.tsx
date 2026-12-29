@@ -8,6 +8,7 @@ import {
   Copy,
   ExternalLink,
   Heart,
+  IdCard,
   MessageSquare,
   Pencil,
   Phone,
@@ -16,6 +17,7 @@ import {
   Star,
   Trash2,
   UserRound,
+  Wallet,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -108,7 +110,7 @@ interface CustomerPanelViewProps {
   db: KeyKhalieDatabase;
   currentUser: User | null;
   requestedSection?: {
-    section: 'appointments' | 'favorites' | 'profile';
+    section: 'appointments' | 'wallet' | 'passport' | 'favorites' | 'profile';
     appointmentId?: string;
     tenantSlug?: string;
     nonce: number;
@@ -172,7 +174,7 @@ export const CustomerPanelView = memo(function CustomerPanelView({
   onMarkNotificationsRead,
   onRepeatBooking,
 }: CustomerPanelViewProps) {
-  const [activeTab, setActiveTab] = useState<'appointments' | 'favorites' | 'profile'>('appointments');
+  const [activeTab, setActiveTab] = useState<'appointments' | 'wallet' | 'passport' | 'favorites' | 'profile'>('appointments');
   const [filter, setFilter] = useState<'all' | 'active' | 'unread' | 'past'>('all');
   const [focusTenantSlug, setFocusTenantSlug] = useState<string | null>(null);
   const [highlightedApptId, setHighlightedApptId] = useState<string | null>(null);
@@ -454,7 +456,7 @@ export const CustomerPanelView = memo(function CustomerPanelView({
 
   const userAvatarSrc = currentUser.avatarImage && isSafeImageSrc(currentUser.avatarImage) ? currentUser.avatarImage : '';
 
-  const switchCustomerTab = (next: 'appointments' | 'favorites' | 'profile') => {
+  const switchCustomerTab = (next: 'appointments' | 'wallet' | 'passport' | 'favorites' | 'profile') => {
     setActiveTab(next);
     if (typeof window !== 'undefined' && window.scrollY > 120) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -468,6 +470,21 @@ export const CustomerPanelView = memo(function CustomerPanelView({
         label: 'نوبت‌های من',
         icon: CalendarDays,
         badge: customerUnreadAlerts.length > 0 ? customerUnreadAlerts.length : undefined,
+      },
+      {
+        id: 'wallet' as const,
+        label: 'کیف پول',
+        icon: Wallet,
+        badge: undefined,
+      },
+      {
+        id: 'passport' as const,
+        label: 'پاسپورت و انتظار',
+        icon: IdCard,
+        badge: (() => {
+          const notified = myWaitlist.filter((w) => w.status === 'notified').length;
+          return notified > 0 ? notified : undefined;
+        })(),
       },
       {
         id: 'favorites' as const,
@@ -501,7 +518,7 @@ export const CustomerPanelView = memo(function CustomerPanelView({
       })
       .sort((a, b) => a._order - b._order);
     return visible.length > 0 ? visible : base;
-  }, [customerUnreadAlerts.length, db.siteConfig?.panelMenus?.customer?.items]);
+  }, [customerUnreadAlerts.length, db.siteConfig?.panelMenus?.customer?.items, myWaitlist]);
 
   const customerTabIds = useMemo(
     () => customerMenuItems.map((m) => m.id),
@@ -601,7 +618,11 @@ export const CustomerPanelView = memo(function CustomerPanelView({
                 ? 'پروفایل شخصی من'
                 : activeTab === 'favorites'
                   ? 'کسب‌وکارهای محبوب من'
-                  : 'نوبت‌های من'}
+                  : activeTab === 'wallet'
+                    ? 'کیف پول و رزرو سریع'
+                    : activeTab === 'passport'
+                      ? 'پاسپورت خدمت و لیست انتظار'
+                      : 'نوبت‌های من'}
             </h1>
             <p className="text-xs leading-5 text-slate-500 dark:text-slate-400 break-words">
               {currentUser.name} · <span className="font-mono-num">{toPersianDigits(currentUser.phone)}</span>
@@ -716,6 +737,93 @@ export const CustomerPanelView = memo(function CustomerPanelView({
         </Suspense>
       )}
 
+      {/* Wallet & Repeat Booking Tab */}
+      {activeTab === 'wallet' && (
+        <div className="space-y-4 kk-tab-panel-enter">
+          <Suspense fallback={<div className="kk-surface rounded-2xl h-32 animate-pulse" />}>
+            <CustomerWalletAndRepeatCard
+              db={db}
+              currentUser={currentUser}
+              onRepeatBooking={(payload) => {
+                if (onRepeatBooking) {
+                  onRepeatBooking(payload);
+                } else {
+                  onOpenTenant(payload.tenantSlug);
+                }
+              }}
+            />
+          </Suspense>
+        </div>
+      )}
+
+      {/* Service Passport & Waitlist Requests Tab */}
+      {activeTab === 'passport' && (
+        <div className="space-y-5 kk-tab-panel-enter">
+          <Suspense fallback={<div className="kk-surface rounded-2xl h-32 animate-pulse" />}>
+            <CustomerServicePassportCard db={db} currentUser={currentUser} />
+          </Suspense>
+
+          <section aria-label="درخواست‌های لیست انتظار من" className="space-y-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-50">
+              <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <span>درخواست‌های لیست انتظار من ({toPersianDigits(myWaitlist.length)})</span>
+            </div>
+            {myWaitlist.length === 0 ? (
+              <div className="kk-surface rounded-2xl p-6 text-center text-xs leading-6 text-slate-600 dark:text-slate-400">
+                در حال حاضر در لیست انتظار هیچ کسب‌وکاری ثبت نشده‌اید. هرگاه نوبت‌های یک بازه پر باشد، می‌توانید از صفحه همان مجموعه درخواست اطلاع‌رسانی ثبت کنید.
+              </div>
+            ) : (
+              <div className="kk-surface rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
+                {myWaitlist.map((item) => {
+                  const t = db.tenants.find((tn) => tn.id === item.tenantId);
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-4 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-slate-900 dark:text-slate-100">
+                          {t?.name ?? 'کسب‌وکار'} · {item.serviceName}
+                        </div>
+                        <div className="text-slate-500 dark:text-slate-400 mt-0.5">
+                          {formatJalaliDate(item.date)} · ساعت <span className="font-mono-num">{toPersianDigits(item.desiredTime)}</span>
+                        </div>
+                      </div>
+                      {item.status === 'notified' ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                            نوبت خالی شد!
+                          </span>
+                          {t && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onRepeatBooking) {
+                                  onRepeatBooking({ tenantSlug: t.slug, serviceId: item.serviceId });
+                                } else {
+                                  onOpenTenant(t.slug);
+                                }
+                              }}
+                              className="rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 font-bold cursor-pointer whitespace-nowrap"
+                            >
+                              رزرو سریع
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="font-semibold text-amber-700 dark:text-amber-300">
+                          در انتظار آزاد شدن ساعت
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
       {activeTab === 'appointments' && (
       <div className="space-y-5 kk-tab-panel-enter">
       {/* Compact 2-Column Mobile KPI Summary */}
@@ -732,36 +840,38 @@ export const CustomerPanelView = memo(function CustomerPanelView({
             label: 'تکمیل‌شده',
             value: myAppointments.filter((a) => a.status === 'completed').length,
           },
-          { label: 'لیست انتظار', value: myWaitlist.length },
-        ].map((stat) => (
-          <div key={stat.label} className="kk-surface rounded-xl p-3.5 sm:p-4 space-y-1">
-            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              {stat.label}
+          {
+            label: 'لیست انتظار',
+            value: myWaitlist.length,
+            onClick: () => switchCustomerTab('passport'),
+          },
+        ].map((stat) =>
+          stat.onClick ? (
+            <button
+              key={stat.label}
+              type="button"
+              onClick={stat.onClick}
+              className="kk-surface rounded-xl p-3.5 sm:p-4 space-y-1 text-right hover:border-teal-600/50 dark:hover:border-blue-400/50 transition-colors cursor-pointer"
+            >
+              <div className="text-[11px] font-semibold text-teal-700 dark:text-blue-400">
+                {stat.label}
+              </div>
+              <div className="text-xl font-extrabold text-slate-900 dark:text-slate-50 tabular-nums">
+                {toPersianDigits(stat.value)}
+              </div>
+            </button>
+          ) : (
+            <div key={stat.label} className="kk-surface rounded-xl p-3.5 sm:p-4 space-y-1">
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {stat.label}
+              </div>
+              <div className="text-xl font-extrabold text-slate-900 dark:text-slate-50 tabular-nums">
+                {toPersianDigits(stat.value)}
+              </div>
             </div>
-            <div className="text-xl font-extrabold text-slate-900 dark:text-slate-50 tabular-nums">
-              {toPersianDigits(stat.value)}
-            </div>
-          </div>
-        ))}
+          ),
+        )}
       </div>
-
-      <Suspense fallback={<div className="kk-surface rounded-2xl h-20 animate-pulse" />}>
-        <CustomerWalletAndRepeatCard
-          db={db}
-          currentUser={currentUser}
-          onRepeatBooking={(payload) => {
-            if (onRepeatBooking) {
-              onRepeatBooking(payload);
-            } else {
-              onOpenTenant(payload.tenantSlug);
-            }
-          }}
-        />
-      </Suspense>
-
-      <Suspense fallback={null}>
-        <CustomerServicePassportCard db={db} currentUser={currentUser} />
-      </Suspense>
 
       {/* Stacked Wallet Deck for 2+ active/upcoming bookings */}
       {(() => {
@@ -1600,61 +1710,6 @@ export const CustomerPanelView = memo(function CustomerPanelView({
         </form>
       )}
 
-      {/* Active Waitlist Requests */}
-      {myWaitlist.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-50">
-            <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <span>درخواست‌های لیست انتظار من ({toPersianDigits(myWaitlist.length)})</span>
-          </div>
-          <div className="kk-surface rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-            {myWaitlist.map((item) => {
-              const t = db.tenants.find((tn) => tn.id === item.tenantId);
-              return (
-                <div
-                  key={item.id}
-                  className="p-4 flex flex-wrap items-center justify-between gap-2 text-xs"
-                >
-                  <div>
-                    <div className="font-bold text-slate-900 dark:text-slate-100">
-                      {t?.name ?? 'کسب‌وکار'} · {item.serviceName}
-                    </div>
-                    <div className="text-slate-500 dark:text-slate-400 mt-0.5">
-                      {formatJalaliDate(item.date)} · ساعت <span className="font-mono-num">{toPersianDigits(item.desiredTime)}</span>
-                    </div>
-                  </div>
-                  {item.status === 'notified' ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                        نوبت خالی شد!
-                      </span>
-                      {t && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (onRepeatBooking) {
-                              onRepeatBooking({ tenantSlug: t.slug, serviceId: item.serviceId });
-                            } else {
-                              onOpenTenant(t.slug);
-                            }
-                          }}
-                          className="rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 font-bold cursor-pointer whitespace-nowrap"
-                        >
-                          رزرو سریع
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="font-semibold text-amber-700 dark:text-amber-300">
-                      در انتظار آزاد شدن ساعت
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
       <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
       </div>
     </div>

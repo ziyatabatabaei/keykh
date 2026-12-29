@@ -3363,7 +3363,7 @@ test('Phase 24: dynamic sticky-chrome scroll offsets, edit jumps, dock quick-boo
   assert.ok(mgrSrc.includes('max-h-[82dvh] flex flex-col overflow-hidden'));
 
   const custSrc = read('src/pages/CustomerPanelView.tsx');
-  assert.ok(custSrc.includes("activeTab, setActiveTab] = useState<'appointments' | 'favorites' | 'profile'>"));
+  assert.ok(custSrc.includes("activeTab, setActiveTab] = useState<'appointments' | 'wallet' | 'passport' | 'favorites' | 'profile'>"));
   assert.ok(custSrc.includes("activeTab === 'profile'"));
   assert.ok(custSrc.includes('data-sticky-panel-nav="true"'));
   assert.ok(custSrc.includes('max-h-[82dvh] flex flex-col overflow-hidden'));
@@ -8663,4 +8663,40 @@ test('Domain-folder layout & permanent split guardrails: 11 subfolders, 0 flat f
   assert.ok(lineCount('src/components/home/BusinessStreetShowcase.tsx') <= 1560);
   assert.ok(lineCount('src/hooks/useBranchActions.ts') <= 60);
   assert.ok(lineCount('src/components/auth/AuthModal.tsx') <= 940);
+});
+
+test('Trust & Polish: legal pages, footer links, register consent, customer wallet/passport tabs, live queue shortcut & cafe/gamenet demos', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const landing = read('src/data/landingContent.ts');
+  const sitemap = read('public/sitemap.xml');
+  const footer = read('src/components/layout/Footer.tsx');
+  for (const slug of ['terms', 'privacy', 'refund-policy']) {
+    assert.ok(landing.includes(`slug: '${slug}'`), `landingContent missing customPage ${slug}`);
+    assert.ok(sitemap.includes(`/page/${slug}`), `sitemap.xml missing /page/${slug}`);
+    assert.ok(footer.includes(`slug: '${slug}'`), `Footer missing legal link ${slug}`);
+  }
+
+  const regSrc = read('src/components/auth/AuthRegisterSection.tsx');
+  assert.ok(regSrc.includes('acceptedTerms'), 'AuthRegisterSection must enforce terms checkbox');
+  assert.ok(regSrc.includes('/page/terms') && regSrc.includes('/page/privacy'));
+
+  const custSrc = read('src/pages/CustomerPanelView.tsx');
+  assert.ok(custSrc.includes("id: 'wallet' as const"));
+  assert.ok(custSrc.includes("id: 'passport' as const"));
+  assert.ok(custSrc.includes("activeTab === 'wallet'"));
+  assert.ok(custSrc.includes("activeTab === 'passport'"));
+
+  const mgrAppts = read('src/components/manager/ManagerAppointmentsTab.tsx');
+  const branchesTab = read('src/components/branch/BranchesAndNfcTab.tsx');
+  assert.ok(mgrAppts.includes('kk-walk-in-queue-section'));
+  assert.ok(branchesTab.includes('id="kk-walk-in-queue-section"'));
+
+  const db = createSeedDatabase();
+  assert.ok((db.walkInQueue ?? []).some((q) => q.tenantId === 't-cafe'));
+  assert.ok((db.walkInQueue ?? []).some((q) => q.tenantId === 't-gamenet'));
+  assert.ok((db.servicePassports ?? []).some((p) => p.scopeTenantId === 't-cafe'));
+  assert.ok((db.servicePassports ?? []).some((p) => p.scopeTenantId === 't-gamenet'));
 });

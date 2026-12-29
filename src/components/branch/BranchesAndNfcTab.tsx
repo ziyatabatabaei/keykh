@@ -1077,13 +1077,15 @@ export const BranchesAndNfcTab = memo(function BranchesAndNfcTab({
       </section>
 
       {phase6Actions && (
-        <Suspense fallback={<div className="kk-surface rounded-2xl h-48 animate-pulse" />}>
-          <WalkInLiveQueueCard
-            tenant={tenant}
-            queueEntries={walkInQueue}
-            phase6Actions={phase6Actions}
-          />
-        </Suspense>
+        <div id="kk-walk-in-queue-section" className="scroll-mt-32">
+          <Suspense fallback={<div className="kk-surface rounded-2xl h-48 animate-pulse" />}>
+            <WalkInLiveQueueCard
+              tenant={tenant}
+              queueEntries={walkInQueue}
+              phase6Actions={phase6Actions}
+            />
+          </Suspense>
+        </div>
       )}
 
       {branchActions?.handleUpsertBranchMember && (

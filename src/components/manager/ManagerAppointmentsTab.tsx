@@ -5,6 +5,7 @@ import {
   ChevronRight,
   MessageSquare,
   Plus,
+  Radio,
   Search,
   X,
 } from 'lucide-react';
@@ -165,6 +166,23 @@ export const ManagerAppointmentsTab = memo(function ManagerAppointmentsTab({
                 <span>{terms.isCafeOrRestaurant ? 'رزرو دستی' : 'نوبت دستی'}</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                setTab('branches');
+                if (typeof document !== 'undefined') {
+                  window.setTimeout(() => {
+                    document
+                      .getElementById('kk-walk-in-queue-section')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }, 180);
+                }
+              }}
+              className="min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1 rounded-xl sm:rounded-lg border border-teal-600/35 dark:border-blue-400/35 bg-teal-50/75 dark:bg-blue-950/40 text-teal-800 dark:text-blue-300 px-3 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 hover:bg-teal-100/80 dark:hover:bg-blue-950/60 transition-colors"
+            >
+              <Radio className="w-3.5 h-3.5 shrink-0" />
+              <span>صف زنده حضوری</span>
+            </button>
           </div>
 
           {/* Desktop status select */}

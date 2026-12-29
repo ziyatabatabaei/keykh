@@ -21,6 +21,7 @@ interface FooterProps {
   onNavigate: (view: AppView) => void;
   onJumpToSection: (sectionId: string) => void;
   onOpenManagerTicket: () => void;
+  onOpenCustomPage?: (slug: string) => void;
   onResetDemo?: () => void;
 }
 
@@ -32,6 +33,7 @@ export const Footer = memo(function Footer({
   onNavigate,
   onJumpToSection,
   onOpenManagerTicket,
+  onOpenCustomPage,
   onResetDemo,
 }: FooterProps) {
   const content = footerConfig ?? FOOTER_CONTENT;
@@ -180,8 +182,35 @@ export const Footer = memo(function Footer({
           </section>
         </div>
 
+        {/* Compact Legal Links Strip (SEO-crawlable anchors backed by Admin-editable customPages) */}
+        <nav
+          aria-label="لینک‌های قوانین و شفافیت"
+          className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-700 dark:text-slate-300"
+        >
+          {[
+            { slug: 'terms', label: 'قوانین و مقررات' },
+            { slug: 'privacy', label: 'حریم خصوصی' },
+            { slug: 'refund-policy', label: 'لغو نوبت و استرداد' },
+            { slug: 'collaboration-guide', label: 'راهنمای همکاری' },
+          ].map((item) => (
+            <a
+              key={item.slug}
+              href={`/page/${item.slug}`}
+              onClick={(e) => {
+                if (onOpenCustomPage) {
+                  e.preventDefault();
+                  onOpenCustomPage(item.slug);
+                }
+              }}
+              className="hover:text-teal-700 dark:hover:text-blue-400 transition-colors break-words"
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+
         {/* Compact Bottom Utility Strip (Display Mode & Demo Reset only, zero account UI) */}
-        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="pt-3 border-t border-slate-200/60 dark:border-slate-800/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="text-xs font-medium text-slate-600 dark:text-slate-400 flex-1 min-w-0">
             {content.bottomTagline}
           </div>

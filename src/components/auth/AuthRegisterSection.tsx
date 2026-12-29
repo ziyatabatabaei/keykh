@@ -1,4 +1,4 @@
-import { memo, type FormEvent } from 'react';
+import { memo, useState, type FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, Store, User as UserIcon } from 'lucide-react';
 import { AnimatePresence, m } from '@/src/components/ui/MotionPrimitives';
 import { RhythmicPhoneInput } from '@/src/components/auth/RhythmicPhoneInput';
@@ -82,8 +82,23 @@ export const AuthRegisterSection = memo(function AuthRegisterSection({
   onPrevStep,
   onSubmit,
 }: AuthRegisterSectionProps) {
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsError, setTermsError] = useState('');
+  const isFinalStep = registerStep >= totalRegisterSteps;
+
+  const handleFormSubmit = (e: FormEvent) => {
+    if (isFinalStep && !acceptedTerms) {
+      e.preventDefault();
+      playUiSound('error');
+      setTermsError('برای تکمیل ثبت‌نام، پذیرش قوانین و مقررات و حریم خصوصی الزامی است.');
+      return;
+    }
+    setTermsError('');
+    onSubmit(e);
+  };
+
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={handleFormSubmit} className="space-y-4">
       {/* Step progress bar */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
@@ -328,6 +343,47 @@ export const AuthRegisterSection = memo(function AuthRegisterSection({
           </m.div>
         </AnimatePresence>
       </div>
+
+      {isFinalStep && (
+        <div className="space-y-1.5 pt-1">
+          <label className="flex items-start gap-2.5 text-[11px] leading-5 text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={acceptedTerms}
+              onChange={(e) => {
+                setAcceptedTerms(e.target.checked);
+                if (e.target.checked) setTermsError('');
+              }}
+              className="mt-1 h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-teal-700 dark:text-blue-500 focus:ring-teal-600 cursor-pointer shrink-0"
+            />
+            <span className="break-words">
+              <a
+                href="/page/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-teal-700 dark:text-blue-400 hover:underline"
+              >
+                قوانین و مقررات
+              </a>{' '}
+              و{' '}
+              <a
+                href="/page/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-teal-700 dark:text-blue-400 hover:underline"
+              >
+                سیاست حریم خصوصی
+              </a>{' '}
+              کی خالیه را مطالعه کرده و می‌پذیرم.
+            </span>
+          </label>
+          {termsError && (
+            <p role="alert" className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+              {termsError}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="flex items-center gap-2 pt-1">
         {registerStep > 1 && (
