@@ -37,6 +37,9 @@ export const BranchCreateModal = memo(function BranchCreateModal({
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState(rootTenant.phone || '');
   const [cloneServices, setCloneServices] = useState(true);
+  const [cloneResources, setCloneResources] = useState(false);
+  const [cloneWorkingDays, setCloneWorkingDays] = useState(true);
+  const [managerPhone, setManagerPhone] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -51,6 +54,9 @@ export const BranchCreateModal = memo(function BranchCreateModal({
     setAddress('');
     setPhone(rootTenant.phone || '');
     setCloneServices(true);
+    setCloneResources(false);
+    setCloneWorkingDays(true);
+    setManagerPhone('');
     setError('');
   }, [isOpen, rootTenant.city, rootTenant.phone, rootTenant.province]);
 
@@ -93,6 +99,9 @@ export const BranchCreateModal = memo(function BranchCreateModal({
       address: address.trim() || undefined,
       phone: phone.trim() || undefined,
       cloneServices,
+      cloneResources,
+      cloneWorkingDays,
+      managerPhone: managerPhone.trim() || undefined,
     });
     if (!res.ok) {
       setError(res.error ?? 'خطا در ثبت شعبه جدید.');
@@ -274,15 +283,51 @@ export const BranchCreateModal = memo(function BranchCreateModal({
             />
           </div>
 
-          <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200 pt-1">
-            <input
-              type="checkbox"
-              checked={cloneServices}
-              onChange={(e) => setCloneServices(e.target.checked)}
-              className="w-4 h-4 accent-teal-700 dark:accent-blue-500 rounded"
+          <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+              <span>تخصیص مدیر مستقل شعبه (اختیاری)</span>
+              <FieldInfoPopover
+                title="مدیر مستقل شعبه"
+                description="اگر این شعبه مدیر جداگانه دارد، شماره موبایل حساب ثبت‌نام‌شده او را وارد کنید. اگر کاربر قبلاً مشتری بوده باشد، به‌صورت خودکار دسترسی مدیر این شعبه برایش فعال می‌شود."
+              />
+            </div>
+            <ValidatedInput
+              kind="phone"
+              label="شماره موبایل مدیر شعبه"
+              value={managerPhone}
+              onChange={setManagerPhone}
             />
-            <span>کپی کردن خدمات فعال شعبه مرکزی به این شعبه برای شروع سریع‌تر</span>
-          </label>
+          </div>
+
+          <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <input
+                type="checkbox"
+                checked={cloneServices}
+                onChange={(e) => setCloneServices(e.target.checked)}
+                className="w-4 h-4 accent-teal-700 dark:accent-blue-500 rounded"
+              />
+              <span>کپی کردن خدمات فعال شعبه مرکزی</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <input
+                type="checkbox"
+                checked={cloneWorkingDays}
+                onChange={(e) => setCloneWorkingDays(e.target.checked)}
+                className="w-4 h-4 accent-teal-700 dark:accent-blue-500 rounded"
+              />
+              <span>کپی کردن روزها و ساعات کاری شعبه مرکزی</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <input
+                type="checkbox"
+                checked={cloneResources}
+                onChange={(e) => setCloneResources(e.target.checked)}
+                className="w-4 h-4 accent-teal-700 dark:accent-blue-500 rounded"
+              />
+              <span>کپی کردن متخصص‌ها / فضاها / میزهای شعبه مرکزی</span>
+            </label>
+          </div>
         </div>
 
         <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 bg-slate-50/70 dark:bg-slate-950/40 shrink-0">

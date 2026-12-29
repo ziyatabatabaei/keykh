@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { KeyKhalieDatabase, Tenant } from '@/src/types/contracts';
 import { computeTenantAdminInsights } from '@/src/lib/adminTenantInsights';
+import { computeBranchHealthDiagnostics, getTenantTeamSummary } from '@/src/lib/branchDiagnostics';
 import { formatLimitValue, getTenantBranchFamily } from '@/src/lib/access';
 import {
   formatJalaliDate,
@@ -46,6 +47,8 @@ interface AdminTenantInsightsModalProps {
   onJumpToOverrides: (tenantId: string) => void;
   onToggleTenantVerified?: (tenantId: string) => void;
   onReviewBranchLink?: (childTenantId: string, decision: 'approved' | 'rejected') => void;
+  onEnterSupportPanel?: (tenantId: string) => void;
+  onOpenBranchActions?: (tenantId: string) => void;
 }
 
 export function AdminTenantInsightsModal({
@@ -56,9 +59,19 @@ export function AdminTenantInsightsModal({
   onJumpToOverrides,
   onToggleTenantVerified,
   onReviewBranchLink,
+  onEnterSupportPanel,
+  onOpenBranchActions,
 }: AdminTenantInsightsModalProps) {
   const insights = useMemo(
     () => (tenant ? computeTenantAdminInsights(db, tenant) : null),
+    [db, tenant],
+  );
+  const health = useMemo(
+    () => (tenant ? computeBranchHealthDiagnostics(db, tenant) : null),
+    [db, tenant],
+  );
+  const teamSummary = useMemo(
+    () => (tenant ? getTenantTeamSummary(db, tenant) : []),
     [db, tenant],
   );
   const branchFamily = useMemo(
@@ -255,6 +268,12 @@ export function AdminTenantInsightsModal({
                         }`
                       : 'کسب‌وکار مستقل تک‌شعبه‌ای'}
                 </div>
+                {teamSummary.length > 0 && (
+                  <div className="text-[11px] text-slate-600 dark:text-slate-300 pt-0.5">
+                    تیم مدیریتی:{' '}
+                    {teamSummary.map((m) => `${m.name} (${m.roleLabel})`).join(' · ')}
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {tenant.parentTenantId &&
@@ -297,6 +316,37 @@ export function AdminTenantInsightsModal({
                 )}
               </div>
             </section>
+
+            {/* 1c. Health Diagnostics */}
+            {health && !health.isHealthy && (
+              <section className="px-5 py-3.5 bg-rose-50/60 dark:bg-rose-950/25 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-extrabold text-rose-800 dark:text-rose-200">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>عیب‌یابی سلامت شعبه ({toPersianDigits(health.issues.length)} مورد)</span>
+                  </div>
+                  {onEnterSupportPanel && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onEnterSupportPanel(tenant.id);
+                      }}
+                      className="text-[11px] font-extrabold text-rose-900 dark:text-rose-200 hover:underline cursor-pointer"
+                    >
+                      ورود و اصلاح در پنل
+                    </button>
+                  )}
+                </div>
+                <ul className="space-y-1 text-[11px] text-rose-800 dark:text-rose-300">
+                  {health.issues.map((issue) => (
+                    <li key={issue.code}>
+                      <strong>{issue.title}:</strong> {issue.description}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {/* 2. Booking Statistics */}
             <section className="p-5 space-y-4">
@@ -752,8 +802,34 @@ export function AdminTenantInsightsModal({
                 className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
               >
                 <Sliders className="w-3.5 h-3.5" />
-                <span>سفارشی‌سازی قابلیت و سهمیه</span>
+                <span>سهمیه و قابلیت</span>
               </button>
+              {onEnterSupportPanel && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onEnterSupportPanel(tenant.id);
+                  }}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-amber-400/80 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2 text-xs font-bold text-amber-900 dark:text-amber-200 cursor-pointer whitespace-nowrap"
+                >
+                  <LifeBuoy className="w-3.5 h-3.5" />
+                  <span>ورود به پنل و ویرایش (پشتیبانی)</span>
+                </button>
+              )}
+              {onOpenBranchActions && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenBranchActions(tenant.id);
+                  }}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-teal-700 cursor-pointer whitespace-nowrap"
+                >
+                  <GitBranch className="w-3.5 h-3.5" />
+                  <span>مدیریت ساختار و شعب</span>
+                </button>
+              )}
             </div>
             <button
               type="button"

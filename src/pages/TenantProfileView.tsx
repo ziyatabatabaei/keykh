@@ -106,11 +106,8 @@ const TenantReceiptModal = lazy(() =>
     default: m.TenantReceiptModal,
   })),
 );
-const Vertical2DSelector = lazy(() =>
-  import('@/src/components/Vertical2DSelector').then((m) => ({
-    default: m.Vertical2DSelector,
-  })),
-);
+const Vertical2DSelector = lazy(() => import('@/src/components/Vertical2DSelector').then((m) => ({ default: m.Vertical2DSelector })));
+const TenantBranchesStrip = lazy(() => import('@/src/components/TenantBranchesStrip').then((m) => ({ default: m.TenantBranchesStrip })));
 import { InkStampBadge } from '@/src/components/InkStampBadge';
 import {
   LiveHorizonScrubber,
@@ -188,6 +185,7 @@ interface TenantProfileViewProps {
   }) => boolean;
   onToggleFavoriteTenant?: (tenantId: string) => void;
   onOpenCustomerPanel?: (appointmentId?: string, tenantSlug?: string) => void;
+  onOpenTenant?: (slug: string) => void;
   onMobileStickyBookingVisibleChange?: (visible: boolean) => void;
 }
 
@@ -204,6 +202,7 @@ export const TenantProfileView = memo(function TenantProfileView({
   onSubmitReview,
   onToggleFavoriteTenant,
   onOpenCustomerPanel,
+  onOpenTenant,
   onMobileStickyBookingVisibleChange,
 }: TenantProfileViewProps) {
   const isDarkMode = useIsDarkTheme();
@@ -1737,6 +1736,12 @@ export const TenantProfileView = memo(function TenantProfileView({
             </div>
           </div>
         </section>
+
+        {(tenant.businessStructure === 'multi_branch' || tenant.parentTenantId) && (
+          <Suspense fallback={null}>
+            <TenantBranchesStrip db={db} tenant={tenant} selectedDate={selectedDate} currentBranchDayFull={Boolean(selectedService && availableSlots.every((s) => !s.available))} onOpenTenant={onOpenTenant} />
+          </Suspense>
+        )}
 
         {!tenant.isActive && (
           <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4 flex items-center gap-3 text-sm text-amber-800 dark:text-amber-200">

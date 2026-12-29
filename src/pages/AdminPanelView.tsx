@@ -1,19 +1,14 @@
-import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  BadgeCheck,
   Building2,
   Check,
-  ExternalLink,
-  Eye,
   FileEdit,
-  HardDrive,
   Layers,
   LayoutDashboard,
   LifeBuoy,
   ListTree,
   Pencil,
   Plus,
-  Search,
   ShieldCheck,
   Sliders,
   Tag,
@@ -84,14 +79,20 @@ const AdminUsersTab = lazy(() =>
     default: m.AdminUsersTab,
   })),
 );
+const AdminTenantsTab = lazy(() =>
+  import('@/src/components/AdminTenantsTab').then((m) => ({
+    default: m.AdminTenantsTab,
+  })),
+);
+const AdminBranchActionsModal = lazy(() =>
+  import('@/src/components/AdminBranchActionsModal').then((m) => ({
+    default: m.AdminBranchActionsModal,
+  })),
+);
 import { MobilePanelNav } from '@/src/components/MobilePanelNav';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import { SmartSelect } from '@/src/components/SmartSelectField';
 import { usePanelSwipe } from '@/src/hooks/usePanelSwipe';
-import {
-  computeTenantAdminInsights,
-  formatStorageBytes,
-} from '@/src/lib/adminTenantInsights';
 import {
   FormattedPriceInput,
   NumericInput,
@@ -183,6 +184,7 @@ interface AdminPanelViewProps {
       newPassword?: string;
     },
   ) => Promise<{ error?: string }>;
+  onEnterSupportPanel?: (tenantId: string) => void;
   onActiveTabChange?: (tab: AdminTab) => void;
 }
 
@@ -220,9 +222,11 @@ export const AdminPanelView = memo(function AdminPanelView({
   onReplyTicket,
   onUpdateTicketStatus,
   onAdminUpdateUser,
+  onEnterSupportPanel,
   onActiveTabChange,
 }: AdminPanelViewProps) {
   const [tab, setTab] = useState<AdminTab>(requestedTab?.tab ?? 'plans');
+  const [branchActionsTenantId, setBranchActionsTenantId] = useState<string | null>(null);
   const prevTabRef = useRef<AdminTab>(tab);
   useEffect(() => {
     if (!requestedTab) return;
@@ -241,10 +245,6 @@ export const AdminPanelView = memo(function AdminPanelView({
   }, [tab, onActiveTabChange]);
   const [expandedTenantOverrideId, setExpandedTenantOverrideId] = useState<string | null>(null);
   const [insightsTenantId, setInsightsTenantId] = useState<string | null>(null);
-  const [tenantSearch, setTenantSearch] = useState('');
-  const [tenantStatusFilter, setTenantStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
-  const [tenantPlanFilter, setTenantPlanFilter] = useState<string>('all');
-  const [tenantSort, setTenantSort] = useState<'newest' | 'bookings' | 'storage' | 'revenue'>('newest');
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [isEditingUserOpen, setIsEditingUserOpen] = useState(false);
   const [isEditingCategoryOpen, setIsEditingCategoryOpen] = useState(false);
@@ -1565,390 +1565,23 @@ export const AdminPanelView = memo(function AdminPanelView({
             </Suspense>
           )}
 
-          {tab === 'tenants' && (() => {
-            const q = tenantSearch.trim().toLowerCase();
-            const qDigits = tenantSearch
-              .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-              .trim();
-            const tenantRows = db.tenants
-              .map((t) => computeTenantAdminInsights(db, t))
-              .filter((ins) => {
-                if (tenantStatusFilter === 'active' && !ins.tenant.isActive) return false;
-                if (tenantStatusFilter === 'inactive' && ins.tenant.isActive) return false;
-                if (tenantPlanFilter !== 'all' && ins.tenant.planId !== tenantPlanFilter) return false;
-                if (!q) return true;
-                return (
-                  ins.tenant.name.toLowerCase().includes(q) ||
-                  ins.tenant.slug.toLowerCase().includes(q) ||
-                  ins.tenant.city.toLowerCase().includes(q) ||
-                  (ins.owner?.name.toLowerCase().includes(q) ?? false) ||
-                  (ins.owner?.phone.includes(qDigits) ?? false) ||
-                  ins.tenant.phone.includes(qDigits)
-                );
-              })
-              .sort((a, b) => {
-                if (tenantSort === 'bookings') return b.booking.total - a.booking.total;
-                if (tenantSort === 'storage') {
-                  return (
-                    b.storage.measuredBytes - a.storage.measuredBytes ||
-                    b.storage.quotaGalleryUsed - a.storage.quotaGalleryUsed
-                  );
-                }
-                if (tenantSort === 'revenue') return b.booking.totalRevenue - a.booking.totalRevenue;
-                return b.tenant.createdAt.localeCompare(a.tenant.createdAt);
-              });
-
-            const totalBookingsFiltered = tenantRows.reduce((s, r) => s + r.booking.total, 0);
-            const totalMeasuredBytesFiltered = tenantRows.reduce(
-              (s, r) => s + r.storage.measuredBytes,
-              0,
-            );
-            const totalRevenueFiltered = tenantRows.reduce(
-              (s, r) => s + r.booking.totalRevenue,
-              0,
-            );
-
-            return (
-            <div key="admin-tenants" className="space-y-4 kk-tab-panel-enter">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                    مدیریت کسب‌وکارهای عضو، آمار رزرو و مصرف فضا
-                  </h1>
-                  <FieldInfoPopover
-                    title="مدیریت کامل کسب‌وکارها"
-                    description="روی «جزئیات کامل و آمار» بزنید تا اطلاعات مالک، تماس، نشانی، آمار تفکیکی رزروها، گردش مالی و میزان استفاده از فضای رسانه‌ها را ببینید. با «سفارشی‌سازی قابلیت» نیز سهمیه هر مدیر به‌صورت فردی تغییر می‌کند."
-                  />
-                </div>
-                <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
-                  {toPersianDigits(tenantRows.length)} کسب‌وکار · {toPersianDigits(totalBookingsFiltered)} رزرو · {formatStorageBytes(totalMeasuredBytesFiltered)} · {formatPersianPrice(totalRevenueFiltered)}
-                </div>
-              </div>
-
-              <div className="kk-surface rounded-2xl overflow-hidden">
-                <div
-                  data-swipe-ignore="true"
-                  className="p-3.5 sm:p-4 border-b border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center"
-                >
-                  <div className="relative lg:col-span-5">
-                    <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={tenantSearch}
-                      onChange={(e) => setTenantSearch(e.target.value)}
-                      className="w-full min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pr-9 pl-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-teal-600 dark:focus:border-blue-400 focus:outline-none"
-                    />
-                  </div>
-                  <div className="lg:col-span-2">
-                    <SmartSelect
-                      compact
-                      value={tenantStatusFilter}
-                      title="وضعیت کسب‌وکار"
-                      onChange={(val) =>
-                        setTenantStatusFilter(val as 'all' | 'active' | 'inactive')
-                      }
-                      options={[
-                        { value: 'all', label: 'همه وضعیت‌ها' },
-                        { value: 'active', label: 'فقط فعال' },
-                        { value: 'inactive', label: 'فقط مسدود' },
-                      ]}
-                    />
-                  </div>
-                  <div className="lg:col-span-2">
-                    <SmartSelect
-                      compact
-                      value={tenantPlanFilter}
-                      title="فیلتر پلن"
-                      onChange={(val) => setTenantPlanFilter(val)}
-                      options={[
-                        { value: 'all', label: 'همه پلن‌ها' },
-                        ...db.plans.map((p) => ({ value: p.id, label: p.name })),
-                      ]}
-                    />
-                  </div>
-                  <div className="lg:col-span-3">
-                    <SmartSelect
-                      compact
-                      value={tenantSort}
-                      title="مرتب‌سازی کسب‌وکارها"
-                      onChange={(val) =>
-                        setTenantSort(val as 'newest' | 'bookings' | 'storage' | 'revenue')
-                      }
-                      options={[
-                        { value: 'newest', label: 'مرتب‌سازی: جدیدترین' },
-                        { value: 'bookings', label: 'بیشترین تعداد رزرو' },
-                        { value: 'storage', label: 'بیشترین مصرف فضا' },
-                        { value: 'revenue', label: 'بیشترین گردش مالی' },
-                      ]}
-                    />
-                  </div>
-                </div>
-
-                <div className="overflow-x-auto" data-swipe-ignore="true">
-                  <table className="w-full min-w-[960px] text-sm text-right">
-                    <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        <th className="py-3 px-5 min-w-[200px]">کسب‌وکار</th>
-                        <th className="py-3 px-3 whitespace-nowrap">صنف</th>
-                        <th className="py-3 px-3 min-w-[140px] whitespace-nowrap">پلن اشتراک</th>
-                        <th className="py-3 px-3 whitespace-nowrap">آمار رزروها</th>
-                        <th className="py-3 px-3 whitespace-nowrap">فضا و رسانه</th>
-                        <th className="py-3 px-3 whitespace-nowrap">وضعیت</th>
-                        <th className="py-3 px-3 whitespace-nowrap">عملیات</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {tenantRows.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={7}
-                            className="py-10 px-5 text-center text-xs text-slate-500 dark:text-slate-400"
-                          >
-                            کسب‌وکاری با فیلترهای انتخاب‌شده پیدا نشد.
-                          </td>
-                        </tr>
-                      ) : (
-                        tenantRows.map((insights) => {
-                        const t = insights.tenant;
-                        const cat = insights.category;
-                        const overrideExpanded = expandedTenantOverrideId === t.id;
-                        const featOverrideCount = insights.featureOverrideCount;
-                        const limitOverrideCount = insights.limitOverrideCount;
-                        return (
-                          <Fragment key={t.id}>
-                            <tr className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                              <td className="py-3.5 px-5">
-                                <div className="font-semibold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-1">
-                                  <span>{t.name}</span>
-                                  {t.isVerifiedByAdmin && <BadgeCheck className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400 shrink-0" />}
-                                </div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num">
-                                  /business/{t.slug}
-                                </div>
-                                <div className="flex flex-wrap gap-1.5 mt-1 text-[10.5px] text-slate-500 dark:text-slate-400">
-                                  {insights.owner?.name && (
-                                    <span>مالک: {insights.owner.name}</span>
-                                  )}
-                                  {t.city && <span>· {t.city}</span>}
-                                  <span>
-                                    · {toPersianDigits(insights.reviewsCount)} نظر
-                                  </span>
-                                </div>
-                              </td>
-                              <td className="py-3.5 px-3 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                                {cat?.name ?? '—'}
-                              </td>
-                              <td className="py-3.5 px-3">
-                                <div className="min-w-[130px]">
-                                  <SmartSelect
-                                    compact
-                                    value={t.planId}
-                                    title={`تغییر پلن اشتراک «${t.name}»`}
-                                    onChange={(val) => onChangeTenantPlan(t.id, val)}
-                                    options={db.plans.map((p) => ({
-                                      value: p.id,
-                                      label: p.name,
-                                    }))}
-                                  />
-                                </div>
-                              </td>
-                              <td className="py-3.5 px-3 text-xs whitespace-nowrap">
-                                <div className="font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">
-                                  {toPersianDigits(insights.booking.total)} رزرو
-                                </div>
-                                <div className="text-[10.5px] text-slate-500 dark:text-slate-400 tabular-nums">
-                                  {toPersianDigits(insights.booking.completed)} انجام · {toPersianDigits(insights.booking.pending + insights.booking.confirmed)} فعال
-                                </div>
-                              </td>
-                              <td className="py-3.5 px-3 text-xs whitespace-nowrap">
-                                <div className="inline-flex items-center gap-1 font-bold text-slate-800 dark:text-slate-200 tabular-nums">
-                                  <HardDrive className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400 shrink-0" />
-                                  <span>{insights.storage.storageLabel}</span>
-                                </div>
-                                <div className="text-[10.5px] text-slate-500 dark:text-slate-400 tabular-nums">
-                                  {toPersianDigits(insights.storage.quotaGalleryUsed)} / {formatLimitValue(insights.storage.quotaGalleryMax)} عکس
-                                </div>
-                              </td>
-                              <td className="py-3.5 px-3 whitespace-nowrap">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setConfirmDialog({
-                                      title: t.isActive ? 'غیرفعال‌سازی کسب‌وکار' : 'فعال‌سازی کسب‌وکار',
-                                      message: t.isActive
-                                        ? `صفحه نوبت‌دهی «${t.name}» موقتاً مسدود می‌شود. مطمئن هستید؟`
-                                        : `صفحه نوبت‌دهی «${t.name}» دوباره فعال می‌شود. ادامه می‌دهید؟`,
-                                      confirmLabel: t.isActive ? 'مسدودسازی' : 'فعال‌سازی',
-                                      tone: t.isActive ? 'danger' : 'default',
-                                      onConfirm: () => onToggleTenantActive(t.id),
-                                    })
-                                  }
-                                  className={`text-xs font-semibold cursor-pointer ${
-                                    t.isActive
-                                      ? 'text-emerald-700 dark:text-emerald-400 hover:underline'
-                                      : 'text-rose-600 dark:text-rose-400 hover:underline'
-                                  }`}
-                                >
-                                  {t.isActive ? 'فعال' : 'مسدود'}
-                                </button>
-                              </td>
-                              <td className="py-3.5 px-3">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => setInsightsTenantId(t.id)}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-2.5 py-1.5 text-[11px] font-bold cursor-pointer whitespace-nowrap"
-                                  >
-                                    <Eye className="w-3.5 h-3.5" />
-                                    <span>جزئیات کامل و آمار</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setExpandedTenantOverrideId(overrideExpanded ? null : t.id)
-                                    }
-                                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
-                                      overrideExpanded
-                                        ? 'border-teal-700 bg-teal-700 text-white dark:border-blue-400 dark:bg-blue-500 dark:text-slate-950'
-                                        : featOverrideCount + limitOverrideCount > 0
-                                          ? 'border-teal-600/50 bg-teal-50 dark:bg-blue-950/35 text-teal-800 dark:text-blue-200'
-                                          : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                                    }`}
-                                  >
-                                    {overrideExpanded
-                                      ? 'بستن'
-                                      : featOverrideCount + limitOverrideCount > 0
-                                        ? `سفارشی (${toPersianDigits(featOverrideCount + limitOverrideCount)})`
-                                        : 'سهمیه'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onOpenTenant(t.slug)}
-                                    aria-label={`باز کردن صفحه عمومی ${t.name}`}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-[11px] font-medium text-teal-700 dark:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                                  >
-                                    <ExternalLink className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-
-                            {overrideExpanded && (
-                              <tr key={`${t.id}-override`} className="bg-slate-50/80 dark:bg-slate-950/60">
-                                <td colSpan={7} className="p-5 space-y-5">
-                                  <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <div className="text-xs font-bold text-slate-900 dark:text-slate-50">
-                                      تنظیم اختصاصی قابلیت‌ها و سهمیه برای «{t.name}»
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setConfirmDialog({
-                                          title: 'بازگردانی سهمیه به پیش‌فرض پلن',
-                                          message: `تمام تنظیمات اختصاصی «${t.name}» حذف شده و به مقادیر پلن بازمی‌گردد. ادامه می‌دهید؟`,
-                                          confirmLabel: 'بازگردانی',
-                                          tone: 'danger',
-                                          onConfirm: () => onUpdateTenantOverrides(t.id, {}, {}),
-                                        })
-                                      }
-                                      className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                                    >
-                                      بازگردانی همه به پیش‌فرض پلن
-                                    </button>
-                                  </div>
-
-                                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
-                                    {db.featureCatalog.map((feat) => {
-                                      const ov = t.featureOverrides?.[feat.key];
-                                      const selectVal =
-                                        ov === true ? 'enable' : ov === false ? 'disable' : 'inherit';
-                                      return (
-                                        <div
-                                          key={feat.key}
-                                          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 flex items-center justify-between gap-2 text-xs"
-                                        >
-                                          <span className="font-semibold leading-snug text-slate-800 dark:text-slate-200 break-words">
-                                            {feat.name}
-                                          </span>
-                                          <div className="w-[135px] shrink-0">
-                                            <SmartSelect
-                                              compact
-                                              value={selectVal}
-                                              title={`وضعیت «${feat.name}» برای ${t.name}`}
-                                              onChange={(val) => {
-                                                const nextFeat = { ...(t.featureOverrides ?? {}) };
-                                                if (val === 'inherit') {
-                                                  delete nextFeat[feat.key];
-                                                } else {
-                                                  nextFeat[feat.key] = val === 'enable';
-                                                }
-                                                onUpdateTenantOverrides(
-                                                  t.id,
-                                                  nextFeat,
-                                                  t.limitOverrides ?? {},
-                                                );
-                                              }}
-                                              options={[
-                                                { value: 'inherit', label: 'مطابق پلن' },
-                                                { value: 'enable', label: 'فعال اختصاصی' },
-                                                { value: 'disable', label: 'غیرفعال اختصاصی' },
-                                              ]}
-                                            />
-                                          </div>
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-                                    {(
-                                      [
-                                        { key: 'maxServices', label: 'سقف خدمات اختصاصی (خالی = پیش‌فرض)' },
-                                        { key: 'maxGalleryItems', label: 'سقف گالری اختصاصی (-۱ = نامحدود)' },
-                                        { key: 'maxMonthlyBookings', label: 'سقف نوبت ماهانه اختصاصی' },
-                                      ] as const
-                                    ).map((field) => {
-                                      const val = t.limitOverrides?.[field.key];
-                                      return (
-                                        <NumericInput
-                                          key={field.key}
-                                          label={field.label}
-                                          min={-1}
-                                          value={val !== undefined ? val : ''}
-                                          onValueChange={(str, num) => {
-                                            if (str === '-') return;
-                                            const nextLimits: Partial<PlanLimits> = {
-                                              ...(t.limitOverrides ?? {}),
-                                            };
-                                            if (str === '') {
-                                              delete nextLimits[field.key];
-                                            } else {
-                                              nextLimits[field.key] = Math.max(-1, num);
-                                            }
-                                            onUpdateTenantOverrides(
-                                              t.id,
-                                              t.featureOverrides ?? {},
-                                              nextLimits,
-                                            );
-                                          }}
-                                        />
-                                      );
-                                    })}
-                                  </div>
-                                </td>
-                              </tr>
-                            )}
-                          </Fragment>
-                        );
-                      })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-            );
-          })()}
+          {tab === 'tenants' && (
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-56 animate-pulse" />}>
+              <AdminTenantsTab
+                db={db}
+                expandedTenantOverrideId={expandedTenantOverrideId}
+                setExpandedTenantOverrideId={setExpandedTenantOverrideId}
+                onOpenInsights={(id) => setInsightsTenantId(id)}
+                onOpenBranchActions={(id) => setBranchActionsTenantId(id)}
+                onEnterSupportPanel={onEnterSupportPanel}
+                onOpenTenant={onOpenTenant}
+                onChangeTenantPlan={onChangeTenantPlan}
+                onToggleTenantActive={onToggleTenantActive}
+                onUpdateTenantOverrides={onUpdateTenantOverrides}
+                setConfirmDialog={setConfirmDialog}
+              />
+            </Suspense>
+          )}
 
           {tab === 'categories' && (
             <Suspense fallback={<div className="kk-surface rounded-2xl h-56 animate-pulse" />}>
@@ -2018,6 +1651,20 @@ export const AdminPanelView = memo(function AdminPanelView({
             onJumpToOverrides={(tenantId) => setExpandedTenantOverrideId(tenantId)}
             onToggleTenantVerified={onToggleTenantVerified}
             onReviewBranchLink={onReviewBranchLink}
+            onEnterSupportPanel={onEnterSupportPanel}
+            onOpenBranchActions={(tid) => setBranchActionsTenantId(tid)}
+          />
+        </Suspense>
+      )}
+
+      {branchActionsTenantId && (
+        <Suspense fallback={null}>
+          <AdminBranchActionsModal
+            db={db}
+            tenant={db.tenants.find((t) => t.id === branchActionsTenantId) ?? null}
+            branchActions={branchActions}
+            onClose={() => setBranchActionsTenantId(null)}
+            onEnterSupportPanel={onEnterSupportPanel}
           />
         </Suspense>
       )}

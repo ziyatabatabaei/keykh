@@ -121,6 +121,10 @@ export const BranchesAndNfcTab = memo(function BranchesAndNfcTab({
   const [inviteCodeInput, setInviteCodeInput] = useState('');
   const [joinLabelInput, setJoinLabelInput] = useState('');
   const [joinError, setJoinError] = useState('');
+  const [syncServices, setSyncServices] = useState(true);
+  const [syncWorkingDays, setSyncWorkingDays] = useState(true);
+  const [syncTargetIds, setSyncTargetIds] = useState<string[]>([]);
+  const [syncNotice, setSyncNotice] = useState('');
 
   const isMultiBranch =
     tenant.businessStructure === 'multi_branch' || Boolean(tenant.parentTenantId);
@@ -550,6 +554,101 @@ export const BranchesAndNfcTab = memo(function BranchesAndNfcTab({
               );
             })}
           </div>
+
+          {isOwnerOrAdmin &&
+            ownerBranches.length > 1 &&
+            branchActions?.handleSyncBranchFromRoot && (
+              <div className="px-5 py-4 bg-slate-50/45 dark:bg-slate-950/25 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-extrabold text-slate-900 dark:text-slate-100">
+                    <RefreshCw className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400 shrink-0" />
+                    <span>همگام‌سازی انتخابی از شعبه فعلی به سایر شعب</span>
+                    <FieldInfoPopover
+                      title="همگام‌سازی انتخابی شعب"
+                      description="خدمات فعال جدید (بدون ایجاد آیتم تکراری) یا برنامه ساعات کاری هفتگی شعبه فعلی را روی شعب انتخاب‌شده اعمال می‌کند."
+                    />
+                  </div>
+                  {syncNotice && (
+                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                      {syncNotice}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={syncServices}
+                      onChange={(e) => setSyncServices(e.target.checked)}
+                      className="w-4 h-4 accent-teal-700 dark:accent-blue-500 rounded"
+                    />
+                    <span>خدمات فعال</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={syncWorkingDays}
+                      onChange={(e) => setSyncWorkingDays(e.target.checked)}
+                      className="w-4 h-4 accent-teal-700 dark:accent-blue-500 rounded"
+                    />
+                    <span>ساعات کاری هفتگی</span>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-3 mr-auto">
+                    {ownerBranches
+                      .filter((b) => b.id !== tenant.id && b.branchLinkStatus !== 'rejected')
+                      .map((b) => {
+                        const checked =
+                          syncTargetIds.length === 0 || syncTargetIds.includes(b.id);
+                        return (
+                          <label
+                            key={b.id}
+                            className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => {
+                                const allOthers = ownerBranches
+                                  .filter((x) => x.id !== tenant.id && x.branchLinkStatus !== 'rejected')
+                                  .map((x) => x.id);
+                                const current =
+                                  syncTargetIds.length === 0 ? allOthers : syncTargetIds;
+                                const next = current.includes(b.id)
+                                  ? current.filter((id) => id !== b.id)
+                                  : [...current, b.id];
+                                setSyncTargetIds(next);
+                              }}
+                              className="w-3.5 h-3.5 accent-teal-700 dark:accent-blue-500 rounded"
+                            />
+                            <span>{b.branchLabel || b.name}</span>
+                          </label>
+                        );
+                      })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const allOthers = ownerBranches
+                          .filter((x) => x.id !== tenant.id && x.branchLinkStatus !== 'rejected')
+                          .map((x) => x.id);
+                        const targets = syncTargetIds.length > 0 ? syncTargetIds : allOthers;
+                        const res = branchActions.handleSyncBranchFromRoot(tenant.id, targets, {
+                          services: syncServices,
+                          workingDays: syncWorkingDays,
+                        });
+                        if (res.ok) {
+                          setSyncNotice(`همگام‌سازی برای ${toPersianDigits(res.syncedCount ?? targets.length)} شعبه انجام شد.`);
+                          window.setTimeout(() => setSyncNotice(''), 2500);
+                        }
+                      }}
+                      className="min-h-[34px] inline-flex items-center gap-1 rounded-lg bg-teal-700 hover:bg-teal-800 dark:bg-blue-500 dark:hover:bg-blue-400 text-white dark:text-slate-950 px-3 py-1 text-[11px] font-bold cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>اعمال همگام‌سازی</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
           {!tenant.parentTenantId && effectiveUpdateStructure && canManageBranches && (
             <div className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-950/30 text-xs">

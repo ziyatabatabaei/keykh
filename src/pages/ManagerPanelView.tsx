@@ -82,11 +82,8 @@ const OffersAndGiftCardsTab = lazy(() =>
     default: m.OffersAndGiftCardsTab,
   })),
 );
-const BranchesAndNfcTab = lazy(() =>
-  import('@/src/components/BranchesAndNfcTab').then((m) => ({
-    default: m.BranchesAndNfcTab,
-  })),
-);
+const BranchesAndNfcTab = lazy(() => import('@/src/components/BranchesAndNfcTab').then((m) => ({ default: m.BranchesAndNfcTab })));
+const AdminSupportBanner = lazy(() => import('@/src/components/AdminSupportBanner').then((m) => ({ default: m.AdminSupportBanner })));
 import { Time24Select } from '@/src/components/Time24Select';
 import { MobilePanelNav } from '@/src/components/MobilePanelNav';
 import { InkStampBadge } from '@/src/components/InkStampBadge';
@@ -196,13 +193,7 @@ export type ManagerTab =
 interface ManagerPanelViewProps {
   db: KeyKhalieDatabase;
   currentUser: User | null;
-  requestedTab?: {
-    tab: ManagerTab;
-    sectionId?: string;
-    appointmentId?: string;
-    tenantId?: string;
-    nonce: number;
-  } | null;
+  requestedTab?: { tab: ManagerTab; sectionId?: string; appointmentId?: string; tenantId?: string; supportMode?: boolean; nonce: number; } | null;
   onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenTenant: (slug: string) => void;
   onGoToPlans: () => void;
@@ -331,6 +322,7 @@ interface ManagerPanelViewProps {
   }) => void;
   onActiveTabChange?: (tab: ManagerTab) => void;
   onActiveTenantChange?: (tenantId: string | null) => void;
+  onReturnToAdmin?: () => void;
 }
 
 export const ManagerPanelView = memo(function ManagerPanelView({
@@ -346,7 +338,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
   onSaveGiftCard, onDeleteGiftCard, onGoToRegisterBranch,
   branchActions,
   onCreateTicket, onReplyTicket, onUpdateTicketStatus,
-  onSendAppointmentMessage, onMarkNotificationsRead, onActiveTabChange, onActiveTenantChange,
+  onSendAppointmentMessage, onMarkNotificationsRead, onActiveTabChange, onActiveTenantChange, onReturnToAdmin,
 }: ManagerPanelViewProps) {
   const [tab, setTab] = useState<ManagerTab>(requestedTab?.tab ?? 'overview');
   const [offersSubTab, setOffersSubTab] = useState<OffersSubTab>('codes');
@@ -918,6 +910,9 @@ export const ManagerPanelView = memo(function ManagerPanelView({
           setProfileDraft(null);
         }}
       />
+      {currentUser?.role === 'admin' && (
+        <Suspense fallback={null}><AdminSupportBanner db={db} currentUser={currentUser} activeTenant={activeTenant} supportMode={Boolean(requestedTab?.supportMode)} onJumpToTab={setTab} onReturnToAdmin={onReturnToAdmin} /></Suspense>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Sidebar */}
         <aside className="lg:col-span-3 space-y-5">

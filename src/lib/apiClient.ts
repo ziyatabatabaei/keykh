@@ -643,6 +643,9 @@ export const apiClient = {
       address?: string;
       phone?: string;
       cloneServices?: boolean;
+      cloneResources?: boolean;
+      cloneWorkingDays?: boolean;
+      managerPhone?: string;
     },
   ): Promise<{ tenant?: Tenant } | null> {
     if (!isWordPressApiEnabled()) return null;
@@ -665,7 +668,7 @@ export const apiClient = {
 
   async requestBranchLink(
     tenantId: string,
-    payload: { inviteCode: string; branchLabel?: string },
+    payload: { inviteCode?: string; parentTenantId?: string; branchLabel?: string },
   ): Promise<{ tenant?: Tenant } | null> {
     if (!isWordPressApiEnabled()) return null;
     return requestJson<{ tenant?: Tenant }>(
@@ -689,6 +692,66 @@ export const apiClient = {
         body: JSON.stringify({ decision }),
       },
     );
+  },
+
+  async syncBranchesFromRoot(
+    sourceTenantId: string,
+    payload: {
+      targetTenantIds: string[];
+      services: boolean;
+      workingDays: boolean;
+    },
+  ): Promise<{ syncedCount?: number } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ syncedCount?: number }>(
+      `/tenants/${encodeURIComponent(sourceTenantId)}/sync-branches`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  async adminBranchGovernance(
+    tenantId: string,
+    payload: {
+      action: 'attach' | 'detach' | 'set_structure' | 'set_owner';
+      parentTenantId?: string;
+      businessStructure?: BusinessStructure;
+      branchLabel?: string;
+      newOwnerUserId?: string;
+    },
+  ): Promise<{ tenant?: Tenant } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ tenant?: Tenant }>(
+      `/admin/tenants/${encodeURIComponent(tenantId)}/branch-governance`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  async fetchTenantHealth(
+    tenantId: string,
+  ): Promise<{
+    tenantId: string;
+    isHealthy: boolean;
+    criticalCount: number;
+    warningCount: number;
+    issues: Array<{
+      code: string;
+      severity: 'critical' | 'warning';
+      title: string;
+      description: string;
+      targetTab: string;
+      actionLabel: string;
+    }>;
+  } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson(`/tenants/${encodeURIComponent(tenantId)}/health`, {
+      method: 'GET',
+    });
   },
 
   async toggleTenantVerified(

@@ -12,12 +12,10 @@ import {
   Appointment,
   AppointmentStatus,
   ArticleComment,
-  BookingResource,
   DateScheduleOverride,
   KeyKhalieDatabase,
   NavActionType,
   NotificationLog,
-  ResourceKind,
   ServiceItem,
   Tenant,
   User,
@@ -30,7 +28,6 @@ import {
   saveDatabase,
   saveSessionUserId,
 } from '@/src/lib/storage';
-import { DEFAULT_WORKING_DAYS, GENERATED_IMAGES } from '@/src/data/defaults';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
 import {
   applyScopedBrandAccent,
@@ -65,7 +62,8 @@ import {
 } from '@/src/lib/routing';
 import { useDocumentSeoSync } from '@/src/hooks/useDocumentSeoSync';
 import { useManagerCatalogActions } from '@/src/hooks/useManagerCatalogActions';
-import { resolveInviteLinkForRegistration, useBranchActions } from '@/src/hooks/useBranchActions';
+import { useBranchActions } from '@/src/hooks/useBranchActions';
+import { buildRegistrationMutation, type RegisterUserOrBusinessPayload } from '@/src/lib/registrationHelper';
 import { useAdminActions } from '@/src/hooks/useAdminActions';
 import { Navbar } from '@/src/components/Navbar';
 import { Footer } from '@/src/components/Footer';
@@ -90,7 +88,7 @@ import {
 } from '@/src/lib/offlineCache';
 import { HomeView } from '@/src/pages/HomeView';
 import type { ManagerTab } from '@/src/pages/ManagerPanelView';
-import { IRAN_CITY_PRESETS, LocationFilter } from '@/src/lib/geo';
+import { LocationFilter } from '@/src/lib/geo';
 
 const NotFoundView = lazy(() =>
   import('@/src/pages/NotFoundView').then((m) => ({
@@ -174,13 +172,6 @@ function loadRecentTenantSlugs(): string[] {
   } catch {
     return [];
   }
-}
-
-function inferResourceKindForPreset(preset?: string): ResourceKind {
-  if (preset === 'gamenet') return 'system';
-  if (preset === 'cafe') return 'table';
-  if (preset === 'mechanic') return 'bay';
-  return 'staff';
 }
 
 export default function App() {
@@ -273,6 +264,7 @@ export default function App() {
     sectionId?: string;
     appointmentId?: string;
     tenantId?: string;
+    supportMode?: boolean;
     nonce: number;
   } | null>(null);
   const [activeManagerTab, setActiveManagerTab] = useState<string>('overview');
@@ -1050,131 +1042,17 @@ export default function App() {
     return {};
   };
 
-  const handleRegister = (payload: {
-    name: string;
-    phone: string;
-    passwordHash: string;
-    role: Exclude<UserRole, 'admin'>;
-    businessName?: string;
-    businessSlug?: string;
-    categoryId?: string;
-    province?: string;
-    city?: string;
-    neighborhood?: string;
-    address?: string;
-    tagline?: string;
-    branchInviteCode?: string;
-    branchLabel?: string;
-    skipRedirect?: boolean;
-  }): { error?: string } => {
-    // Strictly enforce least-privilege allowlist; self-registration can never grant admin role
-    const safeRole: 'customer' | 'manager' =
-      payload.role === 'manager' ? 'manager' : 'customer';
-    if (db.users.some((u) => u.phone === payload.phone)) {
-      return { error: 'این شماره موبایل قبلاً ثبت شده است.' };
+  const handleRegister = (payload: RegisterUserOrBusinessPayload): { error?: string } => {
+    const res = buildRegistrationMutation(db, payload);
+    if (res.error || !res.updater || !res.nextUserId) return { error: res.error ?? 'خطا در ثبت اطلاعات.' };
+    updateDb(res.updater);
+    setCurrentUserId(res.nextUserId);
+    if (res.shouldRedirectManager) {
+      setActiveView('manager');
+      syncBrowserUrl({ view: 'manager' });
     }
-
-    const userId = `u-${Date.now()}`;
-    const nowIso = new Date().toISOString();
-
-    if (safeRole === 'manager') {
-      const slug = (payload.businessSlug ?? '').toLowerCase();
-      if (db.tenants.some((t) => t.slug === slug)) {
-        return { error: 'این آدرس ساب‌دامین قبلاً انتخاب شده است.' };
-      }
-      const inviteLink = resolveInviteLinkForRegistration(db, payload.branchInviteCode, payload.branchLabel);
-      if (inviteLink.error) return { error: inviteLink.error };
-      const tenantId = `t-${Date.now()}`;
-      const chosenCity = payload.city ?? 'تهران';
-      const cityPreset = IRAN_CITY_PRESETS.find((c) => c.name === chosenCity);
-      const chosenCat = db.categories.find((c) => c.id === payload.categoryId) ?? db.categories[0];
-      const newTenant: Tenant = {
-        id: tenantId,
-        slug,
-        name: payload.businessName ?? 'کسب‌وکار جدید',
-        tagline: payload.tagline ?? 'رزرو آنلاین سریع و بدون معطلی',
-        categoryId: chosenCat?.id ?? 'cat-barber',
-        planId: 'free',
-        ownerUserId: userId,
-        province: payload.province ?? cityPreset?.province ?? 'تهران',
-        city: chosenCity,
-        neighborhood: payload.neighborhood ?? 'مرکز شهر',
-        address: payload.address ?? 'آدرس خود را از پنل مدیر تکمیل کنید',
-        lat: cityPreset?.lat ?? 35.7219,
-        lng: cityPreset?.lng ?? 51.3347,
-        phone: payload.phone,
-        description: 'صفحه اختصاصی کسب‌وکار در پلتفرم کی خالیه.',
-        coverImage: chosenCat?.coverImage ?? GENERATED_IMAGES.heroStudio,
-        logoText: (payload.businessName ?? 'ک').trim().charAt(0) || 'ک',
-        slotIntervalMinutes: 30,
-        bufferMinutes: 0,
-        holidayDates: [],
-        workingDays: DEFAULT_WORKING_DAYS.map((d) => ({ ...d })),
-        visibleSections: { showDescription: true, showGallery: true, showHours: true, showContact: true },
-        ...(inviteLink.fields ?? {}),
-        isActive: true,
-        createdAt: nowIso,
-      };
-      const newUser: User = {
-        id: userId,
-        name: payload.name,
-        phone: payload.phone,
-        passwordHash: payload.passwordHash,
-        role: 'manager',
-        tenantId,
-        tenantIds: [tenantId],
-        createdAt: nowIso,
-      };
-      const defaultResource: BookingResource = {
-        id: `res-${Date.now()}`,
-        tenantId,
-        name: `${payload.name.trim()} (ظرفیت اصلی)`,
-        kind: inferResourceKindForPreset(chosenCat?.themePreset),
-        capacity: 1,
-        isActive: true,
-      };
-      updateDb((prev) => ({
-        ...prev,
-        users: [...prev.users, newUser],
-        tenants: [...prev.tenants, newTenant],
-        memberships: [
-          ...(prev.memberships ?? []),
-          {
-            id: `mem-${Date.now()}`,
-            userId,
-            tenantId,
-            role: 'owner',
-            permissions: ['*'],
-            createdAt: nowIso,
-          },
-        ],
-        resources: [...(prev.resources ?? []), defaultResource],
-      }));
-      setCurrentUserId(userId);
-      if (!payload.skipRedirect) {
-        setActiveView('manager');
-        syncBrowserUrl({ view: 'manager' });
-      }
-      playUiSound('success');
-      pushToast(`کسب‌وکار «${newTenant.name}» روی ${slug}.keykhalie.ir ساخته شد.`);
-      return {};
-    }
-
-    const newCustomer: User = {
-      id: userId,
-      name: payload.name,
-      phone: payload.phone,
-      passwordHash: payload.passwordHash,
-      role: 'customer',
-      createdAt: nowIso,
-    };
-    updateDb((prev) => ({
-      ...prev,
-      users: [...prev.users, newCustomer],
-    }));
-    setCurrentUserId(userId);
     playUiSound('success');
-    pushToast(`حساب کاربری ${newCustomer.name} ایجاد شد.`);
+    if (res.toastText) pushToast(res.toastText);
     return {};
   };
 
@@ -2419,6 +2297,9 @@ export default function App() {
         {activeView === 'register-business' && (
           <RegisterBusinessView
             categories={db.categories}
+            tenants={db.tenants}
+            users={db.users}
+            memberships={db.memberships}
             visualImage={db.siteConfig?.mediaSlots?.registerVisual}
             onBack={() => navigate('home')}
             onGoPlans={() => navigate('plans')}
@@ -2517,6 +2398,7 @@ export default function App() {
             onSubmitReview={handleSubmitTenantReview}
             onToggleFavoriteTenant={handleToggleFavoriteTenant}
             onOpenCustomerPanel={openCustomerAppointmentDeepLink}
+            onOpenTenant={openTenant}
             onMobileStickyBookingVisibleChange={setTenantStickyQuickBookVisible}
           />
         )}
@@ -2596,6 +2478,7 @@ export default function App() {
             onUpdateTicketStatus={handleUpdateTicketStatus}
             onActiveTabChange={setActiveManagerTab}
             onActiveTenantChange={setManagerActiveTenantId}
+            onReturnToAdmin={() => navigate('admin')}
           />
         )}
 
@@ -2635,6 +2518,7 @@ export default function App() {
             onReplyTicket={handleReplyTicket}
             onUpdateTicketStatus={handleUpdateTicketStatus}
             onAdminUpdateUser={handleAdminUpdateUser}
+            onEnterSupportPanel={(tenantId) => { setManagerTabRequest({ tab: 'overview', tenantId, supportMode: true, nonce: Date.now() }); navigate('manager'); }}
             onActiveTabChange={setActiveAdminTab}
           />
         )}

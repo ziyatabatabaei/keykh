@@ -1455,7 +1455,7 @@ test('Phase 2 UX & parity: drag-and-drop profile layout builder, social header, 
   assert.ok(successTsx.includes('kk-check-path'));
   assert.ok(read('src/components/AuthModal.tsx').includes('<RegistrationSuccessScreen'));
   assert.ok(read('src/pages/RegisterBusinessView.tsx').includes('<RegistrationSuccessScreen'));
-  assert.ok(read('src/App.tsx').includes('skipRedirect'));
+  assert.ok(read('src/App.tsx').includes('skipRedirect') || read('src/lib/registrationHelper.ts').includes('skipRedirect'));
 
   // 6) Footer list rows no longer use nested kk-box-sub wrappers
   assert.ok(!read('src/components/Footer.tsx').includes('kk-box-sub'));
@@ -6056,8 +6056,11 @@ test('Phase 36: swipe isolation, valid gallery animations, Admin parity, and bus
   assert.ok(adminSrc.includes('FieldInfoPopover'));
   assert.ok(adminSrc.includes('kk-tab-panel-enter'));
   assert.ok(adminSrc.includes('overflow-x-clip'));
+  const adminTenantsSrc = read('src/components/AdminTenantsTab.tsx');
   assert.ok(adminSrc.includes('AdminTenantInsightsModal'));
-  assert.ok(adminSrc.includes('جزئیات کامل و آمار'));
+  assert.ok(adminSrc.includes('AdminTenantsTab'));
+  assert.ok(adminTenantsSrc.includes('onOpenInsights(t.id)'));
+  assert.ok(adminTenantsSrc.includes('جزئیات'));
 
   // 5. Updated AGENTS.md rules gate + parity law
   const agentsSrc = read('AGENTS.md');
@@ -6150,13 +6153,16 @@ test('Phase 37: zero native select tags site-wide and Admin businesses search/fi
   }
   assert.deepEqual(offenders, [], `Found remaining native <select> tags in: ${offenders.join(', ')}`);
 
-  const adminSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/AdminPanelView.tsx'), 'utf8');
+  const adminSrc =
+    fs.readFileSync(path.resolve(process.cwd(), 'src/pages/AdminPanelView.tsx'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminTenantsTab.tsx'), 'utf8');
   assert.ok(adminSrc.includes('tenantSearch'));
   assert.ok(adminSrc.includes('tenantStatusFilter'));
   assert.ok(adminSrc.includes('tenantPlanFilter'));
   assert.ok(adminSrc.includes('tenantSort'));
-  assert.ok(adminSrc.includes('بیشترین مصرف فضا'));
-  assert.ok(adminSrc.includes('بیشترین تعداد رزرو'));
+  assert.ok(adminSrc.includes('بیشترین فضا'));
+  assert.ok(adminSrc.includes('بیشترین رزرو'));
 });
 
 test('Phase 38: lazy ManagerGalleryTab extraction and multi-file upload FileList order fix', async () => {
@@ -7483,7 +7489,7 @@ test('Phase 61 / Multi-Branch Phase 2: enforces invite code helpers, child branc
   assert.ok(branchesTabSrc.includes('handleReviewBranchLink'));
   assert.ok(branchesTabSrc.includes('handleUnlinkBranch'));
   assert.ok(registerSrc.includes('branchInviteCode'));
-  assert.ok(registerSrc.includes('joinExistingBrand'));
+  assert.ok(registerSrc.includes('attach_existing'));
   assert.ok(managerPanelSrc.includes('branchActions={branchActions}'));
   assert.ok(adminPanelSrc.includes('onToggleTenantVerified'));
   assert.ok(insightsModalSrc.includes('onToggleTenantVerified'));
@@ -7707,3 +7713,197 @@ test('Phase 62 / Multi-Branch Phase 3: enforces team memberships, custom role pe
   assert.ok(wpAuth.includes('_kk_tenant_ids'));
 });
 
+test('Multi-Branch Phases 1–3 Completion: diagnostics, 3-mode registration, selective sync, admin governance, support mode, storefront branches & WP parity', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const lineCount = (rel: string) => read(rel).split('\n').length;
+
+  const { createSeedDatabase } = await import('../src/data/seed');
+  const { computeBranchHealthDiagnostics, getTenantTeamSummary } = await import(
+    '../src/lib/branchDiagnostics'
+  );
+  const { buildRegistrationMutation } = await import('../src/lib/registrationHelper');
+
+  const db = createSeedDatabase();
+  const baseTenant = db.tenants[0];
+  assert.ok(baseTenant);
+
+  // 1) Health Diagnostics detects critical & warning issues accurately
+  const unhealthyTenant = {
+    ...baseTenant,
+    id: 't-unhealthy-test',
+    isActive: false,
+    parentTenantId: baseTenant.id,
+    branchLinkStatus: 'pending' as const,
+    workingDays: baseTenant.workingDays.map((d) => ({ ...d, isOpen: false })),
+  };
+  const diag = computeBranchHealthDiagnostics(db, unhealthyTenant);
+  assert.equal(diag.isHealthy, false);
+  const codes = new Set(diag.issues.map((i) => i.code));
+  assert.ok(codes.has('inactive'));
+  assert.ok(codes.has('no_active_services'));
+  assert.ok(codes.has('no_active_resources'));
+  assert.ok(codes.has('all_days_closed'));
+  assert.ok(codes.has('pending_link'));
+  assert.equal(diag.criticalCount, 3);
+  assert.equal(diag.warningCount, 2);
+
+  // 2) Team summary resolves primary owner + assigned members cleanly
+  const team = getTenantTeamSummary(db, baseTenant);
+  assert.ok(team.some((m) => m.isPrimaryOwner));
+
+  // 3) Smart 3-mode registration:
+  //    (a) customer phone auto-promotes to manager without duplicate error
+  const existingCustomer = db.users.find((u) => u.role === 'customer');
+  assert.ok(existingCustomer);
+  const autoPromoteRes = buildRegistrationMutation(db, {
+    name: existingCustomer.name,
+    phone: existingCustomer.phone,
+    passwordHash: 'hash-test',
+    role: 'manager',
+    registrationMode: 'single',
+    businessName: 'کسب‌وکار آزمایشی ارتقا',
+    businessSlug: 'auto-promo-test-slug',
+    categoryId: db.categories[0]?.id,
+    province: 'تهران',
+    city: 'تهران',
+    neighborhood: 'ونک',
+  });
+  assert.equal(autoPromoteRes.error, undefined);
+  assert.equal(autoPromoteRes.nextUserId, existingCustomer.id);
+  assert.ok(autoPromoteRes.createdTenant && autoPromoteRes.updater);
+  const promotedDb = autoPromoteRes.updater(db);
+  const promotedUser = promotedDb.users.find((u) => u.id === existingCustomer.id);
+  assert.equal(promotedUser?.role, 'manager');
+  assert.ok(promotedUser?.tenantIds?.includes(autoPromoteRes.createdTenant.id));
+
+  //    (b) multi_branch_root sets structure & primary flag
+  const rootRes = buildRegistrationMutation(db, {
+    name: 'مالک برند آزمایشی',
+    phone: '09128887766',
+    passwordHash: 'hash-root',
+    role: 'manager',
+    registrationMode: 'multi_branch_root',
+    businessName: 'برند چندشعبه تست',
+    businessSlug: 'multi-root-test-slug',
+    categoryId: db.categories[0]?.id,
+    province: 'تهران',
+    city: 'تهران',
+    neighborhood: 'سعادت‌آباد',
+    branchLabel: 'شعبه مرکزی',
+  });
+  assert.equal(rootRes.error, undefined);
+  assert.equal(rootRes.createdTenant?.businessStructure, 'multi_branch');
+  assert.equal(rootRes.createdTenant?.isPrimaryBranch, true);
+  assert.equal(rootRes.createdTenant?.branchLabel, 'شعبه مرکزی');
+
+  //    (c) attach_existing via pending_brand sets branchLinkStatus: 'pending'
+  const pendingRes = buildRegistrationMutation(db, {
+    name: 'مدیر شعبه درخواست‌دهنده',
+    phone: '09127776655',
+    passwordHash: 'hash-pend',
+    role: 'manager',
+    registrationMode: 'attach_existing',
+    attachPath: 'pending_brand',
+    parentTenantId: baseTenant.id,
+    businessName: 'شعبه جدید تست',
+    businessSlug: 'pending-child-test-slug',
+    categoryId: baseTenant.categoryId,
+    province: 'تهران',
+    city: 'تهران',
+    neighborhood: 'تجریش',
+    branchLabel: 'شعبه تجریش',
+  });
+  assert.equal(pendingRes.error, undefined);
+  assert.equal(pendingRes.createdTenant?.parentTenantId, baseTenant.id);
+  assert.equal(pendingRes.createdTenant?.branchLinkStatus, 'pending');
+
+  //    (d) attach_existing via invite_code approves immediately
+  const dbWithInvite = {
+    ...db,
+    tenants: db.tenants.map((t) =>
+      t.id === baseTenant.id
+        ? { ...t, businessStructure: 'multi_branch' as const, branchInviteCode: 'KKB-TEST99' }
+        : t,
+    ),
+  };
+  const inviteRes = buildRegistrationMutation(dbWithInvite, {
+    name: 'مدیر با کد دعوت',
+    phone: '09126665544',
+    passwordHash: 'hash-inv',
+    role: 'manager',
+    registrationMode: 'attach_existing',
+    attachPath: 'invite_code',
+    branchInviteCode: 'KKB-TEST99',
+    businessName: 'شعبه کد دعوت',
+    businessSlug: 'invite-child-test-slug',
+    categoryId: baseTenant.categoryId,
+    province: 'تهران',
+    city: 'تهران',
+    neighborhood: 'اندرزگو',
+    branchLabel: 'شعبه اندرزگو',
+  });
+  assert.equal(inviteRes.error, undefined);
+  assert.equal(inviteRes.createdTenant?.parentTenantId, baseTenant.id);
+  assert.equal(inviteRes.createdTenant?.branchLinkStatus, 'approved');
+
+  // 4) Components, hooks & API parity checks
+  for (const rel of [
+    'src/components/AdminTenantsTab.tsx',
+    'src/components/AdminBranchActionsModal.tsx',
+    'src/components/AdminSupportBanner.tsx',
+    'src/components/TenantBranchesStrip.tsx',
+    'src/lib/branchDiagnostics.ts',
+    'src/lib/registrationHelper.ts',
+  ]) {
+    assert.ok(fs.existsSync(path.resolve(process.cwd(), rel)), `Missing ${rel}`);
+  }
+
+  const branchHookSrc = read('src/hooks/useBranchActions.ts');
+  for (const token of [
+    'cloneResources',
+    'cloneWorkingDays',
+    'managerPhone',
+    'handleRequestBranchLinkByRootId',
+    'handleSyncBranchFromRoot',
+    'handleAdminBranchGovernance',
+    'auditLogs',
+  ]) {
+    assert.ok(branchHookSrc.includes(token), `useBranchActions.ts missing ${token}`);
+  }
+
+  const apiClientSrc = read('src/lib/apiClient.ts');
+  for (const token of [
+    'syncBranchesFromRoot',
+    'adminBranchGovernance',
+    'fetchTenantHealth',
+    'cloneResources?: boolean',
+    'parentTenantId?: string',
+  ]) {
+    assert.ok(apiClientSrc.includes(token), `apiClient.ts missing ${token}`);
+  }
+
+  const wpBranchApi = read('wordpress-plugin/keykhalie-core/includes/class-kk-branch-api.php');
+  for (const token of [
+    '/sync-branches',
+    '/admin/tenants/(?P<id>[a-zA-Z0-9_-]+)/branch-governance',
+    '/health',
+    'handle_sync_branches',
+    'handle_admin_branch_governance',
+    'handle_tenant_health',
+    'cloneResources',
+    'managerPhone',
+    'parentTenantId',
+  ]) {
+    assert.ok(wpBranchApi.includes(token), `class-kk-branch-api.php missing ${token}`);
+  }
+
+  // 5) Anti-monolith line ceilings strictly respected
+  assert.ok(lineCount('src/pages/TenantProfileView.tsx') <= 3310);
+  assert.ok(lineCount('src/App.tsx') <= 2830);
+  assert.ok(lineCount('src/pages/ManagerPanelView.tsx') <= 2600);
+  assert.ok(lineCount('src/pages/AdminPanelView.tsx') <= 2030);
+  assert.ok(lineCount('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php') <= 2420);
+  assert.ok(lineCount('.antigravity/HANDOFF.md') <= 25);
+});

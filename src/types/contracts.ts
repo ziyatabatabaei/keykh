@@ -1007,6 +1007,17 @@ export interface SiteConfig {
   customPages: CustomPage[];
 }
 
+export interface AuditLogEntry {
+  id: string;
+  actorUserId: string;
+  actorName: string;
+  action: string;
+  targetType: 'tenant' | 'user' | 'membership' | 'branch';
+  targetId: string;
+  summary: string;
+  createdAt: string;
+}
+
 export interface KeyKhalieDatabase {
   version: number;
   users: User[];
@@ -1034,4 +1045,5 @@ export interface KeyKhalieDatabase {
   tenantGrowth?: TenantGrowthConfig[];
   siteConfig?: SiteConfig;
   contactMessages?: ContactMessage[];
+  auditLogs?: AuditLogEntry[];
 }

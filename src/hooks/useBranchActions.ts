@@ -45,6 +45,9 @@ export interface CreateChildBranchPayload {
   address?: string;
   phone?: string;
   cloneServices?: boolean;
+  cloneResources?: boolean;
+  cloneWorkingDays?: boolean;
+  managerPhone?: string;
 }
 
 export interface UpsertBranchMemberPayload {
@@ -52,6 +55,20 @@ export interface UpsertBranchMemberPayload {
   phone?: string;
   roleId: string;
   permissions?: BranchPermissionKey[];
+}
+
+export interface SyncBranchOptions {
+  services?: boolean;
+  workingDays?: boolean;
+}
+
+export interface AdminBranchGovernancePayload {
+  tenantId: string;
+  action: 'attach' | 'detach' | 'set_structure' | 'set_owner';
+  parentTenantId?: string;
+  businessStructure?: BusinessStructure;
+  branchLabel?: string;
+  newOwnerUserId?: string;
 }
 
 export interface BranchActionsApi {
@@ -76,11 +93,24 @@ export interface BranchActionsApi {
     inviteCode: string,
     branchLabel?: string,
   ) => { ok: boolean; error?: string };
+  handleRequestBranchLinkByRootId: (
+    tenantId: string,
+    parentTenantId: string,
+    branchLabel?: string,
+  ) => { ok: boolean; error?: string };
   handleReviewBranchLink: (
     childTenantId: string,
     decision: 'approved' | 'rejected',
   ) => { ok: boolean; error?: string };
   handleUnlinkBranch: (childTenantId: string) => { ok: boolean; error?: string };
+  handleSyncBranchFromRoot: (
+    sourceTenantId: string,
+    targetTenantIds: string[],
+    options: SyncBranchOptions,
+  ) => { ok: boolean; error?: string; syncedCount?: number };
+  handleAdminBranchGovernance: (
+    payload: AdminBranchGovernancePayload,
+  ) => { ok: boolean; error?: string };
   handleUpsertBranchMember: (
     tenantId: string,
     payload: UpsertBranchMemberPayload,
@@ -381,20 +411,38 @@ export function useBranchActions({
         slotIntervalMinutes: rootTenant.slotIntervalMinutes,
         bufferMinutes: rootTenant.bufferMinutes,
         holidayDates: [...(rootTenant.holidayDates ?? [])],
-        workingDays: rootTenant.workingDays.map((d) => ({ ...d })),
+        workingDays:
+          payload.cloneWorkingDays === false
+            ? DEFAULT_WORKING_DAYS.map((d) => ({ ...d }))
+            : rootTenant.workingDays.map((d) => ({ ...d })),
         visibleSections: { ...rootTenant.visibleSections },
         isActive: true,
         createdAt: nowIso,
       };
 
-      const defaultResource: BookingResource = {
-        id: generateSecureId('res'),
-        tenantId: newTenantId,
-        name: `${branchLabel} (ظرفیت اصلی)`,
-        kind: inferBranchResourceKind(category?.themePreset),
-        capacity: 1,
-        isActive: true,
-      };
+      const clonedResources: BookingResource[] = payload.cloneResources
+        ? (db.resources ?? [])
+            .filter((r) => r.tenantId === rootTenant.id && r.isActive)
+            .map((r) => ({
+              ...r,
+              id: generateSecureId('res'),
+              tenantId: newTenantId,
+            }))
+        : [];
+
+      const resourcesToAdd: BookingResource[] =
+        clonedResources.length > 0
+          ? clonedResources
+          : [
+              {
+                id: generateSecureId('res'),
+                tenantId: newTenantId,
+                name: `${branchLabel} (ظرفیت اصلی)`,
+                kind: inferBranchResourceKind(category?.themePreset),
+                capacity: 1,
+                isActive: true,
+              },
+            ];
 
       const clonedServices: ServiceItem[] = payload.cloneServices
         ? db.services
@@ -406,16 +454,63 @@ export function useBranchActions({
             }))
         : [];
 
-      const ownerMembership: TenantMembership | null = ownerId
-        ? {
-            id: generateSecureId('mem'),
-            userId: ownerId,
-            tenantId: newTenantId,
-            role: 'owner',
-            permissions: ['*'],
-            createdAt: nowIso,
-          }
-        : null;
+      const cleanMgrPhone = payload.managerPhone
+        ? extractNormalizedIranPhoneInput(payload.managerPhone)
+        : '';
+      const assignedManager =
+        cleanMgrPhone && /^09\d{9}$/.test(cleanMgrPhone)
+          ? db.users.find(
+              (u) =>
+                !u.isDisabled &&
+                u.role !== 'admin' &&
+                extractNormalizedIranPhoneInput(u.phone) === cleanMgrPhone,
+            )
+          : undefined;
+      if (cleanMgrPhone && /^09\d{9}$/.test(cleanMgrPhone) && !assignedManager) {
+        return {
+          ok: false,
+          error: 'کاربری با شماره موبایل مدیر شعبه در سیستم پیدا نشد. ابتدا باید ثبت‌نام کند یا این فیلد را خالی بگذارید.',
+        };
+      }
+
+      const membershipsToAdd: TenantMembership[] = [];
+      if (ownerId) {
+        membershipsToAdd.push({
+          id: generateSecureId('mem'),
+          userId: ownerId,
+          tenantId: newTenantId,
+          role: 'owner',
+          roleId: 'owner',
+          permissions: ['*'],
+          createdAt: nowIso,
+        });
+      }
+      if (assignedManager && assignedManager.id !== ownerId) {
+        membershipsToAdd.push({
+          id: generateSecureId('mem'),
+          userId: assignedManager.id,
+          tenantId: newTenantId,
+          role: 'manager',
+          roleId: 'manager',
+          customRoleName: 'مدیر شعبه',
+          permissions: [
+            'tab:overview',
+            'tab:appointments',
+            'tab:customers',
+            'tab:spaces',
+            'tab:services',
+            'tab:hours',
+            'tab:profile',
+            'tab:gallery',
+            'tab:contact',
+            'tab:qr',
+            'tab:tickets',
+            'action:manage_appointments',
+            'action:edit_catalog',
+          ],
+          createdAt: nowIso,
+        });
+      }
 
       updateDb((prev) => ({
         ...prev,
@@ -426,19 +521,46 @@ export function useBranchActions({
               : t,
           )
           .concat(createdTenant),
-        resources: [...(prev.resources ?? []), defaultResource],
+        resources: [...(prev.resources ?? []), ...resourcesToAdd],
         services: [...prev.services, ...clonedServices],
-        memberships: ownerMembership
-          ? [...(prev.memberships ?? []), ownerMembership]
-          : prev.memberships,
-        users: prev.users.map((u) =>
-          u.id === ownerId
-            ? {
-                ...u,
-                tenantIds: Array.from(new Set([...(u.tenantIds ?? (u.tenantId ? [u.tenantId] : [])), newTenantId])),
-              }
-            : u,
-        ),
+        memberships:
+          membershipsToAdd.length > 0
+            ? [...(prev.memberships ?? []), ...membershipsToAdd]
+            : prev.memberships,
+        users: prev.users.map((u) => {
+          if (u.id === ownerId) {
+            return {
+              ...u,
+              tenantIds: Array.from(
+                new Set([...(u.tenantIds ?? (u.tenantId ? [u.tenantId] : [])), newTenantId]),
+              ),
+            };
+          }
+          if (assignedManager && u.id === assignedManager.id) {
+            return {
+              ...u,
+              role: u.role === 'customer' ? 'manager' : u.role,
+              tenantId: u.tenantId || newTenantId,
+              tenantIds: Array.from(
+                new Set([...(u.tenantIds ?? (u.tenantId ? [u.tenantId] : [])), newTenantId]),
+              ),
+            };
+          }
+          return u;
+        }),
+        auditLogs: [
+          {
+            id: generateSecureId('aud'),
+            actorUserId: currentUser?.id ?? 'system',
+            actorName: currentUser?.name ?? 'سیستم',
+            action: 'create_child_branch',
+            targetType: 'branch' as const,
+            targetId: newTenantId,
+            summary: `ایجاد شعبه «${branchName}» زیر نظر «${rootTenant.name}»${assignedManager ? ` با مدیر مستقل «${assignedManager.name}»` : ''}`,
+            createdAt: nowIso,
+          },
+          ...(prev.auditLogs ?? []),
+        ].slice(0, 200),
       }));
 
       if (isWordPressApiEnabled()) {
@@ -453,6 +575,9 @@ export function useBranchActions({
             address: createdTenant.address,
             phone: createdTenant.phone,
             cloneServices: Boolean(payload.cloneServices),
+            cloneResources: Boolean(payload.cloneResources),
+            cloneWorkingDays: payload.cloneWorkingDays !== false,
+            ...(cleanMgrPhone ? { managerPhone: cleanMgrPhone } : {}),
           })
           .catch(() => undefined);
       }
@@ -867,14 +992,390 @@ export function useBranchActions({
     [currentUser, db, pushToast, updateDb],
   );
 
+  const handleRequestBranchLinkByRootId = useCallback(
+    (
+      tenantId: string,
+      parentTenantId: string,
+      branchLabel?: string,
+    ): { ok: boolean; error?: string } => {
+      if (!canUserManageTenant(db, currentUser, tenantId, 'action:manage_branches')) {
+        const msg = 'شما مجوز ثبت درخواست اتصال برای این کسب‌وکار را ندارید.';
+        pushToast(msg, 'error');
+        return { ok: false, error: msg };
+      }
+      const currentTenant = db.tenants.find((t) => t.id === tenantId);
+      const targetRoot = db.tenants.find((t) => t.id === parentTenantId && !t.parentTenantId);
+      if (!currentTenant || !targetRoot) {
+        return { ok: false, error: 'کسب‌وکار مبدا یا برند مقصد یافت نشد.' };
+      }
+      if (targetRoot.id === currentTenant.id) {
+        return { ok: false, error: 'نمی‌توانید کسب‌وکار را به خودش متصل کنید.' };
+      }
+      const hasChildren = db.tenants.some(
+        (t) => t.parentTenantId === currentTenant.id && t.branchLinkStatus !== 'rejected',
+      );
+      if (hasChildren) {
+        return { ok: false, error: 'این مجموعه شعبه مرکزی است و نمی‌تواند زیرمجموعه برند دیگری شود.' };
+      }
+
+      const cleanLabel = branchLabel?.trim().slice(0, 60);
+      const nowIso = new Date().toISOString();
+      updateDb((prev) => ({
+        ...prev,
+        tenants: prev.tenants.map((t) =>
+          t.id === currentTenant.id
+            ? {
+                ...t,
+                parentTenantId: targetRoot.id,
+                businessStructure: 'multi_branch',
+                branchLinkStatus: 'pending',
+                isPrimaryBranch: false,
+                ...(cleanLabel ? { branchLabel: cleanLabel } : {}),
+              }
+            : t,
+        ),
+        auditLogs: [
+          {
+            id: generateSecureId('aud'),
+            actorUserId: currentUser?.id ?? 'system',
+            actorName: currentUser?.name ?? 'سیستم',
+            action: 'request_branch_link_pending',
+            targetType: 'branch' as const,
+            targetId: currentTenant.id,
+            summary: `درخواست اتصال «${currentTenant.name}» به «${targetRoot.name}» (در انتظار تایید)`,
+            createdAt: nowIso,
+          },
+          ...(prev.auditLogs ?? []),
+        ].slice(0, 200),
+      }));
+
+      if (isWordPressApiEnabled()) {
+        void apiClient
+          .requestBranchLink(currentTenant.id, {
+            parentTenantId: targetRoot.id,
+            ...(cleanLabel ? { branchLabel: cleanLabel } : {}),
+          })
+          .catch(() => undefined);
+      }
+
+      playUiSound('success');
+      pushToast(`درخواست اتصال به «${targetRoot.name}» ارسال شد و منتظر تایید است.`);
+      return { ok: true };
+    },
+    [currentUser, db, pushToast, updateDb],
+  );
+
+  const handleSyncBranchFromRoot = useCallback(
+    (
+      sourceTenantId: string,
+      targetTenantIds: string[],
+      options: SyncBranchOptions,
+    ): { ok: boolean; error?: string; syncedCount?: number } => {
+      const role = getUserBranchRole(db, currentUser, sourceTenantId);
+      if (role !== 'owner' && role !== 'admin') {
+        const msg = 'فقط مالک کل برند یا ادمین می‌تواند خدمات و ساعات کاری را بین شعب همگام کند.';
+        pushToast(msg, 'error');
+        return { ok: false, error: msg };
+      }
+      if (!options.services && !options.workingDays) {
+        return { ok: false, error: 'حداقل یکی از گزینه‌های خدمات یا ساعات کاری را انتخاب کنید.' };
+      }
+      const source = db.tenants.find((t) => t.id === sourceTenantId);
+      if (!source) return { ok: false, error: 'شعبه مبدا یافت نشد.' };
+
+      const rootId = source.parentTenantId ?? source.id;
+      const validTargets = Array.from(new Set(targetTenantIds)).filter((tid) => {
+        if (tid === sourceTenantId) return false;
+        const target = db.tenants.find((t) => t.id === tid);
+        if (!target) return false;
+        return (target.parentTenantId ?? target.id) === rootId;
+      });
+      if (validTargets.length === 0) {
+        return { ok: false, error: 'حداقل یک شعبه مقصد از همین برند انتخاب کنید.' };
+      }
+
+      const sourceServices = db.services.filter((s) => s.tenantId === sourceTenantId && s.isActive);
+      const nowIso = new Date().toISOString();
+
+      updateDb((prev) => {
+        const nextServices = [...prev.services];
+        if (options.services && sourceServices.length > 0) {
+          for (const targetId of validTargets) {
+            const existingNames = new Set(
+              nextServices
+                .filter((s) => s.tenantId === targetId)
+                .map((s) => s.name.trim().toLowerCase()),
+            );
+            for (const src of sourceServices) {
+              if (existingNames.has(src.name.trim().toLowerCase())) continue;
+              nextServices.push({
+                ...src,
+                id: generateSecureId('svc'),
+                tenantId: targetId,
+              });
+            }
+          }
+        }
+
+        const targetSet = new Set(validTargets);
+        const nextTenants = options.workingDays
+          ? prev.tenants.map((t) =>
+              targetSet.has(t.id)
+                ? {
+                    ...t,
+                    workingDays: source.workingDays.map((d) => ({ ...d })),
+                    slotIntervalMinutes: source.slotIntervalMinutes,
+                    bufferMinutes: source.bufferMinutes,
+                  }
+                : t,
+            )
+          : prev.tenants;
+
+        return {
+          ...prev,
+          tenants: nextTenants,
+          services: nextServices,
+          auditLogs: [
+            {
+              id: generateSecureId('aud'),
+              actorUserId: currentUser?.id ?? 'system',
+              actorName: currentUser?.name ?? 'سیستم',
+              action: 'sync_branches',
+              targetType: 'branch' as const,
+              targetId: sourceTenantId,
+              summary: `همگام‌سازی انتخابی (${[options.services ? 'خدمات' : '', options.workingDays ? 'ساعات کاری' : ''].filter(Boolean).join(' و ')}) از «${source.name}» به ${validTargets.length} شعبه`,
+              createdAt: nowIso,
+            },
+            ...(prev.auditLogs ?? []),
+          ].slice(0, 200),
+        };
+      });
+
+      if (isWordPressApiEnabled()) {
+        void apiClient
+          .syncBranchesFromRoot(sourceTenantId, {
+            targetTenantIds: validTargets,
+            services: Boolean(options.services),
+            workingDays: Boolean(options.workingDays),
+          })
+          .catch(() => undefined);
+      }
+
+      playUiSound('success');
+      pushToast(`تنظیمات انتخابی با ${validTargets.length} شعبه همگام شد.`);
+      return { ok: true, syncedCount: validTargets.length };
+    },
+    [currentUser, db, pushToast, updateDb],
+  );
+
+  const handleAdminBranchGovernance = useCallback(
+    (payload: AdminBranchGovernancePayload): { ok: boolean; error?: string } => {
+      if (currentUser?.role !== 'admin') {
+        const msg = 'این عملیات فقط در اختیار ادمین کل پلتفرم است.';
+        pushToast(msg, 'error');
+        return { ok: false, error: msg };
+      }
+      const target = db.tenants.find((t) => t.id === payload.tenantId);
+      if (!target) return { ok: false, error: 'کسب‌وکار مورد نظر یافت نشد.' };
+
+      const nowIso = new Date().toISOString();
+      let summary = '';
+
+      if (payload.action === 'attach') {
+        const parent = db.tenants.find(
+          (t) => t.id === payload.parentTenantId && !t.parentTenantId,
+        );
+        if (!parent || parent.id === target.id) {
+          return { ok: false, error: 'برند مادر انتخاب‌شده معتبر نیست.' };
+        }
+        const hasChildren = db.tenants.some(
+          (t) => t.parentTenantId === target.id && t.branchLinkStatus !== 'rejected',
+        );
+        if (hasChildren) {
+          return {
+            ok: false,
+            error: 'این کسب‌وکار خود دارای شعبه زیرمجموعه فعال است و نمی‌تواند زیرمجموعه برند دیگری شود.',
+          };
+        }
+        const cleanLabel = payload.branchLabel?.trim().slice(0, 60);
+        summary = `اتصال «${target.name}» به عنوان شعبه «${parent.name}»`;
+        updateDb((prev) => ({
+          ...prev,
+          tenants: prev.tenants.map((t) => {
+            if (t.id === target.id) {
+              return {
+                ...t,
+                parentTenantId: parent.id,
+                businessStructure: 'multi_branch',
+                branchLinkStatus: 'approved',
+                isPrimaryBranch: false,
+                ...(cleanLabel ? { branchLabel: cleanLabel } : {}),
+              };
+            }
+            if (t.id === parent.id) {
+              return { ...t, businessStructure: 'multi_branch', isPrimaryBranch: true };
+            }
+            return t;
+          }),
+          auditLogs: [
+            {
+              id: generateSecureId('aud'),
+              actorUserId: currentUser.id,
+              actorName: currentUser.name,
+              action: 'admin_branch_attach',
+              targetType: 'tenant' as const,
+              targetId: target.id,
+              summary,
+              createdAt: nowIso,
+            },
+            ...(prev.auditLogs ?? []),
+          ].slice(0, 200),
+        }));
+      } else if (payload.action === 'detach') {
+        summary = `جداسازی شعبه «${target.name}» و تبدیل به کسب‌وکار مستقل`;
+        updateDb((prev) => ({
+          ...prev,
+          tenants: prev.tenants.map((t) =>
+            t.id === target.id
+              ? {
+                  ...t,
+                  parentTenantId: undefined,
+                  branchLinkStatus: undefined,
+                  isPrimaryBranch: undefined,
+                  businessStructure: 'single',
+                }
+              : t,
+          ),
+          auditLogs: [
+            {
+              id: generateSecureId('aud'),
+              actorUserId: currentUser.id,
+              actorName: currentUser.name,
+              action: 'admin_branch_detach',
+              targetType: 'tenant' as const,
+              targetId: target.id,
+              summary,
+              createdAt: nowIso,
+            },
+            ...(prev.auditLogs ?? []),
+          ].slice(0, 200),
+        }));
+      } else if (payload.action === 'set_structure') {
+        const nextStructure = payload.businessStructure === 'multi_branch' ? 'multi_branch' : 'single';
+        if (nextStructure === 'single') {
+          if (target.parentTenantId) {
+            return { ok: false, error: 'برای بازگشت به تک‌شعبه‌ای، ابتدا این شعبه را از برند مادر جدا کنید.' };
+          }
+          const hasChildren = db.tenants.some(
+            (t) => t.parentTenantId === target.id && t.branchLinkStatus !== 'rejected',
+          );
+          if (hasChildren) {
+            return { ok: false, error: 'تا زمان وجود شعبه زیرمجموعه فعال، بازگشت به تک‌شعبه‌ای ممکن نیست.' };
+          }
+        }
+        summary = `تغییر ساختار «${target.name}» به ${nextStructure === 'multi_branch' ? 'چندشعبه‌ای' : 'تک‌شعبه‌ای'}`;
+        updateDb((prev) => ({
+          ...prev,
+          tenants: prev.tenants.map((t) =>
+            t.id === target.id
+              ? {
+                  ...t,
+                  businessStructure: nextStructure,
+                  isPrimaryBranch: nextStructure === 'multi_branch' && !t.parentTenantId ? true : undefined,
+                  ...(payload.branchLabel?.trim() ? { branchLabel: payload.branchLabel.trim().slice(0, 60) } : {}),
+                }
+              : t,
+          ),
+          auditLogs: [
+            {
+              id: generateSecureId('aud'),
+              actorUserId: currentUser.id,
+              actorName: currentUser.name,
+              action: 'admin_branch_structure',
+              targetType: 'tenant' as const,
+              targetId: target.id,
+              summary,
+              createdAt: nowIso,
+            },
+            ...(prev.auditLogs ?? []),
+          ].slice(0, 200),
+        }));
+      } else if (payload.action === 'set_owner') {
+        const nextOwner = db.users.find((u) => u.id === payload.newOwnerUserId && !u.isDisabled);
+        if (!nextOwner) return { ok: false, error: 'کاربر مالک جدید یافت نشد.' };
+        summary = `انتقال مالکیت اصلی «${target.name}» به «${nextOwner.name}»`;
+        updateDb((prev) => {
+          const filteredMem = (prev.memberships ?? []).filter(
+            (m) => !(m.tenantId === target.id && m.userId === nextOwner.id),
+          );
+          return {
+            ...prev,
+            tenants: prev.tenants.map((t) =>
+              t.id === target.id ? { ...t, ownerUserId: nextOwner.id } : t,
+            ),
+            memberships: [
+              ...filteredMem,
+              {
+                id: generateSecureId('mem'),
+                userId: nextOwner.id,
+                tenantId: target.id,
+                role: 'owner',
+                roleId: 'owner',
+                permissions: ['*'],
+                createdAt: nowIso,
+              },
+            ],
+            users: prev.users.map((u) =>
+              u.id === nextOwner.id
+                ? {
+                    ...u,
+                    role: u.role === 'customer' ? 'manager' : u.role,
+                    tenantId: u.tenantId || target.id,
+                    tenantIds: Array.from(
+                      new Set([...(u.tenantIds ?? (u.tenantId ? [u.tenantId] : [])), target.id]),
+                    ),
+                  }
+                : u,
+            ),
+            auditLogs: [
+              {
+                id: generateSecureId('aud'),
+                actorUserId: currentUser.id,
+                actorName: currentUser.name,
+                action: 'admin_branch_set_owner',
+                targetType: 'tenant' as const,
+                targetId: target.id,
+                summary,
+                createdAt: nowIso,
+              },
+              ...(prev.auditLogs ?? []),
+            ].slice(0, 200),
+          };
+        });
+      }
+
+      if (isWordPressApiEnabled()) {
+        void apiClient.adminBranchGovernance(payload.tenantId, payload).catch(() => undefined);
+      }
+
+      playUiSound('success');
+      pushToast(summary || 'تغییرات ساختار شعبه ذخیره شد.');
+      return { ok: true };
+    },
+    [currentUser, db, pushToast, updateDb],
+  );
+
   return {
     handleUpdateBusinessStructure,
     handleSaveBrandRoleDefinitions,
     handleCreateChildBranch,
     handleGenerateBranchInviteCode,
     handleRequestBranchLinkByInvite,
+    handleRequestBranchLinkByRootId,
     handleReviewBranchLink,
     handleUnlinkBranch,
+    handleSyncBranchFromRoot,
+    handleAdminBranchGovernance,
     handleUpsertBranchMember,
     handleRemoveBranchMember,
   };
