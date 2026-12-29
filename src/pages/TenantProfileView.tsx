@@ -568,9 +568,12 @@ export const TenantProfileView = memo(function TenantProfileView({
   }, [selectedDate, selectedServiceId, selectedResourceId]);
 
   useEffect(() => {
-    setSelectedServiceId(services[0]?.id ?? '');
+    const qp = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const qpSvc = qp?.get('repeatService');
+    const qpRes = qp?.get('resource');
+    setSelectedServiceId(qpSvc && services.some((s) => s.id === qpSvc) ? qpSvc : (services[0]?.id ?? ''));
     setSelectedSlot(null);
-    setSelectedResourceId('');
+    setSelectedResourceId(qpRes ?? '');
     setWaitlistSlotTime(null);
     setPaymentStep(false);
     setPaymentError('');
@@ -3161,6 +3164,11 @@ export const TenantProfileView = memo(function TenantProfileView({
               onRequireAuth={onRequireAuth}
               onJoinWaitlist={onJoinWaitlist}
               onOpenCustomerPanel={onOpenCustomerPanel}
+              onRepeatLastBooking={(svcId, resId) => {
+                if (services.some((s) => s.id === svcId)) setSelectedServiceId(svcId);
+                if (resId) setSelectedResourceId(resId);
+                setSelectedSlot(null);
+              }}
             />
           </Suspense>
         </section>

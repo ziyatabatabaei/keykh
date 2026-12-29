@@ -25,6 +25,7 @@ import {
   TenantMembership,
   ThemePresetId,
   User,
+  WalkInQueueEntry,
 } from '@/src/types/contracts';
 import {
   buildNfcStandSvgMarkup,
@@ -36,6 +37,7 @@ import {
 } from '@/src/lib/nfcStand';
 import { getTenantBranchFamily } from '@/src/lib/access';
 import type { BranchActionsApi } from '@/src/hooks/useBranchActions';
+import type { Phase6ActionsApi } from '@/src/hooks/usePlatformGrowthActions';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import { SmartSelect } from '@/src/components/SmartSelectField';
 import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
@@ -58,6 +60,12 @@ const BranchTeamMembersCard = lazy(() =>
   })),
 );
 
+const WalkInLiveQueueCard = lazy(() =>
+  import('@/src/components/WalkInLiveQueueCard').then((m) => ({
+    default: m.WalkInLiveQueueCard,
+  })),
+);
+
 interface BranchesAndNfcTabProps {
   tenant: Tenant;
   allTenants: Tenant[];
@@ -71,6 +79,8 @@ interface BranchesAndNfcTabProps {
   canManageBranches?: boolean;
   mergedRoles?: BranchRoleDefinition[];
   branchActions?: BranchActionsApi;
+  walkInQueue?: WalkInQueueEntry[];
+  phase6Actions?: Phase6ActionsApi;
   onSaveNfcAndBranch?: (payload: {
     nfcStand: NfcStandConfig;
     branchLabel?: string;
@@ -100,6 +110,8 @@ export const BranchesAndNfcTab = memo(function BranchesAndNfcTab({
   canManageBranches = false,
   mergedRoles = [],
   branchActions,
+  walkInQueue = [],
+  phase6Actions,
   onSaveNfcAndBranch,
   onUpdateBusinessStructure,
   onSaveBrandRoleDefinitions,
@@ -1063,6 +1075,16 @@ export const BranchesAndNfcTab = memo(function BranchesAndNfcTab({
           />
         </div>
       </section>
+
+      {phase6Actions && (
+        <Suspense fallback={<div className="kk-surface rounded-2xl h-48 animate-pulse" />}>
+          <WalkInLiveQueueCard
+            tenant={tenant}
+            queueEntries={walkInQueue}
+            phase6Actions={phase6Actions}
+          />
+        </Suspense>
+      )}
 
       {branchActions?.handleUpsertBranchMember && (
         <Suspense fallback={<div className="kk-surface rounded-2xl h-48 animate-pulse" />}>

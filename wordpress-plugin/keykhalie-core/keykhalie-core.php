@@ -27,6 +27,7 @@ require_once KK_CORE_DIR . 'includes/class-kk-booking-engine.php';
 require_once KK_CORE_DIR . 'includes/class-kk-auth.php';
 require_once KK_CORE_DIR . 'includes/class-kk-rest-api.php';
 require_once KK_CORE_DIR . 'includes/class-kk-branch-api.php';
+require_once KK_CORE_DIR . 'includes/class-kk-growth-api.php';
 require_once KK_CORE_DIR . 'includes/class-kk-admin-page.php';
 
 /**
@@ -40,6 +41,7 @@ function kk_core_init(): void {
 	KK_Auth::init();
 	KK_REST_API::init();
 	KK_Branch_API::init();
+	KK_Growth_API::init();
 
 	if ( is_admin() ) {
 		KK_Admin_Page::init();

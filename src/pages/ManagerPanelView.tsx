@@ -55,6 +55,7 @@ import {
 import { getCategoryTerms, getVerticalResourceConfig } from '@/src/lib/terminology';
 import { ManagerBranchSwitcher } from '@/src/components/ManagerBranchSwitcher';
 import type { BranchActionsApi } from '@/src/hooks/useBranchActions';
+import type { Phase6ActionsApi } from '@/src/hooks/usePlatformGrowthActions';
 import type { OffersSubTab } from '@/src/components/OffersAndGiftCardsTab';
 
 const SpaceAndStationManager = lazy(() =>
@@ -287,10 +288,10 @@ interface ManagerPanelViewProps {
   onHydrateTenantCrm?: (tenantId: string) => void;
   onHydrateTenantGrowth?: (tenantId: string) => void;
   onSaveFinanceConfig?: (tenantId: string, finance: TenantFinanceConfig) => void;
-  onSaveSmsAndLoyalty?: (
-    tenantId: string,
-    payload: { smsRules: SmsAutomationRule[]; loyalty: LoyaltyConfig },
-  ) => void;
+  onSaveSmsAndLoyalty?: (tenantId: string, payload: { smsRules: SmsAutomationRule[]; loyalty: LoyaltyConfig }) => void;
+  onPurchaseSmsCredits?: (tenantId: string, packId: string) => void;
+  onSaveServicePassport?: (tenantId: string, payload: { customerPhone: string; customerId?: string; vertical: string; fields: Record<string, string>; notes: string }) => void;
+  onShiftDaySchedule?: (tenantId: string, date: string, fromStartTime: string, delayMinutes: number) => void;
   onSaveNfcAndBranch?: (
     tenantId: string,
     payload: { nfcStand: NfcStandConfig; branchLabel?: string },
@@ -302,7 +303,7 @@ interface ManagerPanelViewProps {
   onSaveGiftCard?: (item: GiftCard) => void;
   onDeleteGiftCard?: (id: string) => void;
   onGoToRegisterBranch?: () => void;
-  branchActions?: BranchActionsApi;
+  branchActions?: BranchActionsApi; phase6Actions?: Phase6ActionsApi;
   onCreateTicket: (payload: {
     tenantId: string;
     subject: string;
@@ -333,10 +334,10 @@ export const ManagerPanelView = memo(function ManagerPanelView({
   onSaveGalleryAlbum, onDeleteGalleryAlbum, onUpdateGalleryItemAlbum,
   onToggleGalleryVisibility, onDeleteGalleryItem, onUpdateTenantProfile,
   onUpdateUserProfile, onSaveCustomerCrm, onHydrateTenantCrm, onHydrateTenantGrowth,
-  onSaveFinanceConfig, onSaveSmsAndLoyalty, onSaveNfcAndBranch,
+  onSaveFinanceConfig, onSaveSmsAndLoyalty, onPurchaseSmsCredits, onSaveServicePassport, onShiftDaySchedule, onSaveNfcAndBranch,
   onSaveDiscountCode, onDeleteDiscountCode, onSaveServicePackage, onDeleteServicePackage,
   onSaveGiftCard, onDeleteGiftCard, onGoToRegisterBranch,
-  branchActions,
+  branchActions, phase6Actions,
   onCreateTicket, onReplyTicket, onUpdateTicketStatus,
   onSendAppointmentMessage, onMarkNotificationsRead, onActiveTabChange, onActiveTenantChange, onReturnToAdmin,
 }: ManagerPanelViewProps) {
@@ -2313,6 +2314,8 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                 crmRecords={db.customerCrm}
                 initialSelectedPhone={crmJumpPhone}
                 onSaveCustomerCrm={onSaveCustomerCrm}
+                servicePassports={db.servicePassports}
+                onSaveServicePassport={onSaveServicePassport ? (payload) => onSaveServicePassport(activeTenant.id, payload) : undefined}
               />
             </Suspense>
           )}
@@ -2344,11 +2347,10 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                 notifications={db.notifications}
                 smsRules={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.smsRules}
                 loyalty={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.loyalty}
-                onSaveSmsAndLoyalty={
-                  onSaveSmsAndLoyalty
-                    ? (payload) => onSaveSmsAndLoyalty(activeTenant.id, payload)
-                    : undefined
-                }
+                smsCredits={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.smsCredits}
+                smsCreditsTotalPurchased={db.tenantGrowth?.find((g) => g.tenantId === activeTenant.id)?.smsCreditsTotalPurchased}
+                onPurchaseSmsCredits={onPurchaseSmsCredits ? (packId) => onPurchaseSmsCredits(activeTenant.id, packId) : undefined}
+                onSaveSmsAndLoyalty={onSaveSmsAndLoyalty ? (payload) => onSaveSmsAndLoyalty(activeTenant.id, payload) : undefined}
               />
             </Suspense>
           )}
@@ -2389,7 +2391,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                 userBranchRole={getUserBranchRole(db, currentUser, activeTenant.id)}
                 canManageBranches={canUserManageTenant(db, currentUser, activeTenant.id, 'action:manage_branches')}
                 mergedRoles={getMergedRoleCatalog(db, activeTenant.id)}
-                branchActions={branchActions}
+                branchActions={branchActions} walkInQueue={db.walkInQueue} phase6Actions={phase6Actions}
                 onSaveNfcAndBranch={onSaveNfcAndBranch ? (payload) => onSaveNfcAndBranch(activeTenant.id, payload) : undefined}
                 onOpenTenant={onOpenTenant}
                 onSwitchBranch={(nextId) => {
@@ -2578,6 +2580,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
               setTab('customers');
             }}
             onSendAppointmentMessage={onSendAppointmentMessage}
+            onShiftDaySchedule={onShiftDaySchedule} phase6Actions={phase6Actions}
             setConfirmDialog={setConfirmDialog}
           />
         </Suspense>

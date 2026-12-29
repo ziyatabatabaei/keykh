@@ -1105,4 +1105,99 @@ export const apiClient = {
       body: JSON.stringify({ status: action }),
     });
   },
+
+  async fetchCustomerWallet(tenantId: string, customerId?: string): Promise<unknown | null> {
+    if (!isWordPressApiEnabled()) return null;
+    const qs = customerId ? `?customerId=${encodeURIComponent(customerId)}` : '';
+    return requestJson(`/tenants/${encodeURIComponent(tenantId)}/wallet${qs}`, {
+      method: 'GET',
+    });
+  },
+
+  async adjustCustomerWallet(
+    tenantId: string,
+    customerId: string,
+    delta: number,
+    description: string,
+  ): Promise<unknown | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson(`/tenants/${encodeURIComponent(tenantId)}/wallet/adjust`, {
+      method: 'POST',
+      body: JSON.stringify({ customerId, delta, description }),
+    });
+  },
+
+  async purchaseSmsCredits(
+    tenantId: string,
+    packId: string,
+  ): Promise<{ ok?: boolean; smsCredits?: number; smsCreditsTotalPurchased?: number } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ ok?: boolean; smsCredits?: number; smsCreditsTotalPurchased?: number }>(
+      `/tenants/${encodeURIComponent(tenantId)}/sms-credits/purchase`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ packId }),
+      },
+    );
+  },
+
+  async saveServicePassport(tenantId: string, entry: unknown): Promise<unknown | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson(`/tenants/${encodeURIComponent(tenantId)}/passport`, {
+      method: 'PUT',
+      body: JSON.stringify(entry),
+    });
+  },
+
+  async triggerDelayCascade(
+    tenantId: string,
+    payload: { date: string; fromStartTime: string; delayMinutes: number },
+  ): Promise<unknown | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson(`/tenants/${encodeURIComponent(tenantId)}/delay-cascade`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async checkInAppointment(
+    tenantId: string,
+    appointmentId: string,
+    payload: { phase: 'check_in' | 'start'; timestamp: string; thresholdMinutes?: number },
+  ): Promise<{ ok?: boolean; waitDelayMinutes?: number; compensationAmount?: number } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson(
+      `/tenants/${encodeURIComponent(tenantId)}/appointments/${encodeURIComponent(appointmentId)}/check-in`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  async fetchWalkInQueue(
+    tenantId: string,
+  ): Promise<{ entries?: import('@/src/types/contracts').WalkInQueueEntry[] } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson(`/tenants/${encodeURIComponent(tenantId)}/walk-in-queue`, {
+      method: 'GET',
+    });
+  },
+
+  async mutateWalkInQueue(
+    tenantId: string,
+    payload:
+      | { action: 'add'; customerName: string; customerPhone?: string; serviceName?: string }
+      | {
+          action: 'status';
+          ticketId: string;
+          status: import('@/src/types/contracts').WalkInQueueStatus;
+        },
+  ): Promise<{ ok?: boolean; entry?: import('@/src/types/contracts').WalkInQueueEntry } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson(`/tenants/${encodeURIComponent(tenantId)}/walk-in-queue`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
 };

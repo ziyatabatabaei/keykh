@@ -308,6 +308,11 @@ export interface ServiceItem {
   depositPercent?: number; // Optional upfront deposit percentage (0..100)
   freeCancelHours?: number; // Hours before start time allowing free cancellation
   noShowPenaltyPercent?: number; // Penalty % applied on late cancel or no-show (0..100)
+  preparationNote?: string; // Optional pre-visit instruction shown to customers before booking & in receipt
+  isGoldenHour?: boolean; // Enables off-peak / last-minute golden hour discount window
+  goldenHourDiscountPercent?: number; // Discount % applied during golden hour window (1..90)
+  goldenHourStartTime?: string; // HH:MM start of golden hour window
+  goldenHourEndTime?: string; // HH:MM end of golden hour window
   isActive: boolean;
 }
 
@@ -369,6 +374,11 @@ export interface Appointment {
   status: AppointmentStatus;
   paymentStatus: PaymentStatus;
   isManualByManager?: boolean;
+  checkedInAt?: string;
+  serviceStartedAt?: string;
+  zeroWaitThresholdMinutes?: number;
+  waitDelayMinutes?: number;
+  compensationAmount?: number;
   createdAt: string;
 }
 
@@ -402,6 +412,8 @@ export interface LoyaltyConfig {
   rewardThresholdPoints: number;
   rewardDiscountPercent: number;
   rewardTitle: string;
+  cashbackPercent?: number; // Optional % of completed appointment price credited back to customer wallet (0..50)
+  shareWalletAcrossBranches?: boolean; // Share wallet balance across approved multi-branch family when enabled
 }
 
 export interface DiscountCode {
@@ -470,7 +482,69 @@ export interface TenantGrowthConfig {
   nfcStand: NfcStandConfig;
   branchGroupId?: string;
   branchLabel?: string;
+  smsCredits?: number; // Remaining SMS credit balance for automated & marketing SMS
+  smsCreditsTotalPurchased?: number; // Cumulative SMS credits purchased (preview/production)
   updatedAt: string;
+}
+
+export interface CustomerWallet {
+  id: string;
+  customerId: string;
+  scopeTenantId: string; // Tenant root ID when brand-shared across approved branches, otherwise tenantId
+  balance: number; // Current usable credit in Toman
+  totalEarned: number;
+  totalSpent: number;
+  updatedAt: string;
+}
+
+export type WalletTransactionType =
+  | 'cashback'
+  | 'refund'
+  | 'redeem'
+  | 'manual_credit'
+  | 'manual_debit';
+
+export interface WalletTransaction {
+  id: string;
+  walletId: string;
+  customerId: string;
+  tenantId: string;
+  type: WalletTransactionType;
+  amount: number; // Signed delta (+ credit, - debit)
+  description: string;
+  appointmentId?: string;
+  createdAt: string;
+}
+
+export interface SmsCreditPack {
+  id: string;
+  title: string;
+  credits: number;
+  priceToman: number;
+  badge?: string;
+}
+
+export interface ServicePassportEntry {
+  id: string;
+  scopeTenantId: string; // Tenant root ID for approved multi-branch brands, else tenantId
+  customerPhone: string;
+  customerId?: string;
+  vertical: string;
+  fields: Record<string, string>;
+  notes: string;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface CustomerOnWaySignal {
+  id: string;
+  tenantId: string;
+  customerId?: string;
+  customerName: string;
+  customerPhone?: string;
+  desiredTime: string;
+  etaMinutes: number;
+  createdAt: string;
 }
 
 export type CustomerTag = 'vip' | 'regular' | 'new' | 'risk' | 'sensitive';
@@ -507,6 +581,19 @@ export interface WaitlistEntry {
   customerName: string;
   customerPhone: string;
   status: 'waiting' | 'notified';
+  createdAt: string;
+}
+
+export type WalkInQueueStatus = 'waiting' | 'called' | 'done' | 'cancelled';
+
+export interface WalkInQueueEntry {
+  id: string;
+  tenantId: string;
+  number: number;
+  customerName: string;
+  customerPhone?: string;
+  serviceName?: string;
+  status: WalkInQueueStatus;
   createdAt: string;
 }
 
@@ -1046,4 +1133,9 @@ export interface KeyKhalieDatabase {
   siteConfig?: SiteConfig;
   contactMessages?: ContactMessage[];
   auditLogs?: AuditLogEntry[];
+  customerWallets?: CustomerWallet[];
+  walletTransactions?: WalletTransaction[];
+  servicePassports?: ServicePassportEntry[];
+  onWaySignals?: CustomerOnWaySignal[];
+  walkInQueue?: WalkInQueueEntry[];
 }

@@ -63,6 +63,12 @@ import {
 import { useDocumentSeoSync } from '@/src/hooks/useDocumentSeoSync';
 import { useManagerCatalogActions } from '@/src/hooks/useManagerCatalogActions';
 import { useBranchActions } from '@/src/hooks/useBranchActions';
+import {
+  applyWaitlistAutoFillOnCancel,
+  applyWalletCreditOnStatusChange,
+  usePlatformGrowthActions,
+} from '@/src/hooks/usePlatformGrowthActions';
+import { buildRepeatBookingQuery } from '@/src/lib/phase4Helpers';
 import { buildRegistrationMutation, type RegisterUserOrBusinessPayload } from '@/src/lib/registrationHelper';
 import { useAdminActions } from '@/src/hooks/useAdminActions';
 import { Navbar } from '@/src/components/Navbar';
@@ -1339,15 +1345,40 @@ export default function App() {
       isRead: false,
       createdAt: nowIso,
     };
-    updateDb((prev) => ({
-      ...prev,
-      appointments: prev.appointments.map((a) => (a.id === id ? { ...a, status } : a)),
-      notifications: [alertLog, ...prev.notifications],
-    }));
+    let notifiedWaitlistName: string | null = null;
+    let creditedWalletAmount = 0;
+    let creditedWalletKind: 'cashback' | 'refund' | null = null;
+    updateDb((prev) => {
+      let nextDb: KeyKhalieDatabase = {
+        ...prev,
+        appointments: prev.appointments.map((a) => (a.id === id ? { ...a, status } : a)),
+        notifications: [alertLog, ...prev.notifications],
+      };
+      if (status === 'cancelled' && appt.status !== 'cancelled') {
+        const wl = applyWaitlistAutoFillOnCancel(nextDb, appt, nowIso);
+        nextDb = wl.nextDb;
+        notifiedWaitlistName = wl.notifiedEntry?.customerName ?? null;
+      }
+      const walletRes = applyWalletCreditOnStatusChange(nextDb, appt, status, nowIso);
+      nextDb = walletRes.nextDb;
+      creditedWalletAmount = walletRes.creditedAmount;
+      creditedWalletKind = walletRes.creditKind;
+      return nextDb;
+    });
     if (isWordPressApiEnabled()) {
       void apiClient.updateAppointmentStatus(id, status).catch(() => undefined);
     }
-    pushToast('وضعیت نوبت به‌روزرسانی شد.');
+    if (notifiedWaitlistName) {
+      pushToast(`نفر اول لیست انتظار (${notifiedWaitlistName}) به‌صورت خودکار مطلع شد.`);
+    } else if (creditedWalletAmount > 0) {
+      pushToast(
+        creditedWalletKind === 'refund'
+          ? 'مبلغ واجد شرایط به کیف پول مشتری بازگشت داده شد.'
+          : 'اعتبار کش‌بک نوبت تکمیل‌شده به کیف پول مشتری اضافه شد.',
+      );
+    } else {
+      pushToast('وضعیت نوبت به‌روزرسانی شد.');
+    }
   };
 
   const handleRescheduleAppointment = (payload: {
@@ -1780,6 +1811,18 @@ export default function App() {
   });
 
   const branchActions = useBranchActions({ db, updateDb, currentUser, pushToast });
+  const {
+    handlePurchaseSmsCredits,
+    handleSaveServicePassport,
+    handleShiftDaySchedule,
+    handleSendOnWaySignal,
+    phase6Actions,
+  } = usePlatformGrowthActions({
+    db,
+    updateDb,
+    currentUser,
+    pushToast,
+  });
 
   const {
     handleUpdateTenantOverrides,
@@ -2291,6 +2334,7 @@ export default function App() {
             onOpenLocationModal={() => setLocationModalOpen(true)}
             onClearLocationFilter={() => setLocationFilter(null)}
             onRegisterBusiness={() => navigate('register-business')}
+            onSendOnWaySignal={handleSendOnWaySignal}
           />
         )}
 
@@ -2427,6 +2471,17 @@ export default function App() {
             onSubmitReview={handleSubmitReview}
             onSendAppointmentMessage={handleSendAppointmentMessage}
             onMarkNotificationsRead={handleMarkNotificationsRead}
+            onRepeatBooking={({ tenantSlug, serviceId, resourceId }) => {
+              openTenant(tenantSlug);
+              const qs = buildRepeatBookingQuery(serviceId, resourceId);
+              if (qs && typeof window !== 'undefined') {
+                window.history.replaceState(
+                  window.history.state,
+                  '',
+                  `${window.location.pathname}${qs}`,
+                );
+              }
+            }}
           />
         )}
 
@@ -2464,6 +2519,9 @@ export default function App() {
             onHydrateTenantGrowth={handleHydrateTenantGrowth}
             onSaveFinanceConfig={handleSaveFinanceConfig}
             onSaveSmsAndLoyalty={handleSaveSmsAndLoyalty}
+            onPurchaseSmsCredits={handlePurchaseSmsCredits}
+            onSaveServicePassport={handleSaveServicePassport}
+            onShiftDaySchedule={handleShiftDaySchedule}
             onSaveNfcAndBranch={handleSaveNfcAndBranch}
             onSaveDiscountCode={handleSaveDiscountCode}
             onDeleteDiscountCode={handleDeleteDiscountCode}
@@ -2473,6 +2531,7 @@ export default function App() {
             onDeleteGiftCard={handleDeleteGiftCard}
             onGoToRegisterBranch={() => navigate('register-business')}
             branchActions={branchActions}
+            phase6Actions={phase6Actions}
             onCreateTicket={handleCreateTicket}
             onReplyTicket={handleReplyTicket}
             onUpdateTicketStatus={handleUpdateTicketStatus}

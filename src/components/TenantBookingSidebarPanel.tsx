@@ -6,7 +6,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  FileText,
   List,
+  Repeat,
+  ShieldCheck,
+  Sparkles,
   UserRound,
 } from 'lucide-react';
 import {
@@ -37,10 +41,17 @@ import {
   type HorizonPeriod,
 } from '@/src/components/LiveHorizonScrubber';
 import { playUiSound } from '@/src/lib/soundEffects';
+import { computeGoldenHourPrice, getLastRepeatableBooking } from '@/src/lib/phase4Helpers';
 
 const TenantPaymentGatewayBox = lazy(() =>
   import('@/src/components/TenantPaymentGatewayBox').then((m) => ({
     default: m.TenantPaymentGatewayBox,
+  })),
+);
+
+const GroupBookingPlannerCard = lazy(() =>
+  import('@/src/components/GroupBookingPlannerCard').then((m) => ({
+    default: m.GroupBookingPlannerCard,
   })),
 );
 
@@ -157,6 +168,7 @@ interface TenantBookingSidebarPanelProps {
     desiredTime: string;
   }) => boolean;
   onOpenCustomerPanel?: (appointmentId?: string, tenantSlug?: string) => void;
+  onRepeatLastBooking?: (serviceId: string, resourceId?: string) => void;
 }
 
 export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel({
@@ -240,8 +252,17 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
   onRequireAuth,
   onJoinWaitlist,
   onOpenCustomerPanel,
+  onRepeatLastBooking,
 }: TenantBookingSidebarPanelProps) {
   const dateScrollerRef = useRef<HTMLDivElement | null>(null);
+  const lastTenantBooking = currentUser
+    ? getLastRepeatableBooking(db, currentUser.id, tenant.id)
+    : null;
+  const goldenHourCheck = computeGoldenHourPrice(
+    effectiveBookingPrice,
+    selectedService,
+    selectedSlot?.startTime,
+  );
 
   const latestActiveDesktop = activeTenantBookings[0];
   const showActiveGateDesktop =
@@ -342,9 +363,17 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
       ) : (
         <>
           <div className="shrink-0 space-y-1 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-50">
-              {terms.bookingVerb}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-50">
+                {terms.bookingVerb}
+              </h2>
+              {tenant.isVerifiedByAdmin && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>کسب‌وکار تاییدشده</span>
+                </span>
+              )}
+            </div>
             <p className="text-xs leading-5 text-slate-500 dark:text-slate-400 break-words">
               {selectedResource && activePricing
                 ? `${selectedResource.name} · ${toPersianDigits(effectiveBookingDuration)} دقیقه`
@@ -352,6 +381,40 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
                   ? `${selectedService.name} · ${toPersianDigits(effectiveBookingDuration)} دقیقه`
                   : 'ابتدا یک گزینه را انتخاب کنید'}
             </p>
+            {lastTenantBooking && onRepeatLastBooking && (
+              <button
+                type="button"
+                onClick={() =>
+                  onRepeatLastBooking(lastTenantBooking.serviceId, lastTenantBooking.resourceId)
+                }
+                className="mt-1 w-full inline-flex items-center justify-between gap-2 rounded-lg border border-teal-700/30 dark:border-blue-400/30 bg-teal-50/70 dark:bg-blue-950/30 px-2.5 py-1.5 text-[11.5px] font-bold text-teal-800 dark:text-blue-300 cursor-pointer hover:opacity-90"
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0 break-words text-right">
+                  <Repeat className="w-3.5 h-3.5 shrink-0" />
+                  <span>تکرار همین نوبت ({lastTenantBooking.serviceName})</span>
+                </span>
+                <span className="shrink-0 whitespace-nowrap font-extrabold">انتخاب</span>
+              </button>
+            )}
+            {selectedService?.isGoldenHour && (selectedService.goldenHourDiscountPercent ?? 0) > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-amber-700 dark:text-amber-300 pt-0.5 tabular-nums">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  ساعت طلایی: {toPersianDigits(selectedService.goldenHourDiscountPercent ?? 0)}٪ تخفیف (
+                  {toPersianDigits(selectedService.goldenHourStartTime ?? '۱۲:۰۰')} تا{' '}
+                  {toPersianDigits(selectedService.goldenHourEndTime ?? '۱۵:۰۰')})
+                  {goldenHourCheck.isApplied && showPrices
+                    ? ` · قیمت نهایی: ${formatPersianPrice(goldenHourCheck.finalPrice)}`
+                    : ''}
+                </span>
+              </div>
+            )}
+            {selectedService?.preparationNote && (
+              <div className="flex items-start gap-1.5 text-[11px] leading-5 text-slate-600 dark:text-slate-300 pt-0.5 break-words">
+                <FileText className="w-3.5 h-3.5 text-teal-700 dark:text-blue-400 shrink-0 mt-0.5" />
+                <span>آمادگی پیش از مراجعه: {selectedService.preparationNote}</span>
+              </div>
+            )}
             {showPrices && activePricing && activePricing.finalTotal > 0 && (
               <div className="pt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums">
                 <span className="font-extrabold" style={{ color: resolvedAccentHex }}>
@@ -711,6 +774,22 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
                 </div>
               )}
             </div>
+
+            {selectedService && (
+              <Suspense fallback={null}>
+                <GroupBookingPlannerCard
+                  db={db}
+                  tenantId={tenant.id}
+                  date={selectedDate}
+                  startTime={selectedSlot?.startTime}
+                  durationMinutes={effectiveBookingDuration}
+                  unitPrice={effectiveBookingPrice}
+                  showPrices={showPrices}
+                  note={note}
+                  onNoteChange={onNoteChange}
+                />
+              </Suspense>
+            )}
 
             {/* Optional note */}
             <div className="space-y-1.5">

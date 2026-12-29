@@ -31,6 +31,7 @@ import {
 import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { computeDepositBreakdown, formatPolicyShortSummary } from '@/src/lib/bookingPolicy';
 import { ConfirmDialogState } from '@/src/components/ConfirmDialog';
+import { ResourceQrLinkButton } from '@/src/components/ResourceQrLinkButton';
 import { scrollElementBelowStickyChrome } from '@/src/lib/scroll';
 
 interface SpaceAndStationManagerProps {
@@ -849,7 +850,13 @@ export function SpaceAndStationManager({
                           })()}
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <ResourceQrLinkButton
+                            tenantName={tenant.name}
+                            tenantSlug={tenant.slug}
+                            resourceId={tbl.id}
+                            resourceName={tbl.name}
+                          />
                           <button
                             type="button"
                             onClick={() => openEditResource(tbl, zone)}
@@ -1170,7 +1177,13 @@ export function SpaceAndStationManager({
                               );
                             })()}
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <ResourceQrLinkButton
+                              tenantName={tenant.name}
+                              tenantSlug={tenant.slug}
+                              resourceId={st.id}
+                              resourceName={st.name}
+                            />
                             <button
                               type="button"
                               onClick={() => openEditResource(st, dev.id)}
@@ -1673,7 +1686,13 @@ export function SpaceAndStationManager({
                     </p>
                   )}
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <ResourceQrLinkButton
+                    tenantName={tenant.name}
+                    tenantSlug={tenant.slug}
+                    resourceId={res.id}
+                    resourceName={res.name}
+                  />
                   <button
                     type="button"
                     onClick={() => openEditResource(res, 'generic')}

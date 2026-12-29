@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -21,8 +21,15 @@ import {
   CustomerCrmRecord,
   CustomerTag,
   ReviewItem,
+  ServicePassportEntry,
   Tenant,
 } from '@/src/types/contracts';
+
+const ServicePassportEditor = lazy(() =>
+  import('@/src/components/ServicePassportEditor').then((m) => ({
+    default: m.ServicePassportEditor,
+  })),
+);
 import {
   buildCrmCsv,
   buildCustomerSummaries,
@@ -55,6 +62,14 @@ interface CustomerCrmTabProps {
   crmRecords?: CustomerCrmRecord[];
   initialSelectedPhone?: { phone: string; nonce: number } | null;
   onSaveCustomerCrm?: (record: CustomerCrmRecord) => void;
+  servicePassports?: ServicePassportEntry[];
+  onSaveServicePassport?: (payload: {
+    customerPhone: string;
+    customerId?: string;
+    vertical: string;
+    fields: Record<string, string>;
+    notes: string;
+  }) => void;
 }
 
 const FILTER_OPTIONS: { key: CustomerFilterKey; label: string }[] = [
@@ -75,6 +90,8 @@ export function CustomerCrmTab({
   crmRecords = [],
   initialSelectedPhone,
   onSaveCustomerCrm,
+  servicePassports,
+  onSaveServicePassport,
 }: CustomerCrmTabProps) {
   const todayIso = useMemo(() => getTodayIso(), []);
   const noteMeta = useMemo(() => getCrmNotePlaceholder(vertical), [vertical]);
@@ -728,6 +745,30 @@ export function CustomerCrmTab({
                       </span>
                     )}
                   </div>
+
+                  <Suspense fallback={<div className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800/50 animate-pulse" />}>
+                    <ServicePassportEditor
+                      tenantId={tenant.id}
+                      isMultiBranch={tenant.businessStructure === 'multi_branch' || Boolean(tenant.parentTenantId)}
+                      vertical={vertical}
+                      customerPhone={selectedCustomer.phone}
+                      existingPassport={(() => {
+                        const scopeId =
+                          tenant.branchLinkStatus === 'approved' && tenant.parentTenantId
+                            ? tenant.parentTenantId
+                            : tenant.id;
+                        const norm = normalizeCustomerPhone(selectedCustomer.phone);
+                        return (
+                          (servicePassports ?? []).find(
+                            (p) =>
+                              p.scopeTenantId === scopeId &&
+                              normalizeCustomerPhone(p.customerPhone) === norm,
+                          ) ?? null
+                        );
+                      })()}
+                      onSavePassport={onSaveServicePassport}
+                    />
+                  </Suspense>
                 </div>
 
                 {/* Booking History */}

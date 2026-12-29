@@ -48,6 +48,16 @@ const CustomerProfileTab = lazy(() =>
 const CustomerFavoritesTab = lazy(() =>
   import('@/src/components/CustomerFavoritesTab').then((m) => ({ default: m.CustomerFavoritesTab })),
 );
+const CustomerWalletAndRepeatCard = lazy(() =>
+  import('@/src/components/CustomerWalletAndRepeatCard').then((m) => ({
+    default: m.CustomerWalletAndRepeatCard,
+  })),
+);
+const CustomerServicePassportCard = lazy(() =>
+  import('@/src/components/CustomerServicePassportCard').then((m) => ({
+    default: m.CustomerServicePassportCard,
+  })),
+);
 
 function TenantThumb({
   tenant,
@@ -139,6 +149,11 @@ interface CustomerPanelViewProps {
     phone?: string;
     appointmentId?: string;
   }) => void;
+  onRepeatBooking?: (payload: {
+    tenantSlug: string;
+    serviceId?: string;
+    resourceId?: string;
+  }) => void;
 }
 
 export const CustomerPanelView = memo(function CustomerPanelView({
@@ -155,6 +170,7 @@ export const CustomerPanelView = memo(function CustomerPanelView({
   onSubmitReview,
   onSendAppointmentMessage,
   onMarkNotificationsRead,
+  onRepeatBooking,
 }: CustomerPanelViewProps) {
   const [activeTab, setActiveTab] = useState<'appointments' | 'favorites' | 'profile'>('appointments');
   const [filter, setFilter] = useState<'all' | 'active' | 'unread' | 'past'>('all');
@@ -728,6 +744,24 @@ export const CustomerPanelView = memo(function CustomerPanelView({
           </div>
         ))}
       </div>
+
+      <Suspense fallback={<div className="kk-surface rounded-2xl h-20 animate-pulse" />}>
+        <CustomerWalletAndRepeatCard
+          db={db}
+          currentUser={currentUser}
+          onRepeatBooking={(payload) => {
+            if (onRepeatBooking) {
+              onRepeatBooking(payload);
+            } else {
+              onOpenTenant(payload.tenantSlug);
+            }
+          }}
+        />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <CustomerServicePassportCard db={db} currentUser={currentUser} />
+      </Suspense>
 
       {/* Stacked Wallet Deck for 2+ active/upcoming bookings */}
       {(() => {
@@ -1589,9 +1623,32 @@ export const CustomerPanelView = memo(function CustomerPanelView({
                       {formatJalaliDate(item.date)} · ساعت <span className="font-mono-num">{toPersianDigits(item.desiredTime)}</span>
                     </div>
                   </div>
-                  <span className="font-semibold text-amber-700 dark:text-amber-300">
-                    در انتظار آزاد شدن ساعت
-                  </span>
+                  {item.status === 'notified' ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                        نوبت خالی شد!
+                      </span>
+                      {t && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (onRepeatBooking) {
+                              onRepeatBooking({ tenantSlug: t.slug, serviceId: item.serviceId });
+                            } else {
+                              onOpenTenant(t.slug);
+                            }
+                          }}
+                          className="rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          رزرو سریع
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="font-semibold text-amber-700 dark:text-amber-300">
+                      در انتظار آزاد شدن ساعت
+                    </span>
+                  )}
                 </div>
               );
             })}

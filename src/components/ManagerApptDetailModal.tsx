@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { lazy, memo, Suspense, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarPlus, Check, Copy, MessageSquare, Phone, Send, X } from 'lucide-react';
 import {
@@ -7,12 +7,20 @@ import {
   NotificationLog,
   Tenant,
 } from '@/src/types/contracts';
+import type { Phase6ActionsApi } from '@/src/hooks/usePlatformGrowthActions';
 import { formatJalaliDate, formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { downloadAppointmentIcs } from '@/src/lib/calendarExport';
 import { playUiSound } from '@/src/lib/soundEffects';
 import { getAppointmentStatusMeta, getPaymentStatusMeta } from '@/src/lib/statusLabels';
 import { ConfirmDialogState } from '@/src/components/ConfirmDialog';
 import { SmartSelect } from '@/src/components/SmartSelectField';
+import { LiveDelayCascadeButton } from '@/src/components/LiveDelayCascadeButton';
+
+const ZeroWaitCheckInCard = lazy(() =>
+  import('@/src/components/ZeroWaitCheckInCard').then((m) => ({
+    default: m.ZeroWaitCheckInCard,
+  })),
+);
 
 interface ManagerApptDetailModalProps {
   appt: Appointment;
@@ -31,6 +39,8 @@ interface ManagerApptDetailModalProps {
   onStartReschedule: (appt: Appointment) => void;
   onOpenCustomerProfile: (phone: string) => void;
   onSendAppointmentMessage?: (appointmentId: string, message: string) => boolean;
+  onShiftDaySchedule?: (tenantId: string, date: string, fromStartTime: string, delayMinutes: number) => void;
+  phase6Actions?: Phase6ActionsApi;
   setConfirmDialog: (dialog: ConfirmDialogState | null) => void;
 }
 
@@ -47,6 +57,8 @@ export const ManagerApptDetailModal = memo(function ManagerApptDetailModal({
   onStartReschedule,
   onOpenCustomerProfile,
   onSendAppointmentMessage,
+  onShiftDaySchedule,
+  phase6Actions,
   setConfirmDialog,
 }: ManagerApptDetailModalProps) {
   const [mgrMessageDraft, setMgrMessageDraft] = useState('');
@@ -256,7 +268,27 @@ export const ManagerApptDetailModal = memo(function ManagerApptDetailModal({
             >
               پرونده مشتری
             </button>
+            {canManageAppointments &&
+              onShiftDaySchedule &&
+              (appt.status === 'confirmed' || appt.status === 'pending') && (
+                <LiveDelayCascadeButton
+                  tenantId={activeTenant.id}
+                  date={appt.date}
+                  fromStartTime={appt.startTime}
+                  onShiftDaySchedule={onShiftDaySchedule}
+                />
+              )}
           </div>
+
+          {canManageAppointments &&
+            phase6Actions &&
+            (appt.status === 'confirmed' ||
+              appt.status === 'pending' ||
+              Boolean(appt.checkedInAt)) && (
+              <Suspense fallback={<div className="h-20 rounded-xl bg-slate-100/70 dark:bg-slate-800/40 animate-pulse" />}>
+                <ZeroWaitCheckInCard appt={appt} phase6Actions={phase6Actions} />
+              </Suspense>
+            )}
 
           {/* Direct message composer */}
           {onSendAppointmentMessage && (

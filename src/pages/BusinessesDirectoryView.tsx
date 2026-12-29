@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -28,6 +28,10 @@ import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
 import { SmartSelect } from '@/src/components/SmartSelectField';
 import { queryTenantsPage } from '@/src/lib/apiClient';
 
+const LiveFreeNowRadar = lazy(() =>
+  import('@/src/components/LiveFreeNowRadar').then((m) => ({ default: m.LiveFreeNowRadar })),
+);
+
 const DIRECTORY_PAGE_SIZE = 12;
 
 interface BusinessesDirectoryViewProps {
@@ -42,6 +46,7 @@ interface BusinessesDirectoryViewProps {
   onOpenLocationModal: () => void;
   onClearLocationFilter: () => void;
   onRegisterBusiness: () => void;
+  onSendOnWaySignal?: (tenantId: string, desiredTime: string, etaMinutes: number) => void;
 }
 
 export type SortMode = 'recommended' | 'top_rated' | 'services' | 'nearest';
@@ -58,6 +63,7 @@ export const BusinessesDirectoryView = memo(function BusinessesDirectoryView({
   onOpenLocationModal,
   onClearLocationFilter,
   onRegisterBusiness,
+  onSendOnWaySignal,
 }: BusinessesDirectoryViewProps) {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(initialCategoryId);
   const [selectedProvince, setSelectedProvince] = useState<string>(
@@ -371,6 +377,15 @@ export const BusinessesDirectoryView = memo(function BusinessesDirectoryView({
           </button>
         </div>
       </div>
+
+      <Suspense fallback={<div className="kk-surface rounded-2xl h-28 animate-pulse" />}>
+        <LiveFreeNowRadar
+          db={db}
+          cityFilter={selectedCity}
+          onOpenTenant={onOpenTenant}
+          onSendOnWay={onSendOnWaySignal}
+        />
+      </Suspense>
 
       {/* Compact Mobile-First Filters Panel */}
       <div className="kk-surface rounded-2xl p-3 sm:p-5 space-y-3 sm:space-y-4">

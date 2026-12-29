@@ -1,9 +1,13 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Award, Braces, Check, Copy, Eye, MessageSquare, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import { MotionPortalModal } from '@/src/components/MotionPrimitives';
 import { NumericInput } from '@/src/components/ValidatedInputs';
 import { playUiSound } from '@/src/lib/soundEffects';
+
+const SmsCreditsCard = lazy(() =>
+  import('@/src/components/SmsCreditsCard').then((m) => ({ default: m.SmsCreditsCard })),
+);
 import {
   Appointment,
   CustomerCrmRecord,
@@ -29,6 +33,9 @@ interface SmsMarketingTabProps {
   notifications: NotificationLog[];
   smsRules?: SmsAutomationRule[];
   loyalty?: LoyaltyConfig;
+  smsCredits?: number;
+  smsCreditsTotalPurchased?: number;
+  onPurchaseSmsCredits?: (packId: string) => void;
   onSaveSmsAndLoyalty?: (payload: {
     smsRules: SmsAutomationRule[];
     loyalty: LoyaltyConfig;
@@ -42,6 +49,9 @@ export function SmsMarketingTab({
   notifications,
   smsRules: initialRules,
   loyalty: initialLoyalty,
+  smsCredits,
+  smsCreditsTotalPurchased,
+  onPurchaseSmsCredits,
   onSaveSmsAndLoyalty,
 }: SmsMarketingTabProps) {
   const [rules, setRules] = useState<SmsAutomationRule[]>(
@@ -353,6 +363,15 @@ export function SmsMarketingTab({
         })}
       </section>
 
+      {/* SMS Credit Balance & Packs (Preview Simulation) */}
+      <Suspense fallback={<div className="kk-surface rounded-2xl h-36 animate-pulse" />}>
+        <SmsCreditsCard
+          creditsBalance={smsCredits}
+          totalPurchased={smsCreditsTotalPurchased}
+          onPurchasePack={onPurchaseSmsCredits}
+        />
+      </Suspense>
+
       {/* Loyalty Club Config */}
       <section className="kk-surface rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
@@ -445,6 +464,46 @@ export function SmsMarketingTab({
               className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
             />
           </div>
+        </div>
+
+        {/* Phase 4: Cashback % & Multi-Branch Shared Wallet */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800 items-center">
+          <NumericInput
+            id="loy-cashback"
+            label="درصد کش‌بک خودکار کیف پول (٪)"
+            min={0}
+            max={50}
+            value={loyalty.cashbackPercent ?? 0}
+            onValueChange={(_, num) => {
+              setLoyalty((prev) => ({
+                ...prev,
+                cashbackPercent: Math.max(0, Math.min(50, num || 0)),
+              }));
+              setSavedNotice(false);
+            }}
+            suffix="٪"
+            helperText="پس از تکمیل نوبت، این درصد به کیف پول مشتری برمی‌گردد."
+          />
+          {tenant.businessStructure === 'multi_branch' && (
+            <label className="flex items-start gap-2.5 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={Boolean(loyalty.shareWalletAcrossBranches)}
+                onChange={(e) => {
+                  setLoyalty((prev) => ({
+                    ...prev,
+                    shareWalletAcrossBranches: e.target.checked,
+                  }));
+                  setSavedNotice(false);
+                }}
+                className="w-4 h-4 accent-teal-700 dark:accent-blue-500 rounded mt-0.5 shrink-0"
+              />
+              <span className="text-xs leading-5 text-slate-700 dark:text-slate-200">
+                <strong className="block font-bold">کیف پول مشترک بین شعب تاییدشده</strong>
+                مشتری بتواند اعتبار کش‌بک خود را در همه شعب این برند استفاده کند.
+              </span>
+            </label>
+          )}
         </div>
 
         {/* Live customer loyalty leaderboard preview */}

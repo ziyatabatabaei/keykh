@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useRef, useState } from 'react';
 import { ChevronDown, Layers, Plus, Trash2 } from 'lucide-react';
 import { PlanLimits, ServiceItem, SubscriptionPlan } from '@/src/types/contracts';
 import { formatLimitValue } from '@/src/lib/access';
@@ -8,6 +8,12 @@ import { scrollElementBelowStickyChrome } from '@/src/lib/scroll';
 import { ConfirmDialogState } from '@/src/components/ConfirmDialog';
 import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
 import { FormattedPriceInput, NumericInput } from '@/src/components/ValidatedInputs';
+
+const ServicePrepAndGoldenHourFields = lazy(() =>
+  import('@/src/components/ServicePrepAndGoldenHourFields').then((m) => ({
+    default: m.ServicePrepAndGoldenHourFields,
+  })),
+);
 
 interface ManagerServicesTabProps {
   mode: 'full' | 'spaces-extra';
@@ -60,6 +66,11 @@ export const ManagerServicesTab = memo(function ManagerServicesTab({
   const [svcDepositPercent, setSvcDepositPercent] = useState('0');
   const [svcFreeCancelHours, setSvcFreeCancelHours] = useState('0');
   const [svcNoShowPenaltyPercent, setSvcNoShowPenaltyPercent] = useState('0');
+  const [svcPrepNote, setSvcPrepNote] = useState('');
+  const [svcIsGoldenHour, setSvcIsGoldenHour] = useState(false);
+  const [svcGoldenDiscount, setSvcGoldenDiscount] = useState('20');
+  const [svcGoldenStart, setSvcGoldenStart] = useState('12:00');
+  const [svcGoldenEnd, setSvcGoldenEnd] = useState('15:00');
   const [editingSvcId, setEditingSvcId] = useState<string | null>(null);
   const [showExtraPackages, setShowExtraPackages] = useState(false);
 
@@ -73,6 +84,11 @@ export const ManagerServicesTab = memo(function ManagerServicesTab({
     setSvcDepositPercent('0');
     setSvcFreeCancelHours('0');
     setSvcNoShowPenaltyPercent('0');
+    setSvcPrepNote('');
+    setSvcIsGoldenHour(false);
+    setSvcGoldenDiscount('20');
+    setSvcGoldenStart('12:00');
+    setSvcGoldenEnd('15:00');
   };
 
   const startEditService = (svc: ServiceItem) => {
@@ -85,6 +101,11 @@ export const ManagerServicesTab = memo(function ManagerServicesTab({
     setSvcDepositPercent(String(svc.depositPercent ?? 0));
     setSvcFreeCancelHours(String(svc.freeCancelHours ?? 0));
     setSvcNoShowPenaltyPercent(String(svc.noShowPenaltyPercent ?? 0));
+    setSvcPrepNote(svc.preparationNote ?? '');
+    setSvcIsGoldenHour(Boolean(svc.isGoldenHour));
+    setSvcGoldenDiscount(String(svc.goldenHourDiscountPercent ?? 20));
+    setSvcGoldenStart(svc.goldenHourStartTime ?? '12:00');
+    setSvcGoldenEnd(svc.goldenHourEndTime ?? '15:00');
     setServiceFormHighlight(true);
     window.setTimeout(() => {
       scrollElementBelowStickyChrome(serviceFormRef.current, { focusInput: true, extraPadding: 18 });
@@ -101,10 +122,16 @@ export const ManagerServicesTab = memo(function ManagerServicesTab({
     const depNum = Math.max(0, Math.min(100, Math.round(parseFloat(svcDepositPercent) || 0)));
     const freeHrsNum = Math.max(0, Math.min(168, Math.round(parseFloat(svcFreeCancelHours) || 0)));
     const penNum = Math.max(0, Math.min(100, Math.round(parseFloat(svcNoShowPenaltyPercent) || 0)));
+    const ghDisc = Math.max(1, Math.min(90, Math.round(parseFloat(svcGoldenDiscount) || 20)));
     const policyFields = {
       depositPercent: depNum > 0 ? depNum : undefined,
       freeCancelHours: freeHrsNum > 0 ? freeHrsNum : undefined,
       noShowPenaltyPercent: penNum > 0 ? penNum : undefined,
+      preparationNote: svcPrepNote.trim() || undefined,
+      isGoldenHour: svcIsGoldenHour || undefined,
+      goldenHourDiscountPercent: svcIsGoldenHour ? ghDisc : undefined,
+      goldenHourStartTime: svcIsGoldenHour ? svcGoldenStart : undefined,
+      goldenHourEndTime: svcIsGoldenHour ? svcGoldenEnd : undefined,
     };
 
     if (editingSvcId) {
@@ -180,6 +207,20 @@ export const ManagerServicesTab = memo(function ManagerServicesTab({
             {formatPersianPrice(breakdown.remainingAmount)}
           </p>
         )}
+        <Suspense fallback={<div className="h-12 rounded-xl bg-slate-100 dark:bg-slate-800/50 animate-pulse" />}>
+          <ServicePrepAndGoldenHourFields
+            preparationNote={svcPrepNote}
+            onPreparationNoteChange={setSvcPrepNote}
+            isGoldenHour={svcIsGoldenHour}
+            onIsGoldenHourChange={setSvcIsGoldenHour}
+            goldenHourDiscountPercent={svcGoldenDiscount}
+            onGoldenHourDiscountPercentChange={setSvcGoldenDiscount}
+            goldenHourStartTime={svcGoldenStart}
+            onGoldenHourStartTimeChange={setSvcGoldenStart}
+            goldenHourEndTime={svcGoldenEnd}
+            onGoldenHourEndTimeChange={setSvcGoldenEnd}
+          />
+        </Suspense>
       </div>
     );
   };
@@ -512,6 +553,18 @@ export const ManagerServicesTab = memo(function ManagerServicesTab({
                 <div className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                   {toPersianDigits(svc.durationMinutes)} دقیقه · {formatPersianPrice(svc.price)}
                 </div>
+                {svc.isGoldenHour && (svc.goldenHourDiscountPercent ?? 0) > 0 && (
+                  <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300 tabular-nums">
+                    ساعت طلایی: {toPersianDigits(svc.goldenHourDiscountPercent ?? 0)}٪ تخفیف (
+                    {toPersianDigits(svc.goldenHourStartTime ?? '۱۲:۰۰')} تا{' '}
+                    {toPersianDigits(svc.goldenHourEndTime ?? '۱۵:۰۰')})
+                  </div>
+                )}
+                {svc.preparationNote && (
+                  <div className="text-[11px] text-slate-600 dark:text-slate-300 break-words">
+                    آمادگی پیش از مراجعه: {svc.preparationNote}
+                  </div>
+                )}
                 {policySummary && (
                   <div className="text-[11px] font-medium text-teal-800 dark:text-teal-300">
                     {policySummary}

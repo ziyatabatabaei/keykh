@@ -7958,3 +7958,397 @@ test('Multi-Branch Phases 1–3 Hardening: Next.js SSR parity, WP audit-logs syn
   assert.ok(adminHookSrc.includes('const prevVerified = Boolean(target.isVerifiedByAdmin)'));
 });
 
+test('Part 2 Phase 4: repeat booking, waitlist auto-fill, wallet cashback/refund, golden hour, prep note, resource QR, SMS credits & WP growth API', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const lineCount = (rel: string) => read(rel).replace(/\r\n/g, '\n').split('\n').length;
+
+  const {
+    SMS_CREDIT_PACKS,
+    buildRepeatBookingQuery,
+    buildResourceQrUrl,
+    computeCashbackAmount,
+    computeEligibleRefundAmount,
+    computeGoldenHourPrice,
+    findNextWaitlistMatch,
+    getCustomerWalletBalance,
+    getLastRepeatableBooking,
+    isSlotInGoldenHour,
+    resolveWalletScopeTenantId,
+  } = await import('../src/lib/phase4Helpers');
+  const {
+    applyWaitlistAutoFillOnCancel,
+    applyWalletCreditOnStatusChange,
+  } = await import('../src/hooks/usePlatformGrowthActions');
+
+  // 1) Pure helpers
+  assert.equal(SMS_CREDIT_PACKS.length, 3);
+  assert.equal(computeCashbackAmount(500000, 10), 50000);
+  assert.equal(computeCashbackAmount(500000, 0), 0);
+  assert.equal(buildResourceQrUrl('studio-radin', 'res-1'), 'https://studio-radin.keykhalie.ir?resource=res-1');
+  assert.equal(buildRepeatBookingQuery('svc-1', 'res-1'), '?repeatService=svc-1&resource=res-1');
+
+  const ghService = {
+    isGoldenHour: true,
+    goldenHourDiscountPercent: 25,
+    goldenHourStartTime: '12:00',
+    goldenHourEndTime: '15:00',
+  };
+  assert.equal(isSlotInGoldenHour(ghService, '13:30'), true);
+  assert.equal(isSlotInGoldenHour(ghService, '16:00'), false);
+  const ghCalc = computeGoldenHourPrice(400000, ghService, '13:00');
+  assert.equal(ghCalc.isApplied, true);
+  assert.equal(ghCalc.discountAmount, 100000);
+  assert.equal(ghCalc.finalPrice, 300000);
+
+  // 2) Waitlist auto-fill on cancel
+  const db = createSeedDatabase();
+  const baseTenant = db.tenants[0];
+  const sampleAppt = {
+    ...db.appointments[0],
+    id: 'appt-p4-cancel',
+    tenantId: baseTenant.id,
+    serviceId: 'svc-p4',
+    serviceName: 'اصلاح ویژه',
+    date: '2099-05-10',
+    startTime: '14:00',
+    price: 400000,
+    depositAmount: 120000,
+    freeCancelHours: 12,
+    noShowPenaltyPercent: 50,
+    status: 'confirmed' as const,
+    paymentStatus: 'paid' as const,
+    createdAt: '2026-12-20T10:00:00.000Z',
+  };
+  assert.equal(computeEligibleRefundAmount(sampleAppt, Date.parse('2099-05-09T10:00:00.000Z')), 120000);
+  assert.equal(computeEligibleRefundAmount(sampleAppt, Date.parse('2099-05-10T12:00:00.000Z')), 60000);
+
+  const dbWithWl = {
+    ...db,
+    appointments: [sampleAppt, ...db.appointments],
+    waitlist: [
+      {
+        id: 'wl-p4-1',
+        tenantId: baseTenant.id,
+        serviceId: 'svc-p4',
+        serviceName: 'اصلاح ویژه',
+        date: '2099-05-10',
+        desiredTime: '14:00',
+        customerId: 'u-wl-1',
+        customerName: 'مریم آزمون',
+        customerPhone: '09121112233',
+        status: 'waiting' as const,
+        createdAt: '2026-12-21T08:00:00.000Z',
+      },
+    ],
+  };
+  assert.equal(findNextWaitlistMatch(dbWithWl, sampleAppt)?.id, 'wl-p4-1');
+  const wlRes = applyWaitlistAutoFillOnCancel(dbWithWl, sampleAppt, '2026-12-28T10:00:00.000Z');
+  assert.equal(wlRes.notifiedEntry?.status, 'notified');
+  assert.equal(wlRes.nextDb.waitlist?.find((w) => w.id === 'wl-p4-1')?.status, 'notified');
+  assert.ok(wlRes.nextDb.notifications.some((n) => n.recipientUserId === 'u-wl-1'));
+
+  // 3) Wallet cashback on completed & brand-shared scope across multi-branch family
+  const rootId = baseTenant.id;
+  const childId = `${rootId}-child`;
+  const multiDb = {
+    ...db,
+    tenants: [
+      { ...baseTenant, businessStructure: 'multi_branch' as const },
+      { ...baseTenant, id: childId, slug: `${baseTenant.slug}-b2`, parentTenantId: rootId, branchLinkStatus: 'approved' as const },
+    ],
+    tenantGrowth: [
+      {
+        tenantId: rootId,
+        finance: { fixedMonthlyCost: 0, variableCostPercent: 10, staffCommissionPercent: 30 },
+        smsRules: [],
+        loyalty: {
+          enabled: true,
+          pointsPer10kToman: 1,
+          rewardThresholdPoints: 100,
+          rewardDiscountPercent: 10,
+          rewardTitle: 'تخفیف',
+          cashbackPercent: 10,
+          shareWalletAcrossBranches: true,
+        },
+        nfcStand: {
+          standTitle: 'رزرو',
+          tagline: 'اسکن',
+          ctaLabel: 'شروع',
+          cardTheme: 'accent' as const,
+          includeQrFallback: true,
+        },
+        updatedAt: '2026-12-28T10:00:00.000Z',
+      },
+    ],
+  };
+  assert.equal(resolveWalletScopeTenantId(multiDb, childId), rootId);
+  const childAppt = { ...sampleAppt, id: 'appt-p4-child', tenantId: childId, status: 'confirmed' as const, price: 300000 };
+  const cbRes = applyWalletCreditOnStatusChange(multiDb, childAppt, 'completed', '2026-12-28T12:00:00.000Z');
+  assert.equal(cbRes.creditedAmount, 30000);
+  assert.equal(cbRes.creditKind, 'cashback');
+  assert.equal(getCustomerWalletBalance(cbRes.nextDb, childAppt.customerId, rootId), 30000);
+  assert.equal(getCustomerWalletBalance(cbRes.nextDb, childAppt.customerId, childId), 30000);
+
+  // Repeat last booking skips cancelled
+  const rep = getLastRepeatableBooking(
+    {
+      ...db,
+      appointments: [
+        { ...sampleAppt, id: 'appt-new-cancelled', status: 'cancelled' as const, createdAt: '2026-12-29T10:00:00.000Z' },
+        { ...sampleAppt, id: 'appt-old-ok', status: 'completed' as const, createdAt: '2026-12-28T10:00:00.000Z' },
+      ],
+    },
+    sampleAppt.customerId,
+    baseTenant.id,
+  );
+  assert.equal(rep?.id, 'appt-old-ok');
+
+  // 4) Wiring & WP growth API parity + zero silent catches
+  const growthHookSrc = read('src/hooks/usePlatformGrowthActions.ts');
+  assert.equal((growthHookSrc.match(/\.catch\(\(\) => undefined\)/g) ?? []).length, 0);
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('CustomerWalletAndRepeatCard'));
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes("item.status === 'notified'"));
+  assert.ok(read('src/components/ManagerServicesTab.tsx').includes('ServicePrepAndGoldenHourFields'));
+  assert.ok(read('src/components/SmsMarketingTab.tsx').includes('SmsCreditsCard'));
+  assert.ok(read('src/components/SpaceAndStationManager.tsx').includes('ResourceQrLinkButton'));
+  assert.ok(read('src/components/TenantBookingSidebarPanel.tsx').includes('onRepeatLastBooking'));
+  assert.ok(read('src/components/TenantBookingSidebarPanel.tsx').includes('isVerifiedByAdmin'));
+  assert.ok(read('src/lib/apiClient.ts').includes('purchaseSmsCredits'));
+  assert.ok(read('src/lib/apiClient.ts').includes('adjustCustomerWallet'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/keykhalie-core.php').includes('class-kk-growth-api.php'));
+  const wpGrowthPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-growth-api.php');
+  assert.ok(wpGrowthPhp.includes('/wallet/adjust'));
+  assert.ok(wpGrowthPhp.includes('/sms-credits/purchase'));
+  assert.ok(wpGrowthPhp.includes('/waitlist/auto-fill'));
+
+  // 5) Anti-monolith line ceilings strictly respected
+  assert.ok(lineCount('src/pages/TenantProfileView.tsx') <= 3310, `TenantProfileView=${lineCount('src/pages/TenantProfileView.tsx')}`);
+  assert.ok(lineCount('src/App.tsx') <= 2830, `App=${lineCount('src/App.tsx')}`);
+  assert.ok(lineCount('src/pages/ManagerPanelView.tsx') <= 2600, `ManagerPanelView=${lineCount('src/pages/ManagerPanelView.tsx')}`);
+  assert.ok(lineCount('src/pages/AdminPanelView.tsx') <= 2030, `AdminPanelView=${lineCount('src/pages/AdminPanelView.tsx')}`);
+  assert.ok(lineCount('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php') <= 2420);
+  assert.ok(lineCount('.antigravity/HANDOFF.md') <= 25, `HANDOFF=${lineCount('.antigravity/HANDOFF.md')}`);
+});
+
+test('Part 2 Phase 5: live free-now radar, brand-shared service passport, delay cascade & WP parity', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const lineCount = (rel: string) => read(rel).replace(/\r\n/g, '\n').split('\n').length;
+
+  const {
+    computeLiveFreeNowRadar,
+    findServicePassport,
+    getPassportTemplatesForVertical,
+    planDayDelayCascade,
+    resolvePassportScopeTenantId,
+    shiftTimeMinutes,
+  } = await import('../src/lib/phase5Helpers');
+
+  // 1) Time shifting & templates
+  assert.equal(shiftTimeMinutes('14:45', 30), '15:15');
+  assert.equal(shiftTimeMinutes('23:50', 30), '23:59');
+  assert.ok(getPassportTemplatesForVertical('barber_beauty').length >= 3);
+  assert.ok(getPassportTemplatesForVertical('clinic').some((f) => f.key === 'allergy'));
+  assert.ok(getPassportTemplatesForVertical('mechanic').some((f) => f.key === 'vehicle_plate'));
+
+  // 2) Brand-shared passport scope
+  const db = createSeedDatabase();
+  const root = db.tenants[0];
+  const childId = `${root.id}-p5-child`;
+  const multiDb = {
+    ...db,
+    tenants: [
+      { ...root, businessStructure: 'multi_branch' as const },
+      { ...root, id: childId, slug: `${root.slug}-p5`, parentTenantId: root.id, branchLinkStatus: 'approved' as const },
+    ],
+    servicePassports: [
+      {
+        id: 'psp-1',
+        scopeTenantId: root.id,
+        customerPhone: '0912-345-6789',
+        vertical: 'barber_beauty',
+        fields: { cut_spec: 'فید شماره ۱' },
+        notes: 'ترجیح مشتری روی قیچی کوتاه',
+        updatedAt: '2026-12-28T10:00:00.000Z',
+      },
+    ],
+  };
+  assert.equal(resolvePassportScopeTenantId(multiDb, childId), root.id);
+  assert.equal(findServicePassport(multiDb, childId, '09123456789')?.id, 'psp-1');
+
+  // 3) Live delay cascade skips cancelled/completed & shifts only >= fromStartTime
+  const baseAppt = db.appointments[0];
+  const cascadeDb = {
+    ...db,
+    appointments: [
+      { ...baseAppt, id: 'c1', tenantId: root.id, date: '2099-06-01', startTime: '10:00', endTime: '10:45', status: 'confirmed' as const },
+      { ...baseAppt, id: 'c2', tenantId: root.id, date: '2099-06-01', startTime: '11:00', endTime: '11:45', status: 'confirmed' as const },
+      { ...baseAppt, id: 'c3', tenantId: root.id, date: '2099-06-01', startTime: '12:00', endTime: '12:45', status: 'cancelled' as const },
+      { ...baseAppt, id: 'c4', tenantId: root.id, date: '2099-06-01', startTime: '13:00', endTime: '13:45', status: 'pending' as const },
+    ],
+  };
+  const plan = planDayDelayCascade(cascadeDb, root.id, '2099-06-01', '11:00', 15);
+  assert.deepEqual(plan.map((p) => p.appointmentId), ['c2', 'c4']);
+  assert.equal(plan[0].newStartTime, '11:15');
+  assert.equal(plan[0].newEndTime, '12:00');
+  assert.equal(plan[1].newStartTime, '13:15');
+
+  // 4) Radar returns sorted active slots cleanly
+  const radar = computeLiveFreeNowRadar(db, 90, new Date('2026-12-28T10:00:00'));
+  assert.ok(Array.isArray(radar));
+
+  // 5) Wiring, WP parity, zero silent catches & anti-monolith ceilings
+  assert.ok(read('src/pages/BusinessesDirectoryView.tsx').includes('LiveFreeNowRadar'));
+  assert.ok(read('src/components/CustomerCrmTab.tsx').includes('ServicePassportEditor'));
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('CustomerServicePassportCard'));
+  assert.ok(read('src/components/ManagerApptDetailModal.tsx').includes('LiveDelayCascadeButton'));
+  assert.ok(read('src/lib/apiClient.ts').includes('saveServicePassport'));
+  assert.ok(read('src/lib/apiClient.ts').includes('triggerDelayCascade'));
+  const wpGrowth = read('wordpress-plugin/keykhalie-core/includes/class-kk-growth-api.php');
+  assert.ok(wpGrowth.includes('/passport'));
+  assert.ok(wpGrowth.includes('/delay-cascade'));
+  assert.equal((read('src/hooks/usePlatformGrowthActions.ts').match(/\.catch\(\(\) => undefined\)/g) ?? []).length, 0);
+
+  assert.ok(lineCount('src/pages/TenantProfileView.tsx') <= 3310, `TenantProfileView=${lineCount('src/pages/TenantProfileView.tsx')}`);
+  assert.ok(lineCount('src/App.tsx') <= 2830, `App=${lineCount('src/App.tsx')}`);
+  assert.ok(lineCount('src/pages/ManagerPanelView.tsx') <= 2600, `ManagerPanelView=${lineCount('src/pages/ManagerPanelView.tsx')}`);
+  assert.ok(lineCount('src/pages/AdminPanelView.tsx') <= 2030, `AdminPanelView=${lineCount('src/pages/AdminPanelView.tsx')}`);
+  assert.ok(lineCount('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php') <= 2420);
+  assert.ok(lineCount('.antigravity/HANDOFF.md') <= 25, `HANDOFF=${lineCount('.antigravity/HANDOFF.md')}`);
+});
+
+test('Part 2 Phase 6: zero-wait check-in compensation, adjacent group booking, walk-in NFC queue & WP parity', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const lineCount = (rel: string) => read(rel).replace(/\r\n/g, '\n').split('\n').length;
+
+  const {
+    computeZeroWaitCompensation,
+    findAdjacentAvailableGroup,
+    getNextWalkInTicketNumber,
+  } = await import('../src/lib/phase6Helpers');
+  const { applyZeroWaitCheckInCompensation } = await import('../src/hooks/usePlatformGrowthActions');
+
+  // 1) Zero-Wait guarantee math + duplicate compensation guard
+  const db = createSeedDatabase();
+  const baseAppt = {
+    ...db.appointments[0],
+    id: 'zw-test-1',
+    trackingCode: 'KK-ZW01',
+    price: 200000,
+    checkedInAt: '2026-12-28T10:00:00.000Z',
+    zeroWaitThresholdMinutes: 15,
+  };
+  const onTime = computeZeroWaitCompensation(baseAppt, '2026-12-28T10:12:00.000Z', 15);
+  assert.equal(onTime.exceeded, false);
+  assert.equal(onTime.compensationAmount, 0);
+
+  const delayed = computeZeroWaitCompensation(baseAppt, '2026-12-28T10:25:00.000Z', 15);
+  assert.equal(delayed.waitMinutes, 25);
+  assert.equal(delayed.exceeded, true);
+  assert.equal(delayed.compensationAmount, 30000);
+
+  const seedWithAppt = { ...db, appointments: [baseAppt, ...db.appointments] };
+  const firstRun = applyZeroWaitCheckInCompensation(
+    seedWithAppt,
+    baseAppt,
+    '2026-12-28T10:25:00.000Z',
+    15,
+  );
+  assert.equal(firstRun.compensationAmount, 30000);
+  assert.equal(firstRun.duplicateBlocked, false);
+  const walletAfterFirst = firstRun.nextDb.customerWallets?.find(
+    (w) => w.customerId === baseAppt.customerId,
+  );
+  assert.ok((walletAfterFirst?.balance ?? 0) >= 30000);
+
+  const secondRun = applyZeroWaitCheckInCompensation(
+    firstRun.nextDb,
+    baseAppt,
+    '2026-12-28T10:30:00.000Z',
+    15,
+  );
+  assert.equal(secondRun.compensationAmount, 0);
+  assert.equal(secondRun.duplicateBlocked, true);
+
+  // 2) Adjacent / parallel group booking availability
+  const tenant = db.tenants[0];
+  const groupDb = {
+    ...db,
+    resources: [
+      {
+        id: 'grp-r1',
+        tenantId: tenant.id,
+        name: 'میز A1',
+        kind: 'table' as const,
+        capacity: 1,
+        seats: 2,
+        tableCode: 'A1',
+        zone: 'indoor' as const,
+        isActive: true,
+      },
+      {
+        id: 'grp-r2',
+        tenantId: tenant.id,
+        name: 'میز A2',
+        kind: 'table' as const,
+        capacity: 1,
+        seats: 2,
+        tableCode: 'A2',
+        zone: 'indoor' as const,
+        isActive: true,
+      },
+    ],
+    appointments: [],
+  };
+  const groupOk = findAdjacentAvailableGroup(groupDb, tenant.id, '2099-07-01', '14:00', 60, 4);
+  assert.equal(groupOk.available, true);
+  assert.equal(groupOk.resources.length, 2);
+  assert.equal(groupOk.totalFreeCapacity, 4);
+
+  const groupFail = findAdjacentAvailableGroup(groupDb, tenant.id, '2099-07-01', '14:00', 60, 6);
+  assert.equal(groupFail.available, false);
+  assert.equal(groupFail.missingCount, 2);
+
+  // 3) Sequential walk-in NFC queue numbering per tenant
+  const queue = [
+    { id: 'q1', tenantId: tenant.id, number: 4, customerName: 'علی', status: 'waiting' as const, createdAt: '2026-12-28T10:00:00.000Z' },
+    { id: 'q2', tenantId: 'other-tenant', number: 19, customerName: 'رضا', status: 'waiting' as const, createdAt: '2026-12-28T10:01:00.000Z' },
+  ];
+  assert.equal(getNextWalkInTicketNumber(queue, tenant.id), 5);
+  assert.equal(getNextWalkInTicketNumber(queue, 'brand-new'), 1);
+
+  // 4) Modular UI wiring, WP REST parity, zero silent catches & anti-monolith ceilings
+  assert.ok(read('src/components/ManagerApptDetailModal.tsx').includes('ZeroWaitCheckInCard'));
+  assert.ok(read('src/components/TenantBookingSidebarPanel.tsx').includes('GroupBookingPlannerCard'));
+  assert.ok(read('src/components/BranchesAndNfcTab.tsx').includes('WalkInLiveQueueCard'));
+  assert.ok(read('src/lib/apiClient.ts').includes('checkInAppointment'));
+  assert.ok(read('src/lib/apiClient.ts').includes('mutateWalkInQueue'));
+  const wpGrowth = read('wordpress-plugin/keykhalie-core/includes/class-kk-growth-api.php');
+  assert.ok(wpGrowth.includes('/check-in'));
+  assert.ok(wpGrowth.includes('/walk-in-queue'));
+  assert.equal((read('src/hooks/usePlatformGrowthActions.ts').match(/\.catch\(\(\) => undefined\)/g) ?? []).length, 0);
+
+  // Zero raw <select> or <input type="number"> in new Phase 6 components
+  for (const rel of [
+    'src/components/ZeroWaitCheckInCard.tsx',
+    'src/components/GroupBookingPlannerCard.tsx',
+    'src/components/WalkInLiveQueueCard.tsx',
+  ]) {
+    const src = read(rel);
+    assert.ok(!src.includes('<select'), `${rel} must not use raw <select>`);
+    assert.ok(!src.includes('type="number"'), `${rel} must not use raw <input type="number">`);
+    assert.ok(!src.includes('dangerouslySetInnerHTML'), `${rel} must not use dangerouslySetInnerHTML`);
+  }
+
+  assert.ok(lineCount('src/pages/TenantProfileView.tsx') <= 3310, `TenantProfileView=${lineCount('src/pages/TenantProfileView.tsx')}`);
+  assert.ok(lineCount('src/App.tsx') <= 2830, `App=${lineCount('src/App.tsx')}`);
+  assert.ok(lineCount('src/pages/ManagerPanelView.tsx') <= 2600, `ManagerPanelView=${lineCount('src/pages/ManagerPanelView.tsx')}`);
+  assert.ok(lineCount('src/pages/AdminPanelView.tsx') <= 2030, `AdminPanelView=${lineCount('src/pages/AdminPanelView.tsx')}`);
+  assert.ok(lineCount('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php') <= 2420);
+  assert.ok(lineCount('.antigravity/HANDOFF.md') <= 25, `HANDOFF=${lineCount('.antigravity/HANDOFF.md')}`);
+});
