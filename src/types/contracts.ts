@@ -196,7 +196,7 @@ export interface FeatureCatalogItem {
   key: string;
   name: string;
   description: string;
-  group: 'profile' | 'booking' | 'growth' | 'branding';
+  group: 'profile' | 'booking' | 'operations' | 'growth' | 'loyalty' | 'branches' | 'branding';
   globallyEnabled: boolean;
 }
 

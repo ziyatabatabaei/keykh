@@ -12,6 +12,16 @@ interface AdminCatalogTabProps {
   setConfirmDialog: (dialog: ConfirmDialogState | null) => void;
 }
 
+const GROUP_LABELS: Record<FeatureCatalogItem['group'], string> = {
+  profile: 'پروفایل',
+  booking: 'رزرو و پرداخت',
+  operations: 'عملیات و پذیرش',
+  growth: 'رشد و بازاریابی',
+  loyalty: 'وفاداری و کیف پول',
+  branches: 'چندشعبه‌ای و تیم',
+  branding: 'برندسازی',
+};
+
 export const AdminCatalogTab = memo(function AdminCatalogTab({
   featureCatalog,
   onAddFeatureCatalogItem,
@@ -101,7 +111,10 @@ export const AdminCatalogTab = memo(function AdminCatalogTab({
               options={[
                 { value: 'profile', label: 'پروفایل' },
                 { value: 'booking', label: 'رزرو و پرداخت' },
+                { value: 'operations', label: 'عملیات و پذیرش' },
                 { value: 'growth', label: 'رشد و بازاریابی' },
+                { value: 'loyalty', label: 'وفاداری و کیف پول' },
+                { value: 'branches', label: 'چندشعبه‌ای و تیم' },
                 { value: 'branding', label: 'برندسازی' },
               ]}
             />
@@ -134,9 +147,12 @@ export const AdminCatalogTab = memo(function AdminCatalogTab({
             className="p-5 flex flex-wrap items-center justify-between gap-4"
           >
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   {feat.name}
+                </span>
+                <span className="text-[11px] font-semibold text-teal-700 dark:text-blue-400">
+                  {GROUP_LABELS[feat.group] ?? feat.group}
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-num">
                   {feat.key}

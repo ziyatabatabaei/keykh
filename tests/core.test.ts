@@ -6646,9 +6646,9 @@ test('Phase 47: zero Vite build warnings, centralized canUserManageTenant helper
   const { canUserManageTenant } = await import('../src/lib/access');
   const db = createSeedDatabase();
   const t0 = db.tenants[0]!;
-  const t1 = db.tenants[1]!;
   const adminUser = db.users.find((u) => u.role === 'admin')!;
   const baseMgr = db.users.find((u) => u.role === 'manager' && u.tenantId === t0.id)!;
+  const t1 = db.tenants.find((t) => t.ownerUserId !== baseMgr.id)!;
   const custUser = db.users.find((u) => u.role === 'customer')!;
 
   assert.equal(canUserManageTenant(db, adminUser, t0.id), true);
@@ -8054,6 +8054,8 @@ test('Part 2 Phase 4: repeat booking, waitlist auto-fill, wallet cashback/refund
   const childId = `${rootId}-child`;
   const multiDb = {
     ...db,
+    customerWallets: [],
+    walletTransactions: [],
     tenants: [
       { ...baseTenant, businessStructure: 'multi_branch' as const },
       { ...baseTenant, id: childId, slug: `${baseTenant.slug}-b2`, parentTenantId: rootId, branchLinkStatus: 'approved' as const },
@@ -8352,3 +8354,42 @@ test('Part 2 Phase 6: zero-wait check-in compensation, adjacent group booking, w
   assert.ok(lineCount('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php') <= 2420);
   assert.ok(lineCount('.antigravity/HANDOFF.md') <= 25, `HANDOFF=${lineCount('.antigravity/HANDOFF.md')}`);
 });
+
+test('Stage 1: categorized 28-feature catalog, WP parity, FEATURES.md & enriched demo profiles', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  const db = createSeedDatabase();
+  assert.equal(db.featureCatalog.length, 28);
+  const groups = new Set(db.featureCatalog.map((f) => f.group));
+  for (const expectedGroup of ['profile', 'booking', 'operations', 'growth', 'loyalty', 'branches', 'branding']) {
+    assert.ok(groups.has(expectedGroup as typeof db.featureCatalog[number]['group']), `missing group ${expectedGroup}`);
+  }
+
+  // Every feature key is mapped in every plan and mirrored in WP default_feature_catalog()
+  const wpSync = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  const featuresMd = read('FEATURES.md');
+  for (const feat of db.featureCatalog) {
+    assert.ok(wpSync.includes(`'${feat.key}'`), `WP sync missing feature key ${feat.key}`);
+    assert.ok(featuresMd.includes(feat.key), `FEATURES.md missing feature key ${feat.key}`);
+    for (const plan of db.plans) {
+      assert.equal(typeof plan.features[feat.key], 'boolean', `plan ${plan.id} missing boolean for ${feat.key}`);
+    }
+  }
+
+  // Rich live demo fixtures populated for testing all Phase 1-6 features
+  const rootBarber = db.tenants.find((t) => t.id === 't-barber');
+  const childBarber = db.tenants.find((t) => t.id === 't-barber-saadat');
+  assert.equal(rootBarber?.businessStructure, 'multi_branch');
+  assert.equal(rootBarber?.isVerifiedByAdmin, true);
+  assert.equal(childBarber?.parentTenantId, 't-barber');
+  assert.equal(childBarber?.branchLinkStatus, 'approved');
+  assert.ok(db.services.some((s) => s.isGoldenHour && (s.goldenHourDiscountPercent ?? 0) > 0));
+  assert.ok(db.services.some((s) => Boolean(s.preparationNote)));
+  assert.ok((db.customerWallets ?? []).length >= 2);
+  assert.ok((db.servicePassports ?? []).length >= 2);
+  assert.ok((db.walkInQueue ?? []).length >= 2);
+  assert.ok(db.appointments.some((a) => Boolean(a.checkedInAt)));
+});
+

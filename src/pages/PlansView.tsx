@@ -159,7 +159,10 @@ export const PlansView = memo(function PlansView({
   const groupLabels: Record<string, string> = {
     profile: 'پروفایل و نمایش خدمات',
     booking: 'رزرو و پرداخت',
-    growth: 'رشد و ارتباط با مشتری',
+    operations: 'عملیات و پذیرش زنده',
+    growth: 'رشد و بازاریابی',
+    loyalty: 'وفاداری و کیف پول',
+    branches: 'چندشعبه‌ای و تیم',
     branding: 'برندسازی و شخصی‌سازی',
   };
 
@@ -746,7 +749,10 @@ export const PlansView = memo(function PlansView({
                   { id: 'all', label: 'همه امکانات' },
                   { id: 'profile', label: 'پروفایل' },
                   { id: 'booking', label: 'رزرو و پرداخت' },
-                  { id: 'growth', label: 'رشد و وفاداری' },
+                  { id: 'operations', label: 'عملیات و صف' },
+                  { id: 'growth', label: 'رشد و پیامک' },
+                  { id: 'loyalty', label: 'وفاداری و کیف پول' },
+                  { id: 'branches', label: 'چندشعبه‌ای' },
                   { id: 'branding', label: 'برندسازی' },
                 ] as const
               ).map((cat) => (
