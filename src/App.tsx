@@ -6,17 +6,13 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { installAudioAutoUnlock, playUiSound } from '@/src/lib/soundEffects';
-import { MotionRoot } from '@/src/components/MotionPrimitives';
+import { MotionRoot } from '@/src/components/ui/MotionPrimitives';
 import {
   AppView,
   Appointment,
-  AppointmentStatus,
-  ArticleComment,
   DateScheduleOverride,
   KeyKhalieDatabase,
   NavActionType,
-  NotificationLog,
-  ServiceItem,
   Tenant,
   User,
   UserRole,
@@ -36,16 +32,8 @@ import {
   ColorMode,
   loadInitialTheme,
 } from '@/src/lib/themes';
-import {
-  formatJalaliDate,
-  generateTrackingCode,
-  resolveResourceForBooking,
-  toPersianDigits,
-} from '@/src/lib/booking';
-import { getAppointmentStatusMeta } from '@/src/lib/statusLabels';
 import { generateSecureId } from '@/src/lib/crypto';
-import { canUserManageTenant, getManageableTenants, getPlanUsage, hasFeature } from '@/src/lib/access';
-import { validateReviewInput } from '@/src/lib/reviews';
+import { canUserManageTenant, getManageableTenants, hasFeature } from '@/src/lib/access';
 import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
 import {
   createEmptyProductionDatabase,
@@ -63,30 +51,28 @@ import {
 import { useDocumentSeoSync } from '@/src/hooks/useDocumentSeoSync';
 import { useManagerCatalogActions } from '@/src/hooks/useManagerCatalogActions';
 import { useBranchActions } from '@/src/hooks/useBranchActions';
-import {
-  applyWaitlistAutoFillOnCancel,
-  applyWalletCreditOnStatusChange,
-  usePlatformGrowthActions,
-} from '@/src/hooks/usePlatformGrowthActions';
+import { usePlatformGrowthActions } from '@/src/hooks/usePlatformGrowthActions';
+import { useAppointmentActions } from '@/src/hooks/useAppointmentActions';
+import { useCommunityActions } from '@/src/hooks/useCommunityActions';
 import { buildRepeatBookingQuery } from '@/src/lib/phase4Helpers';
 import { buildRegistrationMutation, type RegisterUserOrBusinessPayload } from '@/src/lib/registrationHelper';
 import { useAdminActions } from '@/src/hooks/useAdminActions';
-import { Navbar } from '@/src/components/Navbar';
-import { Footer } from '@/src/components/Footer';
+import { Navbar } from '@/src/components/layout/Navbar';
+import { Footer } from '@/src/components/layout/Footer';
 import {
   FloatingQuickAction,
   TenantFloatingChannel,
   TenantFloatingContactContext,
-} from '@/src/components/FloatingQuickAction';
-import { MobileBottomTabBar } from '@/src/components/MobileBottomTabBar';
-import { ToastHost, ToastMessage, ToastType } from '@/src/components/ToastHost';
+} from '@/src/components/layout/FloatingQuickAction';
+import { MobileBottomTabBar } from '@/src/components/layout/MobileBottomTabBar';
+import { ToastHost, ToastMessage, ToastType } from '@/src/components/ui/ToastHost';
 import {
   normalizeInstagramHandle,
   resolveTenantAccentHex,
 } from '@/src/lib/categoryDecor';
-import { OfflineIndicator } from '@/src/components/OfflineIndicator';
-import { ErrorBoundary } from '@/src/components/ErrorBoundary';
-import { PageSkeleton, type PageSkeletonVariant } from '@/src/components/PageSkeleton';
+import { OfflineIndicator } from '@/src/components/layout/OfflineIndicator';
+import { ErrorBoundary } from '@/src/components/ui/ErrorBoundary';
+import { PageSkeleton, type PageSkeletonVariant } from '@/src/components/ui/PageSkeleton';
 import { GMP_QUOTA_EXCEEDED_EVENT } from '@/src/lib/mapsResilience';
 import {
   cacheCustomerAppointments,
@@ -102,12 +88,12 @@ const NotFoundView = lazy(() =>
   })),
 );
 const AuthModal = lazy(() =>
-  import('@/src/components/AuthModal').then((m) => ({
+  import('@/src/components/auth/AuthModal').then((m) => ({
     default: m.AuthModal,
   })),
 );
 const BookingAlertsDrawer = lazy(() =>
-  import('@/src/components/BookingAlertsDrawer').then((m) => ({
+  import('@/src/components/booking/BookingAlertsDrawer').then((m) => ({
     default: m.BookingAlertsDrawer,
   })),
 );
@@ -153,12 +139,12 @@ const ArticleDetailView = lazy(() =>
   import('@/src/pages/ArticleDetailView').then((m) => ({ default: m.ArticleDetailView })),
 );
 const LocationSearchModal = lazy(() =>
-  import('@/src/components/LocationSearchModal').then((m) => ({
+  import('@/src/components/layout/LocationSearchModal').then((m) => ({
     default: m.LocationSearchModal,
   })),
 );
 const GlobalSearchModal = lazy(() =>
-  import('@/src/components/GlobalSearchModal').then((m) => ({
+  import('@/src/components/layout/GlobalSearchModal').then((m) => ({
     default: m.GlobalSearchModal,
   })),
 );
@@ -488,10 +474,10 @@ export default function App() {
     if (conn?.saveData) return;
 
     const prefetchRoutes = () => {
-      void import('@/src/components/AuthModal');
-      void import('@/src/components/BookingAlertsDrawer');
-      void import('@/src/components/GlobalSearchModal');
-      void import('@/src/components/LocationSearchModal');
+      void import('@/src/components/auth/AuthModal');
+      void import('@/src/components/booking/BookingAlertsDrawer');
+      void import('@/src/components/layout/GlobalSearchModal');
+      void import('@/src/components/layout/LocationSearchModal');
       void import('@/src/pages/BusinessesDirectoryView');
       void import('@/src/pages/TenantProfileView');
       void import('@/src/pages/PlansView');
@@ -1062,719 +1048,33 @@ export default function App() {
     return {};
   };
 
-  const handleCreateAppointment = (payload: {
-    tenantId: string;
-    service: ServiceItem;
-    date: string;
-    startTime: string;
-    endTime: string;
-    resourceId?: string;
-    resourceName?: string;
-    staffName?: string;
-    note?: string;
-    paidOnline: boolean;
-    overridePrice?: number;
-    partySize?: number;
-    pricingBasis?: 'per_person' | 'per_table';
-    durationMinutes?: number;
-    depositPercent?: number;
-    depositAmount?: number;
-    remainingAmount?: number;
-    freeCancelHours?: number;
-    noShowPenaltyPercent?: number;
-    discountCode?: string;
-    discountAmount?: number;
-    giftCardCode?: string;
-    giftCardAmount?: number;
-    manualCustomer?: {
-      customerId?: string;
-      customerName: string;
-      customerPhone: string;
-      isManualByManager?: boolean;
-    };
-  }): Appointment | null => {
-    if (!currentUser) {
-      openAuth('login', 'برای ثبت نهایی نوبت باید وارد حساب کاربری خود شوید.');
-      return null;
-    }
-    const tenant = db.tenants.find((t) => t.id === payload.tenantId);
-    if (!tenant) return null;
+  const {
+    handleCreateAppointment,
+    handleUpdateAppointmentStatus,
+    handleRescheduleAppointment,
+    handleSendAppointmentMessage,
+    handleMarkNotificationsRead,
+    handleJoinWaitlist,
+  } = useAppointmentActions({
+    db,
+    updateDb,
+    currentUser,
+    openAuth,
+    pushToast,
+  });
 
-    const usage = getPlanUsage(db, tenant);
-    if (!usage.canAcceptBooking) {
-      pushToast('ظرفیت نوبت ماهانه این کسب‌وکار تکمیل شده است.', 'error');
-      return null;
-    }
-
-    const effectiveDuration = Math.max(
-      15,
-      payload.durationMinutes ?? payload.service.durationMinutes,
-    );
-
-    const resolution = resolveResourceForBooking({
-      tenant,
-      date: payload.date,
-      startTime: payload.startTime,
-      durationMinutes: effectiveDuration,
-      appointments: db.appointments,
-      resources: db.resources,
-      preferredResourceId: payload.resourceId,
-      serviceId: payload.service.id,
-    });
-    if (!resolution.ok) {
-      pushToast(resolution.error || 'این ساعت در حال حاضر قابل رزرو نیست.', 'error');
-      return null;
-    }
-
-    const isAuthorizedManual =
-      Boolean(payload.manualCustomer) &&
-      canUserManageTenant(db, currentUser, payload.tenantId, 'action:manage_appointments');
-
-    const targetCustomerId = isAuthorizedManual
-      ? payload.manualCustomer?.customerId?.trim() || `manual-${Date.now()}`
-      : currentUser.id;
-    const targetCustomerName = isAuthorizedManual
-      ? payload.manualCustomer!.customerName.trim()
-      : currentUser.name;
-    const targetCustomerPhone = isAuthorizedManual
-      ? payload.manualCustomer!.customerPhone.trim()
-      : currentUser.phone;
-
-    const nowIso = new Date().toISOString();
-    const resolvedName = payload.resourceName || resolution.resource?.name || payload.staffName;
-    const effectivePrice =
-      typeof payload.overridePrice === 'number' && payload.overridePrice >= 0
-        ? payload.overridePrice
-        : payload.service.price;
-    const appointment: Appointment = {
-      id: `a-${Date.now()}`,
-      trackingCode: generateTrackingCode(),
-      tenantId: payload.tenantId,
-      serviceId: payload.service.id,
-      serviceName: payload.service.name,
-      customerId: targetCustomerId,
-      customerName: targetCustomerName,
-      customerPhone: targetCustomerPhone,
-      isManualByManager: isAuthorizedManual || undefined,
-      date: payload.date,
-      startTime: payload.startTime,
-      endTime: payload.endTime,
-      durationMinutes: effectiveDuration,
-      price: effectivePrice,
-      partySize: payload.partySize,
-      pricingBasis: payload.pricingBasis,
-      depositPercent: payload.depositPercent,
-      depositAmount: payload.depositAmount,
-      remainingAmount: payload.remainingAmount,
-      freeCancelHours: payload.freeCancelHours,
-      noShowPenaltyPercent: payload.noShowPenaltyPercent,
-      discountCode: payload.discountCode,
-      discountAmount: payload.discountAmount,
-      giftCardCode: payload.giftCardCode,
-      giftCardAmount: payload.giftCardAmount,
-      resourceId: resolution.resource?.id ?? payload.resourceId,
-      resourceName: resolvedName,
-      staffName: resolvedName,
-      note: payload.note,
-      status: 'confirmed',
-      paymentStatus: payload.paidOnline ? 'paid' : 'not_required',
-      createdAt: nowIso,
-    };
-
-    const smsEnabled = hasFeature(db, tenant, 'sms_reminder');
-    const smsLogs: NotificationLog[] = smsEnabled
-      ? [
-          {
-            id: `n-${Date.now()}-1`,
-            tenantId: tenant.id,
-            appointmentId: appointment.id,
-            recipientPhone: targetCustomerPhone,
-            recipientName: targetCustomerName,
-            recipientRole: 'customer',
-            recipientUserId: appointment.customerId,
-            channel: 'sms',
-            type: 'booking_confirmed',
-            message: `نوبت شما در ${tenant.name} برای خدمت ${payload.service.name} با کد ${appointment.trackingCode} تایید شد.`,
-            status: 'sent',
-            isRead: true,
-            createdAt: nowIso,
-          },
-          {
-            id: `n-${Date.now()}-2`,
-            tenantId: tenant.id,
-            appointmentId: appointment.id,
-            recipientPhone: targetCustomerPhone,
-            recipientName: targetCustomerName,
-            recipientRole: 'customer',
-            recipientUserId: appointment.customerId,
-            channel: 'sms',
-            type: 'reminder_24h',
-            message: `یادآور نوبت ${payload.service.name} در ${tenant.name} (کد ${appointment.trackingCode}).`,
-            status: 'scheduled',
-            isRead: true,
-            createdAt: nowIso,
-          },
-        ]
-      : [];
-
-    const systemAlerts: NotificationLog[] = !isAuthorizedManual
-      ? [
-          {
-            id: `n-mgr-${Date.now()}-3`,
-            tenantId: tenant.id,
-            appointmentId: appointment.id,
-            recipientPhone: tenant.phone,
-            recipientName: tenant.name,
-            recipientRole: 'manager',
-            channel: 'system',
-            type: 'new_booking',
-            message: `رزرو جدید از ${targetCustomerName} برای «${payload.service.name}» (${formatJalaliDate(payload.date)} ساعت ${toPersianDigits(payload.startTime)} · کد ${appointment.trackingCode}).`,
-            status: 'sent',
-            isRead: false,
-            createdAt: nowIso,
-          },
-        ]
-      : [
-          {
-            id: `n-cust-${Date.now()}-3`,
-            tenantId: tenant.id,
-            appointmentId: appointment.id,
-            recipientPhone: targetCustomerPhone,
-            recipientName: targetCustomerName,
-            recipientRole: 'customer',
-            recipientUserId: appointment.customerId,
-            channel: 'system',
-            type: 'booking_confirmed',
-            message: `رزرو شما توسط ${tenant.name} برای «${payload.service.name}» (${formatJalaliDate(payload.date)} ساعت ${toPersianDigits(payload.startTime)} · کد ${appointment.trackingCode}) ثبت شد.`,
-            status: 'sent',
-            isRead: false,
-            createdAt: nowIso,
-          },
-        ];
-
-    const newLogs: NotificationLog[] = [...systemAlerts, ...smsLogs];
-
-    updateDb((prev) => ({
-      ...prev,
-      appointments: [appointment, ...prev.appointments],
-      notifications: [...newLogs, ...prev.notifications],
-      ...(payload.discountCode
-        ? {
-            discountCodes: (prev.discountCodes ?? []).map((dc) =>
-              dc.tenantId === payload.tenantId && dc.code === payload.discountCode
-                ? { ...dc, usedCount: dc.usedCount + 1 }
-                : dc,
-            ),
-          }
-        : {}),
-      ...(payload.giftCardCode && (payload.giftCardAmount ?? 0) > 0
-        ? {
-            giftCards: (prev.giftCards ?? []).map((gf) => {
-              if (gf.tenantId !== payload.tenantId || gf.code !== payload.giftCardCode) {
-                return gf;
-              }
-              const nextBal = Math.max(0, gf.remainingBalance - (payload.giftCardAmount ?? 0));
-              return {
-                ...gf,
-                remainingBalance: nextBal,
-                status: nextBal <= 0 ? 'used' : 'active',
-              };
-            }),
-          }
-        : {}),
-    }));
-
-    if (isWordPressApiEnabled()) {
-      void apiClient
-        .createAppointment({
-          tenantId: payload.tenantId,
-          serviceId: payload.service.id,
-          resourceId: appointment.resourceId,
-          date: payload.date,
-          startTime: payload.startTime,
-          endTime: payload.endTime,
-          staffName: appointment.staffName,
-          note: payload.note,
-          paidOnline: payload.paidOnline,
-          partySize: payload.partySize,
-          ...(isAuthorizedManual
-            ? {
-                customerName: targetCustomerName,
-                customerPhone: targetCustomerPhone,
-                isManualByManager: true,
-              }
-            : {}),
-        })
-        .catch(() => undefined);
-    }
-
-    playUiSound('success');
-    pushToast(`نوبت با کد پیگیری ${appointment.trackingCode} ثبت شد.`);
-    return appointment;
-  };
-
-  const handleUpdateAppointmentStatus = (id: string, status: AppointmentStatus) => {
-    if (!currentUser) return;
-    const appt = db.appointments.find((a) => a.id === id);
-    if (!appt) return;
-    const isAdmin = currentUser.role === 'admin';
-    const isOwnerManager = canUserManageTenant(db, currentUser, appt.tenantId, 'action:manage_appointments');
-    const isOwnerCustomer = appt.customerId === currentUser.id && status === 'cancelled';
-    if (!isAdmin && !isOwnerManager && !isOwnerCustomer) {
-      pushToast('شما مجاز به تغییر وضعیت این نوبت نیستید.', 'error');
-      return;
-    }
-    const tenant = db.tenants.find((t) => t.id === appt.tenantId);
-    const statusLabel = getAppointmentStatusMeta(status).label;
-    const nowIso = new Date().toISOString();
-    const isByCustomer = currentUser.role === 'customer';
-    const alertLog: NotificationLog = {
-      id: `n-st-${Date.now()}`,
-      tenantId: appt.tenantId,
-      appointmentId: appt.id,
-      recipientPhone: isByCustomer ? tenant?.phone ?? '' : appt.customerPhone,
-      recipientName: isByCustomer ? tenant?.name ?? 'مدیر مجموعه' : appt.customerName,
-      recipientRole: isByCustomer ? 'manager' : 'customer',
-      recipientUserId: isByCustomer ? undefined : appt.customerId,
-      channel: 'system',
-      type: 'status_changed',
-      message: isByCustomer
-        ? `مشتری ${appt.customerName} وضعیت رزرو ${appt.trackingCode} (${appt.serviceName}) را به «${statusLabel}» تغییر داد.`
-        : `وضعیت رزرو شما (${appt.trackingCode} · ${appt.serviceName}) توسط ${tenant?.name ?? 'کسب‌وکار'} به «${statusLabel}» تغییر کرد.`,
-      status: 'sent',
-      isRead: false,
-      createdAt: nowIso,
-    };
-    let notifiedWaitlistName: string | null = null;
-    let creditedWalletAmount = 0;
-    let creditedWalletKind: 'cashback' | 'refund' | null = null;
-    updateDb((prev) => {
-      let nextDb: KeyKhalieDatabase = {
-        ...prev,
-        appointments: prev.appointments.map((a) => (a.id === id ? { ...a, status } : a)),
-        notifications: [alertLog, ...prev.notifications],
-      };
-      if (status === 'cancelled' && appt.status !== 'cancelled') {
-        const wl = applyWaitlistAutoFillOnCancel(nextDb, appt, nowIso);
-        nextDb = wl.nextDb;
-        notifiedWaitlistName = wl.notifiedEntry?.customerName ?? null;
-      }
-      const walletRes = applyWalletCreditOnStatusChange(nextDb, appt, status, nowIso);
-      nextDb = walletRes.nextDb;
-      creditedWalletAmount = walletRes.creditedAmount;
-      creditedWalletKind = walletRes.creditKind;
-      return nextDb;
-    });
-    if (isWordPressApiEnabled()) {
-      void apiClient.updateAppointmentStatus(id, status).catch(() => undefined);
-    }
-    if (notifiedWaitlistName) {
-      pushToast(`نفر اول لیست انتظار (${notifiedWaitlistName}) به‌صورت خودکار مطلع شد.`);
-    } else if (creditedWalletAmount > 0) {
-      pushToast(
-        creditedWalletKind === 'refund'
-          ? 'مبلغ واجد شرایط به کیف پول مشتری بازگشت داده شد.'
-          : 'اعتبار کش‌بک نوبت تکمیل‌شده به کیف پول مشتری اضافه شد.',
-      );
-    } else {
-      pushToast('وضعیت نوبت به‌روزرسانی شد.');
-    }
-  };
-
-  const handleRescheduleAppointment = (payload: {
-    appointmentId: string;
-    date: string;
-    startTime: string;
-    endTime: string;
-    resourceId?: string;
-    resourceName?: string;
-  }): boolean => {
-    if (!currentUser) return false;
-    const appt = db.appointments.find((a) => a.id === payload.appointmentId);
-    if (!appt) return false;
-    const isAuthorized =
-      canUserManageTenant(db, currentUser, appt.tenantId, 'action:manage_appointments') ||
-      appt.customerId === currentUser.id;
-    if (!isAuthorized) {
-      pushToast('شما مجاز به تغییر زمان این نوبت نیستید.', 'error');
-      return false;
-    }
-    const tenant = db.tenants.find((t) => t.id === appt.tenantId);
-    if (!tenant) return false;
-
-    const resolution = resolveResourceForBooking({
-      tenant,
-      date: payload.date,
-      startTime: payload.startTime,
-      durationMinutes: appt.durationMinutes,
-      appointments: db.appointments,
-      resources: db.resources,
-      preferredResourceId: payload.resourceId ?? appt.resourceId,
-      serviceId: appt.serviceId,
-      excludeAppointmentId: appt.id,
-    });
-    if (!resolution.ok) {
-      pushToast(resolution.error || 'این بازه زمانی برای جابجایی آزاد نیست.', 'error');
-      return false;
-    }
-
-    const resolvedName = payload.resourceName || resolution.resource?.name || appt.resourceName;
-    const isByCustomer = currentUser.role === 'customer';
-    const rescheduleLog: NotificationLog = {
-      id: `n-rs-${Date.now()}`,
-      tenantId: appt.tenantId,
-      appointmentId: appt.id,
-      recipientPhone: isByCustomer ? tenant.phone : appt.customerPhone,
-      recipientName: isByCustomer ? tenant.name : appt.customerName,
-      recipientRole: isByCustomer ? 'manager' : 'customer',
-      recipientUserId: isByCustomer ? undefined : appt.customerId,
-      channel: 'system',
-      type: 'status_changed',
-      message: isByCustomer
-        ? `مشتری ${appt.customerName} زمان رزرو ${appt.trackingCode} را به ${formatJalaliDate(payload.date)} ساعت ${toPersianDigits(payload.startTime)} منتقل کرد.`
-        : `زمان رزرو شما (${appt.trackingCode}) توسط ${tenant.name} به ${formatJalaliDate(payload.date)} ساعت ${toPersianDigits(payload.startTime)} منتقل شد.`,
-      status: 'sent',
-      isRead: false,
-      createdAt: new Date().toISOString(),
-    };
-    updateDb((prev) => ({
-      ...prev,
-      appointments: prev.appointments.map((a) =>
-        a.id === appt.id
-          ? {
-              ...a,
-              date: payload.date,
-              startTime: payload.startTime,
-              endTime: payload.endTime,
-              resourceId: resolution.resource?.id ?? a.resourceId,
-              resourceName: resolvedName,
-              staffName: resolvedName ?? a.staffName,
-            }
-          : a,
-      ),
-      notifications: [rescheduleLog, ...prev.notifications],
-    }));
-    if (isWordPressApiEnabled()) {
-      void apiClient
-        .rescheduleAppointment({
-          appointmentId: payload.appointmentId,
-          date: payload.date,
-          startTime: payload.startTime,
-          endTime: payload.endTime,
-          resourceId: resolution.resource?.id ?? appt.resourceId,
-          resourceName: resolvedName,
-        })
-        .catch(() => undefined);
-    }
-    pushToast('زمان جدید نوبت با موفقیت ثبت شد.');
-    return true;
-  };
-
-  const handleSendAppointmentMessage = (appointmentId: string, rawMessage: string): boolean => {
-    if (!currentUser) return false;
-    const message = rawMessage.trim();
-    if (!message) {
-      pushToast('متن پیام را وارد کنید.', 'error');
-      return false;
-    }
-    const appt = db.appointments.find((a) => a.id === appointmentId);
-    if (!appt) return false;
-    const isAdmin = currentUser.role === 'admin';
-    const isOwnerManager = canUserManageTenant(db, currentUser, appt.tenantId, 'action:manage_appointments');
-    const isOwnerCustomer =
-      currentUser.role === 'customer' &&
-      (appt.customerId === currentUser.id ||
-        (Boolean(currentUser.phone) && appt.customerPhone === currentUser.phone));
-    if (!isAdmin && !isOwnerManager && !isOwnerCustomer) {
-      pushToast('شما مجاز به ارسال پیام برای این رزرو نیستید.', 'error');
-      return false;
-    }
-    const tenant = db.tenants.find((t) => t.id === appt.tenantId);
-    const isFromCustomer = isOwnerCustomer && !isAdmin && !isOwnerManager;
-    const log: NotificationLog = isFromCustomer
-      ? {
-          id: `n-cmsg-${Date.now()}`,
-          tenantId: appt.tenantId,
-          appointmentId: appt.id,
-          recipientPhone: tenant?.phone ?? '',
-          recipientName: tenant?.name ?? 'مدیر کسب‌وکار',
-          recipientRole: 'manager',
-          channel: 'system',
-          type: 'customer_message',
-          message: `${currentUser.name || appt.customerName}: ${message}`,
-          status: 'sent',
-          isRead: false,
-          createdAt: new Date().toISOString(),
-        }
-      : {
-          id: `n-msg-${Date.now()}`,
-          tenantId: appt.tenantId,
-          appointmentId: appt.id,
-          recipientPhone: appt.customerPhone,
-          recipientName: appt.customerName,
-          recipientRole: 'customer',
-          recipientUserId: appt.customerId,
-          channel: 'system',
-          type: 'manager_message',
-          message: `${tenant?.name ? `${tenant.name}: ` : ''}${message}`,
-          status: 'sent',
-          isRead: false,
-          createdAt: new Date().toISOString(),
-        };
-    updateDb((prev) => ({
-      ...prev,
-      notifications: [log, ...prev.notifications],
-    }));
-    pushToast(
-      isFromCustomer
-        ? 'پیام شما برای مدیر کسب‌وکار ارسال شد.'
-        : `پیام برای ${appt.customerName} ارسال شد.`,
-    );
-    return true;
-  };
-
-  const handleMarkNotificationsRead = (filter: {
-    role: 'manager' | 'customer';
-    tenantId?: string;
-    tenantIds?: string[];
-    userId?: string;
-    phone?: string;
-    appointmentId?: string;
-  }) => {
-    updateDb((prev) => {
-      let changed = false;
-      const next = prev.notifications.map((n) => {
-        if (n.isRead !== false) return n;
-        if (n.recipientRole !== filter.role) return n;
-        if (filter.appointmentId && n.appointmentId !== filter.appointmentId) return n;
-        if (filter.role === 'manager') {
-          if (filter.tenantIds?.length && !filter.tenantIds.includes(n.tenantId)) return n;
-          if (filter.tenantId && n.tenantId !== filter.tenantId) return n;
-        }
-        if (filter.role === 'customer') {
-          const matchesUser =
-            (filter.userId && n.recipientUserId === filter.userId) ||
-            (filter.phone && n.recipientPhone === filter.phone);
-          if (!matchesUser) return n;
-        }
-        changed = true;
-        return { ...n, isRead: true };
-      });
-      return changed ? { ...prev, notifications: next } : prev;
-    });
-  };
-
-  const handleJoinWaitlist = (payload: {
-    tenantId: string;
-    service: ServiceItem;
-    date: string;
-    desiredTime: string;
-  }): boolean => {
-    if (!currentUser) {
-      openAuth('login', 'برای ثبت در لیست انتظار وارد حساب کاربری شوید.');
-      return false;
-    }
-    const existing = (db.waitlist ?? []).some(
-      (w) =>
-        w.customerId === currentUser.id &&
-        w.tenantId === payload.tenantId &&
-        w.date === payload.date &&
-        w.desiredTime === payload.desiredTime,
-    );
-    if (existing) {
-      pushToast('شما قبلاً برای این ساعت در لیست انتظار ثبت شده‌اید.', 'info');
-      return false;
-    }
-    updateDb((prev) => ({
-      ...prev,
-      waitlist: [
-        {
-          id: `wl-${Date.now()}`,
-          tenantId: payload.tenantId,
-          serviceId: payload.service.id,
-          serviceName: payload.service.name,
-          date: payload.date,
-          desiredTime: payload.desiredTime,
-          customerId: currentUser.id,
-          customerName: currentUser.name,
-          customerPhone: currentUser.phone,
-          status: 'waiting',
-          createdAt: new Date().toISOString(),
-        },
-        ...(prev.waitlist ?? []),
-      ],
-    }));
-    pushToast(`ساعت ${payload.desiredTime} در لیست انتظار شما ثبت شد.`);
-    return true;
-  };
-
-  const handleSubmitReview = (payload: {
-    appointmentId: string;
-    tenantId: string;
-    rating: number;
-    comment: string;
-  }): boolean => {
-    if (!currentUser) return false;
-    const appt = db.appointments.find(
-      (a) =>
-        a.id === payload.appointmentId &&
-        a.customerId === currentUser.id &&
-        a.status === 'completed',
-    );
-    if (!appt) {
-      pushToast('ثبت امتیاز فقط برای نوبت‌های تکمیل‌شده خودتان مجاز است.', 'error');
-      return false;
-    }
-    const validationErr = validateReviewInput(payload.rating, payload.comment);
-    if (validationErr) {
-      pushToast(validationErr, 'error');
-      return false;
-    }
-    if ((db.reviews ?? []).some((r) => r.appointmentId === payload.appointmentId)) {
-      pushToast('برای این نوبت قبلاً امتیاز ثبت شده است.', 'info');
-      return false;
-    }
-    updateDb((prev) => ({
-      ...prev,
-      reviews: [
-        {
-          id: `rev-${Date.now()}`,
-          tenantId: payload.tenantId,
-          appointmentId: payload.appointmentId,
-          customerId: currentUser.id,
-          customerName: currentUser.name,
-          rating: Math.round(payload.rating),
-          comment: payload.comment.trim(),
-          createdAt: new Date().toISOString(),
-        },
-        ...(prev.reviews ?? []),
-      ],
-    }));
-    pushToast('ممنون! امتیاز و نظر شما با موفقیت ثبت شد.');
-    return true;
-  };
-
-  /** Direct review submission from TenantProfileView: allows customers with >= 1 non-cancelled booking */
-  const handleSubmitTenantReview = (payload: {
-    tenantId: string;
-    appointmentId?: string;
-    rating: number;
-    comment: string;
-  }): boolean => {
-    if (!currentUser) return false;
-    const eligible = db.appointments.filter(
-      (a) =>
-        a.tenantId === payload.tenantId &&
-        a.customerId === currentUser.id &&
-        a.status !== 'cancelled',
-    );
-    if (eligible.length === 0) {
-      pushToast('ثبت نظر فقط برای مشتریانی فعال است که حداقل یک بار از این مجموعه رزرو یا نوبت گرفته‌اند.', 'error');
-      return false;
-    }
-    const validationErr = validateReviewInput(payload.rating, payload.comment);
-    if (validationErr) {
-      pushToast(validationErr, 'error');
-      return false;
-    }
-    const chosenAppt =
-      eligible.find((a) => a.id === payload.appointmentId) ?? eligible[0];
-    updateDb((prev) => ({
-      ...prev,
-      reviews: [
-        {
-          id: `rev-${Date.now()}`,
-          tenantId: payload.tenantId,
-          appointmentId: chosenAppt.id,
-          customerId: currentUser.id,
-          customerName: currentUser.name,
-          rating: Math.round(payload.rating),
-          comment: payload.comment.trim(),
-          createdAt: new Date().toISOString(),
-        },
-        ...(prev.reviews ?? []),
-      ],
-    }));
-    pushToast('ممنون! نظر و امتیاز شما ثبت شد و در پروفایل نمایش داده می‌شود.');
-    return true;
-  };
-
-  const handleDeleteReview = (reviewId: string) => {
-    if (currentUser?.role !== 'admin') return;
-    updateDb((prev) => ({
-      ...prev,
-      reviews: (prev.reviews ?? []).filter((r) => r.id !== reviewId),
-    }));
-    pushToast('نظر مشتری حذف شد.', 'info');
-  };
-
-  const handleAddArticleComment = (payload: {
-    articleId: string;
-    authorName: string;
-    content: string;
-  }): boolean => {
-    const cleanName = payload.authorName.trim();
-    const cleanContent = payload.content.trim();
-    if (cleanName.length < 2) {
-      pushToast('لطفاً نام خود را وارد کنید.', 'error');
-      return false;
-    }
-    if (cleanContent.length < 4 || cleanContent.length > 800) {
-      pushToast('متن دیدگاه باید بین ۴ تا ۸۰۰ کاراکتر باشد.', 'error');
-      return false;
-    }
-    const newComment: ArticleComment = {
-      id: `ac-${Date.now()}`,
-      articleId: payload.articleId,
-      authorName: cleanName,
-      authorId: currentUser?.id,
-      content: cleanContent,
-      createdAt: new Date().toISOString(),
-      status: 'approved',
-    };
-    updateDb((prev) => ({
-      ...prev,
-      articleComments: [newComment, ...(prev.articleComments ?? [])],
-    }));
-    if (isWordPressApiEnabled()) {
-      void apiClient
-        .submitArticleComment({
-          articleId: payload.articleId,
-          authorName: cleanName,
-          content: cleanContent,
-        })
-        .catch(() => undefined);
-    }
-    pushToast('دیدگاه شما ثبت شد.');
-    return true;
-  };
-
-  const handleModerateArticleComment = (
-    commentId: string,
-    action: 'approved' | 'pending' | 'delete',
-  ) => {
-    if (currentUser?.role !== 'admin') return;
-    updateDb((prev) => ({
-      ...prev,
-      articleComments:
-        action === 'delete'
-          ? (prev.articleComments ?? []).filter((c) => c.id !== commentId)
-          : (prev.articleComments ?? []).map((c) =>
-              c.id === commentId ? { ...c, status: action } : c,
-            ),
-    }));
-    if (isWordPressApiEnabled()) {
-      void apiClient.moderateArticleComment(commentId, action).catch(() => undefined);
-    }
-    pushToast(
-      action === 'delete'
-        ? 'دیدگاه حذف شد.'
-        : action === 'approved'
-          ? 'دیدگاه تأیید شد.'
-          : 'دیدگاه به صف بررسی منتقل شد.',
-      'info',
-    );
-  };
+  const {
+    handleSubmitReview,
+    handleSubmitTenantReview,
+    handleDeleteReview,
+    handleAddArticleComment,
+    handleModerateArticleComment,
+  } = useCommunityActions({
+    db,
+    updateDb,
+    currentUser,
+    pushToast,
+  });
 
   const {
     handleAddService,

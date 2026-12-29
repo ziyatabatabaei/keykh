@@ -87,7 +87,7 @@ for (const { rel } of srcFiles) {
     for (const m of phMatches) {
       if (m.replace(/\s+/g, '') === 'placeholder={placeholder}') continue;
       if (
-        rel === 'src/components/SmartSelectField.tsx' &&
+        rel === 'src/components/ui/SmartSelectField.tsx' &&
         (m.includes('انتخاب کنید') || m.includes('انتخاب موارد'))
       ) {
         continue;
@@ -123,11 +123,11 @@ for (const { rel } of pageFiles) {
 }
 
 const homeSectionGuards = [
-  'src/components/NearbyMapSection.tsx',
-  'src/components/FeaturesTabShowcase.tsx',
-  'src/components/ShowcaseTenantsSection.tsx',
-  'src/components/GuidesSection.tsx',
-  'src/components/HowItWorksStrip.tsx',
+  'src/components/home/NearbyMapSection.tsx',
+  'src/components/home/FeaturesTabShowcase.tsx',
+  'src/components/home/ShowcaseTenantsSection.tsx',
+  'src/components/home/GuidesSection.tsx',
+  'src/components/home/HowItWorksStrip.tsx',
 ];
 for (const rel of homeSectionGuards) {
   const src = readRel(rel);
@@ -187,13 +187,25 @@ for (const marker of ['<title>', 'name="description"', 'property="og:title"', 'r
 recordPass('Technical SEO & PWA manifest files present');
 
 // ---------------------------------------------------------------------------
-// 4. Anti-Monolith Line-Count Guardrails (Prevent Orchestrator Growth)
+// 4. Anti-Monolith & Domain-Folder Guardrails (Permanent Architecture Locks)
 // ---------------------------------------------------------------------------
+const rootComponents = fs
+  .readdirSync(path.join(ROOT, 'src/components'), { withFileTypes: true })
+  .filter((entry) => entry.isFile() && /\.(ts|tsx)$/.test(entry.name))
+  .map((entry) => entry.name);
+if (rootComponents.length > 0) {
+  recordFail(
+    `Flat file(s) forbidden directly in src/components/: ${rootComponents.join(', ')}. Place inside a domain subfolder.`,
+  );
+} else {
+  recordPass('Domain-folder layout (0 flat files in src/components/)');
+}
+
 const lineCeilings = [
-  { rel: 'src/pages/TenantProfileView.tsx', maxLines: 3310 },
-  { rel: 'src/App.tsx', maxLines: 2830 },
-  { rel: 'src/pages/ManagerPanelView.tsx', maxLines: 2600 },
-  { rel: 'src/pages/AdminPanelView.tsx', maxLines: 2030 },
+  { rel: 'src/pages/TenantProfileView.tsx', maxLines: 2200 },
+  { rel: 'src/App.tsx', maxLines: 2150 },
+  { rel: 'src/pages/ManagerPanelView.tsx', maxLines: 1550 },
+  { rel: 'src/pages/AdminPanelView.tsx', maxLines: 1750 },
   { rel: 'wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php', maxLines: 2420 },
 ];
 for (const { rel, maxLines } of lineCeilings) {
@@ -204,7 +216,33 @@ for (const { rel, maxLines } of lineCeilings) {
     );
   }
 }
-recordPass('Anti-monolith orchestrator line ceilings');
+
+const GLOBAL_MODULE_MAX_LINES = 900;
+const frozenModuleCeilings = new Map([
+  ['src/components/home/BusinessStreetShowcase.tsx', 1560],
+  ['src/components/home/StreetPedestrian3D.tsx', 1510],
+  ['src/components/admin/AdminMenusAndRoadmapEditor.tsx', 1230],
+  ['src/components/branch/BranchesAndNfcTab.tsx', 1150],
+  ['src/components/booking/TenantBookingSidebarPanel.tsx', 1020],
+  ['src/hooks/usePlatformGrowthActions.ts', 950],
+  ['src/components/auth/AuthModal.tsx', 940],
+  ['src/components/home/FeaturesTabShowcase.tsx', 925],
+  ['src/components/admin/AdminVisualSectionsEditor.tsx', 920],
+]);
+const scopedModules = [
+  ...walkFiles('src/components', (rel) => /\.(ts|tsx)$/.test(rel)),
+  ...walkFiles('src/hooks', (rel) => /\.(ts|tsx)$/.test(rel)),
+];
+for (const { rel } of scopedModules) {
+  const lines = readRel(rel).split('\n').length;
+  const maxLines = frozenModuleCeilings.get(rel) ?? GLOBAL_MODULE_MAX_LINES;
+  if (lines > maxLines) {
+    recordFail(
+      `Module line limit exceeded in ${rel}: ${lines} lines > ${maxLines} max. Split into smaller focused modules.`,
+    );
+  }
+}
+recordPass(`Anti-monolith ceilings (5 orchestrators + ${scopedModules.length} components/hooks <= 900 default)`);
 
 // ---------------------------------------------------------------------------
 // 5. Pre-Server Readiness Checks (Build Hygiene & WP Visual Schema Parity)

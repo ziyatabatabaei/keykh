@@ -2,8 +2,6 @@ import { CSSProperties, Fragment, lazy, memo, ReactNode, Suspense, useEffect, us
 import { createPortal } from 'react-dom';
 import {
   ArrowRight,
-  BellRing,
-  CalendarDays,
   Camera,
   Check,
   ChevronDown,
@@ -11,21 +9,14 @@ import {
   Clock,
   Gamepad2,
   Globe,
-  Heart,
   Home,
   Info,
-  Instagram,
   Layers,
   LayoutGrid,
-  List,
   MapPin,
   Monitor,
-  Navigation,
   Phone,
-  QrCode,
   ShieldAlert,
-  Lock,
-  Star,
   Trees,
   X,
 } from 'lucide-react';
@@ -53,67 +44,65 @@ import { computeResourcePricing, getCategoryTerms } from '@/src/lib/terminology'
 import { computeDepositBreakdown, formatPolicyShortSummary } from '@/src/lib/bookingPolicy';
 import { validateDiscountCode, validateGiftCard } from '@/src/lib/marketingAndOffers';
 import { isWordPressApiEnabled } from '@/src/lib/apiClient';
-import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
-import { PersianCalendarPicker, type CalendarDayAvailability } from '@/src/components/PersianCalendarPicker';
-import { ShareBloomButton } from '@/src/components/ShareBloomButton';
-import { GravityDropError } from '@/src/components/GravityDropError';
-import { WeeklyHoursGraphic } from '@/src/components/WeeklyHoursGraphic';
-import {
-  MobileBookingLab,
-  type BookingStepKey,
-} from '@/src/components/MobileBookingLab';
+import type { CalendarDayAvailability } from '@/src/components/booking/PersianCalendarPicker';
+import { WeeklyHoursGraphic } from '@/src/components/manager/WeeklyHoursGraphic';
+import type { BookingStepKey } from '@/src/components/booking/MobileBookingLab';
 import {
   CategoryActionIcon,
-  CategoryAmbientBackdrop,
   CategoryBoxCornerDecor,
-} from '@/src/components/CategoryAmbientDecor';
-import { PWAInstallButton } from '@/src/components/PWAInstallButton';
-import { SmartSelect } from '@/src/components/SmartSelectField';
-import { StatefulButton, type StatefulButtonPhase } from '@/src/components/StatefulButton';
+} from '@/src/components/home/CategoryAmbientDecor';
+import { SmartSelect } from '@/src/components/ui/SmartSelectField';
+import type { StatefulButtonPhase } from '@/src/components/ui/StatefulButton';
 
 const CafeFloorPlanPicker = lazy(() =>
-  import('@/src/components/CafeFloorPlanPicker').then((m) => ({
+  import('@/src/components/booking/CafeFloorPlanPicker').then((m) => ({
     default: m.CafeFloorPlanPicker,
   })),
 );
 const TenantShareModal = lazy(() =>
-  import('@/src/components/TenantShareModal').then((m) => ({
+  import('@/src/components/tenant/TenantShareModal').then((m) => ({
     default: m.TenantShareModal,
   })),
 );
 const PortfolioLightbox = lazy(() =>
-  import('@/src/components/PortfolioLightbox').then((m) => ({
+  import('@/src/components/tenant/PortfolioLightbox').then((m) => ({
     default: m.PortfolioLightbox,
   })),
 );
 const TenantPortfolioGallerySection = lazy(() =>
-  import('@/src/components/TenantPortfolioGallerySection').then((m) => ({
+  import('@/src/components/tenant/TenantPortfolioGallerySection').then((m) => ({
     default: m.TenantPortfolioGallerySection,
   })),
 );
 const TenantReviewsSection = lazy(() =>
-  import('@/src/components/TenantReviewsSection').then((m) => ({
+  import('@/src/components/tenant/TenantReviewsSection').then((m) => ({
     default: m.TenantReviewsSection,
   })),
 );
 const TenantBookingSidebarPanel = lazy(() =>
-  import('@/src/components/TenantBookingSidebarPanel').then((m) => ({
+  import('@/src/components/booking/TenantBookingSidebarPanel').then((m) => ({
     default: m.TenantBookingSidebarPanel,
   })),
 );
 const TenantReceiptModal = lazy(() =>
-  import('@/src/components/TenantReceiptModal').then((m) => ({
+  import('@/src/components/booking/TenantReceiptModal').then((m) => ({
     default: m.TenantReceiptModal,
   })),
 );
-const Vertical2DSelector = lazy(() => import('@/src/components/Vertical2DSelector').then((m) => ({ default: m.Vertical2DSelector })));
-const TenantBranchesStrip = lazy(() => import('@/src/components/TenantBranchesStrip').then((m) => ({ default: m.TenantBranchesStrip })));
-import { InkStampBadge } from '@/src/components/InkStampBadge';
-import {
-  LiveHorizonScrubber,
-  classifySlotPeriod,
-  type HorizonPeriod,
-} from '@/src/components/LiveHorizonScrubber';
+const TenantHeroSection = lazy(() =>
+  import('@/src/components/tenant/TenantHeroSection').then((m) => ({
+    default: m.TenantHeroSection,
+  })),
+);
+const TenantBookingWizardSection = lazy(() =>
+  import('@/src/components/booking/TenantBookingWizardSection').then((m) => ({
+    default: m.TenantBookingWizardSection,
+  })),
+);
+const Vertical2DSelector = lazy(() => import('@/src/components/booking/Vertical2DSelector').then((m) => ({ default: m.Vertical2DSelector })));
+const TenantBranchesStrip = lazy(() => import('@/src/components/tenant/TenantBranchesStrip').then((m) => ({ default: m.TenantBranchesStrip })));
+import { InkStampBadge } from '@/src/components/ui/InkStampBadge';
+import type { HorizonPeriod } from '@/src/components/booking/LiveHorizonScrubber';
 import {
   buildHoldExpiryTimestamp,
   parsePaymentCallbackParams,
@@ -121,14 +110,10 @@ import {
   stripPaymentCallbackParams,
   type PaymentReceiptState,
 } from '@/src/lib/paymentReceipt';
-import { useIsDarkTheme } from '@/src/components/MotionPrimitives';
+import { useIsDarkTheme } from '@/src/components/ui/MotionPrimitives';
 import { playUiSound } from '@/src/lib/soundEffects';
-import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
-import {
-  applyTenantPwaHead,
-  buildTenantManifest,
-  cacheTenantManifestResponse,
-} from '@/src/lib/tenantPwa';
+import { BreadcrumbTrail } from '@/src/components/layout/BreadcrumbTrail';
+import { applyTenantPwaHead } from '@/src/lib/tenantPwa';
 import {
   ensureReadableAccentOnDark,
   getContrastTextForHex,
@@ -1117,628 +1102,28 @@ export const TenantProfileView = memo(function TenantProfileView({
         </div>
 
         {/* Social-Media-Style Cover Banner + Overlapping Logo + Unified Profile Box */}
-        <section
-          id="kk-tenant-hero"
-          className="kk-surface relative rounded-2xl sm:rounded-3xl overflow-hidden"
-          style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.bgHex } : undefined}
-        >
-          {/* Mobile-only prominent top bar for QR & Install App buttons above cover image */}
-          {/* Mobile Compact App-Style Hero */}
-          <div className="sm:hidden">
-            {/* Compact Cover with floating glass action pills */}
-            <div className="relative h-32 w-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-              <SafeImage
-                src={tenant.coverImage}
-                alt={`نمای محیط و خدمات ${tenant.name} در ${tenant.city}، ${tenant.neighborhood}`}
-                className="w-full h-full object-cover"
-                fallbackLabel={tenant.name}
-                priority
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/20 to-slate-950/35 pointer-events-none" />
-
-              {/* Top overlay bar: Category pill (right) + glass action icons (left) */}
-              <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/55 backdrop-blur-md text-white px-2.5 py-1 text-[10.5px] font-bold whitespace-nowrap shrink-0 ring-1 ring-white/15">
-                  <CategoryActionIcon presetId={presetId} className="w-3 h-3 shrink-0" />
-                  <span>{category?.name ?? 'کسب‌وکار'}</span>
-                </span>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {onToggleFavoriteTenant && (
-                    <button
-                      type="button"
-                      onClick={() => onToggleFavoriteTenant(tenant.id)}
-                      aria-label={isFavoriteTenant ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
-                      className="w-8 h-8 rounded-full bg-slate-950/55 backdrop-blur-md text-white ring-1 ring-white/15 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
-                    >
-                      <Heart className={`w-3.5 h-3.5 ${isFavoriteTenant ? 'fill-rose-400 text-rose-400' : ''}`} />
-                    </button>
-                  )}
-                  <ShareBloomButton
-                    variant="overlay"
-                    url={
-                      typeof window !== 'undefined'
-                        ? `${window.location.origin}/business/${encodeURIComponent(tenant.slug)}`
-                        : `https://keykhalie.ir/business/${encodeURIComponent(tenant.slug)}`
-                    }
-                    title={tenant.name}
-                    onOpenFullModal={() => setShowShareModal(true)}
-                  />
-                  {qrPosterEnabled && (
-                    <button
-                      type="button"
-                      onClick={() => setShowQrModal(true)}
-                      aria-label="نمایش کد QR صفحه"
-                      className="w-8 h-8 rounded-full bg-slate-950/55 backdrop-blur-md text-white ring-1 ring-white/15 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
-                    >
-                      <QrCode className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  <PWAInstallButton
-                    variant="compact"
-                    appearance="minimal"
-                    compactLabelText="اپ"
-                    tenantSlug={tenant.slug}
-                    appName={tenant.name}
-                    accentColor="#ffffff"
-                    tenantSubdomain={`${tenant.slug}.keykhalie.ir`}
-                    alwaysVisible
-                    className="h-8 rounded-full bg-slate-950/55 backdrop-blur-md text-white ring-1 ring-white/15 px-2.5 gap-1 text-[10.5px] font-bold"
-                    onPrepareStandaloneInstall={async () => {
-                      const manifest = buildTenantManifest({
-                        tenant,
-                        categoryName: category?.name,
-                        fallbackPreset: category?.themePreset,
-                        origin: window.location.origin,
-                        isDedicatedSubdomain: window.location.hostname
-                          .toLowerCase()
-                          .startsWith(`${tenant.slug.toLowerCase()}.`),
-                      });
-                      await cacheTenantManifestResponse(tenant.slug, manifest);
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Tight App-Style Identity + Expandable Info + One-Row Action Bar */}
-            <div
-              className="relative px-3.5 pb-3.5 pt-2.5 space-y-2.5"
-              style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.bgHex } : undefined}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-14 h-14 -mt-8 relative z-10 rounded-full overflow-hidden ring-[3px] shadow-md bg-white dark:bg-slate-800 shrink-0"
-                  style={
-                    heroPalette.isCustomBg
-                      ? ({ '--tw-ring-color': heroPalette.avatarRingColor } as CSSProperties)
-                      : ({ '--tw-ring-color': '#ffffff' } as CSSProperties)
-                  }
-                >
-                  {tenant.logoImage && isSafeImageSrc(tenant.logoImage) ? (
-                    <img
-                      src={tenant.logoImage}
-                      alt={`لوگو ${tenant.name}`}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div
-                      className="w-full h-full flex items-center justify-center text-lg font-black"
-                      style={heroPalette.primaryBtn}
-                    >
-                      {tenant.logoText}
-                    </div>
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    {!isSmUp ? (
-                      <h1
-                        className="text-[17px] font-black text-slate-950 dark:text-slate-50 leading-snug break-words"
-                        style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                      >
-                        {tenant.name}
-                      </h1>
-                    ) : (
-                      <p
-                        className="text-[17px] font-black text-slate-950 dark:text-slate-50 leading-snug break-words"
-                        style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                      >
-                        {tenant.name}
-                      </p>
-                    )}
-                    {ratingSummary.count > 0 && (
-                      <span
-                        className={`inline-flex items-center gap-0.5 text-xs font-extrabold tabular-nums shrink-0 ${
-                          heroPalette.isDarkBg ? 'text-amber-300' : 'text-amber-600 dark:text-amber-400'
-                        }`}
-                      >
-                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                        <span>{toPersianDigits(ratingSummary.average.toFixed(1).replace('.', '٫'))}</span>
-                        <span
-                          className="text-[10.5px] font-medium opacity-75"
-                          style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                        >
-                          ({toPersianDigits(ratingSummary.count)})
-                        </span>
-                      </span>
-                    )}
-                  </div>
-                  <div
-                    className="flex items-start gap-1.5 text-[11px] font-medium leading-4 text-slate-600 dark:text-slate-300 mt-0.5 min-w-0"
-                    style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                  >
-                    <MapPin className="w-3 h-3 shrink-0 opacity-80 mt-0.5" />
-                    <span className="break-words">{tenant.city}، {tenant.neighborhood}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Prominent Instagram pill + expandable details toggle */}
-              <div className="flex items-center justify-between gap-2">
-                {instagramHandle && tenant.visibleSections.showContact && showDirectContact ? (
-                  <a
-                    href={`https://instagram.com/${instagramHandle}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    dir="ltr"
-                    aria-label={`صفحه اینستاگرام ${tenant.name}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold max-w-[68%] active:scale-95 transition-transform"
-                    style={
-                      heroPalette.isCustomBg
-                        ? {
-                            borderColor: heroPalette.dividerColor,
-                            color: heroPalette.headingColor,
-                            backgroundColor: heroPalette.isDarkBg ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.05)',
-                          }
-                        : {
-                            borderColor: hexToRgba(resolvedAccentHex, 0.28),
-                            color: heroPalette.iconColor,
-                            backgroundColor: hexToRgba(resolvedAccentHex, 0.08),
-                          }
-                    }
-                  >
-                    <Instagram className="w-3.5 h-3.5 shrink-0" />
-                    <span className="font-mono-num break-all">@{instagramHandle}</span>
-                  </a>
-                ) : (
-                  <p
-                    className="text-xs font-semibold leading-5 text-slate-700 dark:text-slate-200 min-w-0 break-words"
-                    style={heroPalette.isCustomBg ? { color: heroPalette.bodyColor } : undefined}
-                  >
-                    {tenant.tagline}
-                  </p>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setShowFullMobileHeroInfo((v) => !v)}
-                  aria-expanded={showFullMobileHeroInfo}
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold shrink-0 cursor-pointer whitespace-nowrap active:scale-95 transition-transform"
-                  style={{ color: heroPalette.actionLinkColor }}
-                >
-                  <span>{showFullMobileHeroInfo ? 'بستن اطلاعات' : 'اطلاعات بیشتر'}</span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                      showFullMobileHeroInfo ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-              </div>
-
-              {/* Expandable remaining info: Tagline / Description / Address / Phone */}
-              {showFullMobileHeroInfo && (
-                <div
-                  className="kk-tab-panel-enter space-y-2 pt-2.5 border-t text-xs"
-                  style={{
-                    borderColor: heroPalette.isCustomBg ? heroPalette.dividerColor : undefined,
-                    color: heroPalette.isCustomBg ? heroPalette.mutedColor : undefined,
-                  }}
-                >
-                  {tenant.tagline && (
-                    <p
-                      className="text-[12.5px] font-bold leading-5 text-slate-800 dark:text-slate-100"
-                      style={heroPalette.isCustomBg ? { color: heroPalette.bodyColor } : undefined}
-                    >
-                      {tenant.tagline}
-                    </p>
-                  )}
-                  {tenant.visibleSections.showDescription && (
-                    <p
-                      className="leading-6 text-slate-600 dark:text-slate-300 kk-prose-justify"
-                      style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                    >
-                      {tenant.description}
-                    </p>
-                  )}
-                  {tenant.visibleSections.showContact && showDirectContact ? (
-                    <div
-                      className="space-y-1.5 text-[11.5px] font-medium text-slate-700 dark:text-slate-200 pt-0.5"
-                      style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                    >
-                      <div className="flex items-start gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 opacity-80 shrink-0 mt-0.5" />
-                        <span>{tenant.address}</span>
-                      </div>
-                      {tenant.phone && (
-                        <a
-                          href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`}
-                          className="inline-flex items-center gap-1.5 font-mono-num hover:underline"
-                        >
-                          <Phone className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                          <span>{toPersianDigits(tenant.phone)}</span>
-                        </a>
-                      )}
-                    </div>
-                  ) : !showDirectContact ? (
-                    <div className="inline-flex items-center gap-1.5 text-[11px] opacity-80">
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>نمایش مستقیم اطلاعات تماس در پلن فعلی غیرفعال است.</span>
-                    </div>
-                  ) : null}
-                </div>
-              )}
-
-              {/* Single sleek horizontal action bar (CTA + Call + Directions) */}
-              <div className="flex items-center gap-2 pt-0.5">
-                <button
-                  type="button"
-                  onClick={handleQuickBookClick}
-                  className="kk-btn-sweep relative flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-extrabold shadow-sm active:scale-[0.98] transition-transform cursor-pointer whitespace-nowrap"
-                  style={heroPalette.primaryBtn}
-                >
-                  <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />
-                  <span>{terms.quickCta}</span>
-                </button>
-
-                {tenant.visibleSections.showContact && showDirectContact && (
-                  <>
-                    {tenant.phone && (
-                      <a
-                        href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`}
-                        aria-label="تماس تلفنی"
-                        style={heroPalette.secondaryBtn}
-                        className="w-[42px] h-[42px] rounded-xl border inline-flex items-center justify-center shrink-0 active:scale-95 transition-transform"
-                      >
-                        <Phone className="w-4 h-4" />
-                      </a>
-                    )}
-                    {typeof tenant.lat === 'number' && typeof tenant.lng === 'number' && (
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${tenant.lat},${tenant.lng}`)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="مسیریابی روی نقشه"
-                        style={
-                          heroPalette.isCustomBg
-                            ? heroPalette.secondaryBtn
-                            : { borderColor: hexToRgba(resolvedAccentHex, 0.35) }
-                        }
-                        className={`w-[42px] h-[42px] rounded-xl border inline-flex items-center justify-center shrink-0 active:scale-95 transition-transform ${
-                          heroPalette.isCustomBg
-                            ? ''
-                            : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100'
-                        }`}
-                      >
-                        <Navigation
-                          className="w-4 h-4"
-                          style={{ color: heroPalette.isCustomBg ? heroPalette.secondaryBtn.color : resolvedAccentHex }}
-                        />
-                      </a>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Desktop & Tablet Full Editorial Hero */}
-          <div className="hidden sm:block">
-            <div className="relative h-56 lg:h-64 w-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-              <SafeImage
-                src={tenant.coverImage}
-                alt={`نمای محیط و خدمات ${tenant.name} در ${tenant.city}، ${tenant.neighborhood}`}
-                className="w-full h-full object-cover"
-                fallbackLabel={tenant.name}
-                priority
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-950/15 to-transparent pointer-events-none" />
-            </div>
-
-            <div
-              className="relative px-7 pb-6"
-              style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.bgHex } : undefined}
-            >
-              <CategoryAmbientBackdrop presetId={presetId} accentColor={heroPalette.iconColor} />
-
-              {/* Overlapping Circular Avatar Logo + Single-Line Quick Actions */}
-              <div className="relative z-10 flex items-end justify-between gap-3 -mt-12 mb-3.5">
-                <div
-                  className="w-24 h-24 rounded-full overflow-hidden ring-4 shadow-lg bg-white dark:bg-slate-800 shrink-0"
-                  style={
-                    heroPalette.isCustomBg
-                      ? ({ '--tw-ring-color': heroPalette.avatarRingColor } as CSSProperties)
-                      : undefined
-                  }
-                >
-                  {tenant.logoImage && isSafeImageSrc(tenant.logoImage) ? (
-                    <img
-                      src={tenant.logoImage}
-                      alt={`لوگو ${tenant.name}`}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div
-                      className="w-full h-full flex items-center justify-center text-3xl font-black"
-                      style={heroPalette.primaryBtn}
-                    >
-                      {tenant.logoText}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-end gap-1 pb-1 shrink-0">
-                  {onToggleFavoriteTenant && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => onToggleFavoriteTenant(tenant.id)}
-                        aria-label={isFavoriteTenant ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
-                        style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                        className={`min-h-[34px] inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                          heroPalette.isCustomBg
-                            ? 'hover:bg-white/15'
-                            : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100/90 dark:hover:bg-slate-800/70'
-                        }`}
-                      >
-                        <Heart
-                          className={`w-4 h-4 shrink-0 ${isFavoriteTenant ? 'fill-rose-500 text-rose-500' : ''}`}
-                        />
-                        <span>{isFavoriteTenant ? 'ذخیره‌شده' : 'افزودن به محبوب‌ها'}</span>
-                      </button>
-                      <span
-                        aria-hidden="true"
-                        className="h-4 w-px bg-slate-300 dark:bg-slate-700 shrink-0"
-                        style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.dividerColor } : undefined}
-                      />
-                    </>
-                  )}
-                  <ShareBloomButton
-                    variant="inline"
-                    url={
-                      typeof window !== 'undefined'
-                        ? `${window.location.origin}/business/${encodeURIComponent(tenant.slug)}`
-                        : `https://keykhalie.ir/business/${encodeURIComponent(tenant.slug)}`
-                    }
-                    title={tenant.name}
-                    isCustomBg={heroPalette.isCustomBg}
-                    headingStyle={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                    iconColor={heroPalette.actionLinkColor}
-                    onOpenFullModal={() => setShowShareModal(true)}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="h-4 w-px bg-slate-300 dark:bg-slate-700 shrink-0"
-                    style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.dividerColor } : undefined}
-                  />
-                  {qrPosterEnabled && (
-                    <button
-                      type="button"
-                      onClick={() => setShowQrModal(true)}
-                      aria-label="نمایش کد QR صفحه"
-                      style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                      className={`min-h-[34px] inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                        heroPalette.isCustomBg
-                          ? 'hover:bg-white/15'
-                          : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100/90 dark:hover:bg-slate-800/70'
-                      }`}
-                    >
-                      <QrCode className="w-4 h-4 shrink-0" style={{ color: heroPalette.actionLinkColor }} />
-                      <span>کد QR</span>
-                    </button>
-                  )}
-                  {qrPosterEnabled && (
-                    <span
-                      aria-hidden="true"
-                      className="h-4 w-px bg-slate-300 dark:bg-slate-700 shrink-0"
-                      style={heroPalette.isCustomBg ? { backgroundColor: heroPalette.dividerColor } : undefined}
-                    />
-                  )}
-                  <PWAInstallButton
-                    variant="compact"
-                    appearance="minimal"
-                    tenantSlug={tenant.slug}
-                    appName={tenant.name}
-                    accentColor={heroPalette.actionLinkColor}
-                    tenantSubdomain={`${tenant.slug}.keykhalie.ir`}
-                    alwaysVisible
-                    className={heroPalette.isCustomBg ? 'hover:bg-white/15 px-2' : 'px-2'}
-                    onPrepareStandaloneInstall={async () => {
-                      const manifest = buildTenantManifest({
-                        tenant,
-                        categoryName: category?.name,
-                        fallbackPreset: category?.themePreset,
-                        origin: window.location.origin,
-                        isDedicatedSubdomain: window.location.hostname
-                          .toLowerCase()
-                          .startsWith(`${tenant.slug.toLowerCase()}.`),
-                      });
-                      await cacheTenantManifestResponse(tenant.slug, manifest);
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Unified Name, Meta, Bio & Actions */}
-              <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-                <div className="space-y-2.5 flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    {isSmUp ? (
-                      <h1
-                        className="text-3xl font-black text-slate-950 dark:text-slate-50 leading-tight"
-                        style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                      >
-                        {tenant.name}
-                      </h1>
-                    ) : (
-                      <p
-                        className="text-3xl font-black text-slate-950 dark:text-slate-50 leading-tight"
-                        style={heroPalette.isCustomBg ? { color: heroPalette.headingColor } : undefined}
-                      >
-                        {tenant.name}
-                      </p>
-                    )}
-                    {ratingSummary.count > 0 && (
-                      <span
-                        className={`inline-flex items-center gap-1 text-sm font-bold tabular-nums ${
-                          heroPalette.isDarkBg ? 'text-amber-300' : 'text-amber-600 dark:text-amber-400'
-                        }`}
-                      >
-                        <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                        <span>{toPersianDigits(ratingSummary.average.toFixed(1).replace('.', '٫'))}</span>
-                        <span
-                          className="text-slate-600 dark:text-slate-400 font-medium text-xs"
-                          style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                        >
-                          ({toPersianDigits(ratingSummary.count)})
-                        </span>
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Clean wrap-safe metadata row with clickable Instagram link */}
-                  <div
-                    className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
-                    style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                  >
-                    <span
-                      className="inline-flex items-center gap-1.5 whitespace-nowrap"
-                      style={{ color: heroPalette.iconColor }}
-                    >
-                      <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />
-                      <span>{category?.name ?? 'کسب‌وکار'}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                      <MapPin className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                      <span>{tenant.city}، {tenant.neighborhood}</span>
-                    </span>
-                    {instagramHandle && tenant.visibleSections.showContact && showDirectContact && (
-                      <a
-                        href={`https://instagram.com/${instagramHandle}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-mono-num whitespace-nowrap hover:underline transition-opacity hover:opacity-85"
-                        style={{ color: heroPalette.iconColor }}
-                        dir="ltr"
-                        aria-label={`صفحه اینستاگرام ${tenant.name}`}
-                      >
-                        <Instagram className="w-3.5 h-3.5 shrink-0" />
-                        <span>@{instagramHandle}</span>
-                      </a>
-                    )}
-                  </div>
-
-                  <p
-                    className="text-[15px] font-semibold leading-6 text-slate-800 dark:text-slate-100"
-                    style={heroPalette.isCustomBg ? { color: heroPalette.bodyColor } : undefined}
-                  >
-                    {tenant.tagline}
-                  </p>
-
-                  {tenant.visibleSections.showDescription && (
-                    <p
-                      className="text-sm leading-6 text-slate-700 dark:text-slate-300 kk-prose-justify"
-                      style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                    >
-                      {tenant.description}
-                    </p>
-                  )}
-
-                  {tenant.visibleSections.showContact && showDirectContact ? (
-                    <div
-                      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs font-medium text-slate-700 dark:text-slate-300"
-                      style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                        <span>{tenant.address}</span>
-                      </span>
-                      {tenant.phone && (
-                        <a
-                          href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`}
-                          className="inline-flex items-center gap-1.5 font-mono-num whitespace-nowrap hover:underline"
-                        >
-                          <Phone className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                          <span>{toPersianDigits(tenant.phone)}</span>
-                        </a>
-                      )}
-                    </div>
-                  ) : !showDirectContact ? (
-                    <div
-                      className="inline-flex items-center gap-1.5 pt-1 text-xs text-slate-600 dark:text-slate-400"
-                      style={heroPalette.isCustomBg ? { color: heroPalette.mutedColor } : undefined}
-                    >
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>نمایش مستقیم اطلاعات تماس در پلن فعلی غیرفعال است.</span>
-                    </div>
-                  ) : null}
-                </div>
-
-                {/* Auto-contrast primary & contact actions on hero */}
-                <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 lg:min-w-[230px]">
-                  <button
-                    type="button"
-                    onClick={handleQuickBookClick}
-                    className="kk-btn-sweep relative w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold shadow-sm transition-opacity hover:opacity-92 cursor-pointer"
-                    style={heroPalette.primaryBtn}
-                  >
-                    <CategoryActionIcon presetId={presetId} className="w-4 h-4 shrink-0" />
-                    <span>{terms.quickCta}</span>
-                  </button>
-
-                  {tenant.visibleSections.showContact && showDirectContact && (
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {tenant.phone && (
-                        <a
-                          href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`}
-                          style={heroPalette.secondaryBtn}
-                          className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold hover:opacity-88 transition-opacity"
-                        >
-                          <Phone className="w-3.5 h-3.5 shrink-0" />
-                          <span>تماس</span>
-                        </a>
-                      )}
-                      {typeof tenant.lat === 'number' && typeof tenant.lng === 'number' && (
-                        <a
-                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${tenant.lat},${tenant.lng}`)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={
-                            heroPalette.isCustomBg
-                              ? heroPalette.secondaryBtn
-                              : { borderColor: hexToRgba(resolvedAccentHex, 0.35) }
-                          }
-                          className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold hover:opacity-88 transition-opacity ${
-                            heroPalette.isCustomBg
-                              ? ''
-                              : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100'
-                          }`}
-                        >
-                          <Navigation
-                            className="w-3.5 h-3.5 shrink-0"
-                            style={{ color: heroPalette.isCustomBg ? heroPalette.secondaryBtn.color : resolvedAccentHex }}
-                          />
-                          <span>مسیریابی</span>
-                        </a>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        <Suspense fallback={<div className="kk-surface rounded-2xl sm:rounded-3xl h-72 animate-pulse" />}>
+          <TenantHeroSection
+            tenant={tenant}
+            category={category}
+            presetId={presetId}
+            heroPalette={heroPalette}
+            resolvedAccentHex={resolvedAccentHex}
+            ratingSummary={ratingSummary}
+            terms={terms}
+            instagramHandle={instagramHandle}
+            showDirectContact={showDirectContact}
+            qrPosterEnabled={qrPosterEnabled}
+            isSmUp={isSmUp}
+            showFullMobileHeroInfo={showFullMobileHeroInfo}
+            setShowFullMobileHeroInfo={setShowFullMobileHeroInfo}
+            isFavoriteTenant={isFavoriteTenant}
+            onToggleFavoriteTenant={onToggleFavoriteTenant}
+            setShowShareModal={setShowShareModal}
+            setShowQrModal={setShowQrModal}
+            onQuickBookClick={handleQuickBookClick}
+          />
+        </Suspense>
 
         {(tenant.businessStructure === 'multi_branch' || tenant.parentTenantId) && (
           <Suspense fallback={null}>
@@ -1875,643 +1260,91 @@ export const TenantProfileView = memo(function TenantProfileView({
                             شما یک رزرو فعال در این مجموعه دارید (بازگشت به کارت رزرو فعال)
                           </button>
                         )}
-                    <MobileBookingLab
-                      activeStepKey={mobileStepKey}
-                      onStepKeyChange={setMobileStepKey}
-                      accentHex={resolvedAccentHex}
-                      accentBtnStyle={accentBtnStyle}
-                      softThemeBtnStyle={softThemeBtnStyle}
-                      hasServicesStep={hasMobileServices}
-                      hasSpaceMapStep={hasMobileSpaceMap}
-                      serviceStepLabel={`انتخاب ${terms.serviceLabel}`}
-                      spaceStepLabel={spaceSelectionLabel}
-                      serviceDone={Boolean(selectedService)}
-                      spaceDone={Boolean(selectedResource)}
-                      dateDone={Boolean(selectedDate)}
-                      timeDone={Boolean(selectedSlot)}
-                      selectionHint={activeStepHint}
-                      paymentActive={paymentStep}
-                      confirmed={false}
-                      onBackFromPayment={() => {
-                        setPaymentStep(false);
-                        setPaymentError('');
-                        setHoldExpiresAt(null);
-                      }}
-                      renderServices={() => {
-                        const isGrid = services.length >= 4;
-                        return (
-                          <div
-                            className={
-                              isGrid
-                                ? 'grid grid-cols-2 gap-1.5'
-                                : 'flex-1 flex flex-col gap-2 min-h-full'
-                            }
-                          >
-                            <div className={isGrid ? 'contents' : 'flex flex-col gap-2'}>
-                              {services.map((service) => {
-                                const isPicked = selectedService?.id === service.id;
-                                return (
-                                  <button
-                                    key={service.id}
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedServiceId(service.id);
-                                      setSelectedSlot(null);
-                                      setWaitlistSlotTime(null);
-                                      setConfirmedAppointment(null);
-                                      setPaymentStep(false);
-                                    }}
-                                    style={
-                                      isPicked
-                                        ? {
-                                            borderColor: resolvedAccentHex,
-                                            backgroundColor: hexToRgba(resolvedAccentHex, 0.08),
-                                          }
-                                        : undefined
-                                    }
-                                    className={`kk-press w-full rounded-xl border text-right transition-colors cursor-pointer ${
-                                      isGrid ? 'p-2' : 'px-3 py-2.5'
-                                    } ${
-                                      isPicked
-                                        ? 'shadow-xs'
-                                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-slate-300 dark:hover:border-slate-700'
-                                    }`}
-                                  >
-                                    {isGrid ? (
-                                      <div className="space-y-1">
-                                        <div className="flex items-start justify-between gap-1.5">
-                                          <span
-                                            className="w-5 h-5 rounded-full border inline-flex items-center justify-center shrink-0"
-                                            style={isPicked ? accentBtnStyle : softThemeBtnStyle}
-                                          >
-                                            {isPicked ? (
-                                              <Check className="w-3 h-3" />
-                                            ) : (
-                                              <CategoryActionIcon presetId={presetId} className="w-3 h-3" />
-                                            )}
-                                          </span>
-                                          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
-                                            {toPersianDigits(service.durationMinutes)} د
-                                          </span>
-                                        </div>
-                                        <div className="text-[11.5px] font-extrabold text-slate-900 dark:text-slate-50 leading-4 break-words min-h-[2rem]">
-                                          {service.name}
-                                        </div>
-                                        <div
-                                          className="text-[11px] font-black tabular-nums break-words"
-                                          style={{ color: resolvedAccentHex }}
-                                        >
-                                          {showPrices ? formatPersianPrice(service.price) : 'استعلام'}
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      <div className="flex items-start justify-between gap-2.5">
-                                        <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                                          <span
-                                            className="w-6 h-6 mt-0.5 rounded-full border inline-flex items-center justify-center shrink-0"
-                                            style={isPicked ? accentBtnStyle : softThemeBtnStyle}
-                                          >
-                                            {isPicked ? (
-                                              <Check className="w-3.5 h-3.5" />
-                                            ) : (
-                                              <CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5" />
-                                            )}
-                                          </span>
-                                          <div className="min-w-0 space-y-0.5">
-                                            <div className="text-xs font-extrabold text-slate-900 dark:text-slate-50 leading-snug break-words">
-                                              {service.name}
-                                            </div>
-                                            {service.description && (
-                                              <p className="text-[10.5px] text-slate-500 dark:text-slate-400 leading-4 break-words">
-                                                {service.description}
-                                              </p>
-                                            )}
-                                            <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                                              {toPersianDigits(service.durationMinutes)} دقیقه
-                                            </div>
-                                          </div>
-                                        </div>
-                                        <div
-                                          className="text-xs font-black tabular-nums whitespace-nowrap shrink-0 pt-0.5"
-                                          style={{ color: resolvedAccentHex }}
-                                        >
-                                          {showPrices ? formatPersianPrice(service.price) : 'استعلام'}
-                                        </div>
-                                      </div>
-                                    )}
-                                  </button>
-                                );
-                              })}
-                            </div>
-
-                            {!isGrid && selectedService && (
-                              <div className="mt-auto pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                                <span className="font-semibold text-slate-700 dark:text-slate-200 break-words leading-snug">
-                                  انتخاب‌شده: {selectedService.name}
-                                </span>
-                                <span
-                                  className="font-bold shrink-0 whitespace-nowrap"
-                                  style={{ color: resolvedAccentHex }}
-                                >
-                                  آماده مرحله بعد
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      }}
-                      renderSpaceMap={() => {
-                        if (showCafeZones || showCafeFloorPlanInServices) {
-                          return (
-                            <div className="space-y-2.5">
-                              {canSwitchZonesMobile && (
-                                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs font-bold">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedSeatingZone('all');
-                                      setSelectedSlot(null);
-                                    }}
-                                    style={controlledZoneMobile === 'all' ? accentBtnStyle : undefined}
-                                    className={`flex-1 min-h-[34px] rounded-lg px-2 py-1 cursor-pointer whitespace-nowrap ${
-                                      controlledZoneMobile === 'all'
-                                        ? ''
-                                        : 'text-slate-600 dark:text-slate-300'
-                                    }`}
-                                  >
-                                    همه ({toPersianDigits(activeCafeTables.length)})
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedSeatingZone('indoor');
-                                      setSelectedSlot(null);
-                                    }}
-                                    style={controlledZoneMobile === 'indoor' ? accentBtnStyle : undefined}
-                                    className={`flex-1 min-h-[34px] rounded-lg px-2 py-1 cursor-pointer whitespace-nowrap ${
-                                      controlledZoneMobile === 'indoor'
-                                        ? ''
-                                        : 'text-slate-600 dark:text-slate-300'
-                                    }`}
-                                  >
-                                    بسته ({toPersianDigits(indoorCafeTables.length)})
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedSeatingZone('outdoor');
-                                      setSelectedSlot(null);
-                                    }}
-                                    style={controlledZoneMobile === 'outdoor' ? accentBtnStyle : undefined}
-                                    className={`flex-1 min-h-[34px] rounded-lg px-2 py-1 cursor-pointer whitespace-nowrap ${
-                                      controlledZoneMobile === 'outdoor'
-                                        ? ''
-                                        : 'text-slate-600 dark:text-slate-300'
-                                    }`}
-                                  >
-                                    باز ({toPersianDigits(outdoorCafeTables.length)})
-                                  </button>
-                                </div>
-                              )}
-                              <Suspense fallback={<div className="h-44 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
-                                <CafeFloorPlanPicker
-                                  tenant={tenant}
-                                  resources={activeCafeTables}
-                                  appointments={db.appointments}
-                                  selectedDate={selectedDate}
-                                  selectedSlot={selectedSlot}
-                                  durationMinutes={effectiveBookingDuration}
-                                  selectedResourceId={selectedResourceId}
-                                  onSelectResource={(id) => {
-                                    setSelectedResourceId(id);
-                                    setSelectedSlot(null);
-                                    setWaitlistSlotTime(null);
-                                    setConfirmedAppointment(null);
-                                    setPaymentStep(false);
-                                  }}
-                                  accentHex={resolvedAccentHex}
-                                  accentTextHex={resolvedAccentTextHex}
-                                  showPrices={showPrices}
-                                  zoneFilterControlled={controlledZoneMobile}
-                                  onZoneFilterChange={(z) => {
-                                    setSelectedSeatingZone(z);
-                                    setSelectedSlot(null);
-                                  }}
-                                  hideHeading
-                                  embedded
-                                />
-                              </Suspense>
-                            </div>
-                          );
-                        }
-                        if (showGameNetStations) {
-                          return (
-                            <Suspense fallback={<div className="h-44 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
-                              <Vertical2DSelector
-                                vertical="gamenet"
-                                presetId={presetId}
-                                tenant={tenant}
-                                resources={activeGameStations}
-                                appointments={db.appointments}
-                                users={db.users}
-                                selectedDate={selectedDate}
-                                selectedSlot={selectedSlot}
-                                durationMinutes={effectiveBookingDuration}
-                                selectedResourceId={selectedResourceId}
-                                onSelectResource={(id) => {
-                                  setSelectedResourceId(id);
-                                  setSelectedSlot(null);
-                                  setWaitlistSlotTime(null);
-                                  setConfirmedAppointment(null);
-                                  setPaymentStep(false);
-                                }}
-                                accentHex={resolvedAccentHex}
-                                accentTextHex={resolvedAccentTextHex}
-                                showPrices={showPrices}
-                                hideHeading
-                                embedded
-                              />
-                            </Suspense>
-                          );
-                        }
-                        return (
-                          <Suspense fallback={<div className="h-44 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
-                            <Vertical2DSelector
-                              vertical={terms.vertical}
-                              presetId={presetId}
-                              tenant={tenant}
-                              resources={serviceFilteredResources}
-                              appointments={db.appointments}
-                              users={db.users}
-                              selectedDate={selectedDate}
-                              selectedSlot={selectedSlot}
-                              durationMinutes={effectiveBookingDuration}
-                              selectedResourceId={selectedResourceId}
-                              onSelectResource={(id) => {
-                                setSelectedResourceId(id);
-                                setSelectedSlot(null);
-                                setWaitlistSlotTime(null);
-                                setConfirmedAppointment(null);
-                                setPaymentStep(false);
-                              }}
-                              accentHex={resolvedAccentHex}
-                              accentTextHex={resolvedAccentTextHex}
-                              showPrices={showPrices}
-                              hideHeading
-                              embedded
-                            />
-                          </Suspense>
-                        );
-                      }}
-                      renderDateStep={() => (
-                        <div className="space-y-2">
-                          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-0.5 text-[11.5px] font-bold">
-                            <button
-                              type="button"
-                              onClick={() => setShowCalendarView(false)}
-                              style={!showCalendarView ? accentBtnStyle : undefined}
-                              className={`min-h-[30px] inline-flex items-center justify-center gap-1.5 rounded-lg px-2 cursor-pointer transition-colors ${
-                                !showCalendarView ? 'shadow-xs' : 'text-slate-600 dark:text-slate-300'
-                              }`}
-                            >
-                              <List className="w-3.5 h-3.5" />
-                              <span>روزهای نزدیک</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setShowCalendarView(true)}
-                              style={showCalendarView ? accentBtnStyle : undefined}
-                              className={`min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-lg px-2 cursor-pointer transition-colors ${
-                                showCalendarView ? 'shadow-xs' : 'text-slate-600 dark:text-slate-300'
-                              }`}
-                            >
-                              <CalendarDays className="w-3.5 h-3.5" />
-                              <span>تقویم ماهانه</span>
-                            </button>
-                          </div>
-
-                          {showCalendarView ? (
-                            <PersianCalendarPicker
-                              selectedDate={selectedDate}
-                              onSelectDate={(iso) => {
-                                setSelectedDate(iso);
-                                setSelectedSlot(null);
-                                setWaitlistSlotTime(null);
-                              }}
-                              workingDays={tenant.workingDays}
-                              holidayDates={tenant.holidayDates}
-                              dateOverrides={tenant.dateOverrides}
-                              dayAvailability={calendarDayAvailability}
-                              accentHex={resolvedAccentHex}
-                              accentTextHex={resolvedAccentTextHex}
-                              maxMonthOffset={Math.max(1, Math.ceil((tenant.bookingWindowDays ?? 35) / 30))}
-                            />
-                          ) : (
-                            <div className="grid grid-cols-3 gap-1.5">
-                              {upcomingDates.slice(0, 12).map((d) => {
-                                const active = selectedDate === d.iso;
-                                return (
-                                  <button
-                                    key={d.iso}
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedDate(d.iso);
-                                      setSelectedSlot(null);
-                                      setWaitlistSlotTime(null);
-                                    }}
-                                    style={active ? accentBtnStyle : undefined}
-                                    className={`flex flex-col items-center justify-center rounded-xl border py-1.5 px-1 transition-colors cursor-pointer ${
-                                      active
-                                        ? 'shadow-xs'
-                                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-[var(--kk-tenant-accent)]'
-                                    }`}
-                                  >
-                                    <span className="text-[10px] font-medium opacity-85">
-                                      {d.weekdayLabel}
-                                    </span>
-                                    <span className="text-[11px] font-black mt-0.5 tabular-nums whitespace-nowrap">
-                                      {d.shortDateLabel}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                          {selectedDateOverride?.note && (
-                            <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 rounded-lg px-2.5 py-1.5">
-                              یادداشت این روز: {selectedDateOverride.note}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                      renderTimeStep={() => (
-                        <div className="space-y-2">
-                          {/* Compact read-only selection summary (no duplicate specialist picker) */}
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl bg-slate-50 dark:bg-slate-800/45 px-2.5 py-1.5 text-[10.5px] font-semibold text-slate-700 dark:text-slate-200">
-                            {selectedService && <span className="break-words">{selectedService.name}</span>}
-                            {selectedResource && (
-                              <>
-                                <span className="opacity-40">·</span>
-                                <span className="break-words">{selectedResource.name}</span>
-                              </>
-                            )}
-                            <span className="opacity-40">·</span>
-                            <span className="whitespace-nowrap">{formatJalaliDate(selectedDate)}</span>
-                          </div>
-
-                          {!usage.canAcceptBooking && (
-                            <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs leading-5 text-amber-800 dark:text-amber-200">
-                              {terms.monthlyQuotaLabel}
-                            </div>
-                          )}
-
-                          {/* Clean modern time slots grid + live horizon scrubber */}
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
-                              <span>ساعت‌های آزاد</span>
-                              <span
-                                className="text-[11px] font-bold tabular-nums"
-                                style={{ color: resolvedAccentHex }}
-                              >
-                                {toPersianDigits(availableSlots.filter((s) => s.available).length)} بازه خالی
-                              </span>
-                            </div>
-
-                            {usage.canAcceptBooking && !selectedSlot && firstAvailableSlot && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setWaitlistSlotTime(null);
-                                  setSelectedSlot({
-                                    startTime: firstAvailableSlot.startTime,
-                                    endTime: firstAvailableSlot.endTime,
-                                  });
-                                }}
-                                style={{
-                                  borderColor: hexToRgba(resolvedAccentHex, 0.35),
-                                  backgroundColor: hexToRgba(resolvedAccentHex, 0.08),
-                                  color: resolvedAccentHex,
-                                }}
-                                className="w-full rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-xs font-extrabold cursor-pointer transition-opacity hover:opacity-90"
-                              >
-                                <span className="inline-flex items-center gap-1.5">
-                                  <Clock className="w-3.5 h-3.5 shrink-0" />
-                                  <span>انتخاب سریع نزدیک‌ترین زمان</span>
-                                </span>
-                                <span className="font-mono-num">
-                                  {toPersianDigits(firstAvailableSlot.startTime)}
-                                </span>
-                              </button>
-                            )}
-
-                            <LiveHorizonScrubber
-                              slots={availableSlots}
-                              activePeriod={horizonPeriod}
-                              onSelectPeriod={setHorizonPeriod}
-                              accentHex={resolvedAccentHex}
-                              layoutIdPrefix="kk-horizon-mobile"
-                            />
-
-                            {availableSlots.length === 0 ? (
-                              <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 py-8 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
-                                {isSelectedDateHoliday
-                                  ? 'این تاریخ به‌عنوان روز تعطیل اختصاصی کسب‌وکار ثبت شده است.'
-                                  : 'این روز تعطیل است یا بازه‌ای برای مدت این خدمت باقی نمانده.'}
-                              </div>
-                            ) : (
-                              <div className="grid grid-cols-4 gap-1.5">
-                                {availableSlots
-                                  .filter(
-                                    (s) =>
-                                      horizonPeriod === 'all' ||
-                                      classifySlotPeriod(s.startTime) === horizonPeriod,
-                                  )
-                                  .map((slot) => {
-                                  const isSelected = selectedSlot?.startTime === slot.startTime;
-                                  const isWaitlistPicked = waitlistSlotTime === slot.startTime;
-                                  const remainingCap = slot.remainingCapacity ?? 0;
-                                  return (
-                                    <button
-                                      key={slot.startTime}
-                                      type="button"
-                                      disabled={!slot.available && !waitlistEnabled}
-                                      onClick={() => {
-                                        if (!slot.available) {
-                                          if (!waitlistEnabled) return;
-                                          setSelectedSlot(null);
-                                          setWaitlistSlotTime(slot.startTime);
-                                          return;
-                                        }
-                                        setWaitlistSlotTime(null);
-                                        setSelectedSlot({
-                                          startTime: slot.startTime,
-                                          endTime: slot.endTime,
-                                        });
-                                      }}
-                                      style={slot.available && isSelected ? accentBtnStyle : undefined}
-                                      className={`rounded-lg border py-2 px-1 text-[11.5px] font-mono-num font-bold transition-colors ${
-                                        !slot.available
-                                          ? !waitlistEnabled
-                                            ? 'border-slate-100 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/40 text-slate-400 line-through cursor-not-allowed opacity-60'
-                                            : isWaitlistPicked
-                                              ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/45 text-amber-800 dark:text-amber-300 cursor-pointer'
-                                              : 'border-slate-100 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/40 text-slate-400 line-through cursor-pointer'
-                                          : isSelected
-                                            ? 'shadow-xs cursor-pointer'
-                                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-slate-800 dark:text-slate-100 hover:border-[var(--kk-tenant-accent)] cursor-pointer'
-                                      }`}
-                                    >
-                                      <div>{toPersianDigits(slot.startTime)}</div>
-                                      {slot.available && remainingCap > 1 && (
-                                        <div className="text-[9.5px] font-sans opacity-80 mt-0.5 tabular-nums">
-                                          {toPersianDigits(remainingCap)} ظرف
-                                        </div>
-                                      )}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-
-                            {waitlistEnabled && waitlistSlotTime && selectedService && (
-                              <div className="rounded-xl border border-amber-300 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/35 p-2.5 flex items-center justify-between gap-2 text-xs">
-                                <span className="text-amber-900 dark:text-amber-200">
-                                  ساعت <strong className="font-mono-num">{toPersianDigits(waitlistSlotTime)}</strong> پر است.
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (!currentUser) {
-                                      onRequireAuth('برای ثبت‌نام در لیست انتظار وارد حساب کاربری شوید.');
-                                      return;
-                                    }
-                                    const ok = onJoinWaitlist({
-                                      tenantId: tenant.id,
-                                      service: selectedService,
-                                      date: selectedDate,
-                                      desiredTime: waitlistSlotTime,
-                                    });
-                                    if (ok) setWaitlistSlotTime(null);
-                                  }}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1.5 font-bold whitespace-nowrap shrink-0 cursor-pointer"
-                                >
-                                  <BellRing className="w-3 h-3" />
-                                  <span>لیست انتظار</span>
-                                </button>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Collapsible optional note & discount code */}
-                          <div className="pt-1 border-t border-slate-200 dark:border-slate-800">
-                            <button
-                              type="button"
-                              onClick={() => setMobileExtrasExpanded((v) => !v)}
-                              className="w-full py-1.5 flex items-center justify-between text-[11.5px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
-                            >
-                              <span>
-                                {appliedPromo
-                                  ? `کد تخفیف فعال: ${appliedPromo.code}`
-                                  : 'یادداشت یا کد تخفیف (اختیاری)'}
-                              </span>
-                              <ChevronDown
-                                className={`w-4 h-4 transition-transform ${mobileExtrasExpanded ? 'rotate-180' : ''}`}
-                              />
-                            </button>
-
-                            {mobileExtrasExpanded && (
-                              <div className="kk-tab-panel-enter space-y-2.5 pt-1.5">
-                                <input
-                                  type="text"
-                                  value={note}
-                                  onChange={(e) => setNote(e.target.value)}
-                                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
-                                />
-                                {showPrices && effectiveBookingPrice > 0 && (
-                                  <div className="space-y-1.5">
-                                    <div className="flex items-center gap-1.5">
-                                      <div className="relative flex-1 min-w-0">
-                                        <input
-                                          ref={promoMobileInputRef}
-                                          type="text"
-                                          dir="ltr"
-                                          value={promoInput}
-                                          onChange={(e) => {
-                                            setPromoInput(e.target.value);
-                                            setPromoError('');
-                                          }}
-                                          className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono-num text-slate-900 dark:text-slate-100 focus:border-[var(--kk-tenant-accent)] focus:outline-none"
-                                        />
-                                        <GravityDropError
-                                          triggerSeq={promoErrorSeq}
-                                          variant="input"
-                                          items={droppedPromoChars}
-                                          align="start"
-                                        />
-                                      </div>
-                                      <button
-                                        type="button"
-                                        onClick={handleApplyPromo}
-                                        className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer shrink-0"
-                                      >
-                                        اعمال
-                                      </button>
-                                    </div>
-                                    {promoError && (
-                                      <p className="text-[11px] text-rose-600 dark:text-rose-400">{promoError}</p>
-                                    )}
-                                    {appliedPromo && (
-                                      <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                                        <span>
-                                          {appliedPromo.code} اعمال شد ({formatPersianPrice(appliedPromoDeduction)} کسر)
-                                        </span>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setAppliedPromo(null);
-                                            setPromoInput('');
-                                          }}
-                                          className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                                        >
-                                          حذف
-                                        </button>
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                      renderFinalFooterAction={() => (
-                        <StatefulButton
-                          type="button"
-                          status={bookingCtaStatus}
-                          successLabel="ثبت شد"
-                          playSound={false}
-                          disabled={!tenant.isActive || !usage.canAcceptBooking || !selectedService || !selectedSlot}
-                          onClick={handleContinueBooking}
-                          style={accentBtnStyle}
-                          icon={<CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />}
-                          className="kk-btn-sweep relative w-full min-h-[40px] rounded-xl border px-3 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                        >
-                          <span className="break-words leading-snug">
-                            {!currentUser
-                              ? terms.loginSubmitLabel
-                              : onlinePaymentEnabled && effectiveBookingPrice > 0
-                                ? depositBreakdown.hasDeposit
-                                  ? `پرداخت بیعانه (${formatPersianPrice(onlineChargeAmount)})`
-                                  : `ادامه و پرداخت (${formatPersianPrice(effectiveBookingPrice)})`
-                                : terms.submitLabel}
-                          </span>
-                        </StatefulButton>
-                      )}
-                      renderPaymentOrConfirmed={() => (
-                        <div ref={setMobileBookingSlot} id="kk-booking-panel" className="scroll-mt-20" />
-                      )}
-                    />
+                    <Suspense fallback={<div className="kk-surface rounded-2xl h-64 animate-pulse" />}>
+                      <TenantBookingWizardSection
+                        db={db}
+                        tenant={tenant}
+                        currentUser={currentUser}
+                        presetId={presetId}
+                        terms={terms}
+                        usage={usage}
+                        resolvedAccentHex={resolvedAccentHex}
+                        resolvedAccentTextHex={resolvedAccentTextHex}
+                        accentBtnStyle={accentBtnStyle}
+                        softThemeBtnStyle={softThemeBtnStyle}
+                        showPrices={showPrices}
+                        onlinePaymentEnabled={onlinePaymentEnabled}
+                        waitlistEnabled={waitlistEnabled}
+                        services={services}
+                        selectedService={selectedService}
+                        setSelectedServiceId={setSelectedServiceId}
+                        selectedResource={selectedResource}
+                        selectedResourceId={selectedResourceId}
+                        setSelectedResourceId={setSelectedResourceId}
+                        serviceFilteredResources={serviceFilteredResources}
+                        activeCafeTables={activeCafeTables}
+                        indoorCafeTables={indoorCafeTables}
+                        outdoorCafeTables={outdoorCafeTables}
+                        activeGameStations={activeGameStations}
+                        showCafeZones={showCafeZones}
+                        showCafeFloorPlanInServices={showCafeFloorPlanInServices}
+                        showGameNetStations={showGameNetStations}
+                        canSwitchZonesMobile={canSwitchZonesMobile}
+                        controlledZoneMobile={controlledZoneMobile}
+                        setSelectedSeatingZone={setSelectedSeatingZone}
+                        hasMobileServices={hasMobileServices}
+                        hasMobileSpaceMap={hasMobileSpaceMap}
+                        spaceSelectionLabel={spaceSelectionLabel}
+                        activeStepHint={activeStepHint}
+                        mobileStepKey={mobileStepKey}
+                        setMobileStepKey={setMobileStepKey}
+                        selectedDate={selectedDate}
+                        setSelectedDate={setSelectedDate}
+                        selectedDateOverride={selectedDateOverride}
+                        isSelectedDateHoliday={isSelectedDateHoliday}
+                        upcomingDates={upcomingDates}
+                        calendarDayAvailability={calendarDayAvailability}
+                        showCalendarView={showCalendarView}
+                        setShowCalendarView={setShowCalendarView}
+                        availableSlots={availableSlots}
+                        firstAvailableSlot={firstAvailableSlot}
+                        selectedSlot={selectedSlot}
+                        setSelectedSlot={setSelectedSlot}
+                        horizonPeriod={horizonPeriod}
+                        setHorizonPeriod={setHorizonPeriod}
+                        waitlistSlotTime={waitlistSlotTime}
+                        setWaitlistSlotTime={setWaitlistSlotTime}
+                        effectiveBookingDuration={effectiveBookingDuration}
+                        effectiveBookingPrice={effectiveBookingPrice}
+                        onlineChargeAmount={onlineChargeAmount}
+                        depositBreakdown={depositBreakdown}
+                        bookingCtaStatus={bookingCtaStatus}
+                        paymentStep={paymentStep}
+                        setPaymentStep={setPaymentStep}
+                        setPaymentError={setPaymentError}
+                        setHoldExpiresAt={setHoldExpiresAt}
+                        setConfirmedAppointment={setConfirmedAppointment}
+                        mobileExtrasExpanded={mobileExtrasExpanded}
+                        setMobileExtrasExpanded={setMobileExtrasExpanded}
+                        note={note}
+                        setNote={setNote}
+                        promoInput={promoInput}
+                        setPromoInput={setPromoInput}
+                        promoError={promoError}
+                        setPromoError={setPromoError}
+                        promoErrorSeq={promoErrorSeq}
+                        droppedPromoChars={droppedPromoChars}
+                        promoMobileInputRef={promoMobileInputRef}
+                        appliedPromo={appliedPromo}
+                        appliedPromoDeduction={appliedPromoDeduction}
+                        setAppliedPromo={setAppliedPromo}
+                        handleApplyPromo={handleApplyPromo}
+                        handleContinueBooking={handleContinueBooking}
+                        onRequireAuth={onRequireAuth}
+                        onJoinWaitlist={onJoinWaitlist}
+                        setMobileBookingSlot={setMobileBookingSlot}
+                      />
+                    </Suspense>
                     </div>
                   );
                 }

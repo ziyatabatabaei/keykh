@@ -110,6 +110,16 @@ class KK_Growth_API {
 				],
 			]
 		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/tenants/(?P<id>[a-zA-Z0-9_-]+)/walk-in-queue/public',
+			[
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => [ __CLASS__, 'get_public_walk_in_queue' ],
+				'permission_callback' => '__return_true',
+			]
+		);
 	}
 
 	public static function require_authenticated(): bool|WP_Error {
@@ -417,6 +427,33 @@ class KK_Growth_API {
 			$entries = [];
 		}
 		return new WP_REST_Response( [ 'entries' => array_values( $entries ) ], 200 );
+	}
+
+	public static function get_public_walk_in_queue( WP_REST_Request $request ): WP_REST_Response {
+		$tenant_id = sanitize_key( (string) $request->get_param( 'id' ) );
+		$entries   = get_option( 'kk_walkin_queue_' . $tenant_id, [] );
+		if ( ! is_array( $entries ) ) {
+			$entries = [];
+		}
+		$public_rows = [];
+		foreach ( $entries as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$status = (string) ( $item['status'] ?? '' );
+			if ( $status !== 'waiting' && $status !== 'called' ) {
+				continue;
+			}
+			$raw_name   = trim( sanitize_text_field( (string) ( $item['customerName'] ?? '' ) ) );
+			$parts      = preg_split( '/\s+/', $raw_name );
+			$first_name = ( is_array( $parts ) && isset( $parts[0] ) && $parts[0] !== '' ) ? $parts[0] : 'مراجع';
+			$public_rows[] = [
+				'number'       => (int) ( $item['number'] ?? 0 ),
+				'status'       => $status,
+				'displayLabel' => $first_name,
+			];
+		}
+		return new WP_REST_Response( [ 'entries' => $public_rows ], 200 );
 	}
 
 	public static function mutate_walk_in_queue( WP_REST_Request $request ): WP_REST_Response|WP_Error {

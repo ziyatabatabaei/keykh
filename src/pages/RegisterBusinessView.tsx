@@ -20,16 +20,16 @@ import { isWeakOrDefaultPassword } from '@/src/lib/security';
 import { IRAN_PROVINCES } from '@/src/lib/geo';
 import { toPersianDigits } from '@/src/lib/booking';
 import { extractNormalizedIranPhoneInput } from '@/src/lib/phoneFormat';
-import { RegistrationSuccessScreen } from '@/src/components/RegistrationSuccessScreen';
-import { ValidatedInput } from '@/src/components/ValidatedInputs';
+import { RegistrationSuccessScreen } from '@/src/components/auth/RegistrationSuccessScreen';
+import { ValidatedInput } from '@/src/components/ui/ValidatedInputs';
 import {
   sanitizeSlugValue,
   validateStrictPhone,
   validateStrictSlug,
 } from '@/src/lib/formValidation';
-import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
-import { SmartSelect } from '@/src/components/SmartSelectField';
-import { SafeImage } from '@/src/components/SafeImage';
+import { BreadcrumbTrail } from '@/src/components/layout/BreadcrumbTrail';
+import { SmartSelect } from '@/src/components/ui/SmartSelectField';
+import { SafeImage } from '@/src/components/ui/SafeImage';
 import { GRAPHICS_3D } from '@/src/data/defaults';
 import type {
   BranchAttachPath,

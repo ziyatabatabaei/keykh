@@ -1184,6 +1184,15 @@ export const apiClient = {
     });
   },
 
+  async fetchPublicWalkInQueue(
+    tenantId: string,
+  ): Promise<{ entries?: Array<{ number: number; status: 'waiting' | 'called'; displayLabel: string }> } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson(`/tenants/${encodeURIComponent(tenantId)}/walk-in-queue/public`, {
+      method: 'GET',
+    });
+  },
+
   async mutateWalkInQueue(
     tenantId: string,
     payload:

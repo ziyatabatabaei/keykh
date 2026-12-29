@@ -32,10 +32,10 @@ import {
   Tenant,
 } from '@/src/types/contracts';
 import { DEFAULT_ABOUT_PAGE_CONFIG, PLATFORM_FEATURE_TABS } from '@/src/data/landingContent';
-import { SafeImage } from '@/src/components/SafeImage';
-import { SmoothAutoScroller } from '@/src/components/SmoothAutoScroller';
+import { SafeImage } from '@/src/components/ui/SafeImage';
+import { SmoothAutoScroller } from '@/src/components/ui/SmoothAutoScroller';
 import { toPersianDigits } from '@/src/lib/booking';
-import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
+import { BreadcrumbTrail } from '@/src/components/layout/BreadcrumbTrail';
 
 function renderFeatureGlyph(index: number, className = 'w-5 h-5') {
   const icons = [

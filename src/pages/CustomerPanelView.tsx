@@ -34,27 +34,27 @@ import { useOnlineStatus } from '@/src/hooks/useOnlineStatus';
 import { loadCachedCustomerAppointments } from '@/src/lib/offlineCache';
 import { hasFeature } from '@/src/lib/access';
 import { downloadAppointmentIcs } from '@/src/lib/calendarExport';
-import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
-import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
-import { StackedWalletDeck } from '@/src/components/StackedWalletDeck';
+import { isSafeImageSrc, SafeImage } from '@/src/components/ui/SafeImage';
+import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ui/ConfirmDialog';
+import { StackedWalletDeck } from '@/src/components/customer/StackedWalletDeck';
 import { hexToRgba, resolveTenantAccentHex } from '@/src/lib/categoryDecor';
 import { sanitizeSafeHref } from '@/src/lib/security';
 import { playUiSound } from '@/src/lib/soundEffects';
 import { usePanelSwipe } from '@/src/hooks/usePanelSwipe';
 
 const CustomerProfileTab = lazy(() =>
-  import('@/src/components/CustomerProfileTab').then((m) => ({ default: m.CustomerProfileTab })),
+  import('@/src/components/customer/CustomerProfileTab').then((m) => ({ default: m.CustomerProfileTab })),
 );
 const CustomerFavoritesTab = lazy(() =>
-  import('@/src/components/CustomerFavoritesTab').then((m) => ({ default: m.CustomerFavoritesTab })),
+  import('@/src/components/customer/CustomerFavoritesTab').then((m) => ({ default: m.CustomerFavoritesTab })),
 );
 const CustomerWalletAndRepeatCard = lazy(() =>
-  import('@/src/components/CustomerWalletAndRepeatCard').then((m) => ({
+  import('@/src/components/customer/CustomerWalletAndRepeatCard').then((m) => ({
     default: m.CustomerWalletAndRepeatCard,
   })),
 );
 const CustomerServicePassportCard = lazy(() =>
-  import('@/src/components/CustomerServicePassportCard').then((m) => ({
+  import('@/src/components/customer/CustomerServicePassportCard').then((m) => ({
     default: m.CustomerServicePassportCard,
   })),
 );

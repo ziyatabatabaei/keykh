@@ -20,9 +20,9 @@ import {
   resolveArticleSlug,
 } from '@/src/lib/articles';
 import { formatJalaliDate, toPersianDigits } from '@/src/lib/booking';
-import { isSafeImageSrc, SafeImage } from '@/src/components/SafeImage';
+import { isSafeImageSrc, SafeImage } from '@/src/components/ui/SafeImage';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
-import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
+import { BreadcrumbTrail } from '@/src/components/layout/BreadcrumbTrail';
 
 interface ArticlesViewProps {
   articles: GuideArticleRecord[];

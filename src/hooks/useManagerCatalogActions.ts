@@ -5,7 +5,7 @@ import { DEFAULT_FINANCE_CONFIG } from '@/src/lib/analyticsEngine';
 import { toPersianDigits } from '@/src/lib/booking';
 import { createDefaultSmsRules, DEFAULT_LOYALTY_CONFIG } from '@/src/lib/marketingAndOffers';
 import { DEFAULT_NFC_STAND_CONFIG } from '@/src/lib/nfcStand';
-import type { ToastType } from '@/src/components/ToastHost';
+import type { ToastType } from '@/src/components/ui/ToastHost';
 import type {
   BookingResource,
   CustomerCrmRecord,

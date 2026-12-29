@@ -4,7 +4,7 @@ import { toPersianDigits } from '@/src/lib/booking';
 import { hashPassword } from '@/src/lib/crypto';
 import { validateStrictSlug } from '@/src/lib/formValidation';
 import { generateTicketCode, validateTicketInput, validateTicketReply } from '@/src/lib/tickets';
-import type { ToastType } from '@/src/components/ToastHost';
+import type { ToastType } from '@/src/components/ui/ToastHost';
 import type {
   BusinessCategory,
   FeatureCatalogItem,

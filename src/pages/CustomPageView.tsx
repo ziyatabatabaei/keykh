@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { ArrowRight, FileText } from 'lucide-react';
 import { CustomPage } from '@/src/types/contracts';
-import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
+import { BreadcrumbTrail } from '@/src/components/layout/BreadcrumbTrail';
 
 interface CustomPageViewProps {
   page?: CustomPage;

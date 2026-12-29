@@ -1,6 +1,6 @@
 import { Tenant, ThemePresetId } from '@/src/types/contracts';
 import { CATEGORY_DECOR_MAP, isValidHexColor } from './categoryDecor';
-import { isSafeImageSrc } from '@/src/components/SafeImage';
+import { isSafeImageSrc } from '@/src/components/ui/SafeImage';
 
 export interface TenantManifestPayload {
   id: string;

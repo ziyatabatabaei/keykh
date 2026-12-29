@@ -13,12 +13,12 @@ import { ContactPageConfig, SupportChannelRecord } from '@/src/types/contracts';
 import { DEFAULT_CONTACT_PAGE_CONFIG, SUPPORT_CHANNELS } from '@/src/data/landingContent';
 import { toPersianDigits } from '@/src/lib/booking';
 import { sanitizeSafeHref } from '@/src/lib/security';
-import { StatefulButton, type StatefulButtonPhase } from '@/src/components/StatefulButton';
+import { StatefulButton, type StatefulButtonPhase } from '@/src/components/ui/StatefulButton';
 import { playUiSound } from '@/src/lib/soundEffects';
-import { ValidatedInput } from '@/src/components/ValidatedInputs';
+import { ValidatedInput } from '@/src/components/ui/ValidatedInputs';
 import { validateStrictEmail, validateStrictPhone } from '@/src/lib/formValidation';
-import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
-import { SafeImage } from '@/src/components/SafeImage';
+import { BreadcrumbTrail } from '@/src/components/layout/BreadcrumbTrail';
+import { SafeImage } from '@/src/components/ui/SafeImage';
 import { EDITORIAL_IMAGES } from '@/src/data/defaults';
 
 interface ContactViewProps {

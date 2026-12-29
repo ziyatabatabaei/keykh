@@ -14,8 +14,8 @@ import {
 } from 'lucide-react';
 import { KeyKhalieDatabase, Tenant } from '@/src/types/contracts';
 import { getTenantRatingSummary } from '@/src/lib/reviews';
-import { SafeImage } from '@/src/components/SafeImage';
-import { LiveSearchOrb } from '@/src/components/LiveSearchOrb';
+import { SafeImage } from '@/src/components/ui/SafeImage';
+import { LiveSearchOrb } from '@/src/components/ui/LiveSearchOrb';
 import { toPersianDigits } from '@/src/lib/booking';
 import { getCategoryTone, TOPIC_STYLES } from '@/src/lib/topicColors';
 import {
@@ -24,12 +24,12 @@ import {
   IRAN_PROVINCES,
   LocationFilter,
 } from '@/src/lib/geo';
-import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
-import { SmartSelect } from '@/src/components/SmartSelectField';
+import { BreadcrumbTrail } from '@/src/components/layout/BreadcrumbTrail';
+import { SmartSelect } from '@/src/components/ui/SmartSelectField';
 import { queryTenantsPage } from '@/src/lib/apiClient';
 
 const LiveFreeNowRadar = lazy(() =>
-  import('@/src/components/LiveFreeNowRadar').then((m) => ({ default: m.LiveFreeNowRadar })),
+  import('@/src/components/growth/LiveFreeNowRadar').then((m) => ({ default: m.LiveFreeNowRadar })),
 );
 
 const DIRECTORY_PAGE_SIZE = 12;

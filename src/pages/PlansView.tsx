@@ -17,11 +17,11 @@ import { formatLimitValue, getManageableTenants } from '@/src/lib/access';
 import { formatPersianPrice } from '@/src/lib/booking';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { playUiSound } from '@/src/lib/soundEffects';
-import { RollingNumberTicker } from '@/src/components/DataMotionPrimitives';
-import { useDesktopTilt } from '@/src/components/MotionPrimitives';
-import { BreadcrumbTrail } from '@/src/components/BreadcrumbTrail';
-import { SmartSelect } from '@/src/components/SmartSelectField';
-import { SafeImage } from '@/src/components/SafeImage';
+import { RollingNumberTicker } from '@/src/components/ui/DataMotionPrimitives';
+import { useDesktopTilt } from '@/src/components/ui/MotionPrimitives';
+import { BreadcrumbTrail } from '@/src/components/layout/BreadcrumbTrail';
+import { SmartSelect } from '@/src/components/ui/SmartSelectField';
+import { SafeImage } from '@/src/components/ui/SafeImage';
 import { GRAPHICS_3D } from '@/src/data/defaults';
 
 function renderPlanTierIcon(planId: string, isRecommended: boolean, className = 'w-5 h-5') {

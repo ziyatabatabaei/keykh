@@ -9,7 +9,7 @@ import {
   TenantMembership,
 } from '@/src/types/contracts';
 import { createDefaultSiteConfig, DEFAULT_ARTICLE_IMAGE } from '@/src/data/landingContent';
-import { isSafeImageSrc } from '@/src/components/SafeImage';
+import { isSafeImageSrc } from '@/src/components/ui/SafeImage';
 import { sanitizeUrlSlug } from '@/src/lib/routing';
 import { normalizeProfileSectionOrder } from '@/src/lib/profileLayout';
 import { createEmptyProductionDatabase, isProductionMode } from './runtimeMode';

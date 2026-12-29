@@ -1,5 +1,5 @@
 import { BusinessCategory, ThemePresetId } from '@/src/types/contracts';
-import { isSafeImageSrc } from '@/src/components/SafeImage';
+import { isSafeImageSrc } from '@/src/components/ui/SafeImage';
 
 export const ALLOWED_CATEGORY_UPLOAD_MIMES = [
   'image/png',

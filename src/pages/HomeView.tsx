@@ -8,51 +8,51 @@ import {
   Store,
 } from 'lucide-react';
 import { AppView, HomeSectionConfig, HomeSectionId, KeyKhalieDatabase, User } from '@/src/types/contracts';
-import { LiveBookingScene } from '@/src/components/LiveBookingScene';
-import { HomeDiscoveryDeck } from '@/src/components/HomeDiscoveryDeck';
-import { HomePersonalActivityStrip } from '@/src/components/HomePersonalActivityStrip';
-import { ErrorBoundary } from '@/src/components/ErrorBoundary';
-import { PageSkeleton } from '@/src/components/PageSkeleton';
-import { SafeImage } from '@/src/components/SafeImage';
+import { LiveBookingScene } from '@/src/components/home/LiveBookingScene';
+import { HomeDiscoveryDeck } from '@/src/components/home/HomeDiscoveryDeck';
+import { HomePersonalActivityStrip } from '@/src/components/home/HomePersonalActivityStrip';
+import { ErrorBoundary } from '@/src/components/ui/ErrorBoundary';
+import { PageSkeleton } from '@/src/components/ui/PageSkeleton';
+import { SafeImage } from '@/src/components/ui/SafeImage';
 import { EDITORIAL_IMAGES, GRAPHICS_3D } from '@/src/data/defaults';
 
 const NearbyMapSection = lazy(() =>
-  import('@/src/components/NearbyMapSection').then((m) => ({
+  import('@/src/components/home/NearbyMapSection').then((m) => ({
     default: m.NearbyMapSection,
   })),
 );
 const AnimatedBookingBoard = lazy(() =>
-  import('@/src/components/AnimatedBookingBoard').then((m) => ({
+  import('@/src/components/home/AnimatedBookingBoard').then((m) => ({
     default: m.AnimatedBookingBoard,
   })),
 );
 const BusinessStreetShowcase = lazy(() =>
-  import('@/src/components/BusinessStreetShowcase').then((m) => ({
+  import('@/src/components/home/BusinessStreetShowcase').then((m) => ({
     default: m.BusinessStreetShowcase,
   })),
 );
 const FeaturesTabShowcase = lazy(() =>
-  import('@/src/components/FeaturesTabShowcase').then((m) => ({
+  import('@/src/components/home/FeaturesTabShowcase').then((m) => ({
     default: m.FeaturesTabShowcase,
   })),
 );
 const HowItWorksStrip = lazy(() =>
-  import('@/src/components/HowItWorksStrip').then((m) => ({
+  import('@/src/components/home/HowItWorksStrip').then((m) => ({
     default: m.HowItWorksStrip,
   })),
 );
 const ShowcaseTenantsSection = lazy(() =>
-  import('@/src/components/ShowcaseTenantsSection').then((m) => ({
+  import('@/src/components/home/ShowcaseTenantsSection').then((m) => ({
     default: m.ShowcaseTenantsSection,
   })),
 );
 const GuidesSection = lazy(() =>
-  import('@/src/components/GuidesSection').then((m) => ({
+  import('@/src/components/home/GuidesSection').then((m) => ({
     default: m.GuidesSection,
   })),
 );
 const FaqSection = lazy(() =>
-  import('@/src/components/FaqSection').then((m) => ({
+  import('@/src/components/home/FaqSection').then((m) => ({
     default: m.FaqSection,
   })),
 );
@@ -63,7 +63,7 @@ import {
 } from '@/src/data/landingContent';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { playUiSound } from '@/src/lib/soundEffects';
-import { ScrollChoreography, m, useDesktopTilt, useMagneticPull } from '@/src/components/MotionPrimitives';
+import { ScrollChoreography, m, useDesktopTilt, useMagneticPull } from '@/src/components/ui/MotionPrimitives';
 import { KK_EASE_OUT } from '@/src/lib/motionTokens';
 
 function handleSpotlightMove(event: ReactPointerEvent<HTMLElement>) {

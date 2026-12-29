@@ -22,7 +22,7 @@ import { normalizeCustomerPhone } from '@/src/lib/customerCrm';
 import { createDefaultSmsRules, DEFAULT_LOYALTY_CONFIG } from '@/src/lib/marketingAndOffers';
 import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { playUiSound } from '@/src/lib/soundEffects';
-import type { ToastType } from '@/src/components/ToastHost';
+import type { ToastType } from '@/src/components/ui/ToastHost';
 import type {
   Appointment,
   AppointmentStatus,

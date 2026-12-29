@@ -31,77 +31,77 @@ import {
   UserRole,
 } from '@/src/types/contracts';
 import { MENU_ICON_OPTIONS } from '@/src/lib/categoryDecor';
-import { renderMenuGlyph } from '@/src/components/MobileBottomTabBar';
+import { renderMenuGlyph } from '@/src/components/layout/MobileBottomTabBar';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { createDefaultSiteConfig } from '@/src/data/landingContent';
 import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { formatLimitValue } from '@/src/lib/access';
 import type { BranchActionsApi } from '@/src/hooks/useBranchActions';
-import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ConfirmDialog';
+import { ConfirmDialog, ConfirmDialogState } from '@/src/components/ui/ConfirmDialog';
 
 const AdminMenusAndRoadmapEditor = lazy(() =>
-  import('@/src/components/AdminMenusAndRoadmapEditor').then((m) => ({
+  import('@/src/components/admin/AdminMenusAndRoadmapEditor').then((m) => ({
     default: m.AdminMenusAndRoadmapEditor,
   })),
 );
 const AdminPanelMenusEditor = lazy(() =>
-  import('@/src/components/AdminPanelMenusEditor').then((m) => ({
+  import('@/src/components/admin/AdminPanelMenusEditor').then((m) => ({
     default: m.AdminPanelMenusEditor,
   })),
 );
 const AdminCmsTab = lazy(() =>
-  import('@/src/components/AdminCmsTab').then((m) => ({
+  import('@/src/components/admin/AdminCmsTab').then((m) => ({
     default: m.AdminCmsTab,
   })),
 );
 const AdminTenantInsightsModal = lazy(() =>
-  import('@/src/components/AdminTenantInsightsModal').then((m) => ({
+  import('@/src/components/admin/AdminTenantInsightsModal').then((m) => ({
     default: m.AdminTenantInsightsModal,
   })),
 );
 const AdminCatalogTab = lazy(() =>
-  import('@/src/components/AdminCatalogTab').then((m) => ({
+  import('@/src/components/admin/AdminCatalogTab').then((m) => ({
     default: m.AdminCatalogTab,
   })),
 );
 const AdminCategoriesTab = lazy(() =>
-  import('@/src/components/AdminCategoriesTab').then((m) => ({
+  import('@/src/components/admin/AdminCategoriesTab').then((m) => ({
     default: m.AdminCategoriesTab,
   })),
 );
 const AdminTicketsTab = lazy(() =>
-  import('@/src/components/AdminTicketsTab').then((m) => ({
+  import('@/src/components/admin/AdminTicketsTab').then((m) => ({
     default: m.AdminTicketsTab,
   })),
 );
 const AdminUsersTab = lazy(() =>
-  import('@/src/components/AdminUsersTab').then((m) => ({
+  import('@/src/components/admin/AdminUsersTab').then((m) => ({
     default: m.AdminUsersTab,
   })),
 );
 const AdminTenantsTab = lazy(() =>
-  import('@/src/components/AdminTenantsTab').then((m) => ({
+  import('@/src/components/admin/AdminTenantsTab').then((m) => ({
     default: m.AdminTenantsTab,
   })),
 );
 const AdminBranchActionsModal = lazy(() =>
-  import('@/src/components/AdminBranchActionsModal').then((m) => ({
+  import('@/src/components/admin/AdminBranchActionsModal').then((m) => ({
     default: m.AdminBranchActionsModal,
   })),
 );
-import { MobilePanelNav } from '@/src/components/MobilePanelNav';
-import { FieldInfoPopover } from '@/src/components/FieldInfoPopover';
-import { SmartSelect } from '@/src/components/SmartSelectField';
+import { MobilePanelNav } from '@/src/components/layout/MobilePanelNav';
+import { FieldInfoPopover } from '@/src/components/ui/FieldInfoPopover';
+import { SmartSelect } from '@/src/components/ui/SmartSelectField';
 import { usePanelSwipe } from '@/src/hooks/usePanelSwipe';
 import {
   FormattedPriceInput,
   NumericInput,
-} from '@/src/components/ValidatedInputs';
+} from '@/src/components/ui/ValidatedInputs';
 import { playUiSound } from '@/src/lib/soundEffects';
 import {
   AnimatedProgressBar,
   RollingNumberTicker,
-} from '@/src/components/DataMotionPrimitives';
+} from '@/src/components/ui/DataMotionPrimitives';
 
 type AdminTab =
   | 'overview'
