@@ -1157,7 +1157,7 @@ export const TenantProfileView = memo(function TenantProfileView({
           />
         </Suspense>
 
-        {(tenant.businessStructure === 'multi_branch' || tenant.parentTenantId) && (
+        {(tenant.businessStructure === 'multi_branch' || tenant.parentTenantId || db.tenants.some((t) => t.parentTenantId === tenant.id && t.isActive && t.branchLinkStatus !== 'pending' && t.branchLinkStatus !== 'rejected')) && (
           <Suspense fallback={null}>
             <TenantBranchesStrip db={db} tenant={tenant} selectedDate={selectedDate} currentBranchDayFull={Boolean(selectedService && availableSlots.every((s) => !s.available))} onOpenTenant={onOpenTenant} />
           </Suspense>

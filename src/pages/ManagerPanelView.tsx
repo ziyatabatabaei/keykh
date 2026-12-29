@@ -316,6 +316,7 @@ interface ManagerPanelViewProps {
   onActiveTabChange?: (tab: ManagerTab) => void;
   onActiveTenantChange?: (tenantId: string | null) => void;
   onReturnToAdmin?: () => void;
+  onOpenCustomerPanel?: () => void;
 }
 
 export const ManagerPanelView = memo(function ManagerPanelView({
@@ -331,7 +332,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
   onSaveGiftCard, onDeleteGiftCard, onGoToRegisterBranch,
   branchActions, phase6Actions,
   onCreateTicket, onReplyTicket, onUpdateTicketStatus,
-  onSendAppointmentMessage, onMarkNotificationsRead, onActiveTabChange, onActiveTenantChange, onReturnToAdmin,
+  onSendAppointmentMessage, onMarkNotificationsRead, onActiveTabChange, onActiveTenantChange, onReturnToAdmin, onOpenCustomerPanel,
 }: ManagerPanelViewProps) {
   const [tab, setTab] = useState<ManagerTab>(requestedTab?.tab ?? 'overview');
   const [offersSubTab, setOffersSubTab] = useState<OffersSubTab>('codes');
@@ -751,17 +752,21 @@ export const ManagerPanelView = memo(function ManagerPanelView({
         { id: 'branches', label: branchesNavLabel, icon: <Building2 className="w-4 h-4" /> },
       ],
     },
-    ...(onUpdateUserProfile
-      ? [
-          {
-            id: 'account',
-            title: 'حساب کاربری',
-            items: [
-              { id: 'account' as ManagerTab, label: 'پروفایل شخصی من', icon: <UserCheck className="w-4 h-4" /> },
-            ],
-          },
-        ]
-      : []),
+    {
+      id: 'account',
+      title: 'حساب کاربری',
+      items: [
+        {
+          id: 'account' as ManagerTab,
+          label: 'حساب و نوبت‌های من',
+          icon: <UserCheck className="w-4 h-4" />,
+          badge: (() => {
+            const count = db.appointments.filter((a) => a.customerId === currentUser.id && (a.status === 'pending' || a.status === 'confirmed')).length;
+            return count > 0 ? count : undefined;
+          })(),
+        },
+      ],
+    },
     {
       id: 'support',
       title: 'پشتیبانی',
@@ -1408,11 +1413,15 @@ export const ManagerPanelView = memo(function ManagerPanelView({
             </Suspense>
           )}
 
-          {activeTab === 'account' && tab === 'account' && onUpdateUserProfile && (
+          {activeTab === 'account' && tab === 'account' && (
             <Suspense fallback={<div className="kk-surface rounded-2xl h-64 animate-pulse" />}>
               <ManagerAccountTab
+                db={db}
                 currentUser={currentUser}
                 onUpdateUserProfile={onUpdateUserProfile}
+                onOpenTenant={onOpenTenant}
+                onCancelPersonalAppointment={(id) => onUpdateAppointmentStatus(id, 'cancelled')}
+                onOpenCustomerPanel={onOpenCustomerPanel}
               />
             </Suspense>
           )}

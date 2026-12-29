@@ -130,22 +130,20 @@ async function fetchTenantPageData(slug: string): Promise<{
       ? (data.services ?? []).filter((s) => s.tenantId === tenant.id)
       : [];
     let branchFamily: TenantBootstrapRecord[] = [];
-    if (tenant) {
-      const rootId =
-        tenant.parentTenantId && tenant.branchLinkStatus === 'approved'
-          ? tenant.parentTenantId
-          : !tenant.parentTenantId && tenant.businessStructure === 'multi_branch'
-            ? tenant.id
-            : null;
-      if (rootId) {
-        branchFamily = allTenants
-          .filter(
-            (t) =>
-              t.isActive !== false &&
-              (t.id === rootId ||
-                (t.parentTenantId === rootId && t.branchLinkStatus === 'approved')),
-          )
-          .sort((a, b) => (a.id === rootId ? -1 : b.id === rootId ? 1 : 0));
+    if (tenant && tenant.branchLinkStatus !== 'pending' && tenant.branchLinkStatus !== 'rejected') {
+      const rootId = tenant.parentTenantId ? tenant.parentTenantId : tenant.id;
+      const family = allTenants
+        .filter(
+          (t) =>
+            t.isActive !== false &&
+            (t.id === rootId ||
+              (t.parentTenantId === rootId &&
+                t.branchLinkStatus !== 'pending' &&
+                t.branchLinkStatus !== 'rejected')),
+        )
+        .sort((a, b) => (a.id === rootId ? -1 : b.id === rootId ? 1 : 0));
+      if (family.length >= 2) {
+        branchFamily = family;
       }
     }
     const publicQueue = tenant ? await fetchPublicWalkInQueue(tenant.id) : [];

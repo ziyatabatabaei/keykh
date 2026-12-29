@@ -3359,7 +3359,7 @@ test('Phase 24: dynamic sticky-chrome scroll offsets, edit jumps, dock quick-boo
   const mgrGallerySrc = read('src/components/manager/ManagerGalleryTab.tsx');
   assert.ok(mgrSrc.includes('scrollElementBelowStickyChrome'));
   assert.ok(mgrSrc.includes("| 'account'"));
-  assert.ok(mgrSrc.includes("tab === 'account' && onUpdateUserProfile"));
+  assert.ok(mgrSrc.includes("activeTab === 'account' && tab === 'account'") && mgrSrc.includes('onUpdateUserProfile={onUpdateUserProfile}'));
   assert.ok(mgrGallerySrc.includes('albumFormRef'));
   assert.ok(mgrSrc.includes('onClick={() => openApptDetailModal(appt)}'));
   assert.ok(mgrSrc.includes('onClick={(e) => e.stopPropagation()}'));
@@ -9123,4 +9123,41 @@ test('Pre-Server Sync: hardened WP growth API RBAC/BFF auth, /growth-snapshot, b
   assert.ok(proxySrc.includes("segments[2] === 'members'"));
   assert.equal(JSON.parse(read('package.json')).version, '1.2.0');
 });
+
+test('UX Fixes: busy-slot waitlist scroll & CTA, manager personal bookings, and universal branch strip', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+  const waitlistCard = read('src/components/booking/WaitlistSlotPromptCard.tsx');
+  assert.ok(waitlistCard.includes('memo(') && waitlistCard.includes('role="status"') && waitlistCard.includes('عضویت در لیست انتظار'));
+
+  const sidebar = read('src/components/booking/TenantBookingSidebarPanel.tsx');
+  const wizard = read('src/components/booking/TenantBookingWizardSection.tsx');
+  for (const src of [sidebar, wizard]) {
+    assert.ok(src.includes('WaitlistSlotPromptCard'));
+    assert.ok(src.includes('scrollIntoView'));
+    assert.ok(src.includes('انتظار'));
+    assert.ok(src.includes('عضویت در لیست انتظار ساعت'));
+  }
+
+  const personalCard = read('src/components/manager/ManagerPersonalBookingsCard.tsx');
+  const accountTab = read('src/components/manager/ManagerAccountTab.tsx');
+  const managerPanel = read('src/pages/ManagerPanelView.tsx');
+  const appSrc = read('src/App.tsx');
+  assert.ok(personalCard.includes('memo(') && personalCard.includes('customerId === currentUser.id'));
+  assert.ok(accountTab.includes('ManagerPersonalBookingsCard') && accountTab.includes('نوبت‌های شخصی من'));
+  assert.ok(managerPanel.includes('حساب و نوبت‌های من') && managerPanel.includes('onOpenCustomerPanel'));
+  assert.ok(appSrc.includes("onOpenCustomerPanel={() => navigate('customer')}"));
+
+  const strip = read('src/components/tenant/TenantBranchesStrip.tsx');
+  const profile = read('src/pages/TenantProfileView.tsx');
+  const nextBiz = read('deploy/nextjs-blueprint/app/business/[slug]/page.tsx');
+  assert.ok(strip.includes('getTenantBranchFamily') && strip.includes('family.approvedBranches'));
+  assert.ok(strip.includes('data-swipe-ignore="true"') && strip.includes('overflow-x-auto') && strip.includes('sm:grid'));
+  assert.ok(strip.includes("'pending'") && strip.includes("'rejected'"));
+  assert.ok(profile.includes("t.parentTenantId === tenant.id && t.isActive && t.branchLinkStatus !== 'pending' && t.branchLinkStatus !== 'rejected'"));
+  assert.ok(nextBiz.includes("tenant.branchLinkStatus !== 'pending' && tenant.branchLinkStatus !== 'rejected'"));
+  assert.ok(nextBiz.includes('family.length >= 2'));
+});
+
 

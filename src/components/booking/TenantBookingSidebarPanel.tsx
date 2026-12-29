@@ -26,6 +26,7 @@ import { InkStampBadge } from '@/src/components/ui/InkStampBadge';
 import { LiveHorizonScrubber, classifySlotPeriod, type HorizonPeriod } from '@/src/components/booking/LiveHorizonScrubber';
 import { BookingIntakeFormCard } from '@/src/components/booking/BookingIntakeFormCard';
 import { SmartSlotAlternativesBox } from '@/src/components/booking/SmartSlotAlternativesBox';
+import { WaitlistSlotPromptCard } from '@/src/components/booking/WaitlistSlotPromptCard';
 import { playUiSound } from '@/src/lib/soundEffects';
 import { computeGoldenHourPrice, getLastRepeatableBooking } from '@/src/lib/phase4Helpers';
 import { hasFeature } from '@/src/lib/access';
@@ -258,7 +259,25 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
   onPickAlternativeSlot,
 }: TenantBookingSidebarPanelProps) {
   const dateScrollerRef = useRef<HTMLDivElement | null>(null);
+  const waitlistBannerRef = useRef<HTMLDivElement | null>(null);
   const [liveQueueOpen, setLiveQueueOpen] = useState(false);
+
+  useEffect(() => {
+    if (waitlistEnabled && waitlistSlotTime) {
+      waitlistBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [waitlistEnabled, waitlistSlotTime]);
+
+  const handleJoinWaitlistSlot = (slotTime: string) => {
+    if (!selectedService) return;
+    if (!currentUser) {
+      onRequireAuth('برای ثبت‌نام در لیست انتظار وارد حساب کاربری شوید.');
+      return;
+    }
+    if (onJoinWaitlist({ tenantId: tenant.id, service: selectedService, date: selectedDate, desiredTime: slotTime })) {
+      onSelectWaitlistSlot(null);
+    }
+  };
 
   const activeWalkInCount = useMemo(
     () =>
@@ -701,99 +720,69 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
 
               {availableSlots.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 py-8 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
-                  {isSelectedDateHoliday
-                    ? 'این تاریخ به‌عنوان روز تعطیل اختصاصی کسب‌وکار ثبت شده است.'
-                    : 'این روز تعطیل است یا بازه‌ای برای مدت این خدمت باقی نمانده.'}
+                  {isSelectedDateHoliday ? 'این تاریخ به‌عنوان روز تعطیل اختصاصی کسب‌وکار ثبت شده است.' : 'این روز تعطیل است یا بازه‌ای برای مدت این خدمت باقی نمانده.'}
                 </div>
               ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-[152px] overflow-y-auto kk-scrollbar-none">
-                  {availableSlots
-                    .filter(
-                      (s) =>
-                        horizonPeriod === 'all' ||
-                        classifySlotPeriod(s.startTime) === horizonPeriod,
-                    )
-                    .map((slot) => {
-                      const isSelected = selectedSlot?.startTime === slot.startTime;
-                      const isWaitlistPicked = waitlistSlotTime === slot.startTime;
-                      const remainingCap = slot.remainingCapacity ?? 0;
-                      return (
-                        <button
-                          key={slot.startTime}
-                          type="button"
-                          disabled={!slot.available && !waitlistEnabled}
-                          onClick={() => {
-                            if (!slot.available) {
-                              if (!waitlistEnabled) return;
-                              onSelectSlot(null);
-                              onSelectWaitlistSlot(slot.startTime);
-                              return;
-                            }
-                            onSelectWaitlistSlot(null);
-                            onSelectSlot({
-                              startTime: slot.startTime,
-                              endTime: slot.endTime,
-                            });
-                          }}
-                          title={
-                            !slot.available
-                              ? waitlistEnabled
-                                ? 'ساعت پر است؛ برای ثبت در لیست انتظار کلیک کنید'
-                                : slot.reason || 'این ساعت پر است'
-                              : remainingCap > 1
-                                ? `${toPersianDigits(remainingCap)} ظرفیت آزاد`
-                                : slot.reason
-                          }
-                          className={`rounded-lg border py-2 px-1 text-xs font-mono-num font-medium transition-colors ${
-                            !slot.available
-                              ? !waitlistEnabled
-                                ? 'border-slate-100 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/40 text-slate-400 line-through cursor-not-allowed opacity-65'
-                                : isWaitlistPicked
-                                  ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/45 text-amber-800 dark:text-amber-300 cursor-pointer'
-                                  : 'border-slate-100 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/40 text-slate-400 line-through hover:border-amber-400/70 cursor-pointer'
-                              : isSelected
-                                ? 'cursor-pointer'
-                                : 'border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-[var(--kk-tenant-accent)] cursor-pointer'
-                          }`}
-                          style={slot.available && isSelected ? accentBtnStyle : undefined}
-                        >
-                          <div>{toPersianDigits(slot.startTime)}</div>
-                          {slot.available && remainingCap > 1 && (
-                            <div className="text-[10px] font-sans opacity-80 mt-0.5 tabular-nums">
-                              {toPersianDigits(remainingCap)} ظرفیت
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
-                </div>
+                <>
+                  {waitlistEnabled && availableSlots.some((s) => !s.available) && (
+                    <p className="flex items-center gap-1.5 text-[11px] font-medium text-amber-800 dark:text-amber-300 leading-5">
+                      <BellRing className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>ساعت‌های پر قابل کلیک هستند؛ برای لیست انتظار انتخاب کنید.</span>
+                    </p>
+                  )}
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-[152px] overflow-y-auto kk-scrollbar-none">
+                    {availableSlots
+                      .filter((s) => horizonPeriod === 'all' || classifySlotPeriod(s.startTime) === horizonPeriod)
+                      .map((slot) => {
+                        const isSelected = selectedSlot?.startTime === slot.startTime;
+                        const isWaitlistPicked = waitlistSlotTime === slot.startTime;
+                        const remainingCap = slot.remainingCapacity ?? 0;
+                        return (
+                          <button
+                            key={slot.startTime}
+                            type="button"
+                            disabled={!slot.available && !waitlistEnabled}
+                            onClick={() => {
+                              if (!slot.available) {
+                                if (!waitlistEnabled) return;
+                                onSelectSlot(null);
+                                onSelectWaitlistSlot(slot.startTime);
+                                return;
+                              }
+                              onSelectWaitlistSlot(null);
+                              onSelectSlot({ startTime: slot.startTime, endTime: slot.endTime });
+                            }}
+                            title={!slot.available ? (waitlistEnabled ? 'ساعت پر است؛ برای ثبت در لیست انتظار کلیک کنید' : slot.reason || 'این ساعت پر است') : remainingCap > 1 ? `${toPersianDigits(remainingCap)} ظرفیت آزاد` : slot.reason}
+                            className={`rounded-lg border py-2 px-1 text-xs font-mono-num font-medium transition-colors ${
+                              !slot.available
+                                ? !waitlistEnabled
+                                  ? 'border-slate-100 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/40 text-slate-400 line-through cursor-not-allowed opacity-65'
+                                  : isWaitlistPicked
+                                    ? 'border-amber-500 ring-2 ring-amber-400/40 bg-amber-100 dark:bg-amber-950/60 text-amber-950 dark:text-amber-200 cursor-pointer'
+                                    : 'border-dashed border-amber-400/80 dark:border-amber-600/70 bg-amber-50/70 dark:bg-amber-950/25 text-amber-900 dark:text-amber-300 hover:border-amber-500 cursor-pointer'
+                                : isSelected
+                                  ? 'cursor-pointer'
+                                  : 'border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-[var(--kk-tenant-accent)] cursor-pointer'
+                            }`}
+                            style={slot.available && isSelected ? accentBtnStyle : undefined}
+                          >
+                            <div>{toPersianDigits(slot.startTime)}</div>
+                            {!slot.available && waitlistEnabled && (
+                              <div className="text-[9.5px] font-sans font-bold mt-0.5 leading-none">{isWaitlistPicked ? 'انتخاب شد' : 'انتظار'}</div>
+                            )}
+                            {slot.available && remainingCap > 1 && (
+                              <div className="text-[10px] font-sans opacity-80 mt-0.5 tabular-nums">{toPersianDigits(remainingCap)} ظرفیت</div>
+                            )}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </>
               )}
 
               {waitlistEnabled && waitlistSlotTime && selectedService && (
-                <div className="rounded-xl border border-amber-300 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/35 p-3 flex items-center justify-between gap-2 text-xs">
-                  <div className="text-amber-900 dark:text-amber-200 leading-5">
-                    ساعت <span className="font-mono-num font-bold">{toPersianDigits(waitlistSlotTime)}</span> پر است. اگر خالی شد خبرتان کنیم؟
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!currentUser) {
-                        onRequireAuth('برای ثبت‌نام در لیست انتظار وارد حساب کاربری شوید.');
-                        return;
-                      }
-                      const ok = onJoinWaitlist({
-                        tenantId: tenant.id,
-                        service: selectedService,
-                        date: selectedDate,
-                        desiredTime: waitlistSlotTime,
-                      });
-                      if (ok) onSelectWaitlistSlot(null);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 font-bold whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <BellRing className="w-3 h-3" />
-                    <span>لیست انتظار</span>
-                  </button>
+                <div ref={waitlistBannerRef} className="scroll-mt-24">
+                  <WaitlistSlotPromptCard slotTime={waitlistSlotTime} onJoinWaitlist={handleJoinWaitlistSlot} compact />
                 </div>
               )}
               {(waitlistSlotTime || (selectedService && availableSlots.every((s) => !s.available))) && onPickAlternativeSlot && (
@@ -931,27 +920,28 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
                 payableAmount={onlineChargeAmount > 0 ? onlineChargeAmount : effectiveBookingPrice}
               />
             </Suspense>
-            <StatefulButton
-              type="button"
-              status={bookingCtaStatus}
-              successLabel="رزرو ثبت شد"
-              playSound={false}
-              disabled={!tenant.isActive || !usageCanAcceptBooking || !selectedService || !selectedSlot}
-              onClick={onContinueBooking}
-              icon={<CategoryActionIcon presetId={presetId} className="w-4 h-4 shrink-0" />}
-              className="kk-btn-sweep relative w-full rounded-xl border py-3 text-sm font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-92"
-              style={accentBtnStyle}
-            >
-              <span>
-                {!currentUser
-                  ? terms.loginSubmitLabel
-                  : onlinePaymentEnabled && effectiveBookingPrice > 0
-                    ? depositBreakdown.hasDeposit
-                      ? `پرداخت بیعانه (${formatPersianPrice(onlineChargeAmount)})`
-                      : `ادامه و پرداخت (${formatPersianPrice(effectiveBookingPrice)})`
-                    : terms.submitLabel}
-              </span>
-            </StatefulButton>
+            {waitlistEnabled && waitlistSlotTime && !selectedSlot && selectedService ? (
+              <button type="button" onClick={() => handleJoinWaitlistSlot(waitlistSlotTime)} className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 text-white py-3 px-3 text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm">
+                <BellRing className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>عضویت در لیست انتظار ساعت {toPersianDigits(waitlistSlotTime)}</span>
+              </button>
+            ) : (
+              <StatefulButton
+                type="button"
+                status={bookingCtaStatus}
+                successLabel="رزرو ثبت شد"
+                playSound={false}
+                disabled={!tenant.isActive || !usageCanAcceptBooking || !selectedService || !selectedSlot}
+                onClick={onContinueBooking}
+                icon={<CategoryActionIcon presetId={presetId} className="w-4 h-4 shrink-0" />}
+                className="kk-btn-sweep relative w-full rounded-xl border py-3 text-sm font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-92"
+                style={accentBtnStyle}
+              >
+                <span>
+                  {!currentUser ? terms.loginSubmitLabel : onlinePaymentEnabled && effectiveBookingPrice > 0 ? (depositBreakdown.hasDeposit ? `پرداخت بیعانه (${formatPersianPrice(onlineChargeAmount)})` : `ادامه و پرداخت (${formatPersianPrice(effectiveBookingPrice)})`) : terms.submitLabel}
+                </span>
+              </StatefulButton>
+            )}
 
             <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
               {!currentUser

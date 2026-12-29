@@ -1877,6 +1877,7 @@ export default function App() {
             onActiveTabChange={setActiveManagerTab}
             onActiveTenantChange={setManagerActiveTenantId}
             onReturnToAdmin={() => navigate('admin')}
+            onOpenCustomerPanel={() => navigate('customer')}
           />
         )}
 
