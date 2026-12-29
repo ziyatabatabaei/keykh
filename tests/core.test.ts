@@ -9111,5 +9111,16 @@ test('Pre-Server Sync: hardened WP growth API RBAC/BFF auth, /growth-snapshot, b
   const nextCustomPage = read('deploy/nextjs-blueprint/app/page/[slug]/page.tsx');
   assert.ok(nextCustomPage.includes('WebPage') && nextCustomPage.includes('isPublished !== false'));
   assert.ok(!nextCustomPage.includes('dangerouslySetInnerHTML'));
+
+  // PHP ArgumentCountError guard + BFF proxy complete allowlist + 1.2.0 parity
+  const wpRestSrc = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(!wpRestSrc.includes('can_access_manager_or_admin()'), 'Must pass $request to can_access_manager_or_admin');
+  assert.ok(wpRestSrc.includes('can_access_manager_or_admin( $request )'));
+  assert.ok(proxySrc.includes("'admin'") && proxySrc.includes("'article-comments'"));
+  assert.ok(proxySrc.includes("'customerId'") && proxySrc.includes("'limit'"));
+  assert.ok(proxySrc.includes('branch-governance') && proxySrc.includes('audit-logs'));
+  assert.ok(proxySrc.includes('sms-credits') && proxySrc.includes('check-in') && proxySrc.includes('auto-fill'));
+  assert.ok(proxySrc.includes("segments[2] === 'members'"));
+  assert.equal(JSON.parse(read('package.json')).version, '1.2.0');
 });
 

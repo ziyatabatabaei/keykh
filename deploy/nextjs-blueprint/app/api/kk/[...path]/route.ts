@@ -13,6 +13,7 @@ const ALLOWED_FIRST_SEGMENTS = new Set([
   'categories',
   'feature-catalog',
   'articles',
+  'article-comments',
   'pages',
   'menus',
   'site-config',
@@ -26,12 +27,14 @@ const ALLOWED_FIRST_SEGMENTS = new Set([
   'waitlist',
   'tickets',
   'contact-messages',
+  'admin',
 ]);
 
 const PRIVATE_GET_SEGMENTS = new Set([
   'appointments',
   'tickets',
   'contact-messages',
+  'admin',
 ]);
 
 const PRIVATE_TENANT_GET_SUBROUTES = new Set([
@@ -45,6 +48,7 @@ const PRIVATE_TENANT_GET_SUBROUTES = new Set([
 
 const ALLOWED_QUERY_PARAMS = new Set([
   'tenantId',
+  'customerId',
   'slug',
   'category',
   'city',
@@ -52,26 +56,55 @@ const ALLOWED_QUERY_PARAMS = new Set([
   'status',
   'page',
   'per_page',
+  'limit',
   'search',
 ]);
 
+function isAllowedStructuredRoute(segments: string[]): boolean {
+  if (segments.length <= 3) {
+    return segments[0] !== 'admin';
+  }
+  if (segments.length === 4) {
+    if (
+      segments[0] === 'admin' &&
+      segments[1] === 'tenants' &&
+      (segments[3] === 'branch-governance' || segments[3] === 'audit-logs')
+    ) {
+      return true;
+    }
+    if (segments[0] === 'tenants') {
+      if (segments[2] === 'members') return true;
+      if (segments[2] === 'wallet' && segments[3] === 'adjust') return true;
+      if (segments[2] === 'sms-credits' && segments[3] === 'purchase') return true;
+      if (segments[2] === 'waitlist' && segments[3] === 'auto-fill') return true;
+      if (segments[2] === 'walk-in-queue' && segments[3] === 'public') return true;
+    }
+    return false;
+  }
+  if (segments.length === 5) {
+    return (
+      segments[0] === 'tenants' &&
+      segments[2] === 'appointments' &&
+      segments[4] === 'check-in'
+    );
+  }
+  return false;
+}
+
 function validateRouteSegments(segments: string[]): string | null {
-  if (!Array.isArray(segments) || segments.length === 0 || segments.length > 4) {
+  if (!Array.isArray(segments) || segments.length === 0 || segments.length > 5) {
     return null;
   }
   if (!ALLOWED_FIRST_SEGMENTS.has(segments[0])) {
-    return null;
-  }
-  if (
-    segments.length === 4 &&
-    !(segments[0] === 'tenants' && segments[2] === 'walk-in-queue' && segments[3] === 'public')
-  ) {
     return null;
   }
   for (const seg of segments) {
     if (!/^[a-zA-Z0-9_-]+$/.test(seg)) {
       return null;
     }
+  }
+  if (!isAllowedStructuredRoute(segments)) {
+    return null;
   }
   return segments.join('/');
 }
@@ -112,7 +145,8 @@ async function proxyToWordPress(req: NextRequest, segments: string[]) {
   const isPrivateGet =
     !isMutation && (PRIVATE_GET_SEGMENTS.has(segments[0]) || isPrivateTenantSubroute);
   const isPublicMutation =
-    req.method === 'POST' && safePath === 'contact-messages';
+    req.method === 'POST' &&
+    (safePath === 'contact-messages' || safePath === 'article-comments');
 
   const session = getSessionFromRequest(req);
   if ((isPrivateGet || (isMutation && !isPublicMutation)) && !session) {

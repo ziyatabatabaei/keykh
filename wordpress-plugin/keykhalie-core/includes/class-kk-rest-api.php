@@ -2308,7 +2308,7 @@ class KK_REST_API {
 			return new WP_Error( 'kk_invalid_message', 'متن پیام معتبر نیست.', array( 'status' => 400 ) );
 		}
 
-		$is_manager = KK_Security::can_access_manager_or_admin();
+		$is_manager = KK_Security::can_access_manager_or_admin( $request );
 		$msg_type   = $is_manager ? 'manager_message' : 'customer_message';
 		$recipient  = $is_manager ? 'customer' : 'manager';
 
