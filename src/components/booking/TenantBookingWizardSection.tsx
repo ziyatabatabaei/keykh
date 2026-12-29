@@ -9,44 +9,18 @@ import {
 } from 'lucide-react';
 import { CategoryActionIcon } from '@/src/components/home/CategoryAmbientDecor';
 import { GravityDropError } from '@/src/components/ui/GravityDropError';
-import {
-  LiveHorizonScrubber,
-  classifySlotPeriod,
-  type HorizonPeriod,
-} from '@/src/components/booking/LiveHorizonScrubber';
-import {
-  MobileBookingLab,
-  type BookingStepKey,
-} from '@/src/components/booking/MobileBookingLab';
-import {
-  PersianCalendarPicker,
-  type CalendarDayAvailability,
-} from '@/src/components/booking/PersianCalendarPicker';
-import {
-  StatefulButton,
-  type StatefulButtonPhase,
-} from '@/src/components/ui/StatefulButton';
+import { LiveHorizonScrubber, classifySlotPeriod, type HorizonPeriod } from '@/src/components/booking/LiveHorizonScrubber';
+import { MobileBookingLab, type BookingStepKey } from '@/src/components/booking/MobileBookingLab';
+import { PersianCalendarPicker, type CalendarDayAvailability } from '@/src/components/booking/PersianCalendarPicker';
+import { StatefulButton, type StatefulButtonPhase } from '@/src/components/ui/StatefulButton';
+import { BookingIntakeFormCard } from '@/src/components/booking/BookingIntakeFormCard';
+import { SmartSlotAlternativesBox } from '@/src/components/booking/SmartSlotAlternativesBox';
 import { getPlanUsage } from '@/src/lib/access';
-import {
-  formatJalaliDate,
-  formatPersianPrice,
-  generateAvailableSlots,
-  getUpcomingDates,
-  toPersianDigits,
-} from '@/src/lib/booking';
+import { formatJalaliDate, formatPersianPrice, generateAvailableSlots, getUpcomingDates, toPersianDigits } from '@/src/lib/booking';
 import { computeDepositBreakdown } from '@/src/lib/bookingPolicy';
 import { hexToRgba } from '@/src/lib/categoryDecor';
 import { getCategoryTerms } from '@/src/lib/terminology';
-import type {
-  Appointment,
-  BookingResource,
-  KeyKhalieDatabase,
-  SeatingZone,
-  ServiceItem,
-  Tenant,
-  ThemePresetId,
-  User,
-} from '@/src/types/contracts';
+import type { Appointment, BookingResource, KeyKhalieDatabase, SeatingZone, ServiceItem, Tenant, ThemePresetId, User } from '@/src/types/contracts';
 
 const CafeFloorPlanPicker = lazy(() =>
   import('@/src/components/booking/CafeFloorPlanPicker').then((m) => ({
@@ -146,6 +120,8 @@ interface TenantBookingWizardSectionProps {
     desiredTime: string;
   }) => boolean;
   setMobileBookingSlot: (el: HTMLDivElement | null) => void;
+  intakeState?: { answers: Record<string, string>; onChange: (next: Record<string, string>) => void; missingIds: string[] };
+  onPickAlternativeSlot?: (alt: { date: string; startTime: string; endTime: string; resourceId?: string }) => void;
 }
 
 export const TenantBookingWizardSection = memo(function TenantBookingWizardSection(
@@ -233,6 +209,8 @@ export const TenantBookingWizardSection = memo(function TenantBookingWizardSecti
     onRequireAuth,
     onJoinWaitlist,
     setMobileBookingSlot,
+    intakeState,
+    onPickAlternativeSlot,
   } = props;
 
   return (
@@ -760,7 +738,24 @@ export const TenantBookingWizardSection = memo(function TenantBookingWizardSecti
                 </button>
               </div>
             )}
+            {(waitlistSlotTime || (selectedService && availableSlots.every((s) => !s.available))) && onPickAlternativeSlot && (
+              <SmartSlotAlternativesBox
+                tenant={tenant}
+                service={selectedService ?? null}
+                selectedDate={selectedDate}
+                targetStartTime={waitlistSlotTime}
+                appointments={db.appointments}
+                resources={db.resources ?? []}
+                selectedResourceId={selectedResourceId}
+                durationMinutes={effectiveBookingDuration}
+                onPickAlternative={onPickAlternativeSlot}
+              />
+            )}
           </div>
+
+          {selectedService && (selectedService.intakeFields?.length ?? 0) > 0 && intakeState && (
+            <BookingIntakeFormCard fields={selectedService.intakeFields!} answers={intakeState.answers} onChange={intakeState.onChange} missingIds={intakeState.missingIds} />
+          )}
 
           <div className="pt-1 border-t border-slate-200 dark:border-slate-800">
             <button

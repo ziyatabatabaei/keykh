@@ -6,11 +6,12 @@ import {
   CustomPage,
   GuideArticleRecord,
   KeyKhalieDatabase,
+  ServiceIntakeField,
   TenantMembership,
 } from '@/src/types/contracts';
-import { createDefaultSiteConfig, DEFAULT_ARTICLE_IMAGE } from '@/src/data/landingContent';
+import { createDefaultSiteConfig, DEFAULT_ARTICLE_IMAGE, mergeMissingCustomPages } from '@/src/data/landingContent';
 import { isSafeImageSrc } from '@/src/components/ui/SafeImage';
-import { sanitizeUrlSlug } from '@/src/lib/routing';
+import { sanitizeUrlSlug, validateCustomDomainHostname } from '@/src/lib/routing';
 import { normalizeProfileSectionOrder } from '@/src/lib/profileLayout';
 import { createEmptyProductionDatabase, isProductionMode } from './runtimeMode';
 import { getPublicWpBaseUrl } from './env';
@@ -542,10 +543,7 @@ export function mergeWpBootstrapWithFallback(
                 : {}),
             }
           : defaultSiteConfig.mediaSlots,
-        customPages:
-          Array.isArray(payload.siteConfig.customPages) && payload.siteConfig.customPages.length > 0
-            ? payload.siteConfig.customPages
-            : defaultSiteConfig.customPages,
+        customPages: mergeMissingCustomPages(payload.siteConfig.customPages).pages,
         roleDefinitions:
           Array.isArray(payload.siteConfig.roleDefinitions) &&
           payload.siteConfig.roleDefinitions.length > 0
@@ -618,12 +616,38 @@ export function mergeWpBootstrapWithFallback(
               ...(Array.isArray(t.customChannels)
                 ? { customChannels: sanitizeCustomChannels(t.customChannels) }
                 : {}),
+              ...(typeof t.customDomain === 'string' && validateCustomDomainHostname(t.customDomain).valid && validateCustomDomainHostname(t.customDomain).normalized
+                ? {
+                    customDomain: validateCustomDomainHostname(t.customDomain).normalized,
+                    customDomainStatus:
+                      t.customDomainStatus === 'active' || t.customDomainStatus === 'pending_dns'
+                        ? t.customDomainStatus
+                        : 'pending_dns',
+                  }
+                : { customDomain: undefined, customDomainStatus: undefined }),
             };
           })
         : fallback.tenants,
     services:
       Array.isArray(payload.services) && payload.services.length > 0
-        ? payload.services
+        ? payload.services.map((s) => ({
+            ...s,
+            ...(Array.isArray(s.intakeFields) && s.intakeFields.length > 0
+              ? {
+                  intakeFields: s.intakeFields
+                    .filter((f): f is ServiceIntakeField => Boolean(f && typeof f.id === 'string' && typeof f.label === 'string' && f.label.trim()))
+                    .slice(0, 5)
+                    .map((f) => ({
+                      id: f.id.slice(0, 48),
+                      label: f.label.trim().slice(0, 100),
+                      type: (f.type === 'textarea' || f.type === 'select' ? f.type : 'text') as ServiceIntakeField['type'],
+                      required: Boolean(f.required),
+                      ...(Array.isArray(f.options) && f.options.length > 0 ? { options: f.options.slice(0, 12).map((o) => String(o).trim()).filter(Boolean) } : {}),
+                      ...(typeof f.passportKey === 'string' && f.passportKey.trim() ? { passportKey: f.passportKey.trim().slice(0, 48) } : {}),
+                    })),
+                }
+              : { intakeFields: undefined }),
+          }))
         : fallback.services,
     resources:
       Array.isArray(payload.resources) && payload.resources.length > 0

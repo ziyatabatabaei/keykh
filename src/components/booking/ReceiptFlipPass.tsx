@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   Archive,
   CalendarPlus,
-  ExternalLink,
   Loader2,
   MapPin,
   Printer,
@@ -20,6 +19,7 @@ import {
   type PaymentReceiptState,
 } from '@/src/lib/paymentReceipt';
 import { ConfirmationBurstEmblem } from '@/src/components/booking/ConfirmationBurstTicket';
+import { MultiMapRoutingButtons } from '@/src/components/booking/MultiMapRoutingButtons';
 import { LiquidCopyButton } from '@/src/components/ui/LiquidCopyButton';
 import { QrCodeSvg } from '@/src/components/ui/QrCodeSvg';
 import { m } from '@/src/components/ui/MotionPrimitives';
@@ -524,7 +524,7 @@ export function ReceiptFlipPass({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-center gap-2">
+                <div className="flex flex-col items-center gap-2.5 w-full">
                   <LiquidCopyButton
                     value={shareUrl}
                     label="کپی لینک رسید"
@@ -533,15 +533,12 @@ export function ReceiptFlipPass({
                     style={softThemeBtnStyle}
                   />
                   {typeof tenant?.lat === 'number' && typeof tenant?.lng === 'number' && (
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${tenant.lat},${tenant.lng}`)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    >
-                      <ExternalLink className="w-3 h-3" />
-                      <span>مسیریابی</span>
-                    </a>
+                    <MultiMapRoutingButtons
+                      lat={tenant.lat}
+                      lng={tenant.lng}
+                      tenantName={tenant.name}
+                      variant="grid"
+                    />
                   )}
                 </div>
               </div>

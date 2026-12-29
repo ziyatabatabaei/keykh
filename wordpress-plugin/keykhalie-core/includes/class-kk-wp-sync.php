@@ -517,6 +517,8 @@ class KK_WP_Sync {
 			),
 			'profileSectionOrder' => self::sanitize_profile_section_order( is_array( $profile_section_order ) ? $profile_section_order : array() ),
 			'customChannels'      => self::sanitize_custom_channels( is_array( $custom_channels ) ? $custom_channels : array() ),
+			'customDomain'        => sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_custom_domain', true ) ) ?: null,
+			'customDomainStatus'  => sanitize_key( (string) get_post_meta( $post->ID, '_kk_custom_domain_status', true ) ) ?: 'unconfigured',
 			'staffMembers'        => is_array( $staff_members ) ? $staff_members : array(),
 			'featureOverrides'    => is_array( $feature_overrides ) ? $feature_overrides : new stdClass(),
 			'limitOverrides'      => is_array( $limit_overrides ) ? $limit_overrides : new stdClass(),
@@ -629,6 +631,46 @@ class KK_WP_Sync {
 		}
 
 		return $clean;
+	}
+
+	public static function sanitize_intake_fields( array $raw ): array {
+		$clean = array();
+		foreach ( array_slice( $raw, 0, 5 ) as $item ) {
+			if ( ! is_array( $item ) ) { continue; }
+			$label = mb_substr( sanitize_text_field( (string) ( $item['label'] ?? '' ) ), 0, 100 );
+			if ( '' === $label ) { continue; }
+			$id   = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) ( $item['id'] ?? '' ) ) ?: ( 'if-' . count( $clean ) );
+			$type = in_array( (string) ( $item['type'] ?? 'text' ), array( 'text', 'textarea', 'select' ), true ) ? (string) $item['type'] : 'text';
+			$row  = array( 'id' => substr( $id, 0, 48 ), 'label' => $label, 'type' => $type, 'required' => ! empty( $item['required'] ) );
+			if ( 'select' === $type && isset( $item['options'] ) && is_array( $item['options'] ) ) {
+				$opts = array_values( array_filter( array_map( fn( $o ) => mb_substr( sanitize_text_field( (string) $o ), 0, 60 ), array_slice( $item['options'], 0, 12 ) ) ) );
+				if ( count( $opts ) >= 2 ) { $row['options'] = $opts; }
+			}
+			$pk = preg_replace( '/[^a-zA-Z0-9_]/', '_', (string) ( $item['passportKey'] ?? '' ) );
+			if ( '' !== trim( $pk, '_' ) ) { $row['passportKey'] = substr( strtolower( $pk ), 0, 48 ); }
+			$clean[] = $row;
+		}
+		return $clean;
+	}
+
+	public static function sanitize_crm_ledger( array $raw ): array {
+		$entries = array();
+		$balance = 0;
+		foreach ( array_slice( $raw, 0, 120 ) as $idx => $item ) {
+			if ( ! is_array( $item ) ) { continue; }
+			$type = (string) ( $item['type'] ?? '' );
+			$amt  = min( 2000000000, max( 0, absint( $item['amount'] ?? 0 ) ) );
+			if ( ! in_array( $type, array( 'debit', 'credit' ), true ) || $amt <= 0 ) { continue; }
+			$balance  += ( 'credit' === $type ? $amt : -$amt );
+			$entries[] = array(
+				'id'        => preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) ( $item['id'] ?? '' ) ) ?: ( 'led-' . $idx ),
+				'type'      => $type,
+				'amount'    => $amt,
+				'note'      => mb_substr( sanitize_text_field( (string) ( $item['note'] ?? ( 'debit' === $type ? 'ثبت بدهی' : 'پرداخت / بستانکاری' ) ) ), 0, 180 ),
+				'createdAt' => sanitize_text_field( (string) ( $item['createdAt'] ?? gmdate( 'c' ) ) ),
+			);
+		}
+		return array( 'entries' => $entries, 'balance' => $balance );
 	}
 
 	/**
@@ -746,6 +788,10 @@ class KK_WP_Sync {
 			}
 			if ( $pen_pct > 0 ) {
 				$svc_item['noShowPenaltyPercent'] = $pen_pct;
+			}
+			$intake_raw = json_decode( (string) get_post_meta( $sp->ID, '_kk_intake_fields', true ), true );
+			if ( is_array( $intake_raw ) && ! empty( $intake_raw ) ) {
+				$svc_item['intakeFields'] = self::sanitize_intake_fields( $intake_raw );
 			}
 			$services[] = $svc_item;
 		}
@@ -916,38 +962,140 @@ class KK_WP_Sync {
 
 	public static function default_feature_catalog(): array {
 		return array(
-			array( 'key' => 'direct_contact', 'name' => 'نمایش اطلاعات تماس مستقیم', 'description' => 'نمایش شماره تماس، آدرس و لینک شبکه اجتماعی در پروفایل عمومی کسب‌وکار', 'group' => 'profile', 'globallyEnabled' => true ),
-			array( 'key' => 'show_prices', 'name' => 'نمایش قیمت خدمات', 'description' => 'امکان نمایش تعرفه ریالی هر خدمت در صفحه عمومی رزرو', 'group' => 'profile', 'globallyEnabled' => true ),
-			array( 'key' => 'gallery_portfolio', 'name' => 'گالری تصاویر و نمونه‌کار', 'description' => 'بارگذاری و نمایش نمونه‌کارها با افکت تصویری در صفحه اختصاصی', 'group' => 'profile', 'globallyEnabled' => true ),
-			array( 'key' => 'custom_branding', 'name' => 'شخصی‌سازی بخش‌های پروفایل', 'description' => 'کنترل نمایش یا مخفی‌سازی بخش‌های مختلف پروفایل و رنگ تاکیدی', 'group' => 'branding', 'globallyEnabled' => true ),
-			array( 'key' => 'online_payment', 'name' => 'پیش‌پرداخت آنلاین', 'description' => 'امکان دریافت پیش‌پرداخت پیش از ثبت نهایی نوبت', 'group' => 'booking', 'globallyEnabled' => true ),
-			array( 'key' => 'specialist_picker', 'name' => 'انتخاب منبع، متخصص یا سیستم', 'description' => 'امکان انتخاب مستقیم کارمند، سیستم بازی، میز یا جایگاه توسط مشتری', 'group' => 'booking', 'globallyEnabled' => true ),
-			array( 'key' => 'waitlist_alert', 'name' => 'لیست انتظار ساعت پر', 'description' => 'ثبت درخواست اطلاع‌رسانی در صورت آزاد شدن ساعت‌های پرشده', 'group' => 'booking', 'globallyEnabled' => true ),
-			array( 'key' => 'sms_reminder', 'name' => 'صف یادآور پیامکی نوبت', 'description' => 'ثبت خودکار پیامک تایید رزرو و یادآور ۲۴ ساعت قبل در صف ارسال', 'group' => 'growth', 'globallyEnabled' => true ),
-			array( 'key' => 'analytics_panel', 'name' => 'گزارش‌های تحلیلی درآمد', 'description' => 'نمایش خلاصه عملکرد ماهانه، نرخ تکمیل و تفکیک محبوب‌ترین خدمات', 'group' => 'growth', 'globallyEnabled' => true ),
-			array( 'key' => 'qr_poster', 'name' => 'کد QR اختصاصی ویترین و پذیرش', 'description' => 'تولید و دانلود پوستر و کد QR چاپی برای اسکن مستقیم صفحه رزرو و نصب وب‌اپ', 'group' => 'growth', 'globallyEnabled' => true ),
-			array( 'key' => 'offline_calendar', 'name' => 'ذخیره آفلاین نوبت در تقویم (.ics)', 'description' => 'دریافت فایل استاندارد تقویم برای ثبت نوبت با یادآور خودکار در گوشی بدون نیاز به اینترنت', 'group' => 'booking', 'globallyEnabled' => true ),
-			array( 'key' => 'remove_branding', 'name' => 'حذف امضای کی خالیه', 'description' => 'حذف عبارت «قدرت‌گرفته از کی خالیه» از پایین صفحه اختصاصی کسب‌وکار', 'group' => 'branding', 'globallyEnabled' => true ),
-			array( 'key' => 'cafe_seating_planner', 'name' => 'مدیریت فضای باز/بسته و چیدمان میز', 'description' => 'تعریف فضای باز و بسته، چیدمان میز با ظرفیت، تعرفه هر میز یا هر نفر و تخفیف', 'group' => 'booking', 'globallyEnabled' => true ),
-			array( 'key' => 'gamenet_station_planner', 'name' => 'مدیریت کنسول، PC و ایستگاه بازی', 'description' => 'تعریف کنسول‌های بازی (PS5، PS4، Xbox، VR) و سیستم‌های PC با قیمت‌گذاری ساعتی', 'group' => 'booking', 'globallyEnabled' => true ),
-			array( 'key' => 'multi_gallery_albums', 'name' => 'گالری‌های متعدد و آلبوم اسلایدی', 'description' => 'ساخت چندین آلبوم موضوعی با تصاویر اسلایدی و نمایش تمام‌صفحه لایت‌باکس', 'group' => 'profile', 'globallyEnabled' => true ),
-			array( 'key' => 'service_prep_note', 'name' => 'یادداشت آمادگی پیش از مراجعه', 'description' => 'نمایش نکات آماده شدن مشتری پیش از رزرو و داخل رسید نهایی', 'group' => 'profile', 'globallyEnabled' => true ),
-			array( 'key' => 'repeat_last_booking', 'name' => 'تکرار سریع آخرین رزرو', 'description' => 'رزرو مجدد آخرین خدمت و متخصص با یک کلیک از پنل مشتری یا پروفایل', 'group' => 'booking', 'globallyEnabled' => true ),
-			array( 'key' => 'group_adjacent_booking', 'name' => 'رزرو گروهی و کنارهمی (۱ تا ۸ نفر)', 'description' => 'بررسی ظرفیت موازی یا میز و سیستم‌های کنارهم هنگام ثبت رزرو گروهی', 'group' => 'booking', 'globallyEnabled' => true ),
-			array( 'key' => 'delay_cascade_alert', 'name' => 'تاخیر زنده زنجیره‌ای برنامه روز', 'description' => 'جابجایی خودکار نوبت‌های بعدی با تاخیر ۱۵/۳۰/۴۵ دقیقه و ارسال اعلان به مشتریان', 'group' => 'operations', 'globallyEnabled' => true ),
-			array( 'key' => 'zero_wait_guarantee', 'name' => 'ضمانت بدون معطلی (چک‌این QR و جبران)', 'description' => 'ثبت ورود مشتری و شروع سرویس با جبران خودکار کیف پول در صورت تاخیر بیش از حد مجاز', 'group' => 'operations', 'globallyEnabled' => true ),
-			array( 'key' => 'walk_in_live_queue', 'name' => 'صف زنده حضوری / NFC', 'description' => 'صدور شماره صف برای مشتریان حضوری، فراخوانی نفر بعدی و لینک زنده صف روی استند', 'group' => 'operations', 'globallyEnabled' => true ),
-			array( 'key' => 'golden_hour_discount', 'name' => 'تخفیف ساعت طلایی (ساعات خلوت)', 'description' => 'اعمال تخفیف هوشمند روی بازه‌های کم‌تردد برای تکمیل ظرفیت روزانه', 'group' => 'growth', 'globallyEnabled' => true ),
-			array( 'key' => 'live_free_now_radar', 'name' => 'رادار زنده «الان کی خالیه؟»', 'description' => 'نمایش ظرفیت‌های آزاد ۳۰ تا ۹۰ دقیقه آینده به‌همراه دکمه «دارم میام!»', 'group' => 'growth', 'globallyEnabled' => true ),
-			array( 'key' => 'sms_credit_packs', 'name' => 'بسته‌های اعتباری پیامک', 'description' => 'شارژ سریع بسته‌های پیامک یادآور و بازاریابی داخل پنل مدیر', 'group' => 'growth', 'globallyEnabled' => true ),
-			array( 'key' => 'customer_wallet_cashback', 'name' => 'کیف پول داخلی، کش‌بک و بازگشت وجه', 'description' => 'واریز خودکار کش‌بک و بازگشت بیعانه به کیف پول مشترک بین شعب برند', 'group' => 'loyalty', 'globallyEnabled' => true ),
-			array( 'key' => 'service_passport', 'name' => 'پاسپورت خدمت و پرونده تخصصی مشتری', 'description' => 'نگهداری جزئیات فنی/پزشکی/زیبایی مشتری به‌صورت مشترک بین تمام شعب تاییدشده', 'group' => 'loyalty', 'globallyEnabled' => true ),
-			array( 'key' => 'multi_branch_rbac', 'name' => 'مدیریت چندشعبه‌ای، کد دعوت و نقش‌ها', 'description' => 'افزودن شعبه، همگام‌سازی خدمات، کد دعوت و تعریف نقش و دسترسی دلخواه تیم', 'group' => 'branches', 'globallyEnabled' => true ),
-			array( 'key' => 'verified_trust_badge', 'name' => 'نشان تایید اصالت (تیک آبی)', 'description' => 'نمایش نشان اعتماد ادمین در دایرکتوری، نقشه و صفحه اختصاصی کسب‌وکار', 'group' => 'branding', 'globallyEnabled' => true ),
+			// profile (13)
+			array( 'key' => 'direct_contact', 'name' => 'نمایش اطلاعات تماس مستقیم', 'description' => 'شماره تلفن و نشانی دقیق کسب‌وکار بدون واسطه در پروفایل نمایش داده می‌شود.', 'group' => 'profile', 'globallyEnabled' => true ),
+			array( 'key' => 'social_links_bio', 'name' => 'لینک شبکه‌های اجتماعی (اینستاگرام، واتساپ، تلگرام)', 'description' => 'دکمه‌های دسترسی سریع به شبکه‌های اجتماعی و پیام‌رسان‌های شما روی صفحه اختصاصی.', 'group' => 'profile', 'globallyEnabled' => true ),
+			array( 'key' => 'show_prices', 'name' => 'نمایش شفاف تعرفه و قیمت خدمات', 'description' => 'هزینه دقیق هر خدمت، میز یا سیستم پیش از شروع رزرو نمایش داده می‌شود.', 'group' => 'profile', 'globallyEnabled' => true ),
+			array( 'key' => 'service_duration_badge', 'name' => 'نمایش مدت‌زمان هر خدمت و ساعت پایان خودکار', 'description' => 'مدت اجرا (مثلاً ۴۵ دقیقه) روی هر خدمت دیده می‌شود و زمان پایان نوبت خودکار محاسبه می‌شود.', 'group' => 'profile', 'globallyEnabled' => true ),
+			array( 'key' => 'gallery_portfolio', 'name' => 'گالری تصاویر و نمونه‌کار', 'description' => 'بارگذاری عکس محیط، تجهیزات و نمونه‌کارهای واقعی برای اعتماد بیشتر بازدیدکنندگان.', 'group' => 'profile', 'globallyEnabled' => true ),
+			array( 'key' => 'multi_gallery_albums', 'name' => 'آلبوم‌های موضوعی متعدد و لایت‌باکس تمام‌صفحه', 'description' => 'تفکیک تصاویر در آلبوم‌های جداگانه با مرور اسلایدی و نمایش بزرگ‌نمایی‌شده.', 'group' => 'profile', 'globallyEnabled' => true ),
+			array( 'key' => 'service_prep_note', 'name' => 'یادداشت آمادگی پیش از مراجعه روی خدمت', 'description' => 'توضیح نکات لازم قبل از حضور مشتری (مثلاً شستن مو یا همراه داشتن مدرک) روی خدمت و رسید.', 'group' => 'profile', 'globallyEnabled' => true ),
+			array( 'key' => 'verified_reviews', 'name' => 'ثبت نظر و امتیاز ۵ ستاره واقعی مشتریان', 'description' => 'فقط مشتریانی که نوبت واقعی ثبت کرده‌اند اجازه امتیازدهی و نوشتن نظر دارند.', 'group' => 'profile', 'globallyEnabled' => true ),
+			array( 'key' => 'dedicated_short_url', 'name' => 'لینک اختصاصی کوتاه برای بیو اینستاگرام', 'description' => 'آدرس مستقیم و کوتاه کسب‌وکار شما برای گذاشتن در بیو، استوری و کارت ویزیت دیجیتال.', 'group' => 'profile', 'globallyEnabled' => true ),
+			array( 'key' => 'map_pin_discovery', 'name' => 'ثبت پین دقیق موقعیت روی نقشه تعاملی', 'description' => 'نمایش دقیق محل شما روی نقشه تا مشتریان اطراف با یک لمس پیدایتان کنند.', 'group' => 'profile', 'globallyEnabled' => true ),
+			array( 'key' => 'google_maps_directions', 'name' => 'مسیریابی چندنقشه‌ای (نشان، بلد، ویز و گوگل‌مپ)', 'description' => 'مشتری روی صفحه و رسید دیجیتال با یک لمس از نشان، بلد، ویز یا گوگل‌مپ مسیر را باز می‌کند.', 'group' => 'profile', 'globallyEnabled' => true ),
+			array( 'key' => 'directory_city_filter', 'name' => 'نمایش در دایرکتوری شهر، محله و فیلتر صنف', 'description' => 'کشف‌پذیری کسب‌وکار شما بر اساس استان، شهر، محله، صنف، وضعیت باز بودن و تخفیف‌ها.', 'group' => 'profile', 'globallyEnabled' => true ),
+			array( 'key' => 'tenant_pwa_install', 'name' => 'نصب وب‌اپلیکیشن اختصاصی روی صفحه گوشی (PWA)', 'description' => 'مشتری می‌تواند صفحه شما را مثل یک اپلیکیشن مستقل روی اندروید و آیفون نصب کند.', 'group' => 'profile', 'globallyEnabled' => true ),
+			// booking (18)
+			array( 'key' => 'booking_24_7_calendar', 'name' => 'تقویم شمسی رزرو آنلاین ۲۴ ساعته', 'description' => 'مشتری در هر ساعت از شبانه‌روز روز و ساعت خالی را از روی تقویم شمسی انتخاب می‌کند.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'anti_conflict_slots', 'name' => 'قفل ضدتداخل و نگهداری موقت ۵ دقیقه‌ای نوبت', 'description' => 'هنگام پرداخت آنلاین، بازه انتخاب‌شده موقتاً رزرو می‌شود تا دو نفر هم‌زمان یک ساعت را نگیرند.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'online_payment', 'name' => 'اتصال به درگاه پرداخت و تسویه آنلاین', 'description' => 'امکان دریافت پیش‌پرداخت یا کل مبلغ خدمت در لحظه رزرو برای قطعی شدن نوبت.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'deposit_cancellation_policy', 'name' => 'درصد بیعانه اختصاصی به تفکیک هر خدمت', 'description' => 'تنظیم درصد پیش‌پرداخت جداگانه (۰ تا ۱۰۰٪) برای هر خدمت، میز یا کنسول بازی.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'deposit_remaining_breakdown', 'name' => 'نمایش شفاف تفکیک بیعانه و مانده در محل', 'description' => 'پیش از پرداخت، مبلغ بیعانه آنلاین و باقی‌مانده قابل تسویه در محل جداگانه نشان داده می‌شود.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'free_cancel_window', 'name' => 'تعیین مهلت لغو و جابه‌جایی رایگان نوبت', 'description' => 'مشخص کردن حداقل ساعت قبل از شروع که مشتری می‌تواند بدون جریمه نوبت را لغو کند.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'late_cancel_penalty', 'name' => 'محاسبه خودکار جریمه لغو دیرهنگام و مبلغ بازگشت', 'description' => 'در صورت لغو نزدیک به ساعت نوبت، درصد جریمه و مبلغ قابل بازگشت خودکار محاسبه می‌شود.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'customer_reschedule_cancel', 'name' => 'لغو و پیگیری نوبت توسط مشتری از پنل کاربری', 'description' => 'مشتری بدون نیاز به تماس تلفنی، نوبت فعال خود را داخل حسابش مدیریت یا لغو می‌کند.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'specialist_picker', 'name' => 'انتخاب مستقیم متخصص، صندلی یا میز دلخواه', 'description' => 'مشتری می‌تواند دقیقاً آرایشگر، پزشک، تکنسین یا جایگاه مورد نظر خود را برگزیند.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'waitlist_alert', 'name' => 'ثبت درخواست در لیست انتظار ساعت‌های پر', 'description' => 'اگر بازه دلخواه مشتری پر باشد، شماره خود را ثبت می‌کند تا با آزاد شدن وقت مطلع شود.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'offline_calendar', 'name' => 'دانلود فایل تقویم نوبت با هشدار آفلاین (.ics)', 'description' => 'ثبت خودکار نوبت و زنگ یادآور در تقویم گوشی بدون نیاز به اتصال دائم اینترنت.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'cafe_seating_planner', 'name' => 'نقشه ۲ بعدی سالن/تراس و چیدمان میز کافه', 'description' => 'تعریف فضای باز و بسته، ظرفیت هر میز و قیمت‌گذاری به ازای میز یا هر نفر.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'gamenet_station_planner', 'name' => 'مدیریت کنسول‌ها و سیستم‌های بازی (PS5/PC/VR)', 'description' => 'ثبت PS5، PS4، Xbox، VR و PC با مشخصات سخت‌افزاری، تعرفه ساعتی و اتاق‌های VIP.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'vertical_floor_2d', 'name' => 'انتخاب گرافیکی ۲ بعدی صندلی، اتاق یا سانس', 'description' => 'نمایش بصری منابع متناسب با صنف (سالن، کلینیک، باشگاه یا تعمیرگاه) در لحظه رزرو.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'repeat_last_booking', 'name' => 'تکرار سریع آخرین نوبت مشتری با یک کلیک', 'description' => 'مشتری قدیمی همان خدمت و متخصص قبلی را بدون طی کردن دوباره فرم رزرو می‌کند.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'group_adjacent_booking', 'name' => 'رزرو گروهی و کنارهمی (۱ تا ۸ نفر)', 'description' => 'بررسی خودکار میزها، سیستم‌ها یا ظرفیت‌های موازی کنار هم برای گروه‌های چندنفره.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'digital_receipt_pass', 'name' => 'صدور کارت رسید دیجیتال QRدار و کد پیگیری', 'description' => 'پس از رزرو، رسید پشت‌ورو با کد پیگیری یکتا و QR برای ارائه سریع در پذیرش صادر می‌شود.', 'group' => 'booking', 'globallyEnabled' => true ),
+			array( 'key' => 'wallet_checkout_redeem', 'name' => 'پرداخت خودکار از اعتبار کیف پول هنگام رزرو', 'description' => 'مشتری در مرحله تسویه می‌تواند موجودی کیف پولش را مستقیم از مبلغ قابل پرداخت کم کند.', 'group' => 'booking', 'globallyEnabled' => true ),
+			// operations (12)
+			array( 'key' => 'manual_phone_booking', 'name' => 'ثبت نوبت دستی برای مراجعان تلفنی و حضوری', 'description' => 'ثبت رزروهای بیرون از سایت روی همان تقویم آنلاین برای جلوگیری از تداخل ساعت‌ها.', 'group' => 'operations', 'globallyEnabled' => true ),
+			array( 'key' => 'day_calendar_overview', 'name' => 'پیشخوان نوبت‌های امروز و نمای سریع برنامه روز', 'description' => 'مشاهده فوری تعداد مراجعات امروز، نوبت بعدی، درآمد تخمینی و درخواست‌های انتظار.', 'group' => 'operations', 'globallyEnabled' => true ),
+			array( 'key' => 'appt_status_workflow', 'name' => 'تغییر وضعیت نوبت (تایید، انجام، لغو، عدم حضور)', 'description' => 'به‌روزرسانی وضعیت هر رزرو با یک لمس تا آمار درآمد و پرونده CRM دقیق بماند.', 'group' => 'operations', 'globallyEnabled' => true ),
+			array( 'key' => 'daily_hours_override', 'name' => 'تغییر فوری ساعت کاری یا بستن موقت امروز', 'description' => 'اصلاح ساعت باز و بسته بودن یا تعطیلی اضطراری فقط برای امروز بدون تغییر برنامه هفتگی.', 'group' => 'operations', 'globallyEnabled' => true ),
+			array( 'key' => 'holiday_calendar_manager', 'name' => 'مدیریت تقویم تعطیلات رسمی و مرخصی‌ها', 'description' => 'بستن خودکار روزهای تعطیل و بازه‌های مرخصی روی تقویم شمسی کل مجموعه.', 'group' => 'operations', 'globallyEnabled' => true ),
+			array( 'key' => 'buffer_break_management', 'name' => 'تنظیم زمان استراحت میانی و تنفس بین نوبت‌ها', 'description' => 'تعریف فاصله خودکار پس از هر نوبت برای نظافت، آماده‌سازی ابزار و استراحت متخصص.', 'group' => 'operations', 'globallyEnabled' => true ),
+			array( 'key' => 'delay_cascade_alert', 'name' => 'تاخیر زنده زنجیره‌ای (+۱۵/+۳۰/+۴۵ دقیقه)', 'description' => 'جابه‌جایی هم‌زمان همه نوبت‌های بعدی در روزهای شلوغ همراه با اعلان زمان جدید به مشتریان.', 'group' => 'operations', 'globallyEnabled' => true ),
+			array( 'key' => 'customer_arrival_checkin', 'name' => 'ثبت ورود حضوری مشتری (چک‌این سریع پذیرش)', 'description' => 'ثبت دقیق ساعت حضور مشتری در محل با یک کلیک یا اسکن کد رسید برای محاسبه معطلی.', 'group' => 'operations', 'globallyEnabled' => true ),
+			array( 'key' => 'zero_wait_guarantee', 'name' => 'ضمانت بدون معطلی و جبران خودکار کیف پول', 'description' => 'اگر انتظار مشتری از سقف تعهد مجموعه بگذرد، مبلغ جبران به کیف پولش واریز می‌شود.', 'group' => 'operations', 'globallyEnabled' => true ),
+			array( 'key' => 'walk_in_live_queue', 'name' => 'صف زنده حضوری / صدور نوبت فوری NFC', 'description' => 'ثبت نام مراجعان حضوری در صف دیجیتال، صدور شماره نوبت و فراخوانی نفر بعدی.', 'group' => 'operations', 'globallyEnabled' => true ),
+			array( 'key' => 'public_live_queue_privacy', 'name' => 'لینک عمومی وضعیت صف بدون افشای شماره تماس', 'description' => 'نمایش زنده نفرات صف با نام کوچک کوتاه‌شده تا حریم خصوصی مراجعان حفظ شود.', 'group' => 'operations', 'globallyEnabled' => true ),
+			array( 'key' => 'direct_resource_qr', 'name' => 'لینک و QR اختصاصی هر صندلی، میز یا متخصص', 'description' => 'تولید لینک مستقیم برای هر منبع تا مشتری بدون گشتن بین گزینه‌ها مستقیم همان را رزرو کند.', 'group' => 'operations', 'globallyEnabled' => true ),
+			// growth (18)
+			array( 'key' => 'sms_reminder', 'name' => 'پیامک خودکار تایید و یادآور ۲۴ ساعت قبل', 'description' => 'ارسال خودکار پیامک تایید ثبت نوبت و یادآوری یک روز قبل برای کاهش فراموشی.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'sms_post_visit_survey', 'name' => 'پیامک خودکار نظرسنجی و دعوت به امتیازدهی', 'description' => '۱ روز پس از تکمیل خدمت، پیامک تشکر همراه با لینک ثبت نظر ارسال می‌شود.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'sms_winback_inactive', 'name' => 'پیامک خودکار بازگشت مشتریان غیرفعال (۳۰ روز)', 'description' => 'شناسایی مشتریانی که بیش از ۳۰ روز نیامده‌اند و ارسال پیامک با کد تخفیف بازگشت.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'sms_birthday_greeting', 'name' => 'پیامک خودکار تبریک تولد با هدیه ویژه', 'description' => 'ارسال پیام تبریک و کد تخفیف در روز تولد ثبت‌شده در پرونده CRM مشتری.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'sms_vip_priority_offer', 'name' => 'پیامک پیشنهاد اختصاصی برای مشتریان VIP', 'description' => 'اطلاع‌رسانی اولویت‌دار تخفیف‌های فصلی یا ساعت‌های خلوت فقط به مشتریان ویژه.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'sms_dynamic_variables', 'name' => 'شخصی‌سازی متن پیامک با متغیرهای هوشمند', 'description' => 'درج خودکار نام مشتری، نام مجموعه، ساعت نوبت، کد تخفیف و لینک رزرو در متن پیام.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'sms_segment_calculator', 'name' => 'شمارشگر کاراکتر و تعداد پارت پیامک فارسی', 'description' => 'محاسبه دقیق تعداد پارت (صفحه) هر پیامک پیش از ارسال برای کنترل هزینه.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'sms_credit_packs', 'name' => 'مدیریت موجودی و بسته‌های شارژ پیامک', 'description' => 'مشاهده اعتبار باقی‌مانده پیامک و انتخاب بسته‌های شارژ از داخل پنل مدیریت.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'sms_marketing_campaigns', 'name' => 'اجرای کمپین پیامکی گروهی و تخفیفی', 'description' => 'ارسال پیام‌های مناسبتی، معرفی خدمت جدید و جشنواره‌های تخفیف به لیست مشتریان.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'analytics_panel', 'name' => 'داشبورد تحلیلی درآمد و نرخ تکمیل نوبت‌ها', 'description' => 'مقایسه عملکرد در بازه‌های ۷، ۳۰ و ۹۰ روزه همراه با میانگین مبلغ هر رزرو.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'hourly_peak_chart', 'name' => 'نمودار ساعات شلوغ و سهم درآمد هر خدمت/منبع', 'description' => 'تشخیص پرفروش‌ترین خدمات، پرکارترین متخصص‌ها و ساعت‌های اوج مراجعه در روز.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'lost_revenue_report', 'name' => 'گزارش زیان مالی ناشی از لغو و عدم حضور', 'description' => 'محاسبه دقیق مبلغ ازدست‌رفته بابت کنسلی و No-Show برای تصمیم‌گیری درباره بیعانه.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'net_profit_calculator', 'name' => 'محاسبه سود خالص، هزینه ثابت و پورسانت پرسنل', 'description' => 'کسر هزینه‌های جاری، متغیر و درصد پورسانت تیم از فروش برای نمایش سود واقعی.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'csv_safe_export', 'name' => 'خروجی امن اکسل/CSV از مشتریان و گزارش مالی', 'description' => 'دانلود فایل استاندارد جدول‌ها برای حسابداری، بررسی و بایگانی آفلاین.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'qr_poster', 'name' => 'پوستر چاپی آماده با کد QR صفحه رزرو', 'description' => 'تولید پوستر حرفه‌ای برای نصب روی شیشه ویترین، میز پذیرش یا صندوق مجموعه.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'golden_hour_discount', 'name' => 'تخفیف ساعت طلایی برای پر کردن ساعت‌های خلوت', 'description' => 'اعمال درصد تخفیف خودکار روی بازه‌های کم‌مراجعه روز برای افزایش درآمد کل.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'live_free_now_radar', 'name' => 'حضور در رادار «الان چه کسی خالیه؟» هر صنف', 'description' => 'نمایش خودکار زمان‌های خالی ۳۰ تا ۹۰ دقیقه آینده شما در دایرکتوری همان صنف و شهر.', 'group' => 'growth', 'globallyEnabled' => true ),
+			array( 'key' => 'on_my_way_live_alert', 'name' => 'دریافت اعلان لحظه‌ای «دارم میام!» مشتری', 'description' => 'اطلاع از حرکت مشتریان رادار زنده به سمت شما همراه با زمان تقریبی رسیدن.', 'group' => 'growth', 'globallyEnabled' => true ),
+			// loyalty (14)
+			array( 'key' => 'customer_crm', 'name' => 'پرونده مشتری (CRM)، تاریخچه و دفتر بدهکار/بستانکار', 'description' => 'لیست مراجعان، سابقه خرید، ثبت بدهی و پرداخت اقساطی با محاسبه خودکار مانده حساب مشتری.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'crm_private_notes', 'name' => 'ثبت یادداشت محرمانه و توجه خاص برای مشتری', 'description' => 'ذخیره توضیحات داخلی (حساسیت‌ها، ترجیحات یا توافق‌ها) که فقط تیم شما می‌بیند.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'vip_customer_tagging', 'name' => 'برچسب‌گذاری VIP، وفادار، تازه‌وارد و دستی', 'description' => 'دسته‌بندی مشتریان با فیلترهای سریع برای ارائه خدمات بهتر و کمپین دقیق.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'crm_risk_tracking', 'name' => 'ردیابی مشتریان نیازمند پیگیری (لغو و عدم حضور)', 'description' => 'شناسایی خودکار افرادی که سابقه کنسلی مکرر یا عدم حضور دارند.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'crm_customer_sort_search', 'name' => 'جستجو و مرتب‌سازی مشتریان بر اساس خرید و مراجعه', 'description' => 'پیدا کردن سریع مشتری با نام، شماره یا یادداشت و مرتب‌سازی بر اساس ارزش خرید.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'customer_review_history_crm', 'name' => 'اتصال نظرات و امتیازهای مشتری به پرونده CRM', 'description' => 'نمایش دیدگاه‌های ثبت‌شده هر فرد در همان پرونده داخلی هنگام پیگیری یا تماس.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'loyalty_points_club', 'name' => 'باشگاه وفاداری امتیازی و آزادسازی جایزه', 'description' => 'محاسبه خودکار امتیاز به ازای مبلغ خرید و فعال شدن تخفیف وفاداری در سقف دلخواه.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'discount_promo_codes', 'name' => 'ساخت کد تخفیف درصدی و مبلغ ثابت', 'description' => 'تعریف کد تخفیف برای جشنواره‌ها، پیج اینستاگرام یا جذب مشتریان جدید.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'promo_usage_limits', 'name' => 'سقف استفاده، حداقل مبلغ و تاریخ انقضای کد', 'description' => 'کنترل دقیق شرایط مصرف هر کد تخفیف برای جلوگیری از ضرر یا سوءاستفاده.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'service_packages_bundle', 'name' => 'تعریف پکیج‌های چندجلسه‌ای با قیمت تخفیف‌دار', 'description' => 'فروش بسته‌های چندجلسه‌ای (مثل ۵ جلسه پوست یا اصلاح) همراه با مدت اعتبار.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'offers_packages_giftcards', 'name' => 'صدور کارت هدیه دیجیتال با اعتبار دلخواه', 'description' => 'ایجاد گیفت‌کارت برای مشتریان جهت هدیه دادن به دوستان و خانواده.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'gift_card_code_generator', 'name' => 'تولید خودکار کد یکتای هدیه و پیگیری مصرف', 'description' => 'ساخت تصادفی کد ایمن کارت هدیه، کپی یک‌کلیکه و نمایش وضعیت استفاده‌شده/آزاد.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'customer_wallet_cashback', 'name' => 'کیف پول داخلی و واریز کش‌بک خودکار', 'description' => 'برگشت درصدی از هزینه هر خدمت و بیعانه‌های لغوشده به اعتبار خرید بعدی مشتری.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			array( 'key' => 'service_passport', 'name' => 'پاسپورت خدمت و فرم پرسشنامه پیش از نوبت', 'description' => 'دریافت سوالات صنفی قبل از رزرو و ذخیره خودکار جزئیات فنی هر مشتری برای مراجعات بعدی.', 'group' => 'loyalty', 'globallyEnabled' => true ),
+			// branches (10)
+			array( 'key' => 'multi_branch_rbac', 'name' => 'مدیریت چندشعبه‌ای (برند مادر و شعب زیرمجموعه)', 'description' => 'راه‌اندازی و کنترل چند شعبه با هویت مستقل زیر چتر یک برند واحد.', 'group' => 'branches', 'globallyEnabled' => true ),
+			array( 'key' => 'branch_quick_switcher', 'name' => 'جابه‌جایی فوری بین پنل شعب از یک حساب کاربری', 'description' => 'تغییر شعبه فعال با یک کلیک بدون خروج و ورود مجدد به پنل مدیریت.', 'group' => 'branches', 'globallyEnabled' => true ),
+			array( 'key' => 'branch_invite_sync', 'name' => 'کد دعوت شعبه و کپی/همگام‌سازی مرکزی خدمات', 'description' => 'اتصال شعب جدید با کد دعوت و به‌روزرسانی هماهنگ تعرفه‌ها بین شعب.', 'group' => 'branches', 'globallyEnabled' => true ),
+			array( 'key' => 'brand_shared_wallet_passport', 'name' => 'اشتراک کیف پول و پاسپورت خدمت بین شعب برند', 'description' => 'مشتری با همان اعتبار کیف پول و سوابق فنی در تمام شعب تایید‌شده برند پذیرفته می‌شود.', 'group' => 'branches', 'globallyEnabled' => true ),
+			array( 'key' => 'branch_member_crud', 'name' => 'افزودن، ویرایش و حذف اعضای تیم هر شعبه', 'description' => 'مدیریت مستقیم همکاران و مسئولان هر شعبه توسط مالک برند یا مدیر مجاز.', 'group' => 'branches', 'globallyEnabled' => true ),
+			array( 'key' => 'custom_team_roles', 'name' => 'تعریف نقش‌های دلخواه و محدودیت دسترسی منو', 'description' => 'تعیین دقیق بخش‌های قابل مشاهده و ویرایش برای منشی، متخصص یا مدیر شعبه.', 'group' => 'branches', 'globallyEnabled' => true ),
+			array( 'key' => 'branch_health_diagnostics', 'name' => 'پایش سلامت تنظیمات، لینک و تکمیل پروفایل شعب', 'description' => 'تشخیص سریع شعب دارای اطلاعات ناقص، لینک مشکل‌دار یا خدمات غیرفعال.', 'group' => 'branches', 'globallyEnabled' => true ),
+			array( 'key' => 'audit_activity_logs', 'name' => 'گزارش تاریخچه تغییرات تیم (Audit Log)', 'description' => 'ثبت دقیق زمان، کاربر و نوع تغییرات مهم در تنظیمات، خدمات، شعب و دسترسی‌ها.', 'group' => 'branches', 'globallyEnabled' => true ),
+			array( 'key' => 'nfc_stand_card', 'name' => 'ساخت صفحه و لینک هوشمند استند لمسی NFC', 'description' => 'پیکربندی لینک استند رومیزی برای باز کردن سریع رزرو یا صف زنده با نزدیک کردن گوشی.', 'group' => 'branches', 'globallyEnabled' => true ),
+			array( 'key' => 'ticket_support', 'name' => 'پشتیبانی تیکتی مستقیم داخل پنل با کد پیگیری', 'description' => 'ثبت سوال، درخواست فنی یا پیگیری مالی و دریافت پاسخ مستقیم از تیم پشتیبانی.', 'group' => 'branches', 'globallyEnabled' => true ),
+			// branding (11)
+			array( 'key' => 'custom_branding', 'name' => 'شخصی‌سازی رنگ اصلی برند در صفحه اختصاصی', 'description' => 'تنظیم رنگ شاخص متناسب با هویت بصری کسب‌وکار شما در دکمه‌ها و المان‌ها.', 'group' => 'branding', 'globallyEnabled' => true ),
+			array( 'key' => 'scoped_theme_dark_light', 'name' => 'حالت روشن و تیره با کنتراست خوانای رنگ برند', 'description' => 'تنظیم خودکار شفافیت رنگ برند شما در هر دو تم روشن و تاریک برای خوانایی کامل.', 'group' => 'branding', 'globallyEnabled' => true ),
+			array( 'key' => 'section_visibility_toggle', 'name' => 'فعال یا مخفی کردن انتخابی بخش‌های پروفایل', 'description' => 'کنترل نمایش یا پنهان‌سازی گالری، نظرات، ساعات کاری یا تماس روی صفحه عمومی.', 'group' => 'branding', 'globallyEnabled' => true ),
+			array( 'key' => 'profile_layout_builder', 'name' => 'چیدمان دلخواه ترتیب بخش‌های صفحه کسب‌وکار', 'description' => 'تعیین ترتیب دلخواه نمایش خدمات، نمونه‌کارها، معرفی و نظرات مشتریان.', 'group' => 'branding', 'globallyEnabled' => true ),
+			array( 'key' => 'favorite_businesses_sync', 'name' => 'نشان‌دار کردن صفحه شما در محبوب‌های مشتری', 'description' => 'مشتری صفحه شما را ذخیره می‌کند تا برای رزروهای بعدی سریع به آن برگردد.', 'group' => 'branding', 'globallyEnabled' => true ),
+			array( 'key' => 'share_kit_modal', 'name' => 'کیت اشتراک‌گذاری سریع با لینک کوتاه و QR', 'description' => 'پنجره آماده برای کپی لینک، نمایش بارکد و ارسال سریع پروفایل در شبکه‌ها.', 'group' => 'branding', 'globallyEnabled' => true ),
+			array( 'key' => 'opengraph_social_preview', 'name' => 'پیش‌نمایش حرفه‌ای لینک در شبکه‌ها (OpenGraph)', 'description' => 'نمایش تصویر، عنوان و توضیح جذاب هنگام ارسال لینک صفحه شما در تلگرام و واتساپ.', 'group' => 'branding', 'globallyEnabled' => true ),
+			array( 'key' => 'seo_schema_visibility', 'name' => 'اسکیمای رسمی کسب‌وکار محلی برای گوگل', 'description' => 'تولید داده ساختاریافته (ساعت کاری، امتیاز، خدمات و آدرس) برای نمایش غنی در نتایج.', 'group' => 'branding', 'globallyEnabled' => true ),
+			array( 'key' => 'canonical_sitemap_indexing', 'name' => 'آدرس استاندارد (Canonical) و نقشه سایت گوگل', 'description' => 'جلوگیری از صفحات تکراری و ثبت خودکار صفحه شما در ساختار sitemap برای ایندکس سریع.', 'group' => 'branding', 'globallyEnabled' => true ),
+			array( 'key' => 'remove_branding', 'name' => 'حذف امضای «قدرت‌گرفته از کی خالیه» از پایین صفحه', 'description' => 'پاک کردن نام پلتفرم از فوتر پروفایل برای تجربه اختصاصی و مستقل برند شما.', 'group' => 'branding', 'globallyEnabled' => true ),
+			array( 'key' => 'verified_trust_badge', 'name' => 'نشان تایید اصالت پلتفرم (تیک آبی)', 'description' => 'نمایش نشان اعتبارسنجی‌شده در دایرکتوری، نقشه و صفحه اختصاصی کسب‌وکار شما.', 'group' => 'branding', 'globallyEnabled' => true ),
 		);
 	}
 
 	public static function default_plans(): array {
+		$all_keys = array_column( self::default_feature_catalog(), 'key' );
+		$free_on  = array(
+			'direct_contact', 'social_links_bio', 'service_duration_badge', 'gallery_portfolio',
+			'service_prep_note', 'verified_reviews', 'dedicated_short_url', 'map_pin_discovery',
+			'google_maps_directions', 'directory_city_filter',
+			'booking_24_7_calendar', 'anti_conflict_slots', 'customer_reschedule_cancel',
+			'specialist_picker', 'repeat_last_booking', 'digital_receipt_pass',
+			'manual_phone_booking', 'day_calendar_overview', 'appt_status_workflow',
+			'daily_hours_override', 'holiday_calendar_manager', 'buffer_break_management',
+			'customer_arrival_checkin', 'live_free_now_radar',
+			'customer_crm', 'crm_private_notes', 'crm_customer_sort_search', 'customer_review_history_crm',
+			'ticket_support', 'scoped_theme_dark_light', 'favorite_businesses_sync',
+			'share_kit_modal', 'opengraph_social_preview', 'seo_schema_visibility', 'canonical_sitemap_indexing',
+		);
+		$pro_off  = array(
+			'multi_branch_rbac', 'branch_quick_switcher', 'branch_invite_sync', 'brand_shared_wallet_passport',
+			'branch_member_crud', 'custom_team_roles', 'branch_health_diagnostics', 'audit_activity_logs',
+			'remove_branding',
+		);
+		$free_map = array();
+		$pro_map  = array();
+		$grow_map = array();
+		foreach ( $all_keys as $k ) {
+			$free_map[ $k ] = in_array( $k, $free_on, true );
+			$pro_map[ $k ]  = ! in_array( $k, $pro_off, true );
+			$grow_map[ $k ] = true;
+		}
 		return array(
 			array(
 				'id'                     => 'free',
@@ -959,40 +1107,11 @@ class KK_WP_Sync {
 				'badgeText'              => 'شروع رایگان',
 				'displayOrder'           => 1,
 				'customHighlightBullets' => array(
-					'ساخت فوری صفحه اختصاصی با آدرس کوتاه',
-					'نمایش اطلاعات تماس، آدرس و نقشه',
-					'تقویم پایه نوبت‌دهی بدون تداخل',
+					'صفحه اختصاصی با لینک کوتاه، نقشه، مسیریابی و سئو محلی',
+					'تقویم ۲۴ ساعته ضدتداخل، ثبت نوبت دستی، تعطیلات و زمان تنفس',
+					'رسید QRدار، CRM پایه، محبوب‌ها، رادار آزاد و پشتیبانی تیکتی',
 				),
-				'features'               => array(
-					'direct_contact'           => true,
-					'show_prices'              => false,
-					'gallery_portfolio'        => true,
-					'custom_branding'          => false,
-					'online_payment'           => false,
-					'specialist_picker'        => true,
-					'waitlist_alert'           => false,
-					'sms_reminder'             => false,
-					'analytics_panel'          => false,
-					'qr_poster'                => false,
-					'offline_calendar'         => false,
-					'remove_branding'          => false,
-					'cafe_seating_planner'     => false,
-					'gamenet_station_planner'  => false,
-					'multi_gallery_albums'     => false,
-					'service_prep_note'        => true,
-					'repeat_last_booking'      => true,
-					'group_adjacent_booking'   => false,
-					'delay_cascade_alert'      => false,
-					'zero_wait_guarantee'      => false,
-					'walk_in_live_queue'       => false,
-					'golden_hour_discount'     => false,
-					'live_free_now_radar'      => true,
-					'sms_credit_packs'         => false,
-					'customer_wallet_cashback' => false,
-					'service_passport'         => false,
-					'multi_branch_rbac'        => false,
-					'verified_trust_badge'     => false,
-				),
+				'features'               => $free_map,
 				'limits'                 => array( 'maxServices' => 3, 'maxGalleryItems' => 2, 'maxMonthlyBookings' => 25 ),
 			),
 			array(
@@ -1005,40 +1124,11 @@ class KK_WP_Sync {
 				'badgeText'              => 'پیشنهاد ویژه',
 				'displayOrder'           => 2,
 				'customHighlightBullets' => array(
-					'تمام امکانات پایه به‌علاوه پیش‌پرداخت و لیست انتظار',
-					'چیدمان ۲ بعدی فضای کافه و ایستگاه‌های گیم‌نت',
-					'پیامک یادآور خودکار، پوستر QR و گزارش درآمد',
+					'تمام امکانات پایه به‌علاوه بیعانه، جریمه لغو و کیف پول',
+					'چیدمان ۲ بعدی کافه/گیم‌نت/سالن، صف حضوری NFC و QR میز',
+					'۵ نوع پیامک خودکار، باشگاه وفاداری، سود خالص و گزارش زیان',
 				),
-				'features'               => array(
-					'direct_contact'           => true,
-					'show_prices'              => true,
-					'gallery_portfolio'        => true,
-					'custom_branding'          => true,
-					'online_payment'           => true,
-					'specialist_picker'        => true,
-					'waitlist_alert'           => true,
-					'sms_reminder'             => true,
-					'analytics_panel'          => true,
-					'qr_poster'                => true,
-					'offline_calendar'         => true,
-					'remove_branding'          => false,
-					'cafe_seating_planner'     => true,
-					'gamenet_station_planner'  => true,
-					'multi_gallery_albums'     => true,
-					'service_prep_note'        => true,
-					'repeat_last_booking'      => true,
-					'group_adjacent_booking'   => true,
-					'delay_cascade_alert'      => true,
-					'zero_wait_guarantee'      => true,
-					'walk_in_live_queue'       => true,
-					'golden_hour_discount'     => true,
-					'live_free_now_radar'      => true,
-					'sms_credit_packs'         => true,
-					'customer_wallet_cashback' => true,
-					'service_passport'         => true,
-					'multi_branch_rbac'        => false,
-					'verified_trust_badge'     => true,
-				),
+				'features'               => $pro_map,
 				'limits'                 => array( 'maxServices' => 12, 'maxGalleryItems' => 10, 'maxMonthlyBookings' => 250 ),
 			),
 			array(
@@ -1051,40 +1141,11 @@ class KK_WP_Sync {
 				'badgeText'              => 'نامحدود و اختصاصی',
 				'displayOrder'           => 3,
 				'customHighlightBullets' => array(
-					'ثبت نامحدود خدمت، نمونه‌کار و نوبت ماهانه',
-					'حذف کامل امضای کی خالیه و شخصی‌سازی برند',
-					'استند NFC، باشگاه وفاداری و پشتیبانی اولویت‌دار',
+					'تمام ۹۶ قابلیت جزء‌به‌جزء پلتفرم با ظرفیت کاملاً نامحدود',
+					'مدیریت چندشعبه‌ای، کد دعوت، همگام‌سازی خدمات و لاگ تغییرات',
+					'نقش‌های تیمی، کیف پول/پاسپورت مشترک شعب و حذف امضای پلتفرم',
 				),
-				'features'               => array(
-					'direct_contact'           => true,
-					'show_prices'              => true,
-					'gallery_portfolio'        => true,
-					'custom_branding'          => true,
-					'online_payment'           => true,
-					'specialist_picker'        => true,
-					'waitlist_alert'           => true,
-					'sms_reminder'             => true,
-					'analytics_panel'          => true,
-					'qr_poster'                => true,
-					'offline_calendar'         => true,
-					'remove_branding'          => true,
-					'cafe_seating_planner'     => true,
-					'gamenet_station_planner'  => true,
-					'multi_gallery_albums'     => true,
-					'service_prep_note'        => true,
-					'repeat_last_booking'      => true,
-					'group_adjacent_booking'   => true,
-					'delay_cascade_alert'      => true,
-					'zero_wait_guarantee'      => true,
-					'walk_in_live_queue'       => true,
-					'golden_hour_discount'     => true,
-					'live_free_now_radar'      => true,
-					'sms_credit_packs'         => true,
-					'customer_wallet_cashback' => true,
-					'service_passport'         => true,
-					'multi_branch_rbac'        => true,
-					'verified_trust_badge'     => true,
-				),
+				'features'               => $grow_map,
 				'limits'                 => array( 'maxServices' => -1, 'maxGalleryItems' => -1, 'maxMonthlyBookings' => -1 ),
 			),
 		);

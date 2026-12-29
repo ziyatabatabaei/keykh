@@ -1,7 +1,7 @@
 import { KeyKhalieDatabase } from '@/src/types/contracts';
 import { createSeedDatabase } from '@/src/data/seed';
 import { DEFAULT_NAV_MENU } from '@/src/data/defaults';
-import { createDefaultSiteConfig } from '@/src/data/landingContent';
+import { createDefaultSiteConfig, mergeMissingCustomPages } from '@/src/data/landingContent';
 import { isPasswordHashed } from '@/src/lib/crypto';
 import { sanitizeSafeHref, stripDangerousKeys } from '@/src/lib/security';
 import {
@@ -24,16 +24,16 @@ export { loadSessionUserId, migrateNavMenu, saveDatabase, saveSessionUserId };
  * Currently backed by localStorage for rapid local MVP testing.
  * When deploying to VPS, swap these functions to call `https://kk.keykhalie.ir/wp-json/kk/v1/*`.
  */
-export function loadDatabase(): KeyKhalieDatabase {
+export function loadDatabaseDetailed(): { db: KeyKhalieDatabase; migrated: boolean } {
   if (isProductionMode()) {
-    return createEmptyProductionDatabase();
+    return { db: createEmptyProductionDatabase(), migrated: false };
   }
   try {
     const raw = localStorage.getItem(DB_STORAGE_KEY);
     if (!raw) {
       const seed = createSeedDatabase();
       saveDatabase(seed);
-      return seed;
+      return { db: seed, migrated: true };
     }
     const parsed = stripDangerousKeys(JSON.parse(raw) as KeyKhalieDatabase);
     if (
@@ -44,7 +44,7 @@ export function loadDatabase(): KeyKhalieDatabase {
     ) {
       const seed = createSeedDatabase();
       saveDatabase(seed);
-      return seed;
+      return { db: seed, migrated: true };
     }
     // Security migration: drop any legacy records storing plain-text passwords
     const hasLegacyPassword = parsed.users.some((u) => {
@@ -58,7 +58,7 @@ export function loadDatabase(): KeyKhalieDatabase {
     if (hasLegacyPassword) {
       const seed = createSeedDatabase();
       saveDatabase(seed);
-      return seed;
+      return { db: seed, migrated: true };
     }
 
     const seedRef = createSeedDatabase();
@@ -230,44 +230,76 @@ export function loadDatabase(): KeyKhalieDatabase {
         migrated = true;
       }
     }
+    const existingCatalog = Array.isArray(parsed.featureCatalog) ? parsed.featureCatalog : [];
+    const existingByKey = new Map(existingCatalog.map((item) => [item.key, item]));
+    const seedKeys = new Set(seedRef.featureCatalog.map((item) => item.key));
+    const catalogExpanded = seedRef.featureCatalog.some((sf) => !existingByKey.has(sf.key));
+    const nextCatalog = seedRef.featureCatalog.map((seedFeat) => {
+      const cur = existingByKey.get(seedFeat.key);
+      if (!cur) {
+        migrated = true;
+        return seedFeat;
+      }
+      if (cur.name !== seedFeat.name || cur.description !== seedFeat.description || cur.group !== seedFeat.group) {
+        migrated = true;
+        return {
+          ...cur,
+          name: seedFeat.name,
+          description: seedFeat.description,
+          group: seedFeat.group,
+        };
+      }
+      return cur;
+    });
+    for (const extraFeat of existingCatalog) {
+      if (!seedKeys.has(extraFeat.key)) {
+        nextCatalog.push(extraFeat);
+      }
+    }
+    if (
+      nextCatalog.length !== existingCatalog.length ||
+      nextCatalog.some((item, idx) => existingCatalog[idx]?.key !== item.key)
+    ) {
+      migrated = true;
+    }
+    parsed.featureCatalog = nextCatalog;
+
     parsed.plans = parsed.plans.map((p) => {
       const seedPlan = seedRef.plans.find((sp) => sp.id === p.id);
       if (!seedPlan) return p;
-      const needsBullets = p.customHighlightBullets === undefined && Array.isArray(seedPlan.customHighlightBullets);
+      let nextPlan = p;
+      const needsBullets =
+        (p.customHighlightBullets === undefined || catalogExpanded) &&
+        Array.isArray(seedPlan.customHighlightBullets);
       const needsBadge = p.badgeText === undefined && seedPlan.badgeText !== undefined;
       const needsOrder = p.displayOrder === undefined && seedPlan.displayOrder !== undefined;
       const needsAudience = !p.audience && Boolean(seedPlan.audience);
       if (needsBullets || needsBadge || needsOrder || needsAudience) {
         migrated = true;
-        return {
-          ...p,
-          audience: p.audience || seedPlan.audience,
-          badgeText: p.badgeText ?? seedPlan.badgeText,
-          displayOrder: p.displayOrder ?? seedPlan.displayOrder,
-          customHighlightBullets:
-            p.customHighlightBullets ??
-            (seedPlan.customHighlightBullets ? [...seedPlan.customHighlightBullets] : undefined),
+        nextPlan = {
+          ...nextPlan,
+          audience: nextPlan.audience || seedPlan.audience,
+          badgeText: nextPlan.badgeText ?? seedPlan.badgeText,
+          displayOrder: nextPlan.displayOrder ?? seedPlan.displayOrder,
+          customHighlightBullets: needsBullets
+            ? [...(seedPlan.customHighlightBullets ?? [])]
+            : nextPlan.customHighlightBullets,
         };
       }
-      return p;
-    });
-    // Ensure unified feature keys exist in persisted featureCatalog & plans
-    for (const seedFeat of seedRef.featureCatalog) {
-      if (!parsed.featureCatalog.some((f) => f.key === seedFeat.key)) {
-        parsed.featureCatalog.push(seedFeat);
-        parsed.plans = parsed.plans.map((p) => {
-          const seedPlan = seedRef.plans.find((sp) => sp.id === p.id);
-          return {
-            ...p,
-            features: {
-              ...p.features,
-              [seedFeat.key]: seedPlan ? Boolean(seedPlan.features[seedFeat.key]) : false,
-            },
-          };
-        });
-        migrated = true;
+      let planFeaturesUpdated = false;
+      const nextFeatures = { ...nextPlan.features };
+      for (const seedFeat of seedRef.featureCatalog) {
+        if (typeof nextFeatures[seedFeat.key] !== 'boolean') {
+          nextFeatures[seedFeat.key] = Boolean(seedPlan.features[seedFeat.key]);
+          planFeaturesUpdated = true;
+        }
       }
-    }
+      if (planFeaturesUpdated) {
+        migrated = true;
+        nextPlan = { ...nextPlan, features: nextFeatures };
+      }
+      return nextPlan;
+    });
     const defaults = createDefaultSiteConfig();
     if (!parsed.siteConfig) {
       parsed.siteConfig = defaults;
@@ -292,9 +324,11 @@ export function loadDatabase(): KeyKhalieDatabase {
               href: ch.type === 'ticket' ? ch.href : sanitizeSafeHref(ch.href),
             }))
           : defaults.supportChannels,
-        customPages: Array.isArray(parsed.siteConfig.customPages)
-          ? parsed.siteConfig.customPages
-          : defaults.customPages,
+        customPages: (() => {
+          const merged = mergeMissingCustomPages(parsed.siteConfig.customPages);
+          if (merged.changed) migrated = true;
+          return merged.pages;
+        })(),
         mobileNav: (() => {
           const existingNav = Array.isArray(parsed.siteConfig.mobileNav) && parsed.siteConfig.mobileNav.length > 0
             ? parsed.siteConfig.mobileNav
@@ -329,10 +363,14 @@ export function loadDatabase(): KeyKhalieDatabase {
     }
 
     if (migrated) saveDatabase(parsed);
-    return parsed;
+    return { db: parsed, migrated };
   } catch {
-    return createSeedDatabase();
+    return { db: createSeedDatabase(), migrated: true };
   }
+}
+
+export function loadDatabase(): KeyKhalieDatabase {
+  return loadDatabaseDetailed().db;
 }
 
 export function resetDatabase(): KeyKhalieDatabase {

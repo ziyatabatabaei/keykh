@@ -126,6 +126,47 @@ export function resolveTenantSlugFromHostname(
 }
 
 /**
+ * Validates an optional custom hostname (e.g. `nobat.brand.ir`) for ByeSite custom-domain binding.
+ */
+export function validateCustomDomainHostname(raw: string): { valid: boolean; normalized: string; error?: string } {
+  const clean = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .split('/')[0]
+    .split(':')[0]
+    .replace(/\.+$/, '');
+  if (!clean) return { valid: true, normalized: '' };
+  if (clean.length > 180) {
+    return { valid: false, normalized: clean, error: 'نشانی دامنه نباید بیش از ۱۸۰ کاراکتر باشد.' };
+  }
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(clean)) {
+    return { valid: false, normalized: clean, error: 'فرمت دامنه معتبر نیست (مثال: nobat.mybrand.ir).' };
+  }
+  if (clean === 'keykhalie.ir' || clean.endsWith('.keykhalie.ir') || clean === 'localhost') {
+    return { valid: false, normalized: clean, error: 'لطفاً دامنه مستقل خودتان را وارد کنید (نه زیردامنه کی خالیه).' };
+  }
+  return { valid: true, normalized: clean };
+}
+
+/**
+ * Builds an active hostname -> tenant slug lookup map from tenants that have a valid customDomain configured.
+ */
+export function buildCustomDomainMap(
+  tenants: ReadonlyArray<{ slug: string; customDomain?: string; customDomainStatus?: string }>,
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const t of tenants) {
+    if (!t.customDomain || t.customDomainStatus === 'unconfigured') continue;
+    const check = validateCustomDomainHostname(t.customDomain);
+    if (check.valid && check.normalized && t.slug) {
+      map[check.normalized] = t.slug;
+    }
+  }
+  return map;
+}
+
+/**
  * Resolves full URL pathname + hostname into RouteState.
  * Wildcard subdomain tenant only applies at root (`/`); unknown subpaths resolve to `not-found`.
  */
@@ -133,10 +174,16 @@ export function resolveUrlToRoute(
   pathname: string,
   hostname: string,
   rootDomain = 'keykhalie.ir',
+  customDomainMap?: Record<string, string>,
 ): RouteState {
   const parsed = parsePathnameToRoute(pathname);
   const cleanPath = normalizeRequestedPath(pathname || '/');
+  const cleanHost = hostname.split(':')[0].trim().toLowerCase();
   if (cleanPath === '/' && parsed.view === 'home') {
+    const customSlug = customDomainMap?.[cleanHost];
+    if (customSlug) {
+      return { view: 'tenant', tenantSlug: customSlug };
+    }
     const subSlug = resolveTenantSlugFromHostname(hostname, rootDomain);
     if (subSlug) {
       return { view: 'tenant', tenantSlug: subSlug };

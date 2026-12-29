@@ -5,7 +5,6 @@ import {
   Instagram,
   Lock,
   MapPin,
-  Navigation,
   Phone,
   QrCode,
   Star,
@@ -14,6 +13,7 @@ import {
   CategoryActionIcon,
   CategoryAmbientBackdrop,
 } from '@/src/components/home/CategoryAmbientDecor';
+import { MultiMapRoutingButtons } from '@/src/components/booking/MultiMapRoutingButtons';
 import { PWAInstallButton } from '@/src/components/layout/PWAInstallButton';
 import { isSafeImageSrc, SafeImage } from '@/src/components/ui/SafeImage';
 import { ShareBloomButton } from '@/src/components/ui/ShareBloomButton';
@@ -354,27 +354,30 @@ export const TenantHeroSection = memo(function TenantHeroSection({
                   </a>
                 )}
                 {typeof tenant.lat === 'number' && typeof tenant.lng === 'number' && (
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${tenant.lat},${tenant.lng}`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="مسیریابی روی نقشه"
-                    style={
+                  <MultiMapRoutingButtons
+                    lat={tenant.lat}
+                    lng={tenant.lng}
+                    tenantName={tenant.name}
+                    address={tenant.address}
+                    variant="trigger"
+                    compactIconOnly
+                    ariaLabel="مسیریابی روی نقشه (نشان، بلد، ویز، گوگل‌مپ)"
+                    triggerStyle={
                       heroPalette.isCustomBg
                         ? heroPalette.secondaryBtn
                         : { borderColor: hexToRgba(resolvedAccentHex, 0.35) }
                     }
-                    className={`w-[42px] h-[42px] rounded-xl border inline-flex items-center justify-center shrink-0 active:scale-95 transition-transform ${
+                    iconStyle={{
+                      color: heroPalette.isCustomBg
+                        ? heroPalette.secondaryBtn.color
+                        : resolvedAccentHex,
+                    }}
+                    triggerClassName={`w-[42px] h-[42px] rounded-xl border inline-flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer ${
                       heroPalette.isCustomBg
                         ? ''
                         : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100'
                     }`}
-                  >
-                    <Navigation
-                      className="w-4 h-4"
-                      style={{ color: heroPalette.isCustomBg ? heroPalette.secondaryBtn.color : resolvedAccentHex }}
-                    />
-                  </a>
+                  />
                 )}
               </>
             )}
@@ -655,27 +658,28 @@ export const TenantHeroSection = memo(function TenantHeroSection({
                     </a>
                   )}
                   {typeof tenant.lat === 'number' && typeof tenant.lng === 'number' && (
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${tenant.lat},${tenant.lng}`)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={
+                    <MultiMapRoutingButtons
+                      lat={tenant.lat}
+                      lng={tenant.lng}
+                      tenantName={tenant.name}
+                      address={tenant.address}
+                      variant="trigger"
+                      triggerStyle={
                         heroPalette.isCustomBg
                           ? heroPalette.secondaryBtn
                           : { borderColor: hexToRgba(resolvedAccentHex, 0.35) }
                       }
-                      className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold hover:opacity-88 transition-opacity ${
+                      iconStyle={{
+                        color: heroPalette.isCustomBg
+                          ? heroPalette.secondaryBtn.color
+                          : resolvedAccentHex,
+                      }}
+                      triggerClassName={`min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold hover:opacity-88 transition-opacity cursor-pointer ${
                         heroPalette.isCustomBg
                           ? ''
                           : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100'
                       }`}
-                    >
-                      <Navigation
-                        className="w-3.5 h-3.5 shrink-0"
-                        style={{ color: heroPalette.isCustomBg ? heroPalette.secondaryBtn.color : resolvedAccentHex }}
-                      />
-                      <span>مسیریابی</span>
-                    </a>
+                    />
                   )}
                 </div>
               )}

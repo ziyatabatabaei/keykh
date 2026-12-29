@@ -169,6 +169,7 @@ export function computeLiveFreeNowRadar(
   windowMinutes: 30 | 60 | 90 = 60,
   now: Date = new Date(),
   cityFilter?: string,
+  categoryId?: string,
 ): LiveFreeSlotCandidate[] {
   const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
@@ -178,6 +179,7 @@ export function computeLiveFreeNowRadar(
   for (const tenant of db.tenants) {
     if (!tenant.isActive) continue;
     if (cityFilter && cityFilter !== 'all' && tenant.city !== cityFilter) continue;
+    if (categoryId && categoryId !== 'all' && tenant.categoryId !== categoryId) continue;
 
     const service = db.services.find((s) => s.tenantId === tenant.id && s.isActive);
     if (!service) continue;

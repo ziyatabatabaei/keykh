@@ -14,21 +14,8 @@ import {
   Sparkles,
   UserRound,
 } from 'lucide-react';
-import {
-  Appointment,
-  BookingResource,
-  KeyKhalieDatabase,
-  ServiceItem,
-  Tenant,
-  ThemePresetId,
-  User,
-} from '@/src/types/contracts';
-import {
-  formatJalaliDate,
-  formatPersianPrice,
-  toPersianDigits,
-  type TimeSlot,
-} from '@/src/lib/booking';
+import { Appointment, BookingResource, KeyKhalieDatabase, ServiceItem, Tenant, ThemePresetId, User } from '@/src/types/contracts';
+import { formatJalaliDate, formatPersianPrice, toPersianDigits, type TimeSlot } from '@/src/lib/booking';
 import { hexToRgba } from '@/src/lib/categoryDecor';
 import { PersianCalendarPicker, type CalendarDayAvailability } from '@/src/components/booking/PersianCalendarPicker';
 import { SmartSelect } from '@/src/components/ui/SmartSelectField';
@@ -36,11 +23,9 @@ import { GravityDropError } from '@/src/components/ui/GravityDropError';
 import { CategoryBoxCornerDecor, CategoryActionIcon } from '@/src/components/home/CategoryAmbientDecor';
 import { StatefulButton, type StatefulButtonPhase } from '@/src/components/ui/StatefulButton';
 import { InkStampBadge } from '@/src/components/ui/InkStampBadge';
-import {
-  LiveHorizonScrubber,
-  classifySlotPeriod,
-  type HorizonPeriod,
-} from '@/src/components/booking/LiveHorizonScrubber';
+import { LiveHorizonScrubber, classifySlotPeriod, type HorizonPeriod } from '@/src/components/booking/LiveHorizonScrubber';
+import { BookingIntakeFormCard } from '@/src/components/booking/BookingIntakeFormCard';
+import { SmartSlotAlternativesBox } from '@/src/components/booking/SmartSlotAlternativesBox';
 import { playUiSound } from '@/src/lib/soundEffects';
 import { computeGoldenHourPrice, getLastRepeatableBooking } from '@/src/lib/phase4Helpers';
 
@@ -182,6 +167,8 @@ interface TenantBookingSidebarPanelProps {
   }) => boolean;
   onOpenCustomerPanel?: (appointmentId?: string, tenantSlug?: string) => void;
   onRepeatLastBooking?: (serviceId: string, resourceId?: string) => void;
+  intakeState?: { answers: Record<string, string>; onChange: (next: Record<string, string>) => void; missingIds: string[] };
+  onPickAlternativeSlot?: (alt: { date: string; startTime: string; endTime: string; resourceId?: string }) => void;
 }
 
 export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel({
@@ -266,6 +253,8 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
   onJoinWaitlist,
   onOpenCustomerPanel,
   onRepeatLastBooking,
+  intakeState,
+  onPickAlternativeSlot,
 }: TenantBookingSidebarPanelProps) {
   const dateScrollerRef = useRef<HTMLDivElement | null>(null);
   const [liveQueueOpen, setLiveQueueOpen] = useState(false);
@@ -806,22 +795,29 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
                   </button>
                 </div>
               )}
+              {(waitlistSlotTime || (selectedService && availableSlots.every((s) => !s.available))) && onPickAlternativeSlot && (
+                <SmartSlotAlternativesBox
+                  tenant={tenant}
+                  service={selectedService}
+                  selectedDate={selectedDate}
+                  targetStartTime={waitlistSlotTime}
+                  appointments={db.appointments}
+                  resources={db.resources ?? []}
+                  selectedResourceId={selectedResourceId}
+                  durationMinutes={effectiveBookingDuration}
+                  onPickAlternative={onPickAlternativeSlot}
+                />
+              )}
             </div>
 
             {selectedService && (
               <Suspense fallback={null}>
-                <GroupBookingPlannerCard
-                  db={db}
-                  tenantId={tenant.id}
-                  date={selectedDate}
-                  startTime={selectedSlot?.startTime}
-                  durationMinutes={effectiveBookingDuration}
-                  unitPrice={effectiveBookingPrice}
-                  showPrices={showPrices}
-                  note={note}
-                  onNoteChange={onNoteChange}
-                />
+                <GroupBookingPlannerCard db={db} tenantId={tenant.id} date={selectedDate} startTime={selectedSlot?.startTime} durationMinutes={effectiveBookingDuration} unitPrice={effectiveBookingPrice} showPrices={showPrices} note={note} onNoteChange={onNoteChange} />
               </Suspense>
+            )}
+
+            {selectedService && (selectedService.intakeFields?.length ?? 0) > 0 && intakeState && (
+              <BookingIntakeFormCard fields={selectedService.intakeFields!} answers={intakeState.answers} onChange={intakeState.onChange} missingIds={intakeState.missingIds} />
             )}
 
             {/* Optional note */}

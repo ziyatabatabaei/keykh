@@ -1,8 +1,15 @@
-import { memo, useMemo } from 'react';
+import { lazy, memo, Suspense, useMemo } from 'react';
 import { Clock, FileText, Sparkles } from 'lucide-react';
 import { NumericInput } from '@/src/components/ui/ValidatedInputs';
 import { SmartSelect } from '@/src/components/ui/SmartSelectField';
 import { toPersianDigits } from '@/src/lib/booking';
+import type { ServiceIntakeField } from '@/src/types/contracts';
+
+const ServiceIntakeFormBuilder = lazy(() =>
+  import('@/src/components/manager/ServiceIntakeFormBuilder').then((m) => ({
+    default: m.ServiceIntakeFormBuilder,
+  })),
+);
 
 interface ServicePrepAndGoldenHourFieldsProps {
   preparationNote: string;
@@ -15,6 +22,8 @@ interface ServicePrepAndGoldenHourFieldsProps {
   onGoldenHourStartTimeChange: (val: string) => void;
   goldenHourEndTime: string;
   onGoldenHourEndTimeChange: (val: string) => void;
+  intakeFields?: ServiceIntakeField[];
+  onIntakeFieldsChange?: (next: ServiceIntakeField[]) => void;
 }
 
 export const ServicePrepAndGoldenHourFields = memo(function ServicePrepAndGoldenHourFields({
@@ -28,6 +37,8 @@ export const ServicePrepAndGoldenHourFields = memo(function ServicePrepAndGolden
   onGoldenHourStartTimeChange,
   goldenHourEndTime,
   onGoldenHourEndTimeChange,
+  intakeFields = [],
+  onIntakeFieldsChange,
 }: ServicePrepAndGoldenHourFieldsProps) {
   const timeOptions = useMemo(() => {
     const list: { value: string; label: string }[] = [];
@@ -114,6 +125,15 @@ export const ServicePrepAndGoldenHourFields = memo(function ServicePrepAndGolden
           </div>
         )}
       </div>
+
+      {onIntakeFieldsChange && (
+        <Suspense fallback={<div className="h-12 rounded-xl bg-slate-100 dark:bg-slate-800/50 animate-pulse" />}>
+          <ServiceIntakeFormBuilder
+            fields={intakeFields}
+            onChange={onIntakeFieldsChange}
+          />
+        </Suspense>
+      )}
     </div>
   );
 });

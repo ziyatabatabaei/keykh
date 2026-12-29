@@ -4,23 +4,24 @@ import {
   Check,
   Crown,
   Infinity as InfinityIcon,
-  Info,
   Layers,
   LifeBuoy,
-  Minus,
   Sparkles,
   Sprout,
   Zap,
 } from 'lucide-react';
 import { AppView, FeatureCatalogItem, KeyKhalieDatabase, User } from '@/src/types/contracts';
 import { formatLimitValue, getManageableTenants } from '@/src/lib/access';
-import { formatPersianPrice } from '@/src/lib/booking';
+import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { TOPIC_STYLES } from '@/src/lib/topicColors';
 import { playUiSound } from '@/src/lib/soundEffects';
 import { RollingNumberTicker } from '@/src/components/ui/DataMotionPrimitives';
 import { useDesktopTilt } from '@/src/components/ui/MotionPrimitives';
 import { BreadcrumbTrail } from '@/src/components/layout/BreadcrumbTrail';
-import { SmartSelect } from '@/src/components/ui/SmartSelectField';
+import {
+  PLAN_FEATURE_GROUPS,
+  PlanFeatureComparisonMatrix,
+} from '@/src/components/ui/PlanFeatureComparisonMatrix';
 import { SafeImage } from '@/src/components/ui/SafeImage';
 import { GRAPHICS_3D } from '@/src/data/defaults';
 
@@ -141,14 +142,6 @@ export const PlansView = memo(function PlansView({
     activePlans.find((p) => p.id !== selectedMobilePlan?.id) ??
     selectedMobilePlan;
 
-  const filteredCatalog = useMemo(
-    () =>
-      mobileGroupFilter === 'all'
-        ? db.featureCatalog
-        : db.featureCatalog.filter((f) => f.group === mobileGroupFilter),
-    [db.featureCatalog, mobileGroupFilter],
-  );
-
   const manageableTenants = useMemo(
     () => getManageableTenants(db, currentUser),
     [db, currentUser],
@@ -156,15 +149,30 @@ export const PlansView = memo(function PlansView({
   const currentTenant =
     manageableTenants.length > 0 ? manageableTenants[0] : undefined;
 
-  const groupLabels: Record<string, string> = {
-    profile: 'پروفایل و نمایش خدمات',
-    booking: 'رزرو و پرداخت',
-    operations: 'عملیات و پذیرش زنده',
-    growth: 'رشد و بازاریابی',
-    loyalty: 'وفاداری و کیف پول',
-    branches: 'چندشعبه‌ای و تیم',
-    branding: 'برندسازی و شخصی‌سازی',
+  const totalCatalogCount = db.featureCatalog.length;
+
+  const scrollToMatrix = () => {
+    const el = document.getElementById('kk-plans-matrix');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  const jumpToGroup = (groupId: FeatureCatalogItem['group']) => {
+    playUiSound('tap');
+    setMobileGroupFilter(groupId);
+    scrollToMatrix();
+  };
+
+  const getPlanGroupCounts = (planFeatures: Record<string, boolean>) =>
+    PLAN_FEATURE_GROUPS.map((grp) => {
+      const items = db.featureCatalog.filter((f) => f.group === grp.id);
+      const activeCount = items.filter((f) => f.globallyEnabled && Boolean(planFeatures[f.key])).length;
+      return {
+        id: grp.id,
+        shortLabel: grp.shortLabel,
+        activeCount,
+        totalCount: items.length,
+      };
+    }).filter((g) => g.totalCount > 0);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-12 space-y-6 sm:space-y-8">
@@ -288,23 +296,6 @@ export const PlansView = memo(function PlansView({
                       <span className="text-xs font-extrabold whitespace-nowrap flex items-center gap-1">
                         {renderPlanTierIcon(p.id, Boolean(p.isRecommended), 'w-3.5 h-3.5 shrink-0')}
                         <span>{p.name}</span>
-                        {p.isRecommended && (
-                          <span
-                            className={`relative flex h-2 w-2 shrink-0`}
-                            aria-label="پیشنهادی"
-                          >
-                            <span
-                              className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                                active ? 'bg-amber-300' : 'bg-teal-500 dark:bg-teal-400'
-                              }`}
-                            />
-                            <span
-                              className={`relative inline-flex rounded-full h-2 w-2 ${
-                                active ? 'bg-amber-300' : 'bg-teal-600 dark:bg-teal-400'
-                              }`}
-                            />
-                          </span>
-                        )}
                       </span>
                       <span className={`text-[10.5px] font-semibold tabular-nums whitespace-nowrap ${active ? 'opacity-95' : 'text-slate-500 dark:text-slate-400'}`}>
                         {p.monthlyPrice === 0 ? 'رایگان' : formatPersianPrice(p.monthlyPrice).replace(' تومان', '')}
@@ -417,6 +408,47 @@ export const PlansView = memo(function PlansView({
                     ))}
                   </ul>
                 )}
+
+                {/* Categorized 7-group summary inside mobile card */}
+                <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      خلاصه امکانات به تفکیک دسته
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileGroupFilter('all');
+                        scrollToMatrix();
+                      }}
+                      className="text-[11px] font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer tabular-nums"
+                    >
+                      {toPersianDigits(
+                        db.featureCatalog.filter(
+                          (f) => f.globallyEnabled && Boolean(plan.features[f.key]),
+                        ).length,
+                      )}{' '}
+                      از {toPersianDigits(totalCatalogCount)} مورد
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {getPlanGroupCounts(plan.features).map((grp) => (
+                      <button
+                        key={`mob-grp-${plan.id}-${grp.id}`}
+                        type="button"
+                        onClick={() => jumpToGroup(grp.id)}
+                        className="flex items-center justify-between gap-1.5 rounded-xl bg-slate-100/85 dark:bg-slate-800/75 hover:bg-teal-50 dark:hover:bg-teal-950/40 px-2.5 py-1.5 text-[11px] text-right transition-colors cursor-pointer"
+                      >
+                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                          {grp.shortLabel}
+                        </span>
+                        <span className="font-extrabold tabular-nums text-teal-700 dark:text-teal-300 shrink-0">
+                          {toPersianDigits(grp.activeCount)}/{toPersianDigits(grp.totalCount)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
                 <button
                   type="button"
@@ -615,6 +647,47 @@ export const PlansView = memo(function PlansView({
                       </ul>
                     );
                   })()}
+
+                  {/* Categorized 7-group summary inside desktop plan card */}
+                  <div className="pt-3 border-t border-slate-200/80 dark:border-slate-700/70 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        تفکیک امکانات در ۷ دسته
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileGroupFilter('all');
+                          scrollToMatrix();
+                        }}
+                        className="text-[11px] font-bold text-teal-700 dark:text-blue-400 hover:underline cursor-pointer tabular-nums"
+                      >
+                        {toPersianDigits(
+                          db.featureCatalog.filter(
+                            (f) => f.globallyEnabled && Boolean(plan.features[f.key]),
+                          ).length,
+                        )}{' '}
+                        از {toPersianDigits(totalCatalogCount)}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {getPlanGroupCounts(plan.features).map((grp) => (
+                        <button
+                          key={`desk-grp-${plan.id}-${grp.id}`}
+                          type="button"
+                          onClick={() => jumpToGroup(grp.id)}
+                          className="flex items-center justify-between gap-1 rounded-lg bg-slate-100/80 dark:bg-slate-800/75 hover:bg-teal-50 dark:hover:bg-teal-950/40 px-2 py-1 text-[11px] text-right transition-colors cursor-pointer"
+                        >
+                          <span className="font-semibold text-slate-700 dark:text-slate-200">
+                            {grp.shortLabel}
+                          </span>
+                          <span className="font-extrabold tabular-nums text-teal-700 dark:text-teal-300 shrink-0">
+                            {toPersianDigits(grp.activeCount)}/{toPersianDigits(grp.totalCount)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
 
                 <button
@@ -647,389 +720,20 @@ export const PlansView = memo(function PlansView({
         })}
       </div>
 
-      {/* Dynamic Feature Comparison Matrix (Mobile Interactive Side-by-Side + Desktop Table) */}
-      <div className="kk-surface rounded-2xl overflow-hidden">
-        <div className="px-4 sm:px-6 py-4 border-b border-slate-300/75 dark:border-slate-700/80 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-50">
-              مقایسه کامل امکانات پلن‌ها
-            </h2>
-          </div>
-
-          {/* Mobile mode switcher & category filter */}
-          <div className="md:hidden space-y-2.5">
-            {activePlans.length >= 2 && (
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                {(
-                  [
-                    { id: 'all', label: 'همه پلن‌ها' },
-                    { id: 'pair', label: 'مقایسه دوتایی' },
-                    { id: 'single', label: 'تک‌پلن' },
-                  ] as const
-                ).map((mode) => (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() => setMobileCompareMode(mode.id)}
-                    className={`min-h-[34px] rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                      mobileCompareMode === mode.id
-                        ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {mode.label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {mobileCompareMode === 'pair' && activePlans.length >= 2 && (
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <label className="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-                    پلن اول
-                  </label>
-                  <SmartSelect
-                    compact
-                    value={selectedMobilePlan?.id ?? ''}
-                    title="انتخاب پلن اول"
-                    onChange={(val) => setMobileMatrixPlanId(val)}
-                    options={activePlans.map((plan) => ({
-                      value: plan.id,
-                      label: plan.name,
-                    }))}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-                    مقایسه با
-                  </label>
-                  <SmartSelect
-                    compact
-                    value={selectedComparePlan?.id ?? ''}
-                    title="انتخاب پلن دوم برای مقایسه"
-                    onChange={(val) => setMobileComparePlanId(val)}
-                    options={activePlans
-                      .filter((p) => p.id !== selectedMobilePlan?.id)
-                      .map((plan) => ({
-                        value: plan.id,
-                        label: plan.name,
-                      }))}
-                  />
-                </div>
-              </div>
-            )}
-
-            {mobileCompareMode === 'single' && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {activePlans.map((plan) => {
-                  const active = selectedMobilePlan?.id === plan.id;
-                  return (
-                    <button
-                      key={plan.id}
-                      type="button"
-                      onClick={() => setMobileMatrixPlanId(plan.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                        active
-                          ? 'bg-teal-700 dark:bg-blue-500 text-white dark:text-slate-950 border-transparent'
-                          : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                      }`}
-                    >
-                      {plan.name}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Category filter chips */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'all', label: 'همه امکانات' },
-                  { id: 'profile', label: 'پروفایل' },
-                  { id: 'booking', label: 'رزرو و پرداخت' },
-                  { id: 'operations', label: 'عملیات و صف' },
-                  { id: 'growth', label: 'رشد و پیامک' },
-                  { id: 'loyalty', label: 'وفاداری و کیف پول' },
-                  { id: 'branches', label: 'چندشعبه‌ای' },
-                  { id: 'branding', label: 'برندسازی' },
-                ] as const
-              ).map((cat) => (
-                <button
-                  key={`fgrp-${cat.id}`}
-                  type="button"
-                  onClick={() => setMobileGroupFilter(cat.id)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer border transition-colors ${
-                    mobileGroupFilter === cat.id
-                      ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 border-transparent'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile Clean Comparison Matrix */}
-        {selectedMobilePlan && (
-          <div className="md:hidden">
-            {mobileCompareMode === 'pair' && selectedComparePlan && selectedComparePlan.id !== selectedMobilePlan.id && (
-              <div className="grid grid-cols-[minmax(0,1fr)_72px_72px] gap-2 px-4 py-2.5 bg-slate-100/90 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
-                <span>قابلیت</span>
-                <span className="text-center leading-4">{selectedMobilePlan.name}</span>
-                <span className="text-center leading-4">{selectedComparePlan.name}</span>
-              </div>
-            )}
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
-              {filteredCatalog.map((feature) => {
-                const isExpanded = expandedFeatureKey === feature.key;
-
-                if (mobileCompareMode === 'all') {
-                  return (
-                    <div key={feature.key} className="px-4 py-3 space-y-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100 leading-5">
-                            {feature.name}
-                          </div>
-                          <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                            {groupLabels[feature.group] ?? feature.group}
-                          </div>
-                        </div>
-                        {feature.description && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedFeatureKey((prev) =>
-                                prev === feature.key ? null : feature.key,
-                              )
-                            }
-                            aria-expanded={isExpanded}
-                            aria-label={`توضیحات ${feature.name}`}
-                            className="w-6 h-6 rounded-full inline-flex items-center justify-center text-slate-400 hover:text-teal-700 dark:hover:text-blue-400 cursor-pointer shrink-0"
-                          >
-                            <Info className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-
-                      {isExpanded && feature.description && (
-                        <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/60 rounded-lg px-2.5 py-1.5">
-                          {feature.description}
-                        </p>
-                      )}
-
-                      <div
-                        className="grid gap-1.5"
-                        style={{ gridTemplateColumns: `repeat(${Math.min(activePlans.length, 4)}, minmax(0, 1fr))` }}
-                      >
-                        {activePlans.map((plan) => {
-                          const enabled =
-                            feature.globallyEnabled && Boolean(plan.features[feature.key]);
-                          return (
-                            <div
-                              key={`${feature.key}-${plan.id}`}
-                              className={`rounded-xl px-2 py-1.5 text-center border flex flex-col items-center justify-center gap-1 ${
-                                enabled
-                                  ? 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30'
-                                  : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40'
-                              }`}
-                            >
-                              <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 leading-3.5">
-                                {plan.name}
-                              </span>
-                              {enabled ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" strokeWidth={2.7} />
-                              ) : (
-                                <Minus className="w-3.5 h-3.5 text-slate-400 dark:text-slate-600" />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                }
-
-                const enabledA =
-                  feature.globallyEnabled && Boolean(selectedMobilePlan.features[feature.key]);
-                const enabledB =
-                  selectedComparePlan &&
-                  feature.globallyEnabled &&
-                  Boolean(selectedComparePlan.features[feature.key]);
-                const isTwoCol =
-                  mobileCompareMode === 'pair' &&
-                  selectedComparePlan &&
-                  selectedComparePlan.id !== selectedMobilePlan.id;
-
-                return (
-                  <div key={feature.key} className="px-4 py-2.5 space-y-1.5">
-                    <div
-                      className={
-                        isTwoCol
-                          ? 'grid grid-cols-[minmax(0,1fr)_72px_72px] gap-2 items-center'
-                          : 'flex items-center justify-between gap-2.5'
-                      }
-                    >
-                      <div className="min-w-0 flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-5">
-                          {feature.name}
-                        </span>
-                        {feature.description && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedFeatureKey((prev) =>
-                                prev === feature.key ? null : feature.key,
-                              )
-                            }
-                            aria-expanded={isExpanded}
-                            aria-label={`توضیحات ${feature.name}`}
-                            className="w-5 h-5 rounded-full inline-flex items-center justify-center text-slate-400 hover:text-teal-700 dark:hover:text-blue-400 cursor-pointer shrink-0"
-                          >
-                            <Info className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-
-                      {isTwoCol ? (
-                        <>
-                          <div className="flex justify-center">
-                            {enabledA ? (
-                              <span className={`w-6 h-6 rounded-lg inline-flex items-center justify-center ${TOPIC_STYLES.emerald.iconBox}`}>
-                                <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
-                              </span>
-                            ) : (
-                              <Minus className="w-4 h-4 text-slate-400 dark:text-slate-600" />
-                            )}
-                          </div>
-                          <div className="flex justify-center">
-                            {enabledB ? (
-                              <span className={`w-6 h-6 rounded-lg inline-flex items-center justify-center ${TOPIC_STYLES.emerald.iconBox}`}>
-                                <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
-                              </span>
-                            ) : (
-                              <Minus className="w-4 h-4 text-slate-400 dark:text-slate-600" />
-                            )}
-                          </div>
-                        </>
-                      ) : (
-                        <div className="flex items-center gap-2 shrink-0">
-                          {enabledA ? (
-                            <span className={`w-6 h-6 rounded-lg inline-flex items-center justify-center ${TOPIC_STYLES.emerald.iconBox}`}>
-                              <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
-                            </span>
-                          ) : (
-                            <Minus className="w-4 h-4 text-slate-400 dark:text-slate-600" />
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    {isExpanded && feature.description && (
-                      <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/60 rounded-lg px-2.5 py-1.5">
-                        {feature.description}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Desktop Full Comparison Table (slim 1-line rows with on-demand description toggle) */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-sm text-right">
-            <thead>
-              <tr className="border-b border-slate-300/75 dark:border-slate-700/80 bg-slate-100/80 dark:bg-slate-950/60 text-xs font-bold text-slate-700 dark:text-slate-200">
-                <th className="py-3 px-5">قابلیت</th>
-                <th className="py-3 px-4 whitespace-nowrap">دسته</th>
-                <th className="py-3 px-4 whitespace-nowrap">وضعیت</th>
-                {activePlans.map((plan) => (
-                  <th key={plan.id} className="py-3 px-4 text-center whitespace-nowrap">
-                    {plan.name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-700/70">
-              {db.featureCatalog.map((feature) => {
-                const isExpanded = expandedFeatureKey === feature.key;
-                return (
-                  <tr
-                    key={feature.key}
-                    className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
-                  >
-                    <td className="py-2.5 px-5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs sm:text-[13px] font-semibold text-slate-900 dark:text-slate-100">
-                          {feature.name}
-                        </span>
-                        {feature.description && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedFeatureKey((prev) =>
-                                prev === feature.key ? null : feature.key,
-                              )
-                            }
-                            aria-expanded={isExpanded}
-                            aria-label={`توضیحات ${feature.name}`}
-                            title="نمایش توضیح قابلیت"
-                            className={`w-5 h-5 rounded-full inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
-                              isExpanded
-                                ? 'bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300'
-                                : 'text-slate-400 hover:text-teal-700 dark:hover:text-blue-400'
-                            }`}
-                          >
-                            <Info className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                      {isExpanded && feature.description && (
-                        <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300 mt-1">
-                          {feature.description}
-                        </p>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-4 text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                      {groupLabels[feature.group] ?? feature.group}
-                    </td>
-                    <td className="py-2.5 px-4 text-xs whitespace-nowrap">
-                      {feature.globallyEnabled ? (
-                        <span className="font-bold text-emerald-700 dark:text-emerald-300">
-                          فعال
-                        </span>
-                      ) : (
-                        <span className="font-bold text-rose-700 dark:text-rose-300">
-                          غیرفعال
-                        </span>
-                      )}
-                    </td>
-                    {activePlans.map((plan) => {
-                      const enabled = feature.globallyEnabled && Boolean(plan.features[feature.key]);
-                      return (
-                        <td key={plan.id} className="py-2.5 px-4 text-center">
-                          {enabled ? (
-                            <span className={`w-6 h-6 rounded-lg inline-flex items-center justify-center ${TOPIC_STYLES.emerald.iconBox}`}>
-                              <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
-                            </span>
-                          ) : (
-                            <Minus className="w-4 h-4 text-slate-400 dark:text-slate-600 mx-auto" />
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <PlanFeatureComparisonMatrix
+        activePlans={activePlans}
+        featureCatalog={db.featureCatalog}
+        mobileMatrixPlanId={mobileMatrixPlanId}
+        setMobileMatrixPlanId={setMobileMatrixPlanId}
+        mobileComparePlanId={mobileComparePlanId}
+        setMobileComparePlanId={setMobileComparePlanId}
+        mobileCompareMode={mobileCompareMode}
+        setMobileCompareMode={setMobileCompareMode}
+        groupFilter={mobileGroupFilter}
+        setGroupFilter={setMobileGroupFilter}
+        expandedFeatureKey={expandedFeatureKey}
+        setExpandedFeatureKey={setExpandedFeatureKey}
+      />
 
       {/* Manager Support Ticket Notice */}
       <div className="kk-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

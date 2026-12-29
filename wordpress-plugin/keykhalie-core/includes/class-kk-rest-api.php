@@ -808,6 +808,13 @@ class KK_REST_API {
 		if ( isset( $body['seatingConfig'] ) && is_array( $body['seatingConfig'] ) ) {
 			update_post_meta( $tenant_id, '_kk_seating_config', wp_json_encode( self::sanitize_recursive_text( $body['seatingConfig'] ), JSON_UNESCAPED_UNICODE ) );
 		}
+		if ( array_key_exists( 'customDomain', $body ) ) {
+			$dom = strtolower( trim( sanitize_text_field( (string) ( $body['customDomain'] ?? '' ) ) ) );
+			$valid_dom = '' !== $dom && preg_match( '/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/', $dom ) && 'keykhalie.ir' !== $dom && ! str_ends_with( $dom, '.keykhalie.ir' );
+			update_post_meta( $tenant_id, '_kk_custom_domain', $valid_dom ? $dom : '' );
+			$st = sanitize_key( (string) ( $body['customDomainStatus'] ?? 'pending_dns' ) );
+			update_post_meta( $tenant_id, '_kk_custom_domain_status', $valid_dom && in_array( $st, array( 'pending_dns', 'active' ), true ) ? $st : 'unconfigured' );
+		}
 
 		KK_Security::write_audit_log( $actor, 'update_tenant', 'tenant', 'wp-tenant-' . $tenant_id, 'Tenant profile or schedule updated' );
 
@@ -882,6 +889,11 @@ class KK_REST_API {
 		);
 		if ( isset( $body['name'] ) && '' !== trim( (string) $body['name'] ) ) {
 			$record['name'] = mb_substr( sanitize_text_field( (string) $body['name'] ), 0, 80 );
+		}
+		if ( isset( $body['ledgerEntries'] ) && is_array( $body['ledgerEntries'] ) ) {
+			$ledger_res              = KK_WP_Sync::sanitize_crm_ledger( $body['ledgerEntries'] );
+			$record['ledgerEntries'] = $ledger_res['entries'];
+			$record['ledgerBalance'] = $ledger_res['balance'];
 		}
 
 		$raw = json_decode( (string) get_post_meta( $tenant_id, '_kk_customer_crm', true ), true );
@@ -1029,6 +1041,8 @@ class KK_REST_API {
 			if ( $dep_pct > 0 ) { $svc_out['depositPercent'] = $dep_pct; }
 			if ( $free_hr > 0 ) { $svc_out['freeCancelHours'] = $free_hr; }
 			if ( $pen_pct > 0 ) { $svc_out['noShowPenaltyPercent'] = $pen_pct; }
+			$intake_raw = json_decode( (string) get_post_meta( $sp->ID, '_kk_intake_fields', true ), true );
+			if ( is_array( $intake_raw ) && ! empty( $intake_raw ) ) { $svc_out['intakeFields'] = KK_WP_Sync::sanitize_intake_fields( $intake_raw ); }
 			$out[] = $svc_out;
 		}
 		return rest_ensure_response( $out );
@@ -1077,6 +1091,8 @@ class KK_REST_API {
 		update_post_meta( $svc_id, '_kk_free_cancel_hours', $free_hr );
 		update_post_meta( $svc_id, '_kk_no_show_penalty_percent', $pen_pct );
 		update_post_meta( $svc_id, '_kk_is_active', ! isset( $body['isActive'] ) || $body['isActive'] ? '1' : '0' );
+		$clean_intake = isset( $body['intakeFields'] ) && is_array( $body['intakeFields'] ) ? KK_WP_Sync::sanitize_intake_fields( $body['intakeFields'] ) : array();
+		if ( ! empty( $clean_intake ) ) { update_post_meta( $svc_id, '_kk_intake_fields', wp_json_encode( $clean_intake, JSON_UNESCAPED_UNICODE ) ); }
 
 		$created_svc = array(
 			'id'              => 'wp-service-' . $svc_id,
@@ -1091,6 +1107,7 @@ class KK_REST_API {
 		if ( $dep_pct > 0 ) { $created_svc['depositPercent'] = $dep_pct; }
 		if ( $free_hr > 0 ) { $created_svc['freeCancelHours'] = $free_hr; }
 		if ( $pen_pct > 0 ) { $created_svc['noShowPenaltyPercent'] = $pen_pct; }
+		if ( ! empty( $clean_intake ) ) { $created_svc['intakeFields'] = $clean_intake; }
 
 		return new WP_REST_Response(
 			array(
@@ -1143,6 +1160,10 @@ class KK_REST_API {
 		}
 		if ( isset( $body['isActive'] ) ) {
 			update_post_meta( $svc_id, '_kk_is_active', $body['isActive'] ? '1' : '0' );
+		}
+		if ( array_key_exists( 'intakeFields', $body ) ) {
+			$clean_intake = is_array( $body['intakeFields'] ) ? KK_WP_Sync::sanitize_intake_fields( $body['intakeFields'] ) : array();
+			update_post_meta( $svc_id, '_kk_intake_fields', wp_json_encode( $clean_intake, JSON_UNESCAPED_UNICODE ) );
 		}
 		return rest_ensure_response( array( 'ok' => true ) );
 	}

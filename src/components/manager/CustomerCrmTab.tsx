@@ -30,6 +30,11 @@ const ServicePassportEditor = lazy(() =>
     default: m.ServicePassportEditor,
   })),
 );
+const CustomerLedgerBox = lazy(() =>
+  import('@/src/components/manager/CustomerLedgerBox').then((m) => ({
+    default: m.CustomerLedgerBox,
+  })),
+);
 import {
   buildCrmCsv,
   buildCustomerSummaries,
@@ -188,7 +193,7 @@ export function CustomerCrmTab({
     setSavedNotice(false);
   };
 
-  const handleSaveProfile = () => {
+  const saveWithLedger = (nextEntries: typeof selectedCustomer extends undefined ? never : NonNullable<typeof selectedCustomer>['ledgerEntries']) => {
     if (!selectedCustomer || !onSaveCustomerCrm) return;
     const clean = sanitizeCrmRecord({
       tenantId: tenant.id,
@@ -197,11 +202,17 @@ export function CustomerCrmTab({
       tags: draftTags,
       notes: draftNotes,
       birthDate: draftBirthDate,
+      ledgerEntries: nextEntries,
       updatedAt: new Date().toISOString(),
     });
     if (!clean.phone) return;
     onSaveCustomerCrm(clean);
     setSavedNotice(true);
+  };
+
+  const handleSaveProfile = () => {
+    if (!selectedCustomer) return;
+    saveWithLedger(selectedCustomer.ledgerEntries);
   };
 
   const handleCopyPhone = (phone: string) => {
@@ -444,7 +455,12 @@ export function CustomerCrmTab({
                         </div>
                       </td>
                       <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-slate-100 tabular-nums whitespace-nowrap">
-                        {formatPersianPrice(c.totalSpent)}
+                        <div>{formatPersianPrice(c.totalSpent)}</div>
+                        {c.ledgerBalance !== 0 && (
+                          <div className={`text-[10.5px] font-bold ${c.ledgerBalance < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                            {c.ledgerBalance < 0 ? `بدهکار ${formatPersianPrice(Math.abs(c.ledgerBalance))}` : `بستانکار ${formatPersianPrice(c.ledgerBalance)}`}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <div className="text-slate-700 dark:text-slate-300">
@@ -503,6 +519,11 @@ export function CustomerCrmTab({
                       </div>
                       <div className="text-[11px] text-slate-500 tabular-nums">
                         {toPersianDigits(c.totalVisits)} مراجعه
+                        {c.ledgerBalance !== 0 && (
+                          <span className={`font-bold ${c.ledgerBalance < 0 ? ' text-rose-700 dark:text-rose-400' : ' text-emerald-700 dark:text-emerald-400'}`}>
+                            {' '}· {c.ledgerBalance < 0 ? `بدهکار ${formatPersianPrice(Math.abs(c.ledgerBalance))}` : `بستانکار ${formatPersianPrice(c.ledgerBalance)}`}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -767,6 +788,15 @@ export function CustomerCrmTab({
                         );
                       })()}
                       onSavePassport={onSaveServicePassport}
+                    />
+                  </Suspense>
+                  <Suspense fallback={<div className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800/50 animate-pulse" />}>
+                    <CustomerLedgerBox
+                      customerName={selectedCustomer.name}
+                      ledgerBalance={selectedCustomer.ledgerBalance}
+                      ledgerEntries={selectedCustomer.ledgerEntries}
+                      onAddEntry={onSaveCustomerCrm ? (entry) => saveWithLedger([entry, ...selectedCustomer.ledgerEntries]) : undefined}
+                      onRemoveEntry={onSaveCustomerCrm ? (entryId) => saveWithLedger(selectedCustomer.ledgerEntries.filter((x) => x.id !== entryId)) : undefined}
                     />
                   </Suspense>
                 </div>

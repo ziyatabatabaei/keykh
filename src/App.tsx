@@ -40,14 +40,16 @@ import {
   isPreviewSandboxMode,
 } from '@/src/lib/runtimeMode';
 import {
+  buildCustomDomainMap,
   buildCustomerPanelDeepLink,
   buildPermalinkPath,
   buildStructuredJsonLd,
   parseCustomerPanelDeepLink,
   parsePathnameToRoute,
-  resolveTenantSlugFromHostname,
+  resolveUrlToRoute,
   RouteState,
 } from '@/src/lib/routing';
+import { buildMapNavigationLinks } from '@/src/lib/mapLinks';
 import { useDocumentSeoSync } from '@/src/hooks/useDocumentSeoSync';
 import { useManagerCatalogActions } from '@/src/hooks/useManagerCatalogActions';
 import { useBranchActions } from '@/src/hooks/useBranchActions';
@@ -173,19 +175,20 @@ export default function App() {
     initialCachedDbRef.current = isSandboxRuntime ? loadCachedDatabaseSync() : null;
   }
   const sandboxHydratedRef = useRef<boolean>(!isSandboxRuntime || initialCachedDbRef.current !== null);
+  const sandboxMigratedRef = useRef<boolean>(!isSandboxRuntime);
   const [db, setDb] = useState<KeyKhalieDatabase>(
     () => initialCachedDbRef.current ?? createEmptyProductionDatabase(),
   );
   const [theme, setTheme] = useState<ColorMode>(() => loadInitialTheme());
   const [initialRoute] = useState<RouteState>(() => {
     if (typeof window === 'undefined') return { view: 'home' };
-    const parsed = parsePathnameToRoute(window.location.pathname);
-    const subSlug =
-      parsed.view === 'home'
-        ? resolveTenantSlugFromHostname(window.location.hostname)
-        : null;
-    if (subSlug) return { view: 'tenant', tenantSlug: subSlug };
-    return parsed;
+    const initialTenants = initialCachedDbRef.current?.tenants ?? [];
+    return resolveUrlToRoute(
+      window.location.pathname,
+      window.location.hostname,
+      'keykhalie.ir',
+      buildCustomDomainMap(initialTenants),
+    );
   });
   const [activeView, setActiveView] = useState<AppView>(() => initialRoute.view);
   const [activeTenantSlug, setActiveTenantSlug] = useState<string>(
@@ -372,12 +375,17 @@ export default function App() {
   const pendingDbSaveRef = useRef(false);
 
   useEffect(() => {
-    if (!isSandboxRuntime || sandboxHydratedRef.current) return;
+    if (!isSandboxRuntime || sandboxMigratedRef.current) return;
     let cancelled = false;
-    void import('@/src/lib/repository').then(({ loadDatabase }) => {
+    void import('@/src/lib/repository').then(({ loadDatabaseDetailed }) => {
       if (cancelled) return;
+      sandboxMigratedRef.current = true;
+      const wasHydrated = sandboxHydratedRef.current;
       sandboxHydratedRef.current = true;
-      setDb(loadDatabase());
+      const { db: nextDb, migrated } = loadDatabaseDetailed();
+      if (!wasHydrated || migrated) {
+        setDb(nextDb);
+      }
     });
     return () => {
       cancelled = true;
@@ -563,18 +571,14 @@ export default function App() {
     const onPopState = (ev: PopStateEvent) => {
       const idx = typeof ev.state?.kkIdx === 'number' ? (ev.state.kkIdx as number) : 0;
       setNavHistoryDepth(idx);
-      const parsed = parsePathnameToRoute(window.location.pathname);
-      const subSlug =
-        parsed.view === 'home'
-          ? resolveTenantSlugFromHostname(window.location.hostname)
-          : null;
-      if (subSlug) {
-        setActiveView('tenant');
-        setActiveTenantSlug(subSlug);
-      } else {
-        setActiveView(parsed.view);
-        if (parsed.tenantSlug) setActiveTenantSlug(parsed.tenantSlug);
-      }
+      const parsed = resolveUrlToRoute(
+        window.location.pathname,
+        window.location.hostname,
+        'keykhalie.ir',
+        buildCustomDomainMap(db.tenants),
+      );
+      setActiveView(parsed.view);
+      if (parsed.tenantSlug) setActiveTenantSlug(parsed.tenantSlug);
       setRequestedNotFoundPath(parsed.requestedPath);
       if (parsed.customPageSlug !== undefined) {
         setActiveCustomPageSlug(parsed.customPageSlug);
@@ -614,7 +618,7 @@ export default function App() {
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [db.categories]);
+  }, [db.categories, db.tenants]);
 
   // Global guaranteed scroll-to-top on ANY route / tenant / article / page change (never flashes footer)
   useLayoutEffect(() => {
@@ -1407,10 +1411,11 @@ export default function App() {
     }
   }, [currentUser, navigate, openAuth]);
 
-  const activeCustomPage = useMemo(
-    () => (db.siteConfig?.customPages ?? []).find((p) => p.slug === activeCustomPageSlug),
-    [db.siteConfig?.customPages, activeCustomPageSlug],
-  );
+  const activeCustomPage = useMemo(() => {
+    const existing = (db.siteConfig?.customPages ?? []).find((p) => p.slug === activeCustomPageSlug);
+    if (existing) return existing;
+    return createDefaultSiteConfig().customPages.find((p) => p.slug === activeCustomPageSlug);
+  }, [db.siteConfig?.customPages, activeCustomPageSlug]);
   const activeTenant = useMemo(
     () =>
       activeView === 'tenant'
@@ -1481,13 +1486,18 @@ export default function App() {
         });
       });
       if (typeof activeTenant.lat === 'number' && typeof activeTenant.lng === 'number') {
-        list.push({
-          id: 'tenant-directions',
-          type: 'navigation',
-          label: 'مسیریابی روی نقشه',
-          href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${activeTenant.lat},${activeTenant.lng}`)}`,
-          external: true,
-        });
+        const navLinks = buildMapNavigationLinks(activeTenant.lat, activeTenant.lng, activeTenant.name);
+        navLinks
+          .filter((item) => item.id === 'neshan' || item.id === 'balad' || item.id === 'google')
+          .forEach((item) => {
+            list.push({
+              id: `tenant-dir-${item.id}`,
+              type: 'navigation',
+              label: item.label,
+              href: item.href,
+              external: true,
+            });
+          });
       }
     }
     return { name: activeTenant.name, channels: list };
@@ -1695,8 +1705,11 @@ export default function App() {
           <CustomPageView
             key={activeCustomPageSlug || 'none'}
             page={activeCustomPage}
+            allPages={db.siteConfig?.customPages ?? createDefaultSiteConfig().customPages}
             onBackHome={() => navigate('home')}
             onViewBusinesses={handleViewBusinesses}
+            onOpenCustomPage={openCustomPage}
+            onOpenContact={() => navigate('contact')}
           />
         )}
 

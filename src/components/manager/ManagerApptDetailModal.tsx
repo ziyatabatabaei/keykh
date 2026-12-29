@@ -197,6 +197,19 @@ export const ManagerApptDetailModal = memo(function ManagerApptDetailModal({
                   یادداشت مشتری: {appt.note}
                 </p>
               )}
+              {appt.intakeAnswers && Object.keys(appt.intakeAnswers).length > 0 && (
+                <div className="pt-2 mt-1.5 border-t border-slate-200/80 dark:border-slate-700/70 space-y-1">
+                  <div className="text-[11px] font-bold text-teal-800 dark:text-blue-300">
+                    پاسخ پرسشنامه پیش از نوبت:
+                  </div>
+                  {Object.entries(appt.intakeAnswers).map(([q, ans]) => (
+                    <div key={q} className="text-[11px] text-slate-700 dark:text-slate-200 break-words">
+                      <span className="font-semibold text-slate-500 dark:text-slate-400">{q}: </span>
+                      <span>{ans}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

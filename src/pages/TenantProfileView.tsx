@@ -155,6 +155,7 @@ interface TenantProfileViewProps {
     discountAmount?: number;
     giftCardCode?: string;
     giftCardAmount?: number;
+    intakeAnswers?: Record<string, string>;
   }) => Appointment | null;
   onJoinWaitlist: (payload: {
     tenantId: string;
@@ -253,6 +254,8 @@ export const TenantProfileView = memo(function TenantProfileView({
   const [selectedDeviceFilter, setSelectedDeviceFilter] = useState<'all' | GameDeviceType>('all');
   const [waitlistSlotTime, setWaitlistSlotTime] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [intakeAnswers, setIntakeAnswers] = useState<Record<string, string>>({});
+  const [missingIntakeIds, setMissingIntakeIds] = useState<string[]>([]);
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<{
     kind: 'discount' | 'gift';
@@ -911,6 +914,19 @@ export const TenantProfileView = memo(function TenantProfileView({
     }, delayMs);
   };
 
+  useEffect(() => {
+    setIntakeAnswers({});
+    setMissingIntakeIds([]);
+  }, [selectedServiceId]);
+
+  const handlePickAlternativeSlot = (alt: { date: string; startTime: string; endTime: string; resourceId?: string }) => {
+    setSelectedDate(alt.date);
+    if (alt.resourceId) setSelectedResourceId(alt.resourceId);
+    setWaitlistSlotTime(null);
+    setSelectedSlot({ startTime: alt.startTime, endTime: alt.endTime });
+    playUiSound('tap');
+  };
+
   const handleContinueBooking = () => {
     setPaymentError('');
     if (!tenant.isActive || !usage.canAcceptBooking || !selectedService || !selectedSlot) {
@@ -918,6 +934,16 @@ export const TenantProfileView = memo(function TenantProfileView({
       flashBookingCta('error', 850);
       return;
     }
+    const reqMissing = (selectedService.intakeFields ?? [])
+      .filter((f) => f.required && !(intakeAnswers[f.id] ?? '').trim())
+      .map((f) => f.id);
+    if (reqMissing.length > 0) {
+      setMissingIntakeIds(reqMissing);
+      playUiSound('error');
+      flashBookingCta('error', 850);
+      return;
+    }
+    setMissingIntakeIds([]);
     if (!currentUser) {
       playUiSound('open');
       onRequireAuth(`برای ثبت نهایی ${terms.noun} لازم است وارد حساب کاربری خود شوید یا ثبت‌نام کنید.`);
@@ -939,6 +965,7 @@ export const TenantProfileView = memo(function TenantProfileView({
       resourceName: selectedResource?.name,
       staffName: selectedResource?.name,
       note: note.trim() || undefined,
+      intakeAnswers: Object.keys(intakeAnswers).length > 0 ? intakeAnswers : undefined,
       paidOnline: false,
       overridePrice: effectiveBookingPrice,
       partySize: selectedResource?.seats ?? undefined,
@@ -967,6 +994,8 @@ export const TenantProfileView = memo(function TenantProfileView({
       setSelectedSlot(null);
       setWaitlistSlotTime(null);
       setNote('');
+      setIntakeAnswers({});
+      setMissingIntakeIds([]);
       setAppliedPromo(null);
       setPromoInput('');
       setMobileStepKey(
@@ -1019,6 +1048,7 @@ export const TenantProfileView = memo(function TenantProfileView({
       resourceName: selectedResource?.name,
       staffName: selectedResource?.name,
       note: note.trim() || undefined,
+      intakeAnswers: Object.keys(intakeAnswers).length > 0 ? intakeAnswers : undefined,
       paidOnline: true,
       overridePrice: effectiveBookingPrice,
       partySize: selectedResource?.seats ?? undefined,
@@ -1051,6 +1081,8 @@ export const TenantProfileView = memo(function TenantProfileView({
       setSelectedSlot(null);
       setWaitlistSlotTime(null);
       setNote('');
+      setIntakeAnswers({});
+      setMissingIntakeIds([]);
       setAppliedPromo(null);
       setPromoInput('');
       setMobileStepKey(
@@ -1343,6 +1375,8 @@ export const TenantProfileView = memo(function TenantProfileView({
                         onRequireAuth={onRequireAuth}
                         onJoinWaitlist={onJoinWaitlist}
                         setMobileBookingSlot={setMobileBookingSlot}
+                        intakeState={{ answers: intakeAnswers, onChange: (next) => { setIntakeAnswers(next); setMissingIntakeIds([]); }, missingIds: missingIntakeIds }}
+                        onPickAlternativeSlot={handlePickAlternativeSlot}
                       />
                     </Suspense>
                     </div>
@@ -2002,6 +2036,8 @@ export const TenantProfileView = memo(function TenantProfileView({
                 if (resId) setSelectedResourceId(resId);
                 setSelectedSlot(null);
               }}
+              intakeState={{ answers: intakeAnswers, onChange: (next) => { setIntakeAnswers(next); setMissingIntakeIds([]); }, missingIds: missingIntakeIds }}
+              onPickAlternativeSlot={handlePickAlternativeSlot}
             />
           </Suspense>
         </section>

@@ -23,6 +23,11 @@ const ProfileLayoutBuilder = lazy(() =>
     default: m.ProfileLayoutBuilder,
   })),
 );
+const CustomDomainSettingsCard = lazy(() =>
+  import('@/src/components/branch/CustomDomainSettingsCard').then((m) => ({
+    default: m.CustomDomainSettingsCard,
+  })),
+);
 
 interface ManagerProfileTabProps {
   currentDraft: Tenant;
@@ -591,6 +596,22 @@ export const ManagerProfileTab = memo(function ManagerProfileTab({
           }
           onChangeVisibleSections={(nextSections) =>
             setProfileDraft({ ...currentDraft, visibleSections: nextSections })
+          }
+        />
+      </Suspense>
+
+      <Suspense fallback={<div className="kk-surface rounded-2xl h-28 animate-pulse" />}>
+        <CustomDomainSettingsCard
+          tenantSlug={currentDraft.slug}
+          customDomain={currentDraft.customDomain}
+          customDomainStatus={currentDraft.customDomainStatus}
+          canCustomBrand={canCustomBrand}
+          onChange={(domain, status) =>
+            setProfileDraft({
+              ...currentDraft,
+              customDomain: domain,
+              customDomainStatus: status,
+            })
           }
         />
       </Suspense>

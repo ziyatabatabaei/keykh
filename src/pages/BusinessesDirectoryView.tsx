@@ -382,6 +382,8 @@ export const BusinessesDirectoryView = memo(function BusinessesDirectoryView({
         <LiveFreeNowRadar
           db={db}
           cityFilter={selectedCity}
+          categoryId={selectedCategoryId}
+          categoryName={selectedCategory?.name}
           onOpenTenant={onOpenTenant}
           onSendOnWay={onSendOnWaySignal}
         />

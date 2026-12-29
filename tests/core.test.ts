@@ -1356,7 +1356,10 @@ test('Offline QR poster, ICS calendar export, plan feature parity & living day/n
   assert.ok(navTsx.includes('<PWAInstallButton variant="full" alwaysVisible'));
   const appTsx = read('src/App.tsx');
   assert.ok(appTsx.includes('onPopState'));
-  assert.ok(appTsx.includes('resolveTenantSlugFromHostname(window.location.hostname)'));
+  assert.ok(
+    appTsx.includes('resolveTenantSlugFromHostname(window.location.hostname)') ||
+      (appTsx.includes('resolveUrlToRoute(') && appTsx.includes('window.location.hostname')),
+  );
 
   // 8) Cross-browser mobile street spacing, 1:1 pixel SVG roadmap & IntersectionObserver WebGL throttling
   const indexCss = read('src/index.css');
@@ -8426,22 +8429,84 @@ test('Part 2 Phase 6: zero-wait check-in compensation, adjacent group booking, w
   assert.ok(lineCount('.antigravity/HANDOFF.md') <= 25, `HANDOFF=${lineCount('.antigravity/HANDOFF.md')}`);
 });
 
-test('Stage 1: categorized 28-feature catalog, WP parity, FEATURES.md & enriched demo profiles', async () => {
+test('Stage 1: categorized 96-feature catalog, matrix search, legal page backfill & category-scoped radar', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
   const db = createSeedDatabase();
-  assert.equal(db.featureCatalog.length, 28);
+  assert.equal(db.featureCatalog.length, 96);
   const groups = new Set(db.featureCatalog.map((f) => f.group));
   for (const expectedGroup of ['profile', 'booking', 'operations', 'growth', 'loyalty', 'branches', 'branding']) {
     assert.ok(groups.has(expectedGroup as typeof db.featureCatalog[number]['group']), `missing group ${expectedGroup}`);
   }
 
-  // Every feature key is mapped in every plan and mirrored in WP default_feature_catalog()
+  // Grouped matrix UI with inline descriptions & search, editorial legal page, and category-scoped collapsed radar
+  const plansMatrixSrc = read('src/components/ui/PlanFeatureComparisonMatrix.tsx');
+  assert.ok(plansMatrixSrc.includes('PLAN_FEATURE_GROUPS'));
+  assert.ok(plansMatrixSrc.includes('onlyDifferences'));
+  assert.ok(plansMatrixSrc.includes('feature.description'));
+  assert.ok(plansMatrixSrc.includes('قابلیت و توضیح کاربرد'));
+  assert.ok(plansMatrixSrc.includes('kk-plans-feature-search'));
+  const customPageSrc = read('src/pages/CustomPageView.tsx');
+  assert.ok(!customPageSrc.includes('/page/{page.slug}'));
+  assert.ok(customPageSrc.includes('فهرست مطالب این صفحه'));
+  const radarSrc = read('src/components/growth/LiveFreeNowRadar.tsx');
+  assert.ok(radarSrc.includes('MOBILE_INITIAL_LIMIT'));
+  assert.ok(radarSrc.includes('grid-cols-3'));
+  assert.ok(radarSrc.includes('useState(false)'));
+  assert.ok(radarSrc.includes('aria-expanded={isOpen}'));
+  assert.ok(radarSrc.includes('kk-live-free-radar-body'));
+  assert.ok(radarSrc.includes('categoryId'));
+  assert.ok(read('src/pages/BusinessesDirectoryView.tsx').includes('categoryId={selectedCategoryId}'));
+
+  const { computeLiveFreeNowRadar } = await import('../src/lib/phase5Helpers');
+  const morningNow = new Date(2026, 11, 29, 10, 0, 0);
+  const barberOnly = computeLiveFreeNowRadar(db, 90, morningNow, 'all', 'cat-barber');
+  assert.ok(barberOnly.every((item) => item.tenant.categoryId === 'cat-barber'));
+
+  // Canonical legal/guide pages backfill & upgrade safely across storage, repository, and WP sync
+  const { mergeMissingCustomPages, DEFAULT_CUSTOM_PAGES } = await import('../src/data/landingContent');
+  assert.ok(DEFAULT_CUSTOM_PAGES.length >= 4);
+  const minSections: Record<string, number> = {
+    terms: 9,
+    privacy: 8,
+    'refund-policy': 8,
+    'collaboration-guide': 7,
+  };
+  for (const [slug, minCount] of Object.entries(minSections)) {
+    const page = DEFAULT_CUSTOM_PAGES.find((p) => p.slug === slug);
+    assert.ok(page, `missing canonical legal page ${slug}`);
+    assert.ok(page.sections.length >= minCount, `${slug} has only ${page.sections.length} sections`);
+  }
+  const mergedFromLegacy = mergeMissingCustomPages([
+    {
+      id: 'cp-terms',
+      slug: 'collaboration-guide',
+      title: 'قدیمی',
+      subtitle: 'قدیمی',
+      metaDescription: 'توضیح قدیمی',
+      isPublished: true,
+      updatedAt: '2025-01-01T00:00:00.000Z',
+      sections: [{ id: 's1', heading: 'قدیمی', body: 'متن کوتاه' }],
+    },
+  ]);
+  assert.equal(mergedFromLegacy.changed, true);
+  assert.ok(mergedFromLegacy.pages.some((p) => p.slug === 'terms'));
+  assert.ok(mergedFromLegacy.pages.some((p) => p.slug === 'privacy'));
+  assert.ok(mergedFromLegacy.pages.some((p) => p.slug === 'refund-policy'));
+  const upgradedGuide = mergedFromLegacy.pages.find((p) => p.slug === 'collaboration-guide');
+  assert.ok(upgradedGuide && upgradedGuide.sections.length >= 7);
+
+  assert.ok(read('src/lib/storage.ts').includes('mergeMissingCustomPages'));
+  assert.ok(read('src/lib/repository.ts').includes('mergeMissingCustomPages'));
+  assert.ok(read('src/lib/wpRepository.ts').includes('mergeMissingCustomPages'));
+
+  // Every feature key has a clear description, is mapped in every plan, and mirrored in WP + FEATURES.md
   const wpSync = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
   const featuresMd = read('FEATURES.md');
   for (const feat of db.featureCatalog) {
+    assert.ok(feat.description.trim().length >= 25, `feature ${feat.key} description too short`);
     assert.ok(wpSync.includes(`'${feat.key}'`), `WP sync missing feature key ${feat.key}`);
     assert.ok(featuresMd.includes(feat.key), `FEATURES.md missing feature key ${feat.key}`);
     for (const plan of db.plans) {
@@ -8462,6 +8527,45 @@ test('Stage 1: categorized 28-feature catalog, WP parity, FEATURES.md & enriched
   assert.ok((db.servicePassports ?? []).length >= 2);
   assert.ok((db.walkInQueue ?? []).length >= 2);
   assert.ok(db.appointments.some((a) => Boolean(a.checkedInAt)));
+
+  // Returning-user localStorage hydration still triggers loadDatabaseDetailed so cached plans/features upgrade to 96 items
+  const appSrc = read('src/App.tsx');
+  assert.ok(appSrc.includes('sandboxMigratedRef'));
+  assert.ok(appSrc.includes('loadDatabaseDetailed'));
+  const legacyDb = createSeedDatabase();
+  legacyDb.featureCatalog = legacyDb.featureCatalog.slice(0, 5).map((f) => ({ ...f, description: 'قدیمی' }));
+  legacyDb.plans = legacyDb.plans.map((p) => ({ ...p, customHighlightBullets: ['بولت قدیمی'] }));
+  const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+  const memStore = new Map<string, string>([['keykhalie_mvp_db_v1', JSON.stringify(legacyDb)]]);
+  (globalThis as { localStorage?: Storage }).localStorage = {
+    get length() {
+      return memStore.size;
+    },
+    clear: () => memStore.clear(),
+    getItem: (k: string) => memStore.get(k) ?? null,
+    key: (i: number) => Array.from(memStore.keys())[i] ?? null,
+    removeItem: (k: string) => {
+      memStore.delete(k);
+    },
+    setItem: (k: string, v: string) => {
+      memStore.set(k, v);
+    },
+  };
+  try {
+    const { loadDatabaseDetailed } = await import('../src/lib/repository');
+    const upgraded = loadDatabaseDetailed();
+    assert.equal(upgraded.migrated, true);
+    assert.equal(upgraded.db.featureCatalog.length, 96);
+    assert.ok(upgraded.db.featureCatalog[0].description.length >= 25);
+    const growthPlan = upgraded.db.plans.find((p) => p.id === 'growth');
+    assert.ok(growthPlan?.customHighlightBullets?.some((b) => b.includes('۹۶ قابلیت')));
+  } finally {
+    if (prevStorage === undefined) {
+      delete (globalThis as { localStorage?: Storage }).localStorage;
+    } else {
+      (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+    }
+  }
 });
 
 test('Stage 2: wallet checkout redemption, brand-shared balance, privacy-safe live queue & ceilings', async () => {
@@ -8700,3 +8804,182 @@ test('Trust & Polish: legal pages, footer links, register consent, customer wall
   assert.ok((db.servicePassports ?? []).some((p) => p.scopeTenantId === 't-cafe'));
   assert.ok((db.servicePassports ?? []).some((p) => p.scopeTenantId === 't-gamenet'));
 });
+
+test('Stage 3: multi-map routing, CRM ledger, intake->passport sync, smart alternatives, plan group cards & custom domain', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const lineCount = (rel: string) => read(rel).split(/\r?\n/).length;
+
+  // 1) Multi-map routing (Neshan, Balad, Waze, Google Maps)
+  const { buildMapNavigationLinks } = await import('../src/lib/mapLinks');
+  const links = buildMapNavigationLinks(35.7646, 51.4158, 'آرایشگاه رادین');
+  assert.deepEqual(
+    links.map((l) => l.id),
+    ['neshan', 'balad', 'waze', 'google'],
+  );
+  assert.ok(links[0].href.startsWith('https://neshan.org/'));
+  assert.ok(links[1].href.startsWith('https://balad.ir/'));
+  assert.ok(links[2].href.startsWith('https://waze.com/'));
+  assert.ok(links[3].href.startsWith('https://www.google.com/maps/'));
+  assert.deepEqual(buildMapNavigationLinks(Number.NaN, 51.4), []);
+
+  assert.ok(read('src/components/booking/ReceiptFlipPass.tsx').includes('MultiMapRoutingButtons'));
+  assert.ok(read('src/components/tenant/TenantHeroSection.tsx').includes('MultiMapRoutingButtons'));
+  assert.ok(read('src/App.tsx').includes('buildMapNavigationLinks'));
+
+  // 2) CRM debit/credit ledger + CSV column + CustomerLedgerBox wiring
+  const { computeLedgerBalance, sanitizeCrmRecord, buildCrmCsv, buildCustomerSummaries } = await import('../src/lib/customerCrm');
+  assert.equal(
+    computeLedgerBalance([
+      { id: '1', type: 'debit', amount: 250000, note: 'بدهی اولیه', createdAt: '2026-12-28T10:00:00.000Z' },
+      { id: '2', type: 'credit', amount: 100000, note: 'پرداخت بخشی', createdAt: '2026-12-28T11:00:00.000Z' },
+    ]),
+    -150000,
+  );
+  const sanitizedCrm = sanitizeCrmRecord({
+    tenantId: 't-barber',
+    phone: '+989123456789',
+    tags: ['vip'],
+    notes: 'تست',
+    birthDate: '',
+    ledgerEntries: [
+      { id: 'l1', type: 'debit', amount: 300000, note: 'باقی‌مانده', createdAt: '2026-12-28T09:00:00.000Z' },
+      { id: 'l2', type: 'credit', amount: 400000, note: 'پیش‌پرداخت', createdAt: '2026-12-28T10:00:00.000Z' },
+      { id: 'bad', type: 'credit', amount: -50, note: 'نامعتبر', createdAt: '2026-12-28T10:00:00.000Z' },
+    ],
+    updatedAt: '2026-12-28T10:00:00.000Z',
+  });
+  assert.equal(sanitizedCrm.phone, '09123456789');
+  assert.equal(sanitizedCrm.ledgerEntries?.length, 2);
+  assert.equal(sanitizedCrm.ledgerBalance, 100000);
+
+  const db = createSeedDatabase();
+  const barberCustomers = buildCustomerSummaries({
+    tenantId: 't-barber',
+    appointments: db.appointments,
+    reviews: db.reviews,
+    crmRecords: db.customerCrm ?? [],
+    todayIso: '2026-12-29',
+  });
+  const csv = buildCrmCsv(barberCustomers);
+  assert.ok(csv.includes('مانده حساب بدهکار/بستانکار'));
+  assert.ok(read('src/components/manager/CustomerCrmTab.tsx').includes('CustomerLedgerBox'));
+
+  // 3) Pre-booking intake form synced to ServicePassport & manager appointment modal
+  assert.ok(db.services.some((s) => s.id === 's-b-1' && Array.isArray(s.intakeFields) && s.intakeFields.length >= 2));
+  assert.ok(db.services.some((s) => s.id === 's-be-2' && Array.isArray(s.intakeFields) && s.intakeFields.length >= 2));
+  assert.ok(read('src/components/manager/ServicePrepAndGoldenHourFields.tsx').includes('ServiceIntakeFormBuilder'));
+  assert.ok(read('src/components/booking/TenantBookingSidebarPanel.tsx').includes('BookingIntakeFormCard'));
+  assert.ok(read('src/components/booking/TenantBookingWizardSection.tsx').includes('BookingIntakeFormCard'));
+  assert.ok(read('src/components/manager/ManagerApptDetailModal.tsx').includes('intakeAnswers'));
+  const apptActionsSrc = read('src/hooks/useAppointmentActions.ts');
+  assert.ok(apptActionsSrc.includes('intakeAnswers'));
+  assert.ok(apptActionsSrc.includes('servicePassports'));
+  assert.ok(apptActionsSrc.includes('saveServicePassport'));
+
+  // 4) Smart alternative slots & specialist suggestions
+  const { findSmartSlotAlternatives } = await import('../src/lib/smartAlternatives');
+  const barberTenant = db.tenants.find((t) => t.id === 't-barber')!;
+  const barberSvc = db.services.find((s) => s.id === 's-b-1')!;
+  const barberResources = (db.resources ?? []).filter((r) => r.tenantId === 't-barber');
+  assert.ok(barberResources.length >= 2);
+  const firstRes = barberResources[0];
+  const busyStart = '12:00';
+  const busyAppt = {
+    id: 'busy-alt-test',
+    tenantId: barberTenant.id,
+    serviceId: barberSvc.id,
+    serviceName: barberSvc.name,
+    resourceId: firstRes.id,
+    resourceName: firstRes.name,
+    customerId: 'u-customer-1',
+    customerName: 'مهمان',
+    customerPhone: '09120000099',
+    date: '2099-08-01',
+    startTime: busyStart,
+    endTime: '12:45',
+    durationMinutes: 45,
+    price: barberSvc.price,
+    paymentStatus: 'paid' as const,
+    trackingCode: 'KK-ALT-1',
+    status: 'confirmed' as const,
+    createdAt: '2026-12-29T08:00:00.000Z',
+  };
+  const altResult = findSmartSlotAlternatives({
+    tenant: barberTenant,
+    service: barberSvc,
+    selectedDate: '2099-08-01',
+    targetStartTime: busyStart,
+    appointments: [busyAppt],
+    resources: barberResources,
+    selectedResourceId: firstRes.id,
+    now: new Date(2099, 6, 31, 9, 0, 0),
+  });
+  assert.ok(altResult.timeAlternatives.length > 0);
+  assert.ok(altResult.timeAlternatives.every((t) => t.startTime !== busyStart || !t.isSameDay));
+  assert.ok(altResult.specialistAlternatives.length >= 1);
+  assert.ok(altResult.specialistAlternatives.some((sp) => sp.resourceId !== firstRes.id && sp.startTime === busyStart));
+  assert.ok(read('src/components/booking/TenantBookingSidebarPanel.tsx').includes('SmartSlotAlternativesBox'));
+  assert.ok(read('src/components/booking/TenantBookingWizardSection.tsx').includes('SmartSlotAlternativesBox'));
+
+  // 5) PlansView top cards 7-group summary & click-to-jump
+  const plansViewSrc = read('src/pages/PlansView.tsx');
+  assert.ok(plansViewSrc.includes('getPlanGroupCounts'));
+  assert.ok(plansViewSrc.includes('jumpToGroup'));
+  assert.ok(plansViewSrc.includes('PLAN_FEATURE_GROUPS'));
+
+  // 6) Custom Domain validation, routing, Next.js middleware & WP backend parity
+  const { validateCustomDomainHostname, buildCustomDomainMap, resolveUrlToRoute } = await import('../src/lib/routing');
+  assert.equal(validateCustomDomainHostname('https://nobat.RadinSalon.ir/').normalized, 'nobat.radinsalon.ir');
+  assert.equal(validateCustomDomainHostname('barber.keykhalie.ir').valid, false);
+  assert.equal(validateCustomDomainHostname('invalid host').valid, false);
+
+  const customMap = buildCustomDomainMap([
+    { slug: 'barber', customDomain: 'nobat.radin.ir', customDomainStatus: 'active' },
+    { slug: 'cafe', customDomain: 'reserve.bamdad.ir', customDomainStatus: 'unconfigured' },
+  ]);
+  assert.deepEqual(customMap, { 'nobat.radin.ir': 'barber' });
+  const resolvedCustom = resolveUrlToRoute('/', 'nobat.radin.ir', 'keykhalie.ir', customMap);
+  assert.deepEqual(resolvedCustom, { view: 'tenant', tenantSlug: 'barber' });
+
+  assert.ok(read('src/components/manager/ManagerProfileTab.tsx').includes('CustomDomainSettingsCard'));
+  assert.ok(read('deploy/nextjs-blueprint/middleware.ts').includes('NEXT_PUBLIC_CUSTOM_DOMAIN_MAP'));
+  assert.ok(read('src/lib/wpRepository.ts').includes('customDomain'));
+  assert.ok(read('src/lib/apiClient.ts').includes('intakeAnswers'));
+  const wpSync = read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php');
+  const wpRest = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(wpSync.includes('sanitize_intake_fields'));
+  assert.ok(wpSync.includes('sanitize_crm_ledger'));
+  assert.ok(wpSync.includes('customDomain'));
+  assert.ok(wpRest.includes('_kk_custom_domain'));
+  assert.ok(wpRest.includes('sanitize_intake_fields'));
+  assert.ok(wpRest.includes('sanitize_crm_ledger'));
+
+  // 7) Security, UI primitive hygiene & anti-monolith ceilings on all Stage 3 files
+  const stage3Components = [
+    'src/components/booking/MultiMapRoutingButtons.tsx',
+    'src/components/booking/BookingIntakeFormCard.tsx',
+    'src/components/booking/SmartSlotAlternativesBox.tsx',
+    'src/components/manager/CustomerLedgerBox.tsx',
+    'src/components/manager/ServiceIntakeFormBuilder.tsx',
+    'src/components/branch/CustomDomainSettingsCard.tsx',
+  ];
+  for (const rel of stage3Components) {
+    const src = read(rel);
+    assert.ok(src.includes('memo('), `${rel} must be wrapped in React.memo`);
+    assert.ok(!src.includes('<select'), `${rel} must not use raw <select>`);
+    assert.ok(!src.includes('type="number"'), `${rel} must not use raw <input type="number">`);
+    assert.ok(!src.includes('dangerouslySetInnerHTML'), `${rel} must not use dangerouslySetInnerHTML`);
+  }
+
+  assert.ok(lineCount('src/App.tsx') <= 2150, `App=${lineCount('src/App.tsx')}`);
+  assert.ok(lineCount('src/pages/ManagerPanelView.tsx') <= 1550, `ManagerPanelView=${lineCount('src/pages/ManagerPanelView.tsx')}`);
+  assert.ok(lineCount('src/pages/TenantProfileView.tsx') <= 2200, `TenantProfileView=${lineCount('src/pages/TenantProfileView.tsx')}`);
+  assert.ok(lineCount('src/components/booking/TenantBookingSidebarPanel.tsx') <= 1020, `Sidebar=${lineCount('src/components/booking/TenantBookingSidebarPanel.tsx')}`);
+  assert.ok(lineCount('src/components/booking/TenantBookingWizardSection.tsx') <= 900, `Wizard=${lineCount('src/components/booking/TenantBookingWizardSection.tsx')}`);
+  assert.ok(lineCount('src/components/manager/CustomerCrmTab.tsx') <= 900, `CustomerCrmTab=${lineCount('src/components/manager/CustomerCrmTab.tsx')}`);
+  assert.ok(lineCount('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php') <= 2420, `RestApi=${lineCount('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php')}`);
+  assert.ok(lineCount('.antigravity/HANDOFF.md') <= 25, `HANDOFF=${lineCount('.antigravity/HANDOFF.md')}`);
+});
+

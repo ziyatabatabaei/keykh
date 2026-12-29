@@ -190,6 +190,7 @@ export interface CreateAppointmentRequest {
   customerPhone?: string;
   isManualByManager?: boolean;
   partySize?: number;
+  intakeAnswers?: Record<string, string>;
 }
 
 export interface RescheduleAppointmentRequest {
@@ -608,6 +609,8 @@ export const apiClient = {
         ...(Array.isArray(tenant.customChannels)
           ? { customChannels: sanitizeCustomChannels(tenant.customChannels) }
           : {}),
+        customDomain: tenant.customDomain ? tenant.customDomain.trim().toLowerCase() : '',
+        customDomainStatus: tenant.customDomain ? (tenant.customDomainStatus ?? 'pending_dns') : 'unconfigured',
       }),
     });
   },

@@ -50,6 +50,7 @@ export interface CreateAppointmentPayload {
   discountAmount?: number;
   giftCardCode?: string;
   giftCardAmount?: number;
+  intakeAnswers?: Record<string, string>;
   manualCustomer?: {
     customerId?: string;
     customerName: string;
@@ -130,6 +131,15 @@ export function useAppointmentActions({
       typeof payload.overridePrice === 'number' && payload.overridePrice >= 0
         ? payload.overridePrice
         : payload.service.price;
+    const cleanIntakeAnswers =
+      payload.intakeAnswers && Object.keys(payload.intakeAnswers).length > 0
+        ? Object.fromEntries(
+            Object.entries(payload.intakeAnswers)
+              .map(([k, v]) => [k.trim(), v.trim().slice(0, 320)] as const)
+              .filter(([k, v]) => Boolean(k) && Boolean(v)),
+          )
+        : undefined;
+    const hasCleanIntake = Boolean(cleanIntakeAnswers && Object.keys(cleanIntakeAnswers).length > 0);
     const appointment: Appointment = {
       id: `a-${Date.now()}`,
       trackingCode: generateTrackingCode(),
@@ -160,6 +170,7 @@ export function useAppointmentActions({
       resourceName: resolvedName,
       staffName: resolvedName,
       note: payload.note,
+      ...(hasCleanIntake ? { intakeAnswers: cleanIntakeAnswers } : {}),
       status: 'confirmed',
       paymentStatus: payload.paidOnline ? 'paid' : 'not_required',
       createdAt: nowIso,
@@ -245,11 +256,61 @@ export function useAppointmentActions({
     const prevWalletTxsSnapshot = db.walletTransactions;
     const walletRedeemDesc = `استفاده از کیف پول برای نوبت ${appointment.trackingCode}`;
 
+    const scopeTenantId =
+      tenant.branchLinkStatus === 'approved' && tenant.parentTenantId
+        ? tenant.parentTenantId
+        : tenant.id;
+    const normPhone = targetCustomerPhone.replace(/[^\d]/g, '');
+    const syncedPassportFields: Record<string, string> = {};
+    if (hasCleanIntake && cleanIntakeAnswers) {
+      const fieldsList = payload.service.intakeFields ?? [];
+      for (const [key, ansVal] of Object.entries(cleanIntakeAnswers)) {
+        const matched = fieldsList.find((f) => f.id === key || f.label === key || f.passportKey === key);
+        const targetKey = (matched?.passportKey?.trim() || matched?.label?.trim() || key).slice(0, 64);
+        if (targetKey) syncedPassportFields[targetKey] = ansVal.slice(0, 180);
+      }
+    }
+    const shouldSyncPassport = Object.keys(syncedPassportFields).length > 0 && Boolean(normPhone);
+    let syncedPassportEntry: KeyKhalieDatabase['servicePassports'] extends (infer U)[] | undefined ? U | null : never = null;
+
     updateDb((prev) => {
+      let nextPassports = prev.servicePassports ?? [];
+      if (shouldSyncPassport) {
+        const existingIdx = nextPassports.findIndex(
+          (p) =>
+            p.scopeTenantId === scopeTenantId &&
+            p.customerPhone.replace(/[^\d]/g, '') === normPhone,
+        );
+        if (existingIdx >= 0) {
+          const existing = nextPassports[existingIdx];
+          syncedPassportEntry = {
+            ...existing,
+            customerId: existing.customerId || targetCustomerId,
+            fields: { ...existing.fields, ...syncedPassportFields },
+            updatedAt: nowIso,
+            updatedBy: targetCustomerName,
+          };
+          nextPassports = nextPassports.map((p, idx) => (idx === existingIdx ? syncedPassportEntry! : p));
+        } else {
+          syncedPassportEntry = {
+            id: `sp-${Date.now()}`,
+            scopeTenantId,
+            customerPhone: targetCustomerPhone,
+            customerId: targetCustomerId,
+            vertical: tenant.categoryId,
+            fields: syncedPassportFields,
+            notes: `تکمیل خودکار از پرسشنامه رزرو ${payload.service.name}`,
+            updatedAt: nowIso,
+            updatedBy: targetCustomerName,
+          };
+          nextPassports = [syncedPassportEntry, ...nextPassports];
+        }
+      }
       const nextBase: KeyKhalieDatabase = {
         ...prev,
         appointments: [appointment, ...prev.appointments],
         notifications: [...newLogs, ...prev.notifications],
+        ...(shouldSyncPassport ? { servicePassports: nextPassports } : {}),
         ...(payload.discountCode
           ? {
               discountCodes: (prev.discountCodes ?? []).map((dc) =>
@@ -286,6 +347,10 @@ export function useAppointmentActions({
       }).nextDb;
     });
 
+    if (shouldSyncPassport && syncedPassportEntry && isWordPressApiEnabled()) {
+      void apiClient.saveServicePassport(payload.tenantId, syncedPassportEntry).catch(() => undefined);
+    }
+
     if (requestedWalletRedeem > 0 && isWordPressApiEnabled()) {
       void apiClient
         .adjustCustomerWallet(
@@ -315,6 +380,7 @@ export function useAppointmentActions({
           endTime: payload.endTime,
           staffName: appointment.staffName,
           note: payload.note,
+          intakeAnswers: appointment.intakeAnswers,
           paidOnline: payload.paidOnline,
           partySize: payload.partySize,
           ...(isAuthorizedManual

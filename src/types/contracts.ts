@@ -293,6 +293,8 @@ export interface Tenant {
   branchInviteCode?: string; // Invite code issued by brand owner for adding new branch managers
   isVerifiedByAdmin?: boolean; // Platform trust verification badge
   roleDefinitions?: BranchRoleDefinition[]; // Brand-level customizable role templates & permissions
+  customDomain?: string; // Optional dedicated hostname (e.g. nobat.brand.ir)
+  customDomainStatus?: 'unconfigured' | 'pending_dns' | 'active';
   isActive: boolean;
   createdAt: string;
 }
@@ -313,7 +315,17 @@ export interface ServiceItem {
   goldenHourDiscountPercent?: number; // Discount % applied during golden hour window (1..90)
   goldenHourStartTime?: string; // HH:MM start of golden hour window
   goldenHourEndTime?: string; // HH:MM end of golden hour window
+  intakeFields?: ServiceIntakeField[]; // Pre-booking questionnaire fields synced to ServicePassport
   isActive: boolean;
+}
+
+export interface ServiceIntakeField {
+  id: string;
+  label: string;
+  type: 'text' | 'textarea' | 'select';
+  required?: boolean;
+  options?: string[];
+  passportKey?: string;
 }
 
 export type GalleryItemType = 'portfolio' | 'gallery';
@@ -379,6 +391,7 @@ export interface Appointment {
   zeroWaitThresholdMinutes?: number;
   waitDelayMinutes?: number;
   compensationAmount?: number;
+  intakeAnswers?: Record<string, string>;
   createdAt: string;
 }
 
@@ -549,6 +562,15 @@ export interface CustomerOnWaySignal {
 
 export type CustomerTag = 'vip' | 'regular' | 'new' | 'risk' | 'sensitive';
 
+export interface CustomerLedgerEntry {
+  id: string;
+  type: 'debit' | 'credit'; // 'debit' increases debt (- balance), 'credit' settles or adds credit (+ balance)
+  amount: number;
+  note: string;
+  createdAt: string;
+  createdBy?: string;
+}
+
 export interface CustomerCrmRecord {
   tenantId: string;
   phone: string; // Normalized Iranian mobile / lookup key within tenant
@@ -556,6 +578,8 @@ export interface CustomerCrmRecord {
   tags?: CustomerTag[];
   notes?: string; // Private internal notes (preferences, allergies, car model, etc.)
   birthDate?: string; // Optional birthday / occasion text note
+  ledgerEntries?: CustomerLedgerEntry[];
+  ledgerBalance?: number; // Computed net balance: < 0 بدهکار, > 0 بستانکار, 0 تسویه
   updatedAt: string;
 }
 

@@ -1,5 +1,6 @@
 import { KeyKhalieDatabase, NavMenuItem } from '@/src/types/contracts';
 import { DEFAULT_NAV_MENU } from '@/src/data/defaults';
+import { mergeMissingCustomPages } from '@/src/data/landingContent';
 import { isPasswordHashed } from '@/src/lib/crypto';
 import { stripDangerousKeys } from '@/src/lib/security';
 import { isProductionMode } from '@/src/lib/runtimeMode';
@@ -90,6 +91,10 @@ export function loadCachedDatabaseSync(): KeyKhalieDatabase | null {
     if (!parsed.siteConfig) return null;
     const navResult = migrateNavMenu(parsed.navMenu);
     parsed.navMenu = navResult.items;
+    const pagesResult = mergeMissingCustomPages(parsed.siteConfig.customPages);
+    if (pagesResult.changed) {
+      parsed.siteConfig = { ...parsed.siteConfig, customPages: pagesResult.pages };
+    }
     return parsed;
   } catch {
     return null;

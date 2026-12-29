@@ -1,6 +1,7 @@
 import {
   Appointment,
   CustomerCrmRecord,
+  CustomerLedgerEntry,
   CustomerTag,
   ReviewItem,
 } from '@/src/types/contracts';
@@ -77,6 +78,8 @@ export interface CustomerSummary {
   tags: CustomerTag[];
   notes: string;
   birthDate: string;
+  ledgerBalance: number;
+  ledgerEntries: CustomerLedgerEntry[];
   updatedAt?: string;
   appointments: Appointment[];
   reviews: ReviewItem[];
@@ -163,6 +166,14 @@ export function getCrmNotePlaceholder(vertical: ResourceVertical): {
   }
 }
 
+export function computeLedgerBalance(entries?: CustomerLedgerEntry[]): number {
+  if (!Array.isArray(entries) || entries.length === 0) return 0;
+  return entries.reduce((sum, entry) => {
+    const amt = Math.max(0, Math.round(Number(entry.amount) || 0));
+    return sum + (entry.type === 'credit' ? amt : -amt);
+  }, 0);
+}
+
 export function sanitizeCrmRecord(input: CustomerCrmRecord): CustomerCrmRecord {
   const allowedTags = new Set<CustomerTag>(CUSTOMER_TAG_ORDER);
   const cleanTags = Array.isArray(input.tags)
@@ -170,6 +181,21 @@ export function sanitizeCrmRecord(input: CustomerCrmRecord): CustomerCrmRecord {
     : [];
   const cleanPhone = normalizeCustomerPhone(input.phone);
   const stripControl = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+
+  const cleanLedger: CustomerLedgerEntry[] = Array.isArray(input.ledgerEntries)
+    ? input.ledgerEntries
+        .filter((e) => e && (e.type === 'debit' || e.type === 'credit') && Number(e.amount) > 0)
+        .slice(0, 120)
+        .map((e, idx) => ({
+          id: e.id ? stripControl(String(e.id)).slice(0, 64) : `led-${Date.now()}-${idx}`,
+          type: e.type,
+          amount: Math.min(2_000_000_000, Math.max(1, Math.round(Number(e.amount) || 0))),
+          note: e.note ? stripControl(String(e.note)).slice(0, 180) : e.type === 'debit' ? 'ثبت بدهی' : 'پرداخت / بستانکاری',
+          createdAt: e.createdAt || new Date().toISOString(),
+          ...(e.createdBy ? { createdBy: stripControl(String(e.createdBy)).slice(0, 60) } : {}),
+        }))
+    : [];
+  const ledgerBalance = computeLedgerBalance(cleanLedger);
 
   return {
     tenantId: stripControl(input.tenantId).slice(0, 80),
@@ -180,6 +206,7 @@ export function sanitizeCrmRecord(input: CustomerCrmRecord): CustomerCrmRecord {
     tags: cleanTags,
     notes: input.notes ? stripControl(input.notes).slice(0, 800) : '',
     birthDate: input.birthDate ? stripControl(input.birthDate).slice(0, 30) : '',
+    ...(cleanLedger.length > 0 ? { ledgerEntries: cleanLedger, ledgerBalance } : { ledgerEntries: [], ledgerBalance: 0 }),
     updatedAt: input.updatedAt || new Date().toISOString(),
   };
 }
@@ -334,6 +361,8 @@ export function buildCustomerSummaries(params: {
       tags: crm?.tags ? [...crm.tags] : [],
       notes: crm?.notes ?? '',
       birthDate: crm?.birthDate ?? '',
+      ledgerEntries: crm?.ledgerEntries ? [...crm.ledgerEntries] : [],
+      ledgerBalance: crm?.ledgerEntries ? computeLedgerBalance(crm.ledgerEntries) : (crm?.ledgerBalance ?? 0),
       updatedAt: crm?.updatedAt,
       appointments: sorted,
       reviews: matchedReviews,
@@ -410,6 +439,7 @@ export function buildCrmCsv(customers: CustomerSummary[]): string {
     'عدم حضور',
     'لغو شده',
     'ارزش خرید (تومان)',
+    'مانده حساب بدهکار/بستانکار (تومان)',
     'آخرین مراجعه',
     'خدمت پرتکرار',
     'یادداشت داخلی',
@@ -424,6 +454,7 @@ export function buildCrmCsv(customers: CustomerSummary[]): string {
     escapeCsvCell(c.noShowVisits),
     escapeCsvCell(c.cancelledVisits),
     escapeCsvCell(c.totalSpent),
+    escapeCsvCell(c.ledgerBalance),
     escapeCsvCell(c.lastVisitDate ?? ''),
     escapeCsvCell(c.favoriteServiceName ?? ''),
     escapeCsvCell(c.notes),
