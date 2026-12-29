@@ -145,7 +145,21 @@ export function useAdminActions({
       ),
     }));
     if (isWordPressApiEnabled()) {
-      void apiClient.toggleTenantVerified(tenantId, nextVerified).catch(() => undefined);
+      const prevVerified = Boolean(target.isVerifiedByAdmin);
+      void apiClient.toggleTenantVerified(tenantId, nextVerified).catch((err) => {
+        updateDb((prev) => ({
+          ...prev,
+          tenants: prev.tenants.map((t) =>
+            t.id === tenantId ? { ...t, isVerifiedByAdmin: prevVerified } : t,
+          ),
+        }));
+        pushToast(
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : 'خطا در ثبت نشان تایید روی سرور؛ وضعیت قبلی بازگردانده شد.',
+          'error',
+        );
+      });
     }
     pushToast(
       nextVerified

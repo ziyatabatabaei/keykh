@@ -221,6 +221,10 @@ export function sanitizeRoleDefinitionsInput(
   return out;
 }
 
+function extractSyncErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message.trim() ? err.message : fallback;
+}
+
 export function useBranchActions({
   db,
   updateDb,
@@ -277,12 +281,25 @@ export function useBranchActions({
       }));
 
       if (isWordPressApiEnabled()) {
+        const prevTarget = target;
         void apiClient
           .updateTenantBranchMeta(tenantId, {
             businessStructure: structure,
             ...(trimmedLabel ? { branchLabel: trimmedLabel } : {}),
           })
-          .catch(() => undefined);
+          .catch((err) => {
+            updateDb((prev) => ({
+              ...prev,
+              tenants: prev.tenants.map((t) => (t.id === tenantId ? prevTarget : t)),
+            }));
+            pushToast(
+              extractSyncErrorMessage(
+                err,
+                'خطا در ذخیره ساختار شعبه روی سرور؛ وضعیت قبلی بازگردانده شد.',
+              ),
+              'error',
+            );
+          });
       }
 
       playUiSound('success');
@@ -324,9 +341,24 @@ export function useBranchActions({
       }));
 
       if (isWordPressApiEnabled()) {
+        const prevRoles = root?.roleDefinitions;
         void apiClient
           .updateTenantBranchMeta(targetId, { roleDefinitions: cleanRoles })
-          .catch(() => undefined);
+          .catch((err) => {
+            updateDb((prev) => ({
+              ...prev,
+              tenants: prev.tenants.map((t) =>
+                t.id === targetId ? { ...t, roleDefinitions: prevRoles } : t,
+              ),
+            }));
+            pushToast(
+              extractSyncErrorMessage(
+                err,
+                'خطا در ذخیره نقش‌های برند روی سرور؛ تغییرات بازگردانده شد.',
+              ),
+              'error',
+            );
+          });
       }
 
       playUiSound('success');
@@ -564,6 +596,12 @@ export function useBranchActions({
       }));
 
       if (isWordPressApiEnabled()) {
+        const prevRoot = rootTenant;
+        const prevOwner = ownerId ? db.users.find((u) => u.id === ownerId) : undefined;
+        const prevMgr = assignedManager;
+        const addedResIds = new Set(resourcesToAdd.map((r) => r.id));
+        const addedSvcIds = new Set(clonedServices.map((s) => s.id));
+        const addedMemIds = new Set(membershipsToAdd.map((m) => m.id));
         void apiClient
           .createChildBranch(rootTenant.id, {
             name: createdTenant.name,
@@ -579,7 +617,29 @@ export function useBranchActions({
             cloneWorkingDays: payload.cloneWorkingDays !== false,
             ...(cleanMgrPhone ? { managerPhone: cleanMgrPhone } : {}),
           })
-          .catch(() => undefined);
+          .catch((err) => {
+            updateDb((prev) => ({
+              ...prev,
+              tenants: prev.tenants
+                .filter((t) => t.id !== newTenantId)
+                .map((t) => (t.id === prevRoot.id ? prevRoot : t)),
+              resources: (prev.resources ?? []).filter((r) => !addedResIds.has(r.id)),
+              services: prev.services.filter((s) => !addedSvcIds.has(s.id)),
+              memberships: (prev.memberships ?? []).filter((m) => !addedMemIds.has(m.id)),
+              users: prev.users.map((u) => {
+                if (prevOwner && u.id === prevOwner.id) return prevOwner;
+                if (prevMgr && u.id === prevMgr.id) return prevMgr;
+                return u;
+              }),
+            }));
+            pushToast(
+              extractSyncErrorMessage(
+                err,
+                'خطا در ثبت شعبه جدید روی سرور؛ ایجاد شعبه لغو شد.',
+              ),
+              'error',
+            );
+          });
       }
 
       playUiSound('success');
@@ -616,7 +676,20 @@ export function useBranchActions({
       }));
 
       if (isWordPressApiEnabled()) {
-        void apiClient.generateBranchInviteCode(root.id).catch(() => undefined);
+        const prevRoot = root;
+        void apiClient.generateBranchInviteCode(root.id).catch((err) => {
+          updateDb((prev) => ({
+            ...prev,
+            tenants: prev.tenants.map((t) => (t.id === prevRoot.id ? prevRoot : t)),
+          }));
+          pushToast(
+            extractSyncErrorMessage(
+              err,
+              'خطا در صدور کد دعوت شعبه روی سرور؛ کد قبلی حفظ شد.',
+            ),
+            'error',
+          );
+        });
       }
 
       playUiSound('success');
@@ -677,12 +750,25 @@ export function useBranchActions({
       }));
 
       if (isWordPressApiEnabled()) {
+        const prevCurrent = currentTenant;
         void apiClient
           .requestBranchLink(currentTenant.id, {
             inviteCode: normalizeBranchInviteCode(inviteCode),
             ...(cleanLabel ? { branchLabel: cleanLabel } : {}),
           })
-          .catch(() => undefined);
+          .catch((err) => {
+            updateDb((prev) => ({
+              ...prev,
+              tenants: prev.tenants.map((t) => (t.id === prevCurrent.id ? prevCurrent : t)),
+            }));
+            pushToast(
+              extractSyncErrorMessage(
+                err,
+                'خطا در ارسال درخواست اتصال شعبه به سرور؛ تغییر بازگردانده شد.',
+              ),
+              'error',
+            );
+          });
       }
 
       playUiSound('success');
@@ -726,7 +812,25 @@ export function useBranchActions({
       }));
 
       if (isWordPressApiEnabled()) {
-        void apiClient.reviewBranchLink(childTenantId, decision).catch(() => undefined);
+        const prevChild = child;
+        const prevParent = db.tenants.find((t) => t.id === child.parentTenantId);
+        void apiClient.reviewBranchLink(childTenantId, decision).catch((err) => {
+          updateDb((prev) => ({
+            ...prev,
+            tenants: prev.tenants.map((t) => {
+              if (t.id === prevChild.id) return prevChild;
+              if (prevParent && t.id === prevParent.id) return prevParent;
+              return t;
+            }),
+          }));
+          pushToast(
+            extractSyncErrorMessage(
+              err,
+              'خطا در ثبت نتیجه بررسی اتصال روی سرور؛ وضعیت قبلی بازگردانده شد.',
+            ),
+            'error',
+          );
+        });
       }
 
       playUiSound(decision === 'approved' ? 'success' : 'delete');
@@ -773,7 +877,20 @@ export function useBranchActions({
       }));
 
       if (isWordPressApiEnabled()) {
-        void apiClient.reviewBranchLink(childTenantId, 'unlink').catch(() => undefined);
+        const prevChild = child;
+        void apiClient.reviewBranchLink(childTenantId, 'unlink').catch((err) => {
+          updateDb((prev) => ({
+            ...prev,
+            tenants: prev.tenants.map((t) => (t.id === prevChild.id ? prevChild : t)),
+          }));
+          pushToast(
+            extractSyncErrorMessage(
+              err,
+              'خطا در جداسازی شعبه روی سرور؛ اتصال قبلی حفظ شد.',
+            ),
+            'error',
+          );
+        });
       }
 
       playUiSound('delete');
@@ -899,6 +1016,9 @@ export function useBranchActions({
       });
 
       if (isWordPressApiEnabled()) {
+        const prevMembership = existing;
+        const prevTargetUser = targetUser;
+        const prevTenant = targetTenant;
         void apiClient
           .upsertBranchMember(tenantId, {
             userId: targetUser.id,
@@ -908,7 +1028,28 @@ export function useBranchActions({
             customRoleName: roleDef.name,
             permissions: nextMembership.permissions,
           })
-          .catch(() => undefined);
+          .catch((err) => {
+            updateDb((prev) => {
+              const withoutCurrent = (prev.memberships ?? []).filter(
+                (m) => !(m.userId === prevTargetUser.id && m.tenantId === tenantId),
+              );
+              return {
+                ...prev,
+                memberships: prevMembership
+                  ? [...withoutCurrent, prevMembership]
+                  : withoutCurrent,
+                tenants: prev.tenants.map((t) => (t.id === prevTenant.id ? prevTenant : t)),
+                users: prev.users.map((u) => (u.id === prevTargetUser.id ? prevTargetUser : u)),
+              };
+            });
+            pushToast(
+              extractSyncErrorMessage(
+                err,
+                'خطا در ذخیره دسترسی عضو شعبه روی سرور؛ وضعیت قبلی بازگردانده شد.',
+              ),
+              'error',
+            );
+          });
       }
 
       playUiSound('success');
@@ -982,7 +1123,31 @@ export function useBranchActions({
       });
 
       if (isWordPressApiEnabled()) {
-        void apiClient.removeBranchMember(tenantId, userId).catch(() => undefined);
+        const prevMembership = targetMembership;
+        const prevTargetUser = db.users.find((u) => u.id === userId);
+        void apiClient.removeBranchMember(tenantId, userId).catch((err) => {
+          updateDb((prev) => ({
+            ...prev,
+            memberships: prevMembership
+              ? [
+                  ...(prev.memberships ?? []).filter(
+                    (m) => !(m.userId === userId && m.tenantId === tenantId),
+                  ),
+                  prevMembership,
+                ]
+              : prev.memberships,
+            users: prevTargetUser
+              ? prev.users.map((u) => (u.id === prevTargetUser.id ? prevTargetUser : u))
+              : prev.users,
+          }));
+          pushToast(
+            extractSyncErrorMessage(
+              err,
+              'خطا در حذف عضو از سرور؛ دسترسی قبلی بازگردانده شد.',
+            ),
+            'error',
+          );
+        });
       }
 
       playUiSound('delete');
@@ -1050,12 +1215,25 @@ export function useBranchActions({
       }));
 
       if (isWordPressApiEnabled()) {
+        const prevCurrent = currentTenant;
         void apiClient
           .requestBranchLink(currentTenant.id, {
             parentTenantId: targetRoot.id,
             ...(cleanLabel ? { branchLabel: cleanLabel } : {}),
           })
-          .catch(() => undefined);
+          .catch((err) => {
+            updateDb((prev) => ({
+              ...prev,
+              tenants: prev.tenants.map((t) => (t.id === prevCurrent.id ? prevCurrent : t)),
+            }));
+            pushToast(
+              extractSyncErrorMessage(
+                err,
+                'خطا در ثبت درخواست اتصال در سرور؛ تغییر بازگردانده شد.',
+              ),
+              'error',
+            );
+          });
       }
 
       playUiSound('success');
@@ -1096,28 +1274,37 @@ export function useBranchActions({
 
       const sourceServices = db.services.filter((s) => s.tenantId === sourceTenantId && s.isActive);
       const nowIso = new Date().toISOString();
-
-      updateDb((prev) => {
-        const nextServices = [...prev.services];
-        if (options.services && sourceServices.length > 0) {
-          for (const targetId of validTargets) {
-            const existingNames = new Set(
-              nextServices
-                .filter((s) => s.tenantId === targetId)
-                .map((s) => s.name.trim().toLowerCase()),
-            );
-            for (const src of sourceServices) {
-              if (existingNames.has(src.name.trim().toLowerCase())) continue;
-              nextServices.push({
-                ...src,
-                id: generateSecureId('svc'),
-                tenantId: targetId,
-              });
-            }
+      const targetSet = new Set(validTargets);
+      const prevTargetTenants = new Map(
+        db.tenants.filter((t) => targetSet.has(t.id)).map((t) => [t.id, t]),
+      );
+      const clonedBatchServices: ServiceItem[] = [];
+      if (options.services && sourceServices.length > 0) {
+        for (const targetId of validTargets) {
+          const existingNames = new Set(
+            db.services
+              .filter((s) => s.tenantId === targetId)
+              .map((s) => s.name.trim().toLowerCase()),
+          );
+          for (const src of sourceServices) {
+            if (existingNames.has(src.name.trim().toLowerCase())) continue;
+            clonedBatchServices.push({
+              ...src,
+              id: generateSecureId('svc'),
+              tenantId: targetId,
+            });
+            existingNames.add(src.name.trim().toLowerCase());
           }
         }
+      }
+      const addedSyncSvcIds = new Set(clonedBatchServices.map((s) => s.id));
 
-        const targetSet = new Set(validTargets);
+      updateDb((prev) => {
+        const nextServices =
+          clonedBatchServices.length > 0
+            ? [...prev.services, ...clonedBatchServices]
+            : prev.services;
+
         const nextTenants = options.workingDays
           ? prev.tenants.map((t) =>
               targetSet.has(t.id)
@@ -1158,7 +1345,20 @@ export function useBranchActions({
             services: Boolean(options.services),
             workingDays: Boolean(options.workingDays),
           })
-          .catch(() => undefined);
+          .catch((err) => {
+            updateDb((prev) => ({
+              ...prev,
+              tenants: prev.tenants.map((t) => prevTargetTenants.get(t.id) ?? t),
+              services: prev.services.filter((s) => !addedSyncSvcIds.has(s.id)),
+            }));
+            pushToast(
+              extractSyncErrorMessage(
+                err,
+                'همگام‌سازی شعب روی سرور انجام نشد؛ تغییرات محلی بازگردانده شد.',
+              ),
+              'error',
+            );
+          });
       }
 
       playUiSound('success');
@@ -1355,7 +1555,39 @@ export function useBranchActions({
       }
 
       if (isWordPressApiEnabled()) {
-        void apiClient.adminBranchGovernance(payload.tenantId, payload).catch(() => undefined);
+        const prevTarget = target;
+        const prevParent = payload.parentTenantId
+          ? db.tenants.find((t) => t.id === payload.parentTenantId)
+          : undefined;
+        const prevOwnerUser = payload.newOwnerUserId
+          ? db.users.find((u) => u.id === payload.newOwnerUserId)
+          : undefined;
+        const prevMemberships = db.memberships;
+        void apiClient.adminBranchGovernance(payload.tenantId, payload).catch((err) => {
+          updateDb((prev) => ({
+            ...prev,
+            tenants: prev.tenants.map((t) => {
+              if (t.id === prevTarget.id) return prevTarget;
+              if (prevParent && t.id === prevParent.id) return prevParent;
+              return t;
+            }),
+            ...(prevOwnerUser
+              ? {
+                  users: prev.users.map((u) =>
+                    u.id === prevOwnerUser.id ? prevOwnerUser : u,
+                  ),
+                  memberships: prevMemberships,
+                }
+              : {}),
+          }));
+          pushToast(
+            extractSyncErrorMessage(
+              err,
+              'خطا در اعمال تغییرات ساختار روی سرور؛ وضعیت قبلی بازگردانده شد.',
+            ),
+            'error',
+          );
+        });
       }
 
       playUiSound('success');

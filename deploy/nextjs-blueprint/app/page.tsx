@@ -17,6 +17,9 @@ interface BootstrapPreview {
     tagline?: string;
     city?: string;
     neighborhood?: string;
+    businessStructure?: 'single' | 'multi_branch';
+    branchLabel?: string;
+    isVerifiedByAdmin?: boolean;
   }>;
   categories?: Array<{ id: string; slug: string; name: string }>;
 }
@@ -104,10 +107,16 @@ export default async function HomePage() {
               href={`/business/${tenant.slug}`}
               className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2 hover:border-teal-700 transition-colors"
             >
-              <div className="text-lg font-bold text-slate-900">{tenant.name}</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="text-lg font-bold text-slate-900">{tenant.name}</div>
+                {tenant.isVerifiedByAdmin && (
+                  <span className="text-[11px] font-bold text-emerald-700">تاییدشده</span>
+                )}
+              </div>
               <p className="text-xs text-slate-600">{tenant.tagline}</p>
               <div className="text-xs text-teal-700 font-medium">
                 {tenant.city} · {tenant.neighborhood}
+                {tenant.branchLabel ? ` · ${tenant.branchLabel}` : ''}
               </div>
             </a>
           ))}

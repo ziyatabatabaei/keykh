@@ -2,6 +2,7 @@ import {
   Appointment,
   AppointmentStatus,
   ArticleComment,
+  AuditLogEntry,
   BookingResource,
   BranchRoleDefinition,
   BusinessCategory,
@@ -752,6 +753,19 @@ export const apiClient = {
     return requestJson(`/tenants/${encodeURIComponent(tenantId)}/health`, {
       method: 'GET',
     });
+  },
+
+  async fetchTenantAuditLogs(
+    tenantId: string,
+    limit = 20,
+  ): Promise<AuditLogEntry[] | null> {
+    if (!isWordPressApiEnabled()) return null;
+    const safeLimit = Math.max(1, Math.min(50, Math.floor(limit)));
+    const res = await requestJson<{ logs?: AuditLogEntry[] }>(
+      `/admin/tenants/${encodeURIComponent(tenantId)}/audit-logs?limit=${safeLimit}`,
+      { method: 'GET' },
+    );
+    return Array.isArray(res?.logs) ? res.logs : [];
   },
 
   async toggleTenantVerified(

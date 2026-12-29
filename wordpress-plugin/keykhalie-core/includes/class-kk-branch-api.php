@@ -133,6 +133,16 @@ class KK_Branch_API {
 				'permission_callback' => array( 'KK_Security', 'can_access_manager_or_admin' ),
 			)
 		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/admin/tenants/(?P<id>[a-zA-Z0-9_-]+)/audit-logs',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'handle_tenant_audit_logs' ),
+				'permission_callback' => array( 'KK_Security', 'can_manage_platform' ),
+			)
+		);
 	}
 
 	private static function resolve_root_tenant_post_id( int $tenant_post_id ): int {
@@ -1427,6 +1437,74 @@ class KK_Branch_API {
 				'criticalCount' => $critical_count,
 				'warningCount'  => $warning_count,
 				'issues'        => $issues,
+			)
+		);
+	}
+
+	public static function handle_tenant_audit_logs( WP_REST_Request $request ) {
+		$raw_id         = sanitize_text_field( (string) $request->get_param( 'id' ) );
+		$tenant_post_id = KK_Booking_Engine::resolve_tenant_post_id( $raw_id );
+		if ( $tenant_post_id <= 0 || 'kk_tenant' !== get_post_type( $tenant_post_id ) ) {
+			return new WP_Error( 'kk_tenant_not_found', 'کسب‌وکار مورد نظر یافت نشد.', array( 'status' => 404 ) );
+		}
+
+		$limit = absint( $request->get_param( 'limit' ) );
+		if ( $limit < 1 ) {
+			$limit = 20;
+		}
+		if ( $limit > 50 ) {
+			$limit = 50;
+		}
+
+		global $wpdb;
+		$canon = 'wp-tenant-' . $tenant_post_id;
+		$tbl   = $wpdb->prefix . 'kk_audit_logs';
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, actor_user_id, actor_role, action, target_type, target_id, summary, created_at FROM {$tbl} WHERE target_id IN (%s, %s) ORDER BY id DESC LIMIT %d",
+				$canon,
+				(string) $tenant_post_id,
+				$limit
+			),
+			ARRAY_A
+		);
+
+		$logs = array();
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $row ) {
+				$actor_uid  = sanitize_text_field( (string) ( $row['actor_user_id'] ?? 'system' ) );
+				$actor_name = 'سیستم';
+				if ( preg_match( '/^wp-(\d+)$/', $actor_uid, $m ) ) {
+					$wp_u = get_user_by( 'id', absint( $m[1] ) );
+					if ( $wp_u instanceof WP_User ) {
+						$actor_name = sanitize_text_field( $wp_u->display_name ?: $wp_u->user_login );
+					}
+				} elseif ( 'admin' === sanitize_key( (string) ( $row['actor_role'] ?? '' ) ) ) {
+					$actor_name = 'ادمین پلتفرم';
+				} elseif ( 'owner' === sanitize_key( (string) ( $row['actor_role'] ?? '' ) ) ) {
+					$actor_name = 'مالک برند';
+				}
+
+				$raw_target_type = sanitize_key( (string) ( $row['target_type'] ?? 'tenant' ) );
+				$target_type     = in_array( $raw_target_type, array( 'tenant', 'branch', 'membership', 'user' ), true ) ? $raw_target_type : 'tenant';
+
+				$logs[] = array(
+					'id'          => 'aud-wp-' . absint( $row['id'] ?? 0 ),
+					'actorUserId' => $actor_uid,
+					'actorName'   => $actor_name,
+					'action'      => sanitize_key( (string) ( $row['action'] ?? '' ) ),
+					'targetType'  => $target_type,
+					'targetId'    => sanitize_text_field( (string) ( $row['target_id'] ?? $canon ) ),
+					'summary'     => sanitize_text_field( (string) ( $row['summary'] ?? '' ) ),
+					'createdAt'   => sanitize_text_field( (string) ( $row['created_at'] ?? gmdate( 'c' ) ) ),
+				);
+			}
+		}
+
+		return rest_ensure_response(
+			array(
+				'ok'   => true,
+				'logs' => $logs,
 			)
 		);
 	}

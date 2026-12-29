@@ -7907,3 +7907,54 @@ test('Multi-Branch Phases 1–3 Completion: diagnostics, 3-mode registration, se
   assert.ok(lineCount('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php') <= 2420);
   assert.ok(lineCount('.antigravity/HANDOFF.md') <= 25);
 });
+
+test('Multi-Branch Phases 1–3 Hardening: Next.js SSR parity, WP audit-logs sync & optimistic rollback', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  // 1) Next.js SSR blueprint parity (multi-branch links, verified badge, branchOf schema)
+  const nextSlug = read('deploy/nextjs-blueprint/app/business/[slug]/page.tsx');
+  for (const token of [
+    'businessStructure',
+    'parentTenantId',
+    'branchLinkStatus',
+    'isVerifiedByAdmin',
+    'branchFamily',
+    'branchOf',
+    'سایر شعب این برند',
+    'تاییدشده',
+  ]) {
+    assert.ok(nextSlug.includes(token), `Next.js business/[slug]/page.tsx missing ${token}`);
+  }
+  const nextHome = read('deploy/nextjs-blueprint/app/page.tsx');
+  assert.ok(nextHome.includes('isVerifiedByAdmin'));
+  assert.ok(nextHome.includes('branchLabel'));
+
+  // 2) WordPress audit-logs endpoint & live modal integration
+  const wpBranchApi = read('wordpress-plugin/keykhalie-core/includes/class-kk-branch-api.php');
+  assert.ok(wpBranchApi.includes('/admin/tenants/(?P<id>[a-zA-Z0-9_-]+)/audit-logs'));
+  assert.ok(wpBranchApi.includes('handle_tenant_audit_logs'));
+  assert.ok(wpBranchApi.includes('kk_audit_logs'));
+
+  const apiClientSrc = read('src/lib/apiClient.ts');
+  assert.ok(apiClientSrc.includes('fetchTenantAuditLogs'));
+
+  const branchModalSrc = read('src/components/AdminBranchActionsModal.tsx');
+  assert.ok(branchModalSrc.includes('fetchTenantAuditLogs'));
+  assert.ok(branchModalSrc.includes('remoteAuditLogs'));
+  assert.ok(branchModalSrc.includes('auditLogsError'));
+
+  // 3) Zero silent catches in useBranchActions.ts and rollback in useAdminActions.ts toggleTenantVerified
+  const branchHookSrc = read('src/hooks/useBranchActions.ts');
+  assert.equal(
+    (branchHookSrc.match(/\.catch\(\(\) => undefined\)/g) ?? []).length,
+    0,
+    'useBranchActions.ts must not swallow WP API errors silently',
+  );
+  assert.ok(branchHookSrc.includes('extractSyncErrorMessage'));
+
+  const adminHookSrc = read('src/hooks/useAdminActions.ts');
+  assert.ok(adminHookSrc.includes('const prevVerified = Boolean(target.isVerifiedByAdmin)'));
+});
+

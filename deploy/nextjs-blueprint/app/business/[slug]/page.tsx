@@ -16,6 +16,12 @@ interface TenantBootstrapRecord {
   phone?: string;
   heroBgColor?: string;
   isActive?: boolean;
+  isVerifiedByAdmin?: boolean;
+  businessStructure?: 'single' | 'multi_branch';
+  parentTenantId?: string;
+  branchLabel?: string;
+  branchLinkStatus?: 'approved' | 'pending' | 'rejected';
+  isPrimaryBranch?: boolean;
   profileSectionOrder?: string[];
   customChannels?: { id: string; platform: string; label: string; url: string }[];
 }
@@ -31,23 +37,44 @@ interface ServiceBootstrapRecord {
 async function fetchTenantPageData(slug: string): Promise<{
   tenant: TenantBootstrapRecord | null;
   services: ServiceBootstrapRecord[];
+  branchFamily: TenantBootstrapRecord[];
 }> {
   try {
     const res = await fetch(`${WP_BASE_URL}/wp-json/kk/v1/bootstrap`, {
       next: { revalidate: 60 },
     });
-    if (!res.ok) return { tenant: null, services: [] };
+    if (!res.ok) return { tenant: null, services: [], branchFamily: [] };
     const data = (await res.json()) as {
       tenants?: TenantBootstrapRecord[];
       services?: ServiceBootstrapRecord[];
     };
-    const tenant = (data.tenants ?? []).find((t) => t.slug === slug) ?? null;
+    const allTenants = data.tenants ?? [];
+    const tenant = allTenants.find((t) => t.slug === slug) ?? null;
     const services = tenant
       ? (data.services ?? []).filter((s) => s.tenantId === tenant.id)
       : [];
-    return { tenant, services };
+    let branchFamily: TenantBootstrapRecord[] = [];
+    if (tenant) {
+      const rootId =
+        tenant.parentTenantId && tenant.branchLinkStatus === 'approved'
+          ? tenant.parentTenantId
+          : !tenant.parentTenantId && tenant.businessStructure === 'multi_branch'
+            ? tenant.id
+            : null;
+      if (rootId) {
+        branchFamily = allTenants
+          .filter(
+            (t) =>
+              t.isActive !== false &&
+              (t.id === rootId ||
+                (t.parentTenantId === rootId && t.branchLinkStatus === 'approved')),
+          )
+          .sort((a, b) => (a.id === rootId ? -1 : b.id === rootId ? 1 : 0));
+      }
+    }
+    return { tenant, services, branchFamily };
   } catch {
-    return { tenant: null, services: [] };
+    return { tenant: null, services: [], branchFamily: [] };
   }
 }
 
@@ -97,7 +124,7 @@ export default async function BusinessSlugPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const { tenant, services } = await fetchTenantPageData(slug);
+  const { tenant, services, branchFamily } = await fetchTenantPageData(slug);
 
   if (!tenant) {
     notFound();
@@ -109,6 +136,11 @@ export default async function BusinessSlugPage({
     'https://keykhalie.ir'
   ).replace(/\/+$/, '');
 
+  const parentBranch =
+    tenant.parentTenantId && tenant.branchLinkStatus === 'approved'
+      ? branchFamily.find((b) => b.id === tenant.parentTenantId)
+      : undefined;
+
   const localBusinessSchema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
@@ -116,6 +148,15 @@ export default async function BusinessSlugPage({
     description: tenant.description || tenant.tagline || tenant.name,
     url: `${siteUrl}/business/${tenant.slug}`,
     ...(tenant.phone ? { telephone: tenant.phone } : {}),
+    ...(parentBranch
+      ? {
+          branchOf: {
+            '@type': 'Organization',
+            name: parentBranch.name,
+            url: `${siteUrl}/business/${parentBranch.slug}`,
+          },
+        }
+      : {}),
     address: {
       '@type': 'PostalAddress',
       addressLocality: tenant.city || '',
@@ -147,11 +188,47 @@ export default async function BusinessSlugPage({
         {JSON.stringify(localBusinessSchema).replace(/</g, '\\u003c')}
       </script>
       <header className="rounded-2xl border border-slate-200 bg-white p-6 space-y-2">
-        <div className="text-xs text-teal-700 font-semibold">{tenant.slug}.keykhalie.ir</div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-teal-700 font-semibold">{tenant.slug}.keykhalie.ir</span>
+          {tenant.isVerifiedByAdmin && (
+            <span className="font-bold text-emerald-700">تاییدشده</span>
+          )}
+          {tenant.branchLabel && (
+            <span className="text-slate-600 font-medium">{tenant.branchLabel}</span>
+          )}
+        </div>
         <h1 className="text-2xl font-extrabold text-slate-900">{tenant.name}</h1>
         {tenant.tagline && <p className="text-sm text-slate-600">{tenant.tagline}</p>}
         {tenant.description && <p className="text-sm text-slate-700 leading-7">{tenant.description}</p>}
       </header>
+
+      {branchFamily.length >= 2 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
+          <h2 className="text-base font-bold text-slate-900">سایر شعب این برند</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {branchFamily.map((branch) => {
+              const isCurrent = branch.id === tenant.id;
+              return (
+                <a
+                  key={branch.id}
+                  href={`/business/${branch.slug}`}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  className={`rounded-xl border p-3 text-sm transition-colors ${
+                    isCurrent
+                      ? 'border-teal-700 bg-teal-50/60 text-teal-900 font-bold'
+                      : 'border-slate-200 hover:border-teal-700 text-slate-800'
+                  }`}
+                >
+                  <div>{branch.branchLabel || branch.name}</div>
+                  <div className="text-xs text-slate-500 mt-1">
+                    {branch.city} {branch.neighborhood ? `· ${branch.neighborhood}` : ''}
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="space-y-4">
         <h2 className="text-lg font-bold text-slate-900">خدمات و نوبت‌دهی</h2>

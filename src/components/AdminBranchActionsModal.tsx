@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -10,8 +10,9 @@ import {
   UserCog,
   X,
 } from 'lucide-react';
-import type { KeyKhalieDatabase, Tenant } from '@/src/types/contracts';
+import type { AuditLogEntry, KeyKhalieDatabase, Tenant } from '@/src/types/contracts';
 import type { BranchActionsApi } from '@/src/hooks/useBranchActions';
+import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
 import { computeBranchHealthDiagnostics, getTenantTeamSummary } from '@/src/lib/branchDiagnostics';
 import { MotionPortalModal } from '@/src/components/MotionPrimitives';
 import { SmartSelect } from '@/src/components/SmartSelectField';
@@ -43,6 +44,41 @@ export const AdminBranchActionsModal = memo(function AdminBranchActionsModal({
   const [newOwnerId, setNewOwnerId] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [createBranchOpen, setCreateBranchOpen] = useState(false);
+  const [remoteAuditLogs, setRemoteAuditLogs] = useState<AuditLogEntry[] | null>(null);
+  const [auditLogsLoading, setAuditLogsLoading] = useState(false);
+  const [auditLogsError, setAuditLogsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!tenant || !isWordPressApiEnabled()) {
+      setRemoteAuditLogs(null);
+      setAuditLogsError(null);
+      setAuditLogsLoading(false);
+      return;
+    }
+    let active = true;
+    setAuditLogsLoading(true);
+    setAuditLogsError(null);
+    void apiClient
+      .fetchTenantAuditLogs(tenant.id, 12)
+      .then((logs) => {
+        if (!active) return;
+        setRemoteAuditLogs(logs ?? []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setAuditLogsError(
+          err instanceof Error && err.message
+            ? err.message
+            : 'دریافت تاریخچه تغییرات از سرور ناموفق بود.',
+        );
+      })
+      .finally(() => {
+        if (active) setAuditLogsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tenant]);
 
   const health = useMemo(
     () => (tenant ? computeBranchHealthDiagnostics(db, tenant) : null),
@@ -67,10 +103,13 @@ export const AdminBranchActionsModal = memo(function AdminBranchActionsModal({
 
   const auditEntries = useMemo(() => {
     if (!tenant) return [];
+    if (remoteAuditLogs && remoteAuditLogs.length > 0) {
+      return remoteAuditLogs.slice(0, 12);
+    }
     return (db.auditLogs ?? [])
       .filter((log) => log.targetId === tenant.id)
-      .slice(0, 6);
-  }, [db.auditLogs, tenant]);
+      .slice(0, 12);
+  }, [db.auditLogs, remoteAuditLogs, tenant]);
 
   const eligibleOwners = useMemo(
     () => db.users.filter((u) => !u.isDisabled && u.role !== 'admin'),
@@ -345,24 +384,38 @@ export const AdminBranchActionsModal = memo(function AdminBranchActionsModal({
               </section>
 
               {/* Audit Log */}
-              {auditEntries.length > 0 && (
+              {(auditEntries.length > 0 || auditLogsLoading || auditLogsError) && (
                 <section className="p-5 space-y-2">
-                  <div className="flex items-center gap-1.5 font-extrabold text-slate-900 dark:text-slate-100">
-                    <History className="w-4 h-4 text-slate-500 shrink-0" />
-                    <span>آخرین تغییرات مدیریتی (Audit Log)</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 font-extrabold text-slate-900 dark:text-slate-100">
+                      <History className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span>آخرین تغییرات مدیریتی</span>
+                    </div>
+                    {auditLogsLoading && (
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        در حال همگام‌سازی...
+                      </span>
+                    )}
                   </div>
-                  <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {auditEntries.map((log) => (
-                      <li key={log.id} className="py-2 flex flex-wrap justify-between gap-2 text-[11px]">
-                        <span className="text-slate-800 dark:text-slate-200 font-medium">
-                          {log.summary}
-                        </span>
-                        <span className="text-slate-500 dark:text-slate-400 font-mono-num">
-                          {log.actorName}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  {auditLogsError && (
+                    <div className="text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                      {auditLogsError}
+                    </div>
+                  )}
+                  {auditEntries.length > 0 && (
+                    <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {auditEntries.map((log) => (
+                        <li key={log.id} className="py-2 flex flex-wrap justify-between gap-2 text-[11px]">
+                          <span className="text-slate-800 dark:text-slate-200 font-medium break-words">
+                            {log.summary}
+                          </span>
+                          <span className="text-slate-500 dark:text-slate-400 font-mono-num">
+                            {log.actorName}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </section>
               )}
             </div>
