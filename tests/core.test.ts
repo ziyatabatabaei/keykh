@@ -33,6 +33,7 @@ function readOrchestratorWithExtracted(rel: string, fsMod: typeof import('node:f
       rd('src/App.tsx'),
       rd('src/hooks/useAppointmentActions.ts'),
       rd('src/hooks/useCommunityActions.ts'),
+      rd('src/hooks/useAppAccountActions.ts'),
     ].join('\n');
   }
   if (rel === 'src/pages/ManagerPanelView.tsx') {
@@ -40,6 +41,7 @@ function readOrchestratorWithExtracted(rel: string, fsMod: typeof import('node:f
       rd('src/pages/ManagerPanelView.tsx'),
       rd('src/components/manager/ManagerOverviewTab.tsx'),
       rd('src/components/manager/ManagerAppointmentsTab.tsx'),
+      rd('src/components/manager/managerNavConfig.tsx'),
     ].join('\n');
   }
   if (rel === 'src/pages/CustomerPanelView.tsx') {
@@ -1453,7 +1455,7 @@ test('Comprehensive security hardening across WordPress, Next.js BFF, Nginx, and
 test('Phase 1 UX fixes: working hours save UX, unified tenant theme accents, ConfirmDialog, graphical booking cards & collapsible FAQ hold', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
-  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const read = (rel: string) => readOrchestratorWithExtracted(rel, fs, path);
 
   // 1) Shared ConfirmDialog wired across Manager, Customer & Admin panels
   const confirmTsx = read('src/components/ui/ConfirmDialog.tsx');
@@ -9134,7 +9136,7 @@ test('Pre-Server Sync: hardened WP growth API RBAC/BFF auth, /growth-snapshot, b
 test('UX Fixes: busy-slot waitlist scroll & CTA, manager personal bookings, and universal branch strip', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
-  const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+  const read = (rel: string) => readOrchestratorWithExtracted(rel, fs, path);
   const waitlistCard = read('src/components/booking/WaitlistSlotPromptCard.tsx');
   assert.ok(waitlistCard.includes('memo(') && waitlistCard.includes('role="status"') && waitlistCard.includes('عضویت در لیست انتظار'));
 

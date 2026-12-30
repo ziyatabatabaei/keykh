@@ -56,8 +56,8 @@ import { useBranchActions } from '@/src/hooks/useBranchActions';
 import { usePlatformGrowthActions } from '@/src/hooks/usePlatformGrowthActions';
 import { useAppointmentActions } from '@/src/hooks/useAppointmentActions';
 import { useCommunityActions } from '@/src/hooks/useCommunityActions';
+import { useAppAccountActions } from '@/src/hooks/useAppAccountActions';
 import { buildRepeatBookingQuery, processExpiredWaitlistOffers } from '@/src/lib/phase4Helpers';
-import { buildRegistrationMutation, type RegisterUserOrBusinessPayload } from '@/src/lib/registrationHelper';
 import { useAdminActions } from '@/src/hooks/useAdminActions';
 import { Navbar } from '@/src/components/layout/Navbar';
 import { Footer } from '@/src/components/layout/Footer';
@@ -76,10 +76,7 @@ import { OfflineIndicator } from '@/src/components/layout/OfflineIndicator';
 import { ErrorBoundary } from '@/src/components/ui/ErrorBoundary';
 import { PageSkeleton, type PageSkeletonVariant } from '@/src/components/ui/PageSkeleton';
 import { GMP_QUOTA_EXCEEDED_EVENT } from '@/src/lib/mapsResilience';
-import {
-  cacheCustomerAppointments,
-  clearCachedCustomerAppointments,
-} from '@/src/lib/offlineCache';
+import { cacheCustomerAppointments } from '@/src/lib/offlineCache';
 import { HomeView } from '@/src/pages/HomeView';
 import type { ManagerTab } from '@/src/pages/ManagerPanelView';
 import { LocationFilter } from '@/src/lib/geo';
@@ -1021,78 +1018,32 @@ export default function App() {
     [db.siteConfig?.themePalette, theme],
   );
 
-  const handleLogin = (user: User) => {
-    playUiSound('success');
-    setCurrentUserId(user.id);
-    setManagerTabRequest(null);
-    pushToast(`خوش آمدید، ${user.name}`);
-  };
-
-  const handleLogout = useCallback(() => {
-    setCurrentUserId(null);
-    setManagerTabRequest(null);
-    clearCachedCustomerAppointments();
-    if (isWordPressApiEnabled()) {
-      void apiClient.logout();
-    }
-    pushToast('از حساب کاربری خارج شدید.', 'info');
-    if (activeView === 'customer' || activeView === 'manager' || activeView === 'admin') {
-      navigate('home');
-    }
-  }, [activeView, navigate, pushToast]);
-
-  const handleClaimAdmin = (payload: {
-    name: string;
-    phone: string;
-    email?: string;
-    passwordHash: string;
-  }): { error?: string } => {
-    if (!isSandboxRuntime) {
-      return { error: 'این قابلیت در محیط سرور زنده غیرفعال است.' };
-    }
-    const alreadyClaimed = db.users.some(
-      (u) => u.role === 'admin' && !u.id.startsWith('u-admin'),
-    );
-    if (alreadyClaimed) {
-      return { error: 'حساب مدیر اصلی قبلاً فعال شده است.' };
-    }
-    if (db.users.some((u) => u.phone === payload.phone)) {
-      return { error: 'این شماره موبایل قبلاً ثبت شده است.' };
-    }
-    const adminId = generateSecureId('adm');
-    const newAdmin: User = {
-      id: adminId,
-      name: payload.name.trim(),
-      phone: payload.phone.trim(),
-      email: payload.email?.trim() || undefined,
-      passwordHash: payload.passwordHash,
-      role: 'admin',
-      createdAt: new Date().toISOString(),
-    };
-    updateDb((prev) => ({
-      ...prev,
-      users: [...prev.users, newAdmin],
-    }));
-    setCurrentUserId(adminId);
-    setActiveView('admin');
-    syncBrowserUrl({ view: 'admin' });
-    pushToast(`حساب مدیر اصلی (${newAdmin.name}) فعال شد.`);
-    return {};
-  };
-
-  const handleRegister = (payload: RegisterUserOrBusinessPayload): { error?: string } => {
-    const res = buildRegistrationMutation(db, payload);
-    if (res.error || !res.updater || !res.nextUserId) return { error: res.error ?? 'خطا در ثبت اطلاعات.' };
-    updateDb(res.updater);
-    setCurrentUserId(res.nextUserId);
-    if (res.shouldRedirectManager) {
-      setActiveView('manager');
-      syncBrowserUrl({ view: 'manager' });
-    }
-    playUiSound('success');
-    if (res.toastText) pushToast(res.toastText);
-    return {};
-  };
+  const clearManagerTabRequest = useCallback(() => setManagerTabRequest(null), []);
+  const {
+    handleLogin,
+    handleLogout,
+    handleClaimAdmin,
+    handleRegister,
+    handleUpdateWorkingDays,
+    handleUpdateUserProfile,
+    handleToggleFavoriteTenant,
+    handleResetDemo,
+  } = useAppAccountActions({
+    db,
+    setDb,
+    updateDb,
+    currentUser,
+    activeView,
+    isSandboxRuntime,
+    sandboxHydratedRef,
+    setCurrentUserId,
+    setActiveView,
+    onClearManagerTabRequest: clearManagerTabRequest,
+    navigate,
+    syncBrowserUrl,
+    openAuth,
+    pushToast,
+  });
 
   const {
     handleCreateAppointment,
@@ -1206,140 +1157,6 @@ export default function App() {
     pushToast,
     openAuth,
   });
-
-  const handleUpdateWorkingDays = (
-    tenantId: string,
-    days: WorkingDay[],
-    interval: number,
-    options?: {
-      bufferMinutes?: number;
-      holidayDates?: string[];
-      dateOverrides?: Record<string, DateScheduleOverride>;
-      bookingWindowDays?: number;
-    },
-  ) => {
-    if (!canUserManageTenant(db, currentUser, tenantId, 'action:edit_catalog')) {
-      pushToast('شما مجاز به تغییر تقویم کاری این کسب‌وکار نیستید.', 'error');
-      return;
-    }
-    updateDb((prev) => ({
-      ...prev,
-      tenants: prev.tenants.map((t) =>
-        t.id === tenantId
-          ? {
-              ...t,
-              workingDays: days,
-              slotIntervalMinutes: interval,
-              ...(typeof options?.bufferMinutes === 'number'
-                ? { bufferMinutes: options.bufferMinutes }
-                : {}),
-              ...(Array.isArray(options?.holidayDates)
-                ? { holidayDates: options.holidayDates }
-                : {}),
-              ...(options?.dateOverrides !== undefined
-                ? { dateOverrides: options.dateOverrides }
-                : {}),
-              ...(typeof options?.bookingWindowDays === 'number'
-                ? { bookingWindowDays: options.bookingWindowDays }
-                : {}),
-            }
-          : t,
-      ),
-    }));
-    pushToast('ساعات کاری و تنظیمات تقویم با موفقیت ذخیره شد.', 'success');
-    if (isWordPressApiEnabled()) {
-      void apiClient
-        .updateWorkingDays(
-          tenantId,
-          days,
-          interval,
-          options?.bufferMinutes,
-          options?.holidayDates,
-          options?.dateOverrides,
-          options?.bookingWindowDays,
-        )
-        .catch(() => undefined);
-    }
-  };
-
-  const handleUpdateUserProfile = (patch: {
-    name?: string;
-    phone?: string;
-    email?: string;
-    city?: string;
-    bio?: string;
-    birthDate?: string;
-    specialtyTitle?: string;
-    avatarImage?: string;
-  }) => {
-    if (!currentUser) return;
-    updateDb((prev) => ({
-      ...prev,
-      users: prev.users.map((u) =>
-        u.id === currentUser.id
-          ? {
-              ...u,
-              name: patch.name !== undefined ? patch.name : u.name,
-              phone: patch.phone !== undefined ? patch.phone : u.phone,
-              email: patch.email !== undefined ? (patch.email || undefined) : u.email,
-              city: patch.city !== undefined ? (patch.city || undefined) : u.city,
-              bio: patch.bio !== undefined ? (patch.bio || undefined) : u.bio,
-              birthDate: patch.birthDate !== undefined ? (patch.birthDate || undefined) : u.birthDate,
-              specialtyTitle:
-                patch.specialtyTitle !== undefined
-                  ? patch.specialtyTitle || undefined
-                  : u.specialtyTitle,
-              avatarImage:
-                patch.avatarImage !== undefined ? (patch.avatarImage || undefined) : u.avatarImage,
-            }
-          : u,
-      ),
-    }));
-    if (isWordPressApiEnabled()) {
-      void apiClient.updateUserProfile(patch).catch(() => undefined);
-    }
-    pushToast('اطلاعات شخصی حساب با موفقیت ذخیره شد.');
-  };
-
-  const handleToggleFavoriteTenant = (tenantId: string) => {
-    if (!currentUser) {
-      openAuth('login', 'برای ذخیره کسب‌وکارهای محبوب و دسترسی سریع‌تر وارد حساب شوید.');
-      return;
-    }
-    const existingFavs = currentUser.favoriteTenantIds ?? [];
-    const exists = existingFavs.includes(tenantId);
-    const nextFavs = exists
-      ? existingFavs.filter((id) => id !== tenantId)
-      : [tenantId, ...existingFavs];
-    updateDb((prev) => ({
-      ...prev,
-      users: prev.users.map((u) =>
-        u.id === currentUser.id ? { ...u, favoriteTenantIds: nextFavs } : u,
-      ),
-    }));
-    if (isWordPressApiEnabled()) {
-      void apiClient.updateUserProfile({ favoriteTenantIds: nextFavs }).catch(() => undefined);
-    }
-    pushToast(
-      exists ? 'کسب‌وکار از فهرست محبوب شما حذف شد.' : 'کسب‌وکار به فهرست دسترسی سریع اضافه شد.',
-      exists ? 'info' : 'success',
-    );
-  };
-
-  const handleResetDemo = useCallback(() => {
-    if (!isSandboxRuntime) return;
-    void import('@/src/lib/repository').then(({ resetDatabase }) => {
-      const fresh = resetDatabase();
-      sandboxHydratedRef.current = true;
-      setDb(fresh);
-      setCurrentUserId(null);
-      setManagerTabRequest(null);
-      clearCachedCustomerAppointments();
-      setActiveView('home');
-      syncBrowserUrl({ view: 'home' });
-      pushToast('داده‌های نمونه به حالت اولیه بازگردانده شدند.', 'info');
-    });
-  }, [isSandboxRuntime, pushToast, syncBrowserUrl]);
 
   const handleOpenAuthDefault = useCallback((mode?: 'login' | 'register') => openAuth(mode), [openAuth]);
   const handleOpenSearchFromNav = useCallback(() => {
