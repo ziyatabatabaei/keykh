@@ -53,6 +53,7 @@ function readOrchestratorWithExtracted(rel: string, fsMod: typeof import('node:f
       rd('src/pages/TenantProfileView.tsx'),
       rd('src/components/tenant/TenantHeroSection.tsx'),
       rd('src/components/booking/TenantBookingWizardSection.tsx'),
+      rd('src/components/tenant/TenantServicesAndSpaceSection.tsx'),
     ].join('\n');
   }
   if (rel === 'src/components/admin/AdminCmsTab.tsx') {
@@ -2707,7 +2708,7 @@ test('Phase 7: MobilePanelNav, editable header CTA targets, admin user editor, c
 test('Phase 8: always-visible mobile bottom bar, mobile header overflow fix, back button rule, Bottom Sheet panel nav, integrated 2D services, special-offer plan & About trust/awards', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
-  const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+  const read = (rel: string) => readOrchestratorWithExtracted(rel, fs, path);
 
   const appSrc = read('src/App.tsx');
   assert.ok(appSrc.includes('overflow-x-clip'));
