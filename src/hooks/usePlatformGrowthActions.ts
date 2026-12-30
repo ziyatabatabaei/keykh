@@ -5,6 +5,7 @@ import { generateSecureId } from '@/src/lib/crypto';
 import {
   computeCashbackAmount,
   computeEligibleRefundAmount,
+  DEFAULT_WAITLIST_OFFER_MINUTES,
   findNextWaitlistMatch,
   resolveWalletScopeTenantId,
   SMS_CREDIT_PACKS,
@@ -70,38 +71,46 @@ function extractGrowthErrorMessage(err: unknown, fallback: string): string {
 
 export function applyWaitlistAutoFillOnCancel(
   prev: KeyKhalieDatabase,
-  cancelledAppt: Appointment,
+  cancelledAppt: Pick<Appointment, 'id' | 'tenantId' | 'date' | 'startTime' | 'serviceId'>,
   nowIso: string = new Date().toISOString(),
+  excludeIds?: Set<string>,
 ): { nextDb: KeyKhalieDatabase; notifiedEntry: WaitlistEntry | null } {
-  const match = findNextWaitlistMatch(prev, cancelledAppt);
+  const match = findNextWaitlistMatch(prev, cancelledAppt, excludeIds);
   if (!match) {
     return { nextDb: prev, notifiedEntry: null };
   }
 
+  const nowMs = Date.parse(nowIso) || Date.now();
+  const offerExpiresAt = new Date(nowMs + DEFAULT_WAITLIST_OFFER_MINUTES * 60_000).toISOString();
   const tenant = prev.tenants.find((t) => t.id === cancelledAppt.tenantId);
   const waitlistLog: NotificationLog = {
     id: generateSecureId('n-wl'),
     tenantId: cancelledAppt.tenantId,
-    appointmentId: cancelledAppt.id,
+    appointmentId: cancelledAppt.id || `waitlist-${match.id}`,
     recipientPhone: match.customerPhone,
     recipientName: match.customerName,
     recipientRole: 'customer',
     recipientUserId: match.customerId,
     channel: 'system',
     type: 'status_changed',
-    message: `یک زمان در تاریخ ${cancelledAppt.date} ساعت ${cancelledAppt.startTime} برای «${tenant?.name ?? 'کسب‌وکار'}» (${match.serviceName}) آزاد شد. برای رزرو سریع وارد پنل مشتری شوید.`,
+    message: `یک زمان در تاریخ ${cancelledAppt.date} ساعت ${cancelledAppt.startTime} برای «${tenant?.name ?? 'کسب‌وکار'}» (${match.serviceName}) آزاد شد. تا ${toPersianDigits(DEFAULT_WAITLIST_OFFER_MINUTES)} دقیقه آینده برای رزرو سریع اقدام کنید؛ در غیر این صورت نوبت خودکار به نفر بعدی واگذار می‌شود.`,
     status: 'sent',
     isRead: false,
     createdAt: nowIso,
   };
 
+  const updatedEntry: WaitlistEntry = {
+    ...match,
+    status: 'notified',
+    notifiedAt: nowIso,
+    offerExpiresAt,
+  };
+
   return {
-    notifiedEntry: { ...match, status: 'notified' },
+    notifiedEntry: updatedEntry,
     nextDb: {
       ...prev,
-      waitlist: (prev.waitlist ?? []).map((w) =>
-        w.id === match.id ? { ...w, status: 'notified' } : w,
-      ),
+      waitlist: (prev.waitlist ?? []).map((w) => (w.id === match.id ? updatedEntry : w)),
       notifications: [waitlistLog, ...prev.notifications],
     },
   };

@@ -9160,4 +9160,66 @@ test('UX Fixes: busy-slot waitlist scroll & CTA, manager personal bookings, and 
   assert.ok(nextBiz.includes('family.length >= 2'));
 });
 
+test('Waitlist Cascade (30m expiry + instant pass-on), cancel-alert bug fix, WP comment privacy, Admin personal bookings & Persian wrapping', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+
+  const { processExpiredWaitlistOffers, getWaitlistRemainingMinutes } = await import('../src/lib/phase4Helpers');
+  const seed = createSeedDatabase();
+  const baseMs = Date.parse('2026-12-29T12:00:00.000Z');
+  const expiredAt = new Date(baseMs - 60_000).toISOString();
+  const testDb = {
+    ...seed,
+    appointments: [],
+    waitlist: [
+      { id: 'wl-1', tenantId: 't-barber', serviceId: 's-1', serviceName: 'اصلاح', date: '2026-12-30', desiredTime: '10:00', customerId: 'u-1', customerName: 'نفر اول', customerPhone: '09120000001', status: 'notified' as const, notifiedAt: new Date(baseMs - 31 * 60_000).toISOString(), offerExpiresAt: expiredAt, createdAt: '2026-12-29T08:00:00.000Z' },
+      { id: 'wl-2', tenantId: 't-barber', serviceId: 's-1', serviceName: 'اصلاح', date: '2026-12-30', desiredTime: '10:00', customerId: 'u-2', customerName: 'نفر دوم', customerPhone: '09120000002', status: 'waiting' as const, createdAt: '2026-12-29T08:05:00.000Z' },
+      { id: 'wl-3', tenantId: 't-barber', serviceId: 's-1', serviceName: 'اصلاح', date: '2026-12-30', desiredTime: '10:00', customerId: 'u-3', customerName: 'نفر سوم', customerPhone: '09120000003', status: 'waiting' as const, createdAt: '2026-12-29T08:10:00.000Z' },
+    ],
+  };
+
+  // Person 1 expired -> automatically escalates to Person 2 with fresh 30m window, Person 3 remains waiting
+  const step1 = processExpiredWaitlistOffers(testDb, baseMs);
+  assert.equal(step1.changed, true);
+  assert.equal(step1.expiredCount, 1);
+  assert.equal(step1.escalatedCount, 1);
+  assert.equal(step1.nextDb.waitlist?.find((w) => w.id === 'wl-1')?.status, 'expired');
+  const wl2 = step1.nextDb.waitlist?.find((w) => w.id === 'wl-2');
+  assert.equal(wl2?.status, 'notified');
+  assert.equal(getWaitlistRemainingMinutes(wl2?.offerExpiresAt, baseMs), 30);
+  assert.equal(step1.nextDb.waitlist?.find((w) => w.id === 'wl-3')?.status, 'waiting');
+
+  // Person 2 expired -> automatically escalates to Person 3
+  const step2 = processExpiredWaitlistOffers(step1.nextDb, baseMs + 31 * 60_000);
+  assert.equal(step2.nextDb.waitlist?.find((w) => w.id === 'wl-2')?.status, 'expired');
+  assert.equal(step2.nextDb.waitlist?.find((w) => w.id === 'wl-3')?.status, 'notified');
+
+  // Ownership-based cancellation notification, legacy branch wallet scope, leave waitlist cascade
+  const apptActions = read('src/hooks/useAppointmentActions.ts');
+  assert.ok(apptActions.includes('const isByCustomer = isOwnerCustomer && !isOwnerManager && !isAdmin;'));
+  assert.ok(apptActions.includes("tenant.branchLinkStatus !== 'pending' &&"));
+  assert.ok(apptActions.includes('handleLeaveWaitlist'));
+  assert.ok(apptActions.includes('applyWaitlistAutoFillOnCancel'));
+
+  // WP comment privacy + growth waitlist FIFO/offerMinutes
+  const wpRest = read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php');
+  assert.ok(wpRest.includes("KK_Security::can_manage_platform( $request )"));
+  assert.ok(wpRest.includes("'approved'") && wpRest.includes('OPT_ARTICLE_COMMENTS'));
+  const wpGrowth = read('wordpress-plugin/keykhalie-core/includes/class-kk-growth-api.php');
+  assert.ok(wpGrowth.includes("'offerMinutes' => 30"));
+
+  // Admin personal bookings tab + Customer/Manager leave waitlist buttons + CSS/bundle hygiene
+  assert.ok(read('src/pages/AdminPanelView.tsx').includes("'my_bookings'") && read('src/pages/AdminPanelView.tsx').includes('ManagerPersonalBookingsCard'));
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('واگذاری به نفر بعدی') && read('src/pages/CustomerPanelView.tsx').includes('onLeaveWaitlist'));
+  assert.ok(read('src/components/manager/ManagerPersonalBookingsCard.tsx').includes('واگذاری به نفر بعدی'));
+  assert.ok(read('src/App.tsx').includes('processExpiredWaitlistOffers') && read('src/App.tsx').includes('handleLeaveWaitlist'));
+  assert.ok(read('src/index.css').includes('@source not "../tests";'));
+  assert.ok(!read('src/components/manager/ManagerGalleryTab.tsx').includes('line-clamp-1'));
+  assert.ok(!read('src/components/manager/ProfileLayoutBuilder.tsx').includes('truncate'));
+  assert.ok(!read('src/components/manager/ManagerContactTab.tsx').includes('truncate'));
+  assert.ok(!read('src/components/manager/AnalyticsReportTab.tsx').includes('truncate'));
+});
+
+
 

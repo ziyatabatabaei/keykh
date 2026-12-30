@@ -43,6 +43,7 @@ import { hexToRgba, resolveTenantAccentHex } from '@/src/lib/categoryDecor';
 import { sanitizeSafeHref } from '@/src/lib/security';
 import { playUiSound } from '@/src/lib/soundEffects';
 import { usePanelSwipe } from '@/src/hooks/usePanelSwipe';
+import { getWaitlistRemainingMinutes } from '@/src/lib/phase4Helpers';
 
 const CustomerProfileTab = lazy(() =>
   import('@/src/components/customer/CustomerProfileTab').then((m) => ({ default: m.CustomerProfileTab })),
@@ -119,6 +120,7 @@ interface CustomerPanelViewProps {
   onOpenAuth: (mode?: 'login' | 'register') => void;
   onOpenTenant: (slug: string) => void;
   onCancelAppointment: (appointmentId: string) => void;
+  onLeaveWaitlist?: (waitlistId: string) => void;
   onRescheduleAppointment?: (payload: {
     appointmentId: string;
     date: string;
@@ -166,6 +168,7 @@ export const CustomerPanelView = memo(function CustomerPanelView({
   onOpenAuth,
   onOpenTenant,
   onCancelAppointment,
+  onLeaveWaitlist,
   onRescheduleAppointment,
   onUpdateProfile,
   onToggleFavoriteTenant,
@@ -822,45 +825,70 @@ export const CustomerPanelView = memo(function CustomerPanelView({
                 <div className="kk-surface rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
                   {myWaitlist.map((item) => {
                     const t = db.tenants.find((tn) => tn.id === item.tenantId);
+                    const remainingMin = item.status === 'notified' ? getWaitlistRemainingMinutes(item.offerExpiresAt) : null;
                     return (
                       <div
                         key={item.id}
                         className="p-4 flex flex-wrap items-center justify-between gap-2 text-xs"
                       >
-                        <div>
-                          <div className="font-bold text-slate-900 dark:text-slate-100">
+                        <div className="space-y-0.5">
+                          <div className="font-bold text-slate-900 dark:text-slate-100 break-words">
                             {t?.name ?? 'کسب‌وکار'} · {item.serviceName}
                           </div>
-                          <div className="text-slate-500 dark:text-slate-400 mt-0.5">
+                          <div className="text-slate-500 dark:text-slate-400">
                             {formatJalaliDate(item.date)} · ساعت <span className="font-mono-num">{toPersianDigits(item.desiredTime)}</span>
                           </div>
+                          {item.status === 'notified' && remainingMin !== null && remainingMin > 0 && (
+                            <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                              مهلت رزرو سریع: {toPersianDigits(remainingMin)} دقیقه دیگر
+                            </div>
+                          )}
                         </div>
-                        {item.status === 'notified' ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                              نوبت خالی شد!
+                        <div className="flex flex-wrap items-center gap-2">
+                          {item.status === 'notified' ? (
+                            <>
+                              <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                                نوبت خالی شد!
+                              </span>
+                              {t && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (onRepeatBooking) {
+                                      onRepeatBooking({ tenantSlug: t.slug, serviceId: item.serviceId });
+                                    } else {
+                                      onOpenTenant(t.slug);
+                                    }
+                                  }}
+                                  className="rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 font-bold cursor-pointer whitespace-nowrap"
+                                >
+                                  رزرو سریع
+                                </button>
+                              )}
+                            </>
+                          ) : item.status === 'expired' ? (
+                            <span className="font-semibold text-slate-500 dark:text-slate-400">
+                              مهلت به پایان رسید
                             </span>
-                            {t && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (onRepeatBooking) {
-                                    onRepeatBooking({ tenantSlug: t.slug, serviceId: item.serviceId });
-                                  } else {
-                                    onOpenTenant(t.slug);
-                                  }
-                                }}
-                                className="rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 font-bold cursor-pointer whitespace-nowrap"
-                              >
-                                رزرو سریع
-                              </button>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="font-semibold text-amber-700 dark:text-amber-300">
-                            در انتظار آزاد شدن ساعت
-                          </span>
-                        )}
+                          ) : item.status === 'booked' ? (
+                            <span className="font-semibold text-teal-700 dark:text-blue-300">
+                              رزرو شده
+                            </span>
+                          ) : (
+                            <span className="font-semibold text-amber-700 dark:text-amber-300">
+                              در انتظار آزاد شدن ساعت
+                            </span>
+                          )}
+                          {onLeaveWaitlist && (item.status === 'waiting' || item.status === 'notified') && (
+                            <button
+                              type="button"
+                              onClick={() => onLeaveWaitlist(item.id)}
+                              className="rounded-lg border border-rose-300/80 dark:border-rose-800 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/35 cursor-pointer whitespace-nowrap"
+                            >
+                              {item.status === 'notified' ? 'واگذاری به نفر بعدی' : 'انصراف از لیست'}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })}

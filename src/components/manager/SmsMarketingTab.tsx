@@ -260,7 +260,7 @@ export function SmsMarketingTab({
             <div key={rule.id} className="p-4 sm:p-5 space-y-2.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-sm font-bold text-slate-900 dark:text-slate-50 truncate">
+                  <span className="text-sm font-bold text-slate-900 dark:text-slate-50 break-words">
                     {rule.title}
                   </span>
                   <FieldInfoPopover
@@ -557,7 +557,7 @@ export function SmsMarketingTab({
             {tenantLogs.map((log) => (
               <div key={log.id} className="px-4 sm:px-5 py-3 space-y-1 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="font-semibold text-slate-900 dark:text-slate-100 truncate min-w-0">
+                  <div className="font-semibold text-slate-900 dark:text-slate-100 break-words min-w-0">
                     {log.recipientName}{' '}
                     <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
                       ({log.recipientPhone})
@@ -640,7 +640,7 @@ export function SmsMarketingTab({
                     <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
                       {chip.label}
                     </div>
-                    <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-[10.5px] text-slate-500 dark:text-slate-400 break-words leading-4">
                       مثال: {chip.sample}
                     </div>
                   </div>
@@ -702,7 +702,7 @@ export function SmsMarketingTab({
                 <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-teal-50 dark:bg-blue-950/60 text-teal-700 dark:text-blue-400 border border-teal-200/80 dark:border-blue-800/70">
                   <Eye className="w-4 h-4" />
                 </span>
-                <h3 id="kk-sms-preview-title" className="text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                <h3 id="kk-sms-preview-title" className="text-sm font-extrabold text-slate-900 dark:text-slate-50 break-words">
                   پیش‌نمایش: {activePreviewRule.title}
                 </h3>
               </div>

@@ -616,7 +616,7 @@ export function AdminMenusAndRoadmapEditor({
                         {toPersianDigits(idx + 1)}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                        <div className="text-sm font-bold text-slate-900 dark:text-slate-100 break-words">
                           {item.label}
                         </div>
                         <div className="text-[11px] text-slate-600 dark:text-slate-400">

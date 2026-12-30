@@ -520,12 +520,19 @@ class KK_Growth_API {
 				}
 			)
 		);
+		usort(
+			$filtered,
+			static function ( array $a, array $b ): int {
+				return strcmp( (string) ( $a['createdAt'] ?? '' ), (string) ( $b['createdAt'] ?? '' ) );
+			}
+		);
 
 		return new WP_REST_Response(
 			[
-				'tenantId' => $canonical_id,
-				'date'     => $date,
-				'entries'  => $filtered,
+				'tenantId'     => $canonical_id,
+				'date'         => $date,
+				'offerMinutes' => 30,
+				'entries'      => $filtered,
 			],
 			200
 		);

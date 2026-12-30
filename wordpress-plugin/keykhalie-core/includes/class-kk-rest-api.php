@@ -55,8 +55,21 @@ class KK_REST_API {
 			array(
 				array(
 					'methods'             => WP_REST_Server::READABLE,
-					'callback'            => function () {
-						return rest_ensure_response( KK_WP_Sync::get_json_option( KK_WP_Sync::OPT_ARTICLE_COMMENTS, array() ) );
+					'callback'            => function ( WP_REST_Request $request ) {
+						$all      = KK_WP_Sync::get_json_option( KK_WP_Sync::OPT_ARTICLE_COMMENTS, array() );
+						$comments = is_array( $all ) ? $all : array();
+						if ( KK_Security::can_manage_platform( $request ) ) {
+							return rest_ensure_response( array_values( $comments ) );
+						}
+						$public = array_values(
+							array_filter(
+								$comments,
+								static function ( $item ): bool {
+									return is_array( $item ) && ( $item['status'] ?? 'approved' ) === 'approved';
+								}
+							)
+						);
+						return rest_ensure_response( $public );
 					},
 					'permission_callback' => '__return_true',
 				),

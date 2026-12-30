@@ -1,6 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { ArrowLeft, BellRing, CalendarDays, Clock, Store, XCircle } from 'lucide-react';
 import { formatJalaliDate, formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
+import { getWaitlistRemainingMinutes } from '@/src/lib/phase4Helpers';
 import type { KeyKhalieDatabase, User } from '@/src/types/contracts';
 
 interface ManagerPersonalBookingsCardProps {
@@ -8,6 +9,7 @@ interface ManagerPersonalBookingsCardProps {
   currentUser: User;
   onOpenTenant?: (slug: string) => void;
   onCancelAppointment?: (appointmentId: string) => void;
+  onLeaveWaitlist?: (waitlistId: string) => void;
   onOpenCustomerPanel?: () => void;
 }
 
@@ -35,6 +37,7 @@ export const ManagerPersonalBookingsCard = memo(function ManagerPersonalBookings
   currentUser,
   onOpenTenant,
   onCancelAppointment,
+  onLeaveWaitlist,
   onOpenCustomerPanel,
 }: ManagerPersonalBookingsCardProps) {
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
@@ -59,7 +62,9 @@ export const ManagerPersonalBookingsCard = memo(function ManagerPersonalBookings
   const myWaitlist = useMemo(
     () =>
       (db.waitlist ?? []).filter(
-        (w) => w.customerId === currentUser.id && w.status === 'waiting',
+        (w) =>
+          w.customerId === currentUser.id &&
+          (w.status === 'waiting' || w.status === 'notified'),
       ),
     [currentUser.id, db.waitlist],
   );
@@ -198,24 +203,49 @@ export const ManagerPersonalBookingsCard = memo(function ManagerPersonalBookings
           <div className="divide-y divide-amber-200/70 dark:divide-amber-900/50">
             {myWaitlist.map((entry) => {
               const biz = tenantMap.get(entry.tenantId);
+              const remainingMin =
+                entry.status === 'notified'
+                  ? getWaitlistRemainingMinutes(entry.offerExpiresAt)
+                  : null;
               return (
                 <div
                   key={entry.id}
-                  className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
                 >
-                  <div className="text-amber-900 dark:text-amber-200 break-words">
-                    <strong>{biz?.name ?? 'کسب‌وکار'}</strong> — {entry.serviceName} ·{' '}
-                    {formatJalaliDate(entry.date)} ساعت {toPersianDigits(entry.desiredTime)}
+                  <div className="space-y-0.5 text-amber-900 dark:text-amber-200 break-words">
+                    <div>
+                      <strong>{biz?.name ?? 'کسب‌وکار'}</strong> — {entry.serviceName} ·{' '}
+                      {formatJalaliDate(entry.date)} ساعت {toPersianDigits(entry.desiredTime)}
+                    </div>
+                    {entry.status === 'notified' && (
+                      <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                        نوبت خالی شد!
+                        {remainingMin !== null && remainingMin > 0
+                          ? ` مهلت رزرو سریع: ${toPersianDigits(remainingMin)} دقیقه دیگر`
+                          : ''}
+                      </div>
+                    )}
                   </div>
-                  {biz && onOpenTenant && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenTenant(biz.slug)}
-                      className="text-[11px] font-bold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer shrink-0"
-                    >
-                      صفحه مجموعه
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {biz && onOpenTenant && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenTenant(biz.slug)}
+                        className="rounded-lg border border-amber-400/70 dark:border-amber-700 px-2.5 py-1 text-[11px] font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/30 cursor-pointer"
+                      >
+                        {entry.status === 'notified' ? 'رزرو سریع' : 'صفحه مجموعه'}
+                      </button>
+                    )}
+                    {onLeaveWaitlist && (
+                      <button
+                        type="button"
+                        onClick={() => onLeaveWaitlist(entry.id)}
+                        className="rounded-lg border border-rose-300/80 dark:border-rose-800 px-2.5 py-1 text-[11px] font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/35 cursor-pointer"
+                      >
+                        {entry.status === 'notified' ? 'واگذاری به نفر بعدی' : 'انصراف از لیست'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}

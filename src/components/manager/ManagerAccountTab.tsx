@@ -28,6 +28,7 @@ interface ManagerAccountTabProps {
   }) => void;
   onOpenTenant?: (slug: string) => void;
   onCancelPersonalAppointment?: (appointmentId: string) => void;
+  onLeaveWaitlist?: (waitlistId: string) => void;
   onOpenCustomerPanel?: () => void;
 }
 
@@ -37,6 +38,7 @@ export function ManagerAccountTab({
   onUpdateUserProfile,
   onOpenTenant,
   onCancelPersonalAppointment,
+  onLeaveWaitlist,
   onOpenCustomerPanel,
 }: ManagerAccountTabProps) {
   const personalActiveCount = useMemo(
@@ -137,6 +139,7 @@ export function ManagerAccountTab({
             currentUser={currentUser}
             onOpenTenant={onOpenTenant}
             onCancelAppointment={onCancelPersonalAppointment}
+            onLeaveWaitlist={onLeaveWaitlist}
             onOpenCustomerPanel={onOpenCustomerPanel}
           />
         </Suspense>

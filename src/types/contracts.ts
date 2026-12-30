@@ -604,7 +604,9 @@ export interface WaitlistEntry {
   customerId: string;
   customerName: string;
   customerPhone: string;
-  status: 'waiting' | 'notified';
+  status: 'waiting' | 'notified' | 'expired' | 'booked';
+  notifiedAt?: string;
+  offerExpiresAt?: string;
   createdAt: string;
 }
 

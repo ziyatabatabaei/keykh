@@ -317,6 +317,7 @@ interface ManagerPanelViewProps {
   onActiveTenantChange?: (tenantId: string | null) => void;
   onReturnToAdmin?: () => void;
   onOpenCustomerPanel?: () => void;
+  onLeaveWaitlist?: (waitlistId: string) => void;
 }
 
 export const ManagerPanelView = memo(function ManagerPanelView({
@@ -332,7 +333,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
   onSaveGiftCard, onDeleteGiftCard, onGoToRegisterBranch,
   branchActions, phase6Actions,
   onCreateTicket, onReplyTicket, onUpdateTicketStatus,
-  onSendAppointmentMessage, onMarkNotificationsRead, onActiveTabChange, onActiveTenantChange, onReturnToAdmin, onOpenCustomerPanel,
+  onSendAppointmentMessage, onMarkNotificationsRead, onActiveTabChange, onActiveTenantChange, onReturnToAdmin, onOpenCustomerPanel, onLeaveWaitlist,
 }: ManagerPanelViewProps) {
   const [tab, setTab] = useState<ManagerTab>(requestedTab?.tab ?? 'overview');
   const [offersSubTab, setOffersSubTab] = useState<OffersSubTab>('codes');
@@ -1421,6 +1422,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                 onUpdateUserProfile={onUpdateUserProfile}
                 onOpenTenant={onOpenTenant}
                 onCancelPersonalAppointment={(id) => onUpdateAppointmentStatus(id, 'cancelled')}
+                onLeaveWaitlist={onLeaveWaitlist}
                 onOpenCustomerPanel={onOpenCustomerPanel}
               />
             </Suspense>

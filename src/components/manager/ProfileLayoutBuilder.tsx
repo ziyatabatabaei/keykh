@@ -130,10 +130,10 @@ export function ProfileLayoutBuilder({
                   {toPersianDigits(idx + 1)}
                 </span>
                 <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                  <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 break-words">
                     {meta.label}
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 break-words leading-4">
                     {meta.hint}
                   </div>
                 </div>

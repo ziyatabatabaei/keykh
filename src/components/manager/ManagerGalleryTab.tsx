@@ -196,7 +196,7 @@ export function ManagerGalleryTab({
                 <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   {item.title}
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400 break-words leading-5">
                   {item.caption}
                 </p>
                 {showAlbumSelect && canAssignAlbums && (
@@ -375,7 +375,7 @@ export function ManagerGalleryTab({
                           ({toPersianDigits(count)} عکس)
                         </span>
                         {alb.description && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words leading-4">
                             {alb.description}
                           </p>
                         )}

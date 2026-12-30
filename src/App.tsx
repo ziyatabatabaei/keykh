@@ -56,7 +56,7 @@ import { useBranchActions } from '@/src/hooks/useBranchActions';
 import { usePlatformGrowthActions } from '@/src/hooks/usePlatformGrowthActions';
 import { useAppointmentActions } from '@/src/hooks/useAppointmentActions';
 import { useCommunityActions } from '@/src/hooks/useCommunityActions';
-import { buildRepeatBookingQuery } from '@/src/lib/phase4Helpers';
+import { buildRepeatBookingQuery, processExpiredWaitlistOffers } from '@/src/lib/phase4Helpers';
 import { buildRegistrationMutation, type RegisterUserOrBusinessPayload } from '@/src/lib/registrationHelper';
 import { useAdminActions } from '@/src/hooks/useAdminActions';
 import { Navbar } from '@/src/components/layout/Navbar';
@@ -701,6 +701,23 @@ export default function App() {
     };
   }, [activeView, manageableTenantIdsKey]);
 
+  const hasTimedWaitlistOffer = useMemo(
+    () => (db.waitlist ?? []).some((w) => w.status === 'notified' && Boolean(w.offerExpiresAt)),
+    [db.waitlist],
+  );
+  useEffect(() => {
+    if (!hasTimedWaitlistOffer) return;
+    const sweep = () => {
+      setDb((prev) => {
+        const res = processExpiredWaitlistOffers(prev, Date.now());
+        return res.changed ? res.nextDb : prev;
+      });
+    };
+    sweep();
+    const timer = window.setInterval(sweep, 60_000);
+    return () => window.clearInterval(timer);
+  }, [hasTimedWaitlistOffer]);
+
   const updateDb = useCallback((updater: (prev: KeyKhalieDatabase) => KeyKhalieDatabase) => {
     setDb((prev) => updater(prev));
   }, []);
@@ -1084,6 +1101,7 @@ export default function App() {
     handleSendAppointmentMessage,
     handleMarkNotificationsRead,
     handleJoinWaitlist,
+    handleLeaveWaitlist,
   } = useAppointmentActions({
     db,
     updateDb,
@@ -1804,6 +1822,7 @@ export default function App() {
             onOpenAuth={(mode) => openAuth(mode)}
             onOpenTenant={openTenant}
             onCancelAppointment={(id) => handleUpdateAppointmentStatus(id, 'cancelled')}
+            onLeaveWaitlist={handleLeaveWaitlist}
             onRescheduleAppointment={handleRescheduleAppointment}
             onUpdateProfile={handleUpdateUserProfile}
             onToggleFavoriteTenant={handleToggleFavoriteTenant}
@@ -1878,6 +1897,7 @@ export default function App() {
             onActiveTenantChange={setManagerActiveTenantId}
             onReturnToAdmin={() => navigate('admin')}
             onOpenCustomerPanel={() => navigate('customer')}
+            onLeaveWaitlist={handleLeaveWaitlist}
           />
         )}
 
@@ -1919,6 +1939,9 @@ export default function App() {
             onUpdateTicketStatus={handleUpdateTicketStatus}
             onAdminUpdateUser={handleAdminUpdateUser}
             onEnterSupportPanel={(tenantId) => { setManagerTabRequest({ tab: 'overview', tenantId, supportMode: true, nonce: Date.now() }); navigate('manager'); }}
+            onCancelPersonalAppointment={(id) => handleUpdateAppointmentStatus(id, 'cancelled')}
+            onLeaveWaitlist={handleLeaveWaitlist}
+            onOpenCustomerPanel={() => navigate('customer')}
             onActiveTabChange={setActiveAdminTab}
           />
         )}

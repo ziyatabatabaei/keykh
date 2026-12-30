@@ -114,22 +114,150 @@ export function computeEligibleRefundAmount(
   return Math.max(0, Math.round((paidBase * (100 - penaltyPct)) / 100));
 }
 
+export const DEFAULT_WAITLIST_OFFER_MINUTES = 30;
+
+export function getWaitlistRemainingMinutes(
+  offerExpiresAt?: string,
+  nowMs: number = Date.now(),
+): number | null {
+  if (!offerExpiresAt) return null;
+  const expiresMs = Date.parse(offerExpiresAt);
+  if (!Number.isFinite(expiresMs)) return null;
+  const diffMs = expiresMs - nowMs;
+  if (diffMs <= 0) return 0;
+  return Math.ceil(diffMs / 60000);
+}
+
 export function findNextWaitlistMatch(
   db: KeyKhalieDatabase,
-  cancelledAppt: Appointment,
+  target: Pick<Appointment, 'tenantId' | 'date' | 'serviceId'>,
+  excludeIds?: Set<string>,
 ): WaitlistEntry | null {
   const entries = (db.waitlist ?? [])
     .filter(
       (w) =>
         w.status === 'waiting' &&
-        w.tenantId === cancelledAppt.tenantId &&
-        w.date === cancelledAppt.date,
+        w.tenantId === target.tenantId &&
+        w.date === target.date &&
+        (!excludeIds || !excludeIds.has(w.id)),
     )
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
   if (entries.length === 0) return null;
-  const exactService = entries.find((e) => e.serviceId === cancelledAppt.serviceId);
+  const exactService = entries.find((e) => e.serviceId === target.serviceId);
   return exactService ?? entries[0];
+}
+
+export function processExpiredWaitlistOffers(
+  db: KeyKhalieDatabase,
+  nowMs: number = Date.now(),
+): {
+  nextDb: KeyKhalieDatabase;
+  expiredCount: number;
+  escalatedCount: number;
+  changed: boolean;
+} {
+  const list = db.waitlist ?? [];
+  if (list.length === 0) {
+    return { nextDb: db, expiredCount: 0, escalatedCount: 0, changed: false };
+  }
+
+  const overdue = list.filter((w) => {
+    if (w.status !== 'notified' || !w.offerExpiresAt) return false;
+    const exp = Date.parse(w.offerExpiresAt);
+    return Number.isFinite(exp) && exp <= nowMs;
+  });
+
+  if (overdue.length === 0) {
+    return { nextDb: db, expiredCount: 0, escalatedCount: 0, changed: false };
+  }
+
+  const nowIso = new Date(nowMs).toISOString();
+  const nextExpiryIso = new Date(nowMs + DEFAULT_WAITLIST_OFFER_MINUTES * 60_000).toISOString();
+  let nextWaitlist = list.slice();
+  const newNotifications = [...db.notifications];
+  let expiredCount = 0;
+  let escalatedCount = 0;
+  const claimedNextIds = new Set<string>();
+
+  for (const entry of overdue) {
+    const idx = nextWaitlist.findIndex((w) => w.id === entry.id);
+    if (idx === -1) continue;
+
+    const alreadyBookedByUser = db.appointments.some(
+      (a) =>
+        a.tenantId === entry.tenantId &&
+        a.date === entry.date &&
+        a.customerId === entry.customerId &&
+        a.status !== 'cancelled' &&
+        a.status !== 'no_show',
+    );
+    if (alreadyBookedByUser) {
+      nextWaitlist[idx] = { ...entry, status: 'booked' };
+      continue;
+    }
+
+    nextWaitlist[idx] = { ...entry, status: 'expired' };
+    expiredCount += 1;
+
+    const tenant = db.tenants.find((t) => t.id === entry.tenantId);
+    newNotifications.unshift({
+      id: `n-wle-${Date.now()}-${expiredCount}`,
+      tenantId: entry.tenantId,
+      appointmentId: `waitlist-${entry.id}`,
+      recipientPhone: entry.customerPhone,
+      recipientName: entry.customerName,
+      recipientRole: 'customer',
+      recipientUserId: entry.customerId,
+      channel: 'system',
+      type: 'status_changed',
+      message: `مهلت رزرو سریع ساعت ${entry.desiredTime} در «${tenant?.name ?? 'کسب‌وکار'}» به پایان رسید و نوبت به نفر بعدی لیست انتظار واگذار شد.`,
+      status: 'sent',
+      isRead: false,
+      createdAt: nowIso,
+    });
+
+    const nextCandidate = findNextWaitlistMatch(
+      { ...db, waitlist: nextWaitlist },
+      entry,
+      claimedNextIds,
+    );
+    if (nextCandidate) {
+      claimedNextIds.add(nextCandidate.id);
+      const nextIdx = nextWaitlist.findIndex((w) => w.id === nextCandidate.id);
+      if (nextIdx !== -1) {
+        nextWaitlist[nextIdx] = {
+          ...nextCandidate,
+          status: 'notified',
+          notifiedAt: nowIso,
+          offerExpiresAt: nextExpiryIso,
+        };
+        escalatedCount += 1;
+        newNotifications.unshift({
+          id: `n-wln-${Date.now()}-${escalatedCount}`,
+          tenantId: entry.tenantId,
+          appointmentId: `waitlist-${nextCandidate.id}`,
+          recipientPhone: nextCandidate.customerPhone,
+          recipientName: nextCandidate.customerName,
+          recipientRole: 'customer',
+          recipientUserId: nextCandidate.customerId,
+          channel: 'system',
+          type: 'status_changed',
+          message: `نوبت خالی‌شده در تاریخ ${nextCandidate.date} ساعت ${nextCandidate.desiredTime} برای «${tenant?.name ?? 'کسب‌وکار'}» (${nextCandidate.serviceName}) اکنون به شما رسید. تا ${DEFAULT_WAITLIST_OFFER_MINUTES} دقیقه آینده برای رزرو سریع اقدام کنید.`,
+          status: 'sent',
+          isRead: false,
+          createdAt: nowIso,
+        });
+      }
+    }
+  }
+
+  return {
+    nextDb: { ...db, waitlist: nextWaitlist, notifications: newNotifications },
+    expiredCount,
+    escalatedCount,
+    changed: true,
+  };
 }
 
 export function getLastRepeatableBooking(

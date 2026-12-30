@@ -171,7 +171,7 @@ export function ManagerContactTab({
                 key={ch.id}
                 className="flex items-center justify-between gap-2 py-2.5 text-xs"
               >
-                <div className="min-w-0 truncate">
+                <div className="min-w-0 break-words">
                   <span className="font-bold text-slate-900 dark:text-slate-100">{ch.label}</span>
                   <span className="text-slate-500 dark:text-slate-400 mx-2">·</span>
                   <span className="font-mono-num text-teal-700 dark:text-blue-300" dir="ltr">

@@ -333,7 +333,7 @@ export function AnalyticsReportTab({
               {analytics.byService.slice(0, 6).map((item, idx) => (
                 <div key={item.id} className="py-2.5 space-y-1">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 break-words">
                       {item.name}
                     </span>
                     <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums shrink-0">
@@ -369,7 +369,7 @@ export function AnalyticsReportTab({
               {analytics.byResource.slice(0, 6).map((item, idx) => (
                 <div key={item.id} className="py-2.5 space-y-1">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 break-words">
                       {item.name}
                     </span>
                     <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums shrink-0">

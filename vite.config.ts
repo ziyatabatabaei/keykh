@@ -55,6 +55,7 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id: string) {
+            if (id.includes('/src/hooks/') && id.includes('Actions.ts')) return 'app-actions';
             if (!id.includes('node_modules')) return undefined;
             if (id.includes('/three/examples/')) return 'vendor-three-addons';
             if (id.includes('/three/')) return 'vendor-three';

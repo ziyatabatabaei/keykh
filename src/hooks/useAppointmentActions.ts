@@ -257,7 +257,9 @@ export function useAppointmentActions({
     const walletRedeemDesc = `استفاده از کیف پول برای نوبت ${appointment.trackingCode}`;
 
     const scopeTenantId =
-      tenant.branchLinkStatus === 'approved' && tenant.parentTenantId
+      tenant.parentTenantId &&
+      tenant.branchLinkStatus !== 'pending' &&
+      tenant.branchLinkStatus !== 'rejected'
         ? tenant.parentTenantId
         : tenant.id;
     const normPhone = targetCustomerPhone.replace(/[^\d]/g, '');
@@ -306,10 +308,19 @@ export function useAppointmentActions({
           nextPassports = [syncedPassportEntry, ...nextPassports];
         }
       }
+      const nextWaitlist = (prev.waitlist ?? []).map((w) =>
+        (w.status === 'waiting' || w.status === 'notified') &&
+        w.tenantId === payload.tenantId &&
+        w.date === payload.date &&
+        w.customerId === targetCustomerId
+          ? { ...w, status: 'booked' as const }
+          : w,
+      );
       const nextBase: KeyKhalieDatabase = {
         ...prev,
         appointments: [appointment, ...prev.appointments],
         notifications: [...newLogs, ...prev.notifications],
+        waitlist: nextWaitlist,
         ...(shouldSyncPassport ? { servicePassports: nextPassports } : {}),
         ...(payload.discountCode
           ? {
@@ -418,7 +429,7 @@ export function useAppointmentActions({
     const tenant = db.tenants.find((t) => t.id === appt.tenantId);
     const statusLabel = getAppointmentStatusMeta(status).label;
     const nowIso = new Date().toISOString();
-    const isByCustomer = currentUser.role === 'customer';
+    const isByCustomer = isOwnerCustomer && !isOwnerManager && !isAdmin;
     const alertLog: NotificationLog = {
       id: `n-st-${Date.now()}`,
       tenantId: appt.tenantId,
@@ -672,6 +683,7 @@ export function useAppointmentActions({
     }
     const existing = (db.waitlist ?? []).some(
       (w) =>
+        (w.status === 'waiting' || w.status === 'notified') &&
         w.customerId === currentUser.id &&
         w.tenantId === payload.tenantId &&
         w.date === payload.date &&
@@ -704,6 +716,44 @@ export function useAppointmentActions({
     return true;
   };
 
+  const handleLeaveWaitlist = (waitlistId: string) => {
+    if (!currentUser) return;
+    const entry = (db.waitlist ?? []).find((w) => w.id === waitlistId);
+    if (!entry) return;
+    if (entry.customerId !== currentUser.id && currentUser.role !== 'admin') {
+      pushToast('شما مجاز به حذف این درخواست لیست انتظار نیستید.', 'error');
+      return;
+    }
+    const wasNotified = entry.status === 'notified';
+    const nowIso = new Date().toISOString();
+    let escalatedName: string | null = null;
+    updateDb((prev) => {
+      const removedDb: KeyKhalieDatabase = {
+        ...prev,
+        waitlist: (prev.waitlist ?? []).filter((w) => w.id !== waitlistId),
+      };
+      if (!wasNotified) return removedDb;
+      const wl = applyWaitlistAutoFillOnCancel(
+        removedDb,
+        {
+          id: '',
+          tenantId: entry.tenantId,
+          date: entry.date,
+          startTime: entry.desiredTime,
+          serviceId: entry.serviceId,
+        },
+        nowIso,
+      );
+      escalatedName = wl.notifiedEntry?.customerName ?? null;
+      return wl.nextDb;
+    });
+    if (escalatedName) {
+      pushToast(`انصراف ثبت شد و فرصت رزرو بلافاصله به نفر بعدی (${escalatedName}) واگذار شد.`);
+    } else {
+      pushToast('درخواست شما از لیست انتظار حذف شد.');
+    }
+  };
+
   return {
     handleCreateAppointment,
     handleUpdateAppointmentStatus,
@@ -711,5 +761,6 @@ export function useAppointmentActions({
     handleSendAppointmentMessage,
     handleMarkNotificationsRead,
     handleJoinWaitlist,
+    handleLeaveWaitlist,
   };
 }

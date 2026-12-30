@@ -1,4 +1,9 @@
 @import "tailwindcss";
+@source not "../tests";
+@source not "../wordpress-plugin";
+@source not "../deploy";
+@source not "../scripts";
+@source not "../*.md";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Self-hosted Vazirmatn WOFF2 (zero external Google Fonts dependency) */

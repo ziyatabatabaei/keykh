@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Building2,
+  CalendarDays,
   Check,
   FileEdit,
   Layers,
@@ -89,6 +90,7 @@ const AdminBranchActionsModal = lazy(() =>
     default: m.AdminBranchActionsModal,
   })),
 );
+const ManagerPersonalBookingsCard = lazy(() => import('@/src/components/manager/ManagerPersonalBookingsCard').then((m) => ({ default: m.ManagerPersonalBookingsCard })));
 import { MobilePanelNav } from '@/src/components/layout/MobilePanelNav';
 import { FieldInfoPopover } from '@/src/components/ui/FieldInfoPopover';
 import { SmartSelect } from '@/src/components/ui/SmartSelectField';
@@ -112,7 +114,8 @@ type AdminTab =
   | 'menus'
   | 'cms'
   | 'users'
-  | 'tickets';
+  | 'tickets'
+  | 'my_bookings';
 
 interface AdminPanelViewProps {
   db: KeyKhalieDatabase;
@@ -189,6 +192,9 @@ interface AdminPanelViewProps {
     },
   ) => Promise<{ error?: string }>;
   onEnterSupportPanel?: (tenantId: string) => void;
+  onCancelPersonalAppointment?: (appointmentId: string) => void;
+  onLeaveWaitlist?: (waitlistId: string) => void;
+  onOpenCustomerPanel?: () => void;
   onActiveTabChange?: (tab: AdminTab) => void;
 }
 
@@ -228,6 +234,9 @@ export const AdminPanelView = memo(function AdminPanelView({
   onUpdateTicketStatus,
   onAdminUpdateUser,
   onEnterSupportPanel,
+  onCancelPersonalAppointment,
+  onLeaveWaitlist,
+  onOpenCustomerPanel,
   onActiveTabChange,
 }: AdminPanelViewProps) {
   const [tab, setTab] = useState<AdminTab>(requestedTab?.tab ?? 'plans');
@@ -366,6 +375,7 @@ export const AdminPanelView = memo(function AdminPanelView({
         },
       ],
     },
+    ...(currentUser ? [{ id: 'personal', title: 'حساب من', items: [{ id: 'my_bookings' as AdminTab, label: 'نوبت‌های من', icon: <CalendarDays className="w-4 h-4" />, badge: db.appointments.filter((a) => a.customerId === currentUser.id && (a.status === 'pending' || a.status === 'confirmed')).length || undefined }] }] : []),
   ];
   const navItems = navGroups.flatMap((g) => g.items);
 
@@ -1674,6 +1684,12 @@ export const AdminPanelView = memo(function AdminPanelView({
                 onReplyTicket={onReplyTicket}
                 onUpdateTicketStatus={onUpdateTicketStatus}
               />
+            </Suspense>
+          )}
+
+          {tab === 'my_bookings' && currentUser && (
+            <Suspense fallback={<div className="kk-surface rounded-2xl h-56 animate-pulse" />}>
+              <ManagerPersonalBookingsCard db={db} currentUser={currentUser} onOpenTenant={onOpenTenant} onCancelAppointment={onCancelPersonalAppointment} onLeaveWaitlist={onLeaveWaitlist} onOpenCustomerPanel={onOpenCustomerPanel} />
             </Suspense>
           )}
         </div>
