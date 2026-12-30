@@ -9236,6 +9236,11 @@ test('WalkInLiveQueueCard & PublicLiveQueueModal: clear Now Serving stage, FIFO 
   assert.ok(modal.includes('نوبت در حال فراخوانی') && modal.includes('نوبت‌های بعدی به ترتیب'));
   assert.ok(modal.includes('نفر بعدی') && modal.includes('data-swipe-ignore="true"'));
   assert.ok(modal.includes('maskQueueDisplayName') && modal.includes('بروزرسانی خودکار هر ۱۵ ثانیه'));
+  assert.ok(
+    modal.includes('kk-popup-aura') &&
+      modal.includes('kk-popup-aura-inner') &&
+      modal.includes('bg-white dark:bg-slate-900'),
+  );
   assert.ok(!modal.includes('<select') && !modal.includes('type="number"') && !modal.includes('dangerouslySetInnerHTML'));
 });
 

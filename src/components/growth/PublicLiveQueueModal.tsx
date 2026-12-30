@@ -117,11 +117,12 @@ export const PublicLiveQueueModal = memo(function PublicLiveQueueModal({
       onClick={onClose}
     >
       <div
-        className="kk-surface kk-popup-aura w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl overflow-x-hidden"
+        className="kk-popup-aura relative flex flex-col w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] rounded-3xl shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Live Header */}
-        <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
+        <div className="kk-popup-aura-inner flex-1 min-h-0 rounded-[calc(1.5rem-2px)] bg-white dark:bg-slate-900 overflow-y-auto overflow-x-hidden">
+          {/* Top Live Header */}
+          <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <div className="inline-flex items-center gap-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" aria-hidden="true" />
@@ -301,6 +302,7 @@ export const PublicLiveQueueModal = memo(function PublicLiveQueueModal({
               <span>بروزرسانی</span>
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>,
