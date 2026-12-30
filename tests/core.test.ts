@@ -9221,5 +9221,24 @@ test('Waitlist Cascade (30m expiry + instant pass-on), cancel-alert bug fix, WP 
   assert.ok(!read('src/components/manager/AnalyticsReportTab.tsx').includes('truncate'));
 });
 
+test('WalkInLiveQueueCard & PublicLiveQueueModal: clear Now Serving stage, FIFO waiting order, 3-step guide, collapsible history & privacy footer', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+
+  const card = read('src/components/growth/WalkInLiveQueueCard.tsx');
+  assert.ok(card.includes('الان نوبت کیست؟') && card.includes('نفر بعدی'));
+  assert.ok(card.includes('چطور کار می‌کند؟') && card.includes('تاریخچه انجام‌شده و لغوشده'));
+  assert.ok(card.includes('getNextWalkInTicketNumber') && card.includes('PublicLiveQueueModal'));
+  assert.ok(!card.includes('<select') && !card.includes('type="number"') && !card.includes('dangerouslySetInnerHTML'));
+
+  const modal = read('src/components/growth/PublicLiveQueueModal.tsx');
+  assert.ok(modal.includes('نوبت در حال فراخوانی') && modal.includes('نوبت‌های بعدی به ترتیب'));
+  assert.ok(modal.includes('نفر بعدی') && modal.includes('data-swipe-ignore="true"'));
+  assert.ok(modal.includes('maskQueueDisplayName') && modal.includes('بروزرسانی خودکار هر ۱۵ ثانیه'));
+  assert.ok(!modal.includes('<select') && !modal.includes('type="number"') && !modal.includes('dangerouslySetInnerHTML'));
+});
+
+
 
 
