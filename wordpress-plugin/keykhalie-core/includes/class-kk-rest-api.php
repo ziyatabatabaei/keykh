@@ -2048,33 +2048,7 @@ class KK_REST_API {
 	}
 
 	public static function handle_create_waitlist( WP_REST_Request $request ) {
-		$actor = KK_Security::get_actor_context( $request );
-		$body  = $request->get_json_params();
-		$date  = sanitize_text_field( (string) ( $body['date'] ?? '' ) );
-		$time  = sanitize_text_field( (string) ( $body['desiredTime'] ?? '' ) );
-		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) || ! preg_match( '/^\d{2}:\d{2}$/', $time ) ) {
-			return new WP_Error( 'kk_validation', 'تاریخ و ساعت لیست انتظار معتبر نیست.', array( 'status' => 422 ) );
-		}
-
-		$wl_id = wp_insert_post(
-			array(
-				'post_type'   => 'kk_waitlist',
-				'post_status' => 'publish',
-				'post_title'  => $date . ' ' . $time,
-			),
-			true
-		);
-		if ( is_wp_error( $wl_id ) ) {
-			return $wl_id;
-		}
-		update_post_meta( $wl_id, '_kk_tenant_id', sanitize_text_field( (string) ( $body['tenantId'] ?? '' ) ) );
-		update_post_meta( $wl_id, '_kk_service_id', sanitize_text_field( (string) ( $body['serviceId'] ?? '' ) ) );
-		update_post_meta( $wl_id, '_kk_customer_id', $actor['user_id'] );
-		update_post_meta( $wl_id, '_kk_date', $date );
-		update_post_meta( $wl_id, '_kk_desired_time', $time );
-		update_post_meta( $wl_id, '_kk_status', 'waiting' );
-
-		return new WP_REST_Response( array( 'ok' => true, 'id' => 'wp-wl-' . $wl_id ), 201 );
+		return KK_Growth_API::create_waitlist( $request );
 	}
 
 	public static function handle_list_tickets( WP_REST_Request $request ): WP_REST_Response {

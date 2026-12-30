@@ -78,6 +78,16 @@ class KK_Growth_API {
 
 		register_rest_route(
 			self::NAMESPACE,
+			'/waitlist/(?P<wlId>[a-zA-Z0-9_-]+)/leave',
+			[
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => [ __CLASS__, 'leave_waitlist' ],
+				'permission_callback' => [ __CLASS__, 'require_authenticated' ],
+			]
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
 			'/tenants/(?P<id>[a-zA-Z0-9_-]+)/passport',
 			[
 				'methods'             => WP_REST_Server::EDITABLE,
@@ -496,32 +506,162 @@ class KK_Growth_API {
 		);
 	}
 
+	public static function create_waitlist( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$actor   = self::get_actor( $request );
+		$body    = $request->get_json_params();
+		$date    = sanitize_text_field( (string) ( $body['date'] ?? '' ) );
+		$time    = sanitize_text_field( (string) ( $body['desiredTime'] ?? '' ) );
+		$raw_tid = sanitize_text_field( (string) ( $body['tenantId'] ?? '' ) );
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) || ! preg_match( '/^\d{2}:\d{2}$/', $time ) || '' === $raw_tid ) {
+			return new WP_Error( 'kk_validation', 'اطلاعات لیست انتظار معتبر نیست.', [ 'status' => 422 ] );
+		}
+		$post_tid     = self::resolve_tenant_post_id( $raw_tid );
+		$canonical_id = self::canonical_tenant_id( $raw_tid, $post_tid );
+
+		$wl_id = wp_insert_post(
+			[
+				'post_type'   => 'kk_waitlist',
+				'post_status' => 'publish',
+				'post_title'  => $date . ' ' . $time,
+			],
+			true
+		);
+		if ( is_wp_error( $wl_id ) ) {
+			return $wl_id;
+		}
+		update_post_meta( $wl_id, '_kk_tenant_id', $canonical_id );
+		update_post_meta( $wl_id, '_kk_service_id', sanitize_text_field( (string) ( $body['serviceId'] ?? '' ) ) );
+		update_post_meta( $wl_id, '_kk_service_name', sanitize_text_field( (string) ( $body['serviceName'] ?? '' ) ) );
+		update_post_meta( $wl_id, '_kk_customer_id', $actor['user_id'] );
+		update_post_meta( $wl_id, '_kk_date', $date );
+		update_post_meta( $wl_id, '_kk_desired_time', $time );
+		update_post_meta( $wl_id, '_kk_status', 'waiting' );
+		update_post_meta( $wl_id, '_kk_created_at', gmdate( 'c' ) );
+
+		return new WP_REST_Response( [ 'ok' => true, 'id' => 'wp-wl-' . $wl_id ], 201 );
+	}
+
+	private static function promote_next_fifo_waitlist( string $canonical_id, string $date, string $service_id ): ?string {
+		$candidates = get_posts(
+			[
+				'post_type'      => 'kk_waitlist',
+				'post_status'    => 'publish',
+				'posts_per_page' => 100,
+				'meta_query'     => [
+					'relation' => 'AND',
+					[ 'key' => '_kk_tenant_id', 'value' => $canonical_id ],
+					[ 'key' => '_kk_date', 'value' => $date ],
+					[ 'key' => '_kk_status', 'value' => 'waiting' ],
+				],
+			]
+		);
+		if ( empty( $candidates ) ) {
+			return null;
+		}
+		usort(
+			$candidates,
+			static function ( $a, $b ): int {
+				$ca = (string) ( get_post_meta( $a->ID, '_kk_created_at', true ) ?: $a->post_date_gmt );
+				$cb = (string) ( get_post_meta( $b->ID, '_kk_created_at', true ) ?: $b->post_date_gmt );
+				return strcmp( $ca, $cb );
+			}
+		);
+		$picked = null;
+		foreach ( $candidates as $cand ) {
+			if ( '' !== $service_id && (string) get_post_meta( $cand->ID, '_kk_service_id', true ) === $service_id ) {
+				$picked = $cand;
+				break;
+			}
+		}
+		$picked = $picked ?? $candidates[0];
+		$exp    = gmdate( 'c', time() + 1800 );
+		update_post_meta( $picked->ID, '_kk_status', 'notified' );
+		update_post_meta( $picked->ID, '_kk_notified_at', gmdate( 'c' ) );
+		update_post_meta( $picked->ID, '_kk_offer_expires_at', $exp );
+		return 'wp-wl-' . $picked->ID;
+	}
+
+	public static function leave_waitlist( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$actor  = self::get_actor( $request );
+		$raw_wl = sanitize_text_field( (string) $request->get_param( 'wlId' ) );
+		$wl_pid = absint( str_replace( 'wp-wl-', '', $raw_wl ) );
+		if ( $wl_pid <= 0 || 'kk_waitlist' !== get_post_type( $wl_pid ) ) {
+			return new WP_REST_Response( [ 'ok' => true, 'escalatedId' => null ], 200 );
+		}
+		$owner_uid    = (string) get_post_meta( $wl_pid, '_kk_customer_id', true );
+		$tenant_id    = (string) get_post_meta( $wl_pid, '_kk_tenant_id', true );
+		$tenant_pid   = self::resolve_tenant_post_id( $tenant_id );
+		$is_manager   = $tenant_pid > 0 && KK_Security::actor_owns_tenant( $actor, $tenant_pid );
+		if ( 'admin' !== $actor['role'] && $owner_uid !== $actor['user_id'] && ! $is_manager ) {
+			return new WP_Error( 'kk_forbidden', 'شما مجاز به حذف این درخواست لیست انتظار نیستید.', [ 'status' => 403 ] );
+		}
+		$was_notified = 'notified' === (string) get_post_meta( $wl_pid, '_kk_status', true );
+		$date         = (string) get_post_meta( $wl_pid, '_kk_date', true );
+		$service_id   = (string) get_post_meta( $wl_pid, '_kk_service_id', true );
+		wp_delete_post( $wl_pid, true );
+
+		$escalated_id = $was_notified ? self::promote_next_fifo_waitlist( $tenant_id, $date, $service_id ) : null;
+		return new WP_REST_Response( [ 'ok' => true, 'escalatedId' => $escalated_id ], 200 );
+	}
+
 	public static function get_waitlist_auto_fill( WP_REST_Request $request ): WP_REST_Response {
 		$raw_id         = sanitize_key( (string) $request->get_param( 'id' ) );
 		$tenant_post_id = self::resolve_tenant_post_id( $raw_id );
 		$canonical_id   = self::canonical_tenant_id( $raw_id, $tenant_post_id );
 		$date           = sanitize_text_field( (string) $request->get_param( 'date' ) );
-		$entries        = get_option( 'kk_waitlist_' . $canonical_id, [] );
-		if ( ! is_array( $entries ) ) {
-			$entries = [];
+
+		$posts = get_posts(
+			[
+				'post_type'      => 'kk_waitlist',
+				'post_status'    => 'publish',
+				'posts_per_page' => 200,
+				'meta_query'     => [ [ 'key' => '_kk_tenant_id', 'value' => $canonical_id ] ],
+			]
+		);
+		$now_ts = time();
+		foreach ( $posts as $post ) {
+			$st  = (string) get_post_meta( $post->ID, '_kk_status', true );
+			$exp = (string) get_post_meta( $post->ID, '_kk_offer_expires_at', true );
+			if ( 'notified' === $st && '' !== $exp && strtotime( $exp ) !== false && strtotime( $exp ) <= $now_ts ) {
+				update_post_meta( $post->ID, '_kk_status', 'expired' );
+				self::promote_next_fifo_waitlist(
+					$canonical_id,
+					(string) get_post_meta( $post->ID, '_kk_date', true ),
+					(string) get_post_meta( $post->ID, '_kk_service_id', true )
+				);
+			}
 		}
 
-		$filtered = array_values(
-			array_filter(
-				$entries,
-				static function ( $item ) use ( $date ): bool {
-					if ( ! is_array( $item ) ) {
-						return false;
-					}
-					if ( ( $item['status'] ?? '' ) !== 'waiting' ) {
-						return false;
-					}
-					return '' === $date || ( ( $item['date'] ?? '' ) === $date );
+		$waiting = [];
+		foreach ( $posts as $post ) {
+			$st = (string) get_post_meta( $post->ID, '_kk_status', true );
+			$d  = (string) get_post_meta( $post->ID, '_kk_date', true );
+			if ( 'waiting' !== $st || ( '' !== $date && $d !== $date ) ) {
+				continue;
+			}
+			$waiting[] = [
+				'id'          => 'wp-wl-' . $post->ID,
+				'tenantId'    => $canonical_id,
+				'serviceId'   => (string) get_post_meta( $post->ID, '_kk_service_id', true ),
+				'serviceName' => (string) get_post_meta( $post->ID, '_kk_service_name', true ),
+				'customerId'  => (string) get_post_meta( $post->ID, '_kk_customer_id', true ),
+				'date'        => $d,
+				'desiredTime' => (string) get_post_meta( $post->ID, '_kk_desired_time', true ),
+				'status'      => 'waiting',
+				'createdAt'   => (string) ( get_post_meta( $post->ID, '_kk_created_at', true ) ?: $post->post_date_gmt ),
+			];
+		}
+
+		$legacy = get_option( 'kk_waitlist_' . $canonical_id, [] );
+		if ( is_array( $legacy ) ) {
+			foreach ( $legacy as $item ) {
+				if ( is_array( $item ) && 'waiting' === ( $item['status'] ?? '' ) && ( '' === $date || ( $item['date'] ?? '' ) === $date ) ) {
+					$waiting[] = $item;
 				}
-			)
-		);
+			}
+		}
 		usort(
-			$filtered,
+			$waiting,
 			static function ( array $a, array $b ): int {
 				return strcmp( (string) ( $a['createdAt'] ?? '' ), (string) ( $b['createdAt'] ?? '' ) );
 			}
@@ -532,7 +672,7 @@ class KK_Growth_API {
 				'tenantId'     => $canonical_id,
 				'date'         => $date,
 				'offerMinutes' => 30,
-				'entries'      => $filtered,
+				'entries'      => $waiting,
 			],
 			200
 		);

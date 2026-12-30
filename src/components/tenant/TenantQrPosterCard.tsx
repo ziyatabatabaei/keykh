@@ -128,12 +128,12 @@ export function TenantQrPosterCard({
           className={`${compact ? '' : 'md:col-span-5'} rounded-2xl border border-slate-200 dark:border-slate-700 bg-white text-slate-900 overflow-hidden shadow-sm`}
         >
           <div
-            className="px-4 py-3 text-center"
+            className="px-4 py-3 text-center space-y-0.5"
             style={solidAccentStyle}
           >
-            <div className="text-sm font-black truncate">{tenant.name}</div>
+            <div className="text-sm font-black break-words leading-snug">{tenant.name}</div>
             {categoryName && (
-              <div className="text-[11px] opacity-90 truncate">{categoryName}</div>
+              <div className="text-[11px] opacity-90 break-words leading-snug">{categoryName}</div>
             )}
           </div>
 

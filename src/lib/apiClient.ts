@@ -999,14 +999,26 @@ export const apiClient = {
   async joinWaitlist(payload: {
     tenantId: string;
     serviceId?: string;
-    preferredDate: string;
-    note?: string;
-  }): Promise<{ ok?: boolean } | null> {
+    serviceName?: string;
+    date: string;
+    desiredTime: string;
+  }): Promise<{ ok?: boolean; id?: string } | null> {
     if (!isWordPressApiEnabled()) return null;
-    return requestJson<{ ok?: boolean }>('/waitlist', {
+    return requestJson<{ ok?: boolean; id?: string }>('/waitlist', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  async leaveWaitlist(waitlistId: string): Promise<{
+    ok?: boolean;
+    escalatedId?: string | null;
+  } | null> {
+    if (!isWordPressApiEnabled()) return null;
+    return requestJson<{ ok?: boolean; escalatedId?: string | null }>(
+      `/waitlist/${encodeURIComponent(waitlistId)}/leave`,
+      { method: 'POST' },
+    );
   },
 
   async updateTenantOverrides(

@@ -1829,9 +1829,9 @@ export default function App() {
             onSubmitReview={handleSubmitReview}
             onSendAppointmentMessage={handleSendAppointmentMessage}
             onMarkNotificationsRead={handleMarkNotificationsRead}
-            onRepeatBooking={({ tenantSlug, serviceId, resourceId }) => {
+            onRepeatBooking={({ tenantSlug, serviceId, resourceId, date, startTime }) => {
               openTenant(tenantSlug);
-              const qs = buildRepeatBookingQuery(serviceId, resourceId);
+              const qs = buildRepeatBookingQuery(serviceId, resourceId, date, startTime);
               if (qs && typeof window !== 'undefined') {
                 window.history.replaceState(
                   window.history.state,

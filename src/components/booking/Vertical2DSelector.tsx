@@ -633,11 +633,11 @@ export function Vertical2DSelector({
 
                 {/* Title, specialty & specs */}
                 <div className="space-y-1 text-center sm:text-right">
-                  <div className="text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                  <div className="text-sm font-extrabold text-slate-900 dark:text-slate-50 break-words leading-snug">
                     {res.name}
                   </div>
                   {(res.specialty || res.description) && (
-                    <p className="text-[11.5px] leading-5 text-slate-600 dark:text-slate-400 line-clamp-1">
+                    <p className="text-[11.5px] leading-5 text-slate-600 dark:text-slate-400 break-words">
                       {res.specialty || res.description}
                     </p>
                   )}
@@ -645,14 +645,14 @@ export function Vertical2DSelector({
 
                 {/* Bottom stats row */}
                 <div className="pt-2 border-t border-slate-200/75 dark:border-slate-800/80 flex items-center justify-between gap-2 text-[11px] tabular-nums">
-                  <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 truncate">
+                  <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 min-w-0 break-words">
                     {seats > 1 || vertical === 'gamenet' || vertical === 'sports_coworking' ? (
                       <>
                         <Users className="w-3 h-3 shrink-0" />
                         <span>{toPersianDigits(seats)} نفر</span>
                       </>
                     ) : res.amenities && res.amenities.length > 0 ? (
-                      <span className="truncate">{res.amenities.slice(0, 2).join(' · ')}</span>
+                      <span className="break-words">{res.amenities.slice(0, 2).join(' · ')}</span>
                     ) : (
                       <span>رزرو اختصاصی</span>
                     )}

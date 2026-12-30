@@ -338,10 +338,17 @@ export function buildResourceQrUrl(slug: string, resourceId: string): string {
   return `https://${cleanSlug}.keykhalie.ir?resource=${cleanId}`;
 }
 
-export function buildRepeatBookingQuery(serviceId?: string, resourceId?: string): string {
+export function buildRepeatBookingQuery(
+  serviceId?: string,
+  resourceId?: string,
+  date?: string,
+  startTime?: string,
+): string {
   const params = new URLSearchParams();
   if (serviceId) params.set('repeatService', serviceId);
   if (resourceId) params.set('resource', resourceId);
+  if (date) params.set('repeatDate', date);
+  if (startTime) params.set('repeatTime', startTime);
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }

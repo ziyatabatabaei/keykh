@@ -559,9 +559,33 @@ export const TenantProfileView = memo(function TenantProfileView({
     const qp = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const qpSvc = qp?.get('repeatService');
     const qpRes = qp?.get('resource');
-    setSelectedServiceId(qpSvc && services.some((s) => s.id === qpSvc) ? qpSvc : (services[0]?.id ?? ''));
-    setSelectedSlot(null);
+    const qpDate = qp?.get('repeatDate');
+    const qpTime = qp?.get('repeatTime');
+    const nextSvc = qpSvc && services.some((s) => s.id === qpSvc) ? qpSvc : (services[0]?.id ?? '');
+    const nextDate = qpDate && /^\d{4}-\d{2}-\d{2}$/.test(qpDate) && upcomingDates.some((d) => d.iso === qpDate)
+      ? qpDate
+      : (upcomingDates[0]?.iso ?? '');
+    setSelectedServiceId(nextSvc);
+    setSelectedDate(nextDate);
     setSelectedResourceId(qpRes ?? '');
+    let preSlot: { startTime: string; endTime: string } | null = null;
+    if (tenant && qpTime && /^\d{2}:\d{2}$/.test(qpTime)) {
+      const svcObj = services.find((s) => s.id === nextSvc) ?? services[0];
+      if (svcObj) {
+        const daySlots = generateAvailableSlots({
+          tenant,
+          date: nextDate,
+          durationMinutes: svcObj.durationMinutes ?? 60,
+          appointments: db.appointments,
+          resources: db.resources,
+          resourceId: qpRes || undefined,
+          serviceId: svcObj.id,
+        });
+        const match = daySlots.find((s) => s.available && s.startTime === qpTime);
+        if (match) preSlot = { startTime: match.startTime, endTime: match.endTime };
+      }
+    }
+    setSelectedSlot(preSlot);
     setWaitlistSlotTime(null);
     setPaymentStep(false);
     setPaymentError('');

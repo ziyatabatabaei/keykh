@@ -100,6 +100,17 @@ export default async function HomePage() {
         {JSON.stringify(homeJsonLd).replace(/</g, '\\u003c')}
       </script>
 
+      <header className="border-b border-slate-200 pb-4 flex flex-wrap items-center justify-between gap-4 text-xs font-bold text-slate-700">
+        <a href="/" className="text-base font-black text-teal-800">کی خالیه</a>
+        <nav aria-label="منوی اصلی" className="flex flex-wrap items-center gap-4">
+          <a href="/businesses" className="hover:text-teal-700">همه کسب‌وکارها</a>
+          <a href="/plans" className="hover:text-teal-700">تعرفه‌ها</a>
+          <a href="/articles" className="hover:text-teal-700">مجله راهنما</a>
+          <a href="/about" className="hover:text-teal-700">درباره ما</a>
+          <a href="/contact" className="hover:text-teal-700">تماس با ما</a>
+        </nav>
+      </header>
+
       <main className="space-y-10">
         <section className="space-y-4">
           <h1 className="text-3xl font-extrabold text-slate-900">

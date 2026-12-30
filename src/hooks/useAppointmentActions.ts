@@ -693,11 +693,12 @@ export function useAppointmentActions({
       pushToast('شما قبلاً برای این ساعت در لیست انتظار ثبت شده‌اید.', 'info');
       return false;
     }
+    const tempId = `wl-${Date.now()}`;
     updateDb((prev) => ({
       ...prev,
       waitlist: [
         {
-          id: `wl-${Date.now()}`,
+          id: tempId,
           tenantId: payload.tenantId,
           serviceId: payload.service.id,
           serviceName: payload.service.name,
@@ -712,6 +713,23 @@ export function useAppointmentActions({
         ...(prev.waitlist ?? []),
       ],
     }));
+    void apiClient
+      .joinWaitlist({
+        tenantId: payload.tenantId,
+        serviceId: payload.service.id,
+        serviceName: payload.service.name,
+        date: payload.date,
+        desiredTime: payload.desiredTime,
+      })
+      .then((res) => {
+        if (!res?.id) return;
+        const serverId = res.id;
+        updateDb((prev) => ({
+          ...prev,
+          waitlist: (prev.waitlist ?? []).map((w) => (w.id === tempId ? { ...w, id: serverId } : w)),
+        }));
+      })
+      .catch(() => undefined);
     pushToast(`ساعت ${payload.desiredTime} در لیست انتظار شما ثبت شد.`);
     return true;
   };
@@ -747,6 +765,7 @@ export function useAppointmentActions({
       escalatedName = wl.notifiedEntry?.customerName ?? null;
       return wl.nextDb;
     });
+    void apiClient.leaveWaitlist(waitlistId).catch(() => undefined);
     if (escalatedName) {
       pushToast(`انصراف ثبت شد و فرصت رزرو بلافاصله به نفر بعدی (${escalatedName}) واگذار شد.`);
     } else {

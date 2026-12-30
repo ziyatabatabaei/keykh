@@ -88,7 +88,7 @@ export const MultiMapRoutingButtons = memo(function MultiMapRoutingButtons({
             <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50">
               انتخاب برنامه مسیریابی
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-xs text-slate-500 dark:text-slate-400 break-words leading-5">
               {tenantName}
             </p>
           </div>

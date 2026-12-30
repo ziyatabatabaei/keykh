@@ -3,6 +3,8 @@
 @source not "../wordpress-plugin";
 @source not "../deploy";
 @source not "../scripts";
+@source not "../public";
+@source not "../.antigravity";
 @source not "../*.md";
 @custom-variant dark (&:where(.dark, .dark *));
 

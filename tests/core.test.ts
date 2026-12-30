@@ -42,6 +42,12 @@ function readOrchestratorWithExtracted(rel: string, fsMod: typeof import('node:f
       rd('src/components/manager/ManagerAppointmentsTab.tsx'),
     ].join('\n');
   }
+  if (rel === 'src/pages/CustomerPanelView.tsx') {
+    return [
+      rd('src/pages/CustomerPanelView.tsx'),
+      rd('src/components/customer/CustomerApptDetailModal.tsx'),
+    ].join('\n');
+  }
   if (rel === 'src/pages/TenantProfileView.tsx') {
     return [
       rd('src/pages/TenantProfileView.tsx'),
@@ -1471,7 +1477,7 @@ test('Phase 1 UX fixes: working hours save UX, unified tenant theme accents, Con
   assert.ok(read('src/pages/TenantProfileView.tsx').includes('resolveTenantAccentHex'));
 
   // 4) Customer panel graphical cards & pencil edit popup modal
-  const custTsx = read('src/pages/CustomerPanelView.tsx');
+  const custTsx = readOrchestratorWithExtracted('src/pages/CustomerPanelView.tsx', fs, path);
   assert.ok(custTsx.includes('TenantThumb'));
   assert.ok(custTsx.includes('openEditModal'));
   assert.ok(custTsx.includes('role="dialog"'));
@@ -5617,7 +5623,7 @@ test('83. Action-specific Web Audio effects, paired navigator.vibrate haptics & 
   assert.ok(read('src/components/layout/PWAInstallButton.tsx').includes('kk-popup-aura-ring'));
   assert.ok((read('src/pages/AdminPanelView.tsx') + '\n' + read('src/components/admin/AdminUsersTab.tsx')).includes('kk-popup-aura-ring'));
   assert.ok((read('src/pages/ManagerPanelView.tsx') + '\n' + read('src/components/manager/ManagerApptDetailModal.tsx')).includes('kk-popup-aura-ring'));
-  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('kk-popup-aura-ring'));
+  assert.ok((read('src/pages/CustomerPanelView.tsx') + '\n' + read('src/components/customer/CustomerApptDetailModal.tsx')).includes('kk-popup-aura-ring'));
 });
 
 test('Phase 26: real hardware haptics without sawtooth buzz, exact perimeter aura alignment, layout-matching skeletons, light/dark contrast fixes & bundle/filter speed optimizations', async () => {
@@ -9242,6 +9248,53 @@ test('WalkInLiveQueueCard & PublicLiveQueueModal: clear Now Serving stage, FIFO 
       modal.includes('bg-white dark:bg-slate-900'),
   );
   assert.ok(!modal.includes('<select') && !modal.includes('type="number"') && !modal.includes('dangerouslySetInnerHTML'));
+});
+
+test('Full-site audit fixes: WP waitlist CPT sync/leave, quick-book date/time prefill, CustomerApptDetailModal split, zero-truncation cards & Next.js SSR routes', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+  const { buildRepeatBookingQuery } = await import('../src/lib/phase4Helpers');
+
+  // 1) Waitlist quick-book query includes repeatDate & repeatTime and is wired in Customer -> App -> TenantProfile
+  const qs = buildRepeatBookingQuery('svc-1', 'res-2', '2026-12-30', '16:30');
+  assert.ok(qs.includes('repeatService=svc-1') && qs.includes('resource=res-2'));
+  assert.ok(qs.includes('repeatDate=2026-12-30') && qs.includes('repeatTime=16%3A30'));
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('startTime: item.desiredTime'));
+  assert.ok(read('src/pages/TenantProfileView.tsx').includes("qp?.get('repeatDate')") && read('src/pages/TenantProfileView.tsx').includes("qp?.get('repeatTime')"));
+
+  // 2) Waitlist join/leave API methods exist and are wired in useAppointmentActions + WordPress KK_Growth_API CPT storage
+  const apiSrc = read('src/lib/apiClient.ts');
+  assert.ok(apiSrc.includes('async joinWaitlist(') && apiSrc.includes('async leaveWaitlist('));
+  const apptActions = read('src/hooks/useAppointmentActions.ts');
+  assert.ok(apptActions.includes('.joinWaitlist(') && apptActions.includes('apiClient.leaveWaitlist('));
+  const growthPhp = read('wordpress-plugin/keykhalie-core/includes/class-kk-growth-api.php');
+  assert.ok(growthPhp.includes('/waitlist/(?P<wlId>[a-zA-Z0-9_-]+)/leave'));
+  assert.ok(growthPhp.includes('create_waitlist(') && growthPhp.includes('promote_next_fifo_waitlist('));
+  assert.ok(growthPhp.includes("'post_type'      => 'kk_waitlist'"));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php').includes('KK_Growth_API::create_waitlist'));
+
+  // 3) CustomerPanelView lazy-loads CustomerApptDetailModal & remains under ceiling
+  assert.ok(read('src/pages/CustomerPanelView.tsx').includes('const CustomerApptDetailModal = lazy('));
+  assert.ok(fs.existsSync(path.join(process.cwd(), 'src/components/customer/CustomerApptDetailModal.tsx')));
+
+  // 4) Zero-truncation cleanups on content cards/posters/headers
+  assert.ok(!read('src/components/booking/Vertical2DSelector.tsx').includes('line-clamp-1'));
+  assert.ok(!read('src/components/tenant/TenantQrPosterCard.tsx').includes('<div className="text-sm font-black truncate">'));
+  assert.ok(!read('src/components/booking/MultiMapRoutingButtons.tsx').includes('truncate'));
+  assert.ok(!read('src/components/admin/AdminLayoutAndThemeEditor.tsx').includes('truncate'));
+
+  // 5) Next.js SSR blueprint routes for all public SEO paths
+  for (const rel of [
+    'deploy/nextjs-blueprint/app/businesses/page.tsx',
+    'deploy/nextjs-blueprint/app/articles/page.tsx',
+    'deploy/nextjs-blueprint/app/article/[slug]/page.tsx',
+    'deploy/nextjs-blueprint/app/plans/page.tsx',
+    'deploy/nextjs-blueprint/app/about/page.tsx',
+    'deploy/nextjs-blueprint/app/contact/page.tsx',
+  ]) {
+    assert.ok(fs.existsSync(path.join(process.cwd(), rel)), `Missing Next.js SSR route: ${rel}`);
+  }
 });
 
 

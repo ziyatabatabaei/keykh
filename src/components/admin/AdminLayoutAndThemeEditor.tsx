@@ -454,10 +454,10 @@ export function AdminLayoutAndThemeEditor({
                   className="rounded-lg p-3 flex items-center justify-between gap-3"
                 >
                   <div className="space-y-0.5 min-w-0">
-                    <div className="text-xs font-extrabold truncate">
+                    <div className="text-xs font-extrabold break-words">
                       پیش‌نمایش کارت حالت روشن
                     </div>
-                    <div className="text-[11px] opacity-75 truncate">
+                    <div className="text-[11px] opacity-75 break-words">
                       نمونه متن و دکمه اقدام اصلی
                     </div>
                   </div>
@@ -537,10 +537,10 @@ export function AdminLayoutAndThemeEditor({
                   className="rounded-lg p-3 flex items-center justify-between gap-3"
                 >
                   <div className="space-y-0.5 min-w-0">
-                    <div className="text-xs font-extrabold truncate">
+                    <div className="text-xs font-extrabold break-words">
                       پیش‌نمایش کارت حالت تیره
                     </div>
-                    <div className="text-[11px] opacity-75 truncate">
+                    <div className="text-[11px] opacity-75 break-words">
                       نمونه متن و دکمه اقدام اصلی
                     </div>
                   </div>

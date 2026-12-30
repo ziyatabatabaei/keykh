@@ -206,6 +206,7 @@ const lineCeilings = [
   { rel: 'src/App.tsx', maxLines: 2150 },
   { rel: 'src/pages/ManagerPanelView.tsx', maxLines: 1550 },
   { rel: 'src/pages/AdminPanelView.tsx', maxLines: 1750 },
+  { rel: 'src/pages/CustomerPanelView.tsx', maxLines: 1450 },
   { rel: 'wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php', maxLines: 2420 },
 ];
 for (const { rel, maxLines } of lineCeilings) {
