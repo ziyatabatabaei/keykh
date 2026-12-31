@@ -2900,7 +2900,7 @@ test('Phase 12: two-way customer messaging, BookingAlertsDrawer & direct jump to
   assert.ok(contractsSrc.includes("'customer_message'"));
 
   const drawerSrc = read('src/components/booking/BookingAlertsDrawer.tsx');
-  assert.ok(drawerSrc.includes('اعلان‌ها و پیام‌های رزرو'));
+  assert.ok(drawerSrc.includes('مرکز اعلان‌ها و رویدادها'));
   assert.ok(drawerSrc.includes('onSelectAlert'));
 
   const navbarSrc = read('src/components/layout/Navbar.tsx');
@@ -3382,7 +3382,7 @@ test('Phase 24: dynamic sticky-chrome scroll offsets, edit jumps, dock quick-boo
 
   const appSrc = read('src/App.tsx');
   assert.ok(appSrc.includes("'account',"));
-  assert.ok(appSrc.includes("section: 'appointments' | 'favorites' | 'profile';"));
+  assert.ok(appSrc.includes("section: 'appointments' | 'wallet' | 'passport' | 'favorites' | 'profile';"));
 
   const tenantSrc = read('src/pages/TenantProfileView.tsx');
   assert.ok(tenantSrc.includes("bottom: 'calc(6.7rem + env(safe-area-inset-bottom))'"));
@@ -9299,6 +9299,183 @@ test('Full-site audit fixes: WP waitlist CPT sync/leave, quick-book date/time pr
     assert.ok(fs.existsSync(path.join(process.cwd(), rel)), `Missing Next.js SSR route: ${rel}`);
   }
 });
+
+test('Approved enhancements: 31 Iran provinces, popular businesses, multi-photo portfolio, multi-role notifications, 3-level in-person payment, stylist serviceOverrides & bookingFlowOrder', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+
+  // 1) All 31 Iranian provinces & cities + presets
+  const { IRAN_PROVINCES, IRAN_CITY_PRESETS } = await import('../src/lib/geo');
+  const provinceNames = Object.keys(IRAN_PROVINCES);
+  assert.equal(provinceNames.length, 31, 'Must list all 31 Iranian provinces');
+  for (const prov of provinceNames) {
+    assert.ok((IRAN_PROVINCES[prov]?.length ?? 0) >= 3, `Province ${prov} must have >= 3 cities`);
+  }
+  assert.ok(IRAN_CITY_PRESETS.length >= 31, 'City map presets must cover all provinces');
+
+  // 2) Popular businesses copy & ranking
+  const showcaseSrc = read('src/components/home/ShowcaseTenantsSection.tsx');
+  assert.ok(showcaseSrc.includes('کسب‌وکارهای محبوب') && showcaseSrc.includes('isVerifiedByAdmin'));
+  assert.ok(!showcaseSrc.includes('kk-surface') && !showcaseSrc.includes('kk-box-sub'));
+
+  // 3) Multi-photo portfolio items (FE + lightbox + WP parity)
+  const lightboxSrc = read('src/components/tenant/PortfolioLightbox.tsx');
+  assert.ok(lightboxSrc.includes('images') && read('src/components/manager/ManagerGalleryTab.tsx').includes('onUpdateGalleryItemImages'));
+  assert.ok(read('src/lib/wpRepository.ts').includes('sanitizeGalleryImages'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php').includes('sanitize_gallery_images'));
+
+  // 4) Multi-role platform notifications
+  const {
+    createSystemNotification,
+    getUnreadNotificationsForAdmin,
+    getUnreadNotificationsForUser,
+  } = await import('../src/lib/notifications');
+  const { createEmptyProductionDatabase } = await import('../src/lib/runtimeMode');
+  const baseDb = createEmptyProductionDatabase();
+  const adminAlert = createSystemNotification({
+    recipientRole: 'admin',
+    recipientName: 'ادمین پلتفرم',
+    category: 'system',
+    type: 'tenant_registered',
+    message: 'ثبت کسب‌وکار جدید',
+  });
+  const mgrAlert = createSystemNotification({
+    recipientRole: 'manager',
+    recipientName: 'مدیر کسب‌وکار',
+    tenantId: 't-1',
+    category: 'domain',
+    type: 'domain_event',
+    message: 'دامنه تایید شد',
+  });
+  const custAlert = createSystemNotification({
+    recipientRole: 'customer',
+    recipientName: 'مشتری نمونه',
+    recipientUserId: 'u-1',
+    category: 'wallet',
+    type: 'wallet_updated',
+    message: 'کیف پول شارژ شد',
+  });
+  const mockDb = { ...baseDb, notifications: [adminAlert, mgrAlert, custAlert] };
+  assert.equal(getUnreadNotificationsForAdmin(mockDb).length, 1);
+  assert.equal(
+    getUnreadNotificationsForUser(
+      mockDb,
+      { id: 'u-1', name: 'مشتری', phone: '09120000001', role: 'customer', passwordHash: '', createdAt: '' },
+      'customer',
+    ).length,
+    1,
+  );
+  assert.equal(
+    getUnreadNotificationsForUser(
+      mockDb,
+      { id: 'u-mgr', name: 'مدیر', phone: '09120000002', role: 'manager', passwordHash: '', createdAt: '' },
+      'manager',
+      ['t-1'],
+    ).length,
+    1,
+  );
+
+  // 5) 3-level in-person payment controls + hard deposit lock + stylist serviceOverrides
+  const {
+    resolveEffectiveServiceTerms,
+    resolveResourceOnlyInPersonTerms,
+    getServicePriceRange,
+    formatServicePriceSummary,
+  } = await import('../src/lib/bookingPricing');
+
+  const tenant = { allowInPersonPayment: true };
+  const svc = { id: 's-cut', price: 200000, durationMinutes: 30, depositPercent: 0 };
+  const resJunior = {
+    isActive: true,
+    serviceIds: ['s-cut'],
+    serviceOverrides: { 's-cut': { price: 150000, durationMinutes: 30, allowInPersonPayment: 'enabled' as const } },
+  };
+  const resSenior = {
+    isActive: true,
+    serviceIds: ['s-cut'],
+    serviceOverrides: { 's-cut': { price: 400000, durationMinutes: 45, allowInPersonPayment: 'disabled' as const } },
+  };
+  const resDeposit = {
+    isActive: true,
+    serviceIds: ['s-cut'],
+    serviceOverrides: { 's-cut': { price: 500000, depositPercent: 30, allowInPersonPayment: 'enabled' as const } },
+  };
+
+  const tJunior = resolveEffectiveServiceTerms(tenant, svc, resJunior);
+  assert.equal(tJunior.price, 150000);
+  assert.equal(tJunior.allowInPersonPayment, true);
+  assert.equal(tJunior.inPersonLockedByDeposit, false);
+
+  const tSenior = resolveEffectiveServiceTerms(tenant, svc, resSenior);
+  assert.equal(tSenior.price, 400000);
+  assert.equal(tSenior.durationMinutes, 45);
+  assert.equal(tSenior.allowInPersonPayment, false);
+
+  // Hard rule: deposit > 0 ALWAYS locks upfront in-person payment even if enabled on override
+  const tDeposit = resolveEffectiveServiceTerms(tenant, svc, resDeposit);
+  assert.equal(tDeposit.depositPercent, 30);
+  assert.equal(tDeposit.allowInPersonPayment, false);
+  assert.equal(tDeposit.inPersonLockedByDeposit, true);
+
+  const tCafeDeposit = resolveResourceOnlyInPersonTerms(
+    { allowInPersonPayment: true },
+    { allowInPersonPayment: 'enabled', depositPercent: 25 },
+    300000,
+  );
+  assert.equal(tCafeDeposit.allowInPersonPayment, false);
+  assert.equal(tCafeDeposit.inPersonLockedByDeposit, true);
+
+  const range = getServicePriceRange(svc, [resJunior, resSenior, resDeposit]);
+  assert.equal(range.minPrice, 150000);
+  assert.equal(range.maxPrice, 500000);
+  assert.equal(range.hasVariance, true);
+  assert.ok(formatServicePriceSummary(svc, [resJunior, resSenior]).includes('از '));
+
+  // 6) Booking flow order toggle + WP/REST parity + Receipt badge
+  assert.ok(read('src/components/booking/BookingFlowOrderToggle.tsx').includes('resource_first'));
+  assert.ok(read('src/components/tenant/TenantServicesAndSpaceSection.tsx').includes('BookingFlowOrderToggle'));
+  assert.ok(read('src/components/booking/ReceiptFlipPass.tsx').includes('پرداخت حضوری در محل'));
+  assert.ok(read('src/pages/TenantProfileView.tsx').includes('PaymentMethodSelector'));
+  assert.ok(read('src/lib/wpRepository.ts').includes('sanitizeServiceOverrides'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-wp-sync.php').includes('sanitize_service_overrides'));
+  assert.ok(read('wordpress-plugin/keykhalie-core/includes/class-kk-rest-api.php').includes('_kk_allow_in_person_payment'));
+});
+
+test('Non-desktop responsive parity & portfolio card alignment fixes', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+
+  const portfolio = read('src/components/tenant/TenantPortfolioGallerySection.tsx');
+  assert.ok(portfolio.includes('flex flex-col self-stretch h-full items-stretch justify-start p-0 align-top'));
+  assert.ok(portfolio.includes('items-stretch'));
+  assert.ok(portfolio.includes('relative w-full aspect-[4/3] shrink-0'));
+  assert.ok(portfolio.includes("'snap-start shrink-0 w-[78%] sm:w-[44%] lg:w-[42%]'"));
+
+  const lightbox = read('src/components/tenant/PortfolioLightbox.tsx');
+  assert.ok(lightbox.includes('canSwipeAny'));
+  assert.ok(lightbox.includes('env(safe-area-inset-bottom)'));
+  assert.ok(lightbox.includes('data-swipe-ignore="true"'));
+  assert.ok(!lightbox.includes('<h3 className="text-sm sm:text-base font-bold text-white truncate"'));
+
+  const alertsDrawer = read('src/components/booking/BookingAlertsDrawer.tsx');
+  assert.ok(alertsDrawer.includes('88dvh'));
+  assert.ok(alertsDrawer.includes('env(safe-area-inset-bottom)'));
+  assert.ok(!alertsDrawer.includes('truncate">مرکز اعلان‌ها'));
+
+  const mobileLab = read('src/components/booking/MobileBookingLab.tsx');
+  assert.ok(mobileLab.includes('spaceFirst?: boolean'));
+
+  const wizard = read('src/components/booking/TenantBookingWizardSection.tsx');
+  assert.ok(wizard.includes('BookingFlowOrderToggle'));
+  assert.ok(wizard.includes('spaceFirst={isResourceFirst}'));
+  assert.ok(wizard.includes('allBookingResources'));
+
+  const galleryTab = read('src/components/manager/ManagerGalleryTab.tsx');
+  assert.ok(galleryTab.includes('items-stretch'));
+});
+
 
 
 

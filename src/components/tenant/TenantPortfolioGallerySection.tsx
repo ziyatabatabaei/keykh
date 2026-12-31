@@ -91,8 +91,8 @@ export const TenantPortfolioGallerySection = memo(function TenantPortfolioGaller
             data-swipe-ignore="true"
             className={
               portfolioItems.length >= 3
-                ? 'flex gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory pb-2 kk-scrollbar-none'
-                : 'grid grid-cols-2 gap-3 sm:gap-4'
+                ? 'flex items-stretch gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory pb-2 kk-scrollbar-none'
+                : 'grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 sm:gap-4 items-stretch'
             }
           >
             {portfolioItems.map((item, idx) => (
@@ -104,25 +104,30 @@ export const TenantPortfolioGallerySection = memo(function TenantPortfolioGaller
                   onOpenLightbox(idx);
                 }}
                 aria-label={`مشاهده بزرگ نمونه‌کار ${item.title}`}
-                className={`kk-photo-card group text-right rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden cursor-pointer transition-transform active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                className={`kk-photo-card group flex flex-col self-stretch h-full items-stretch justify-start p-0 align-top text-right rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden cursor-pointer transition-transform active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
                   portfolioItems.length >= 3
-                    ? 'snap-start shrink-0 w-[68%] sm:w-[44%]'
-                    : ''
+                    ? 'snap-start shrink-0 w-[78%] sm:w-[44%] lg:w-[42%]'
+                    : 'w-full'
                 }`}
               >
-                <div className="relative aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-800">
+                <div className="relative w-full aspect-[4/3] shrink-0 overflow-hidden bg-slate-200 dark:bg-slate-800">
                   <SafeImage
                     src={item.imageUrl}
                     alt={`${item.title} — نمونه‌کار ${tenant.name}`}
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
                     grayscaleHover
                     fallbackLabel={item.title}
                   />
+                  {item.images && item.images.length > 1 && (
+                    <span className="absolute top-2 right-2 rounded-full bg-slate-950/75 text-white text-[10px] font-bold px-2 py-0.5 tabular-nums backdrop-blur-xs">
+                      {toPersianDigits(item.images.length)} عکس
+                    </span>
+                  )}
                   <span className="absolute bottom-2 left-2 rounded-full bg-slate-950/65 text-white text-[10px] font-bold px-2 py-0.5 backdrop-blur-xs opacity-90 group-hover:opacity-100 transition-opacity">
-                    بزرگ‌نمایی
+                    {item.images && item.images.length > 1 ? 'مشاهده همه' : 'بزرگ‌نمایی'}
                   </span>
                 </div>
-                <div className="p-3 sm:p-4 space-y-1">
+                <div className="flex-1 flex flex-col justify-start w-full text-right p-3 sm:p-4 space-y-1">
                   <div className="text-xs sm:text-sm font-bold leading-snug text-slate-900 dark:text-slate-100 break-words">
                     {item.title}
                   </div>
@@ -134,9 +139,11 @@ export const TenantPortfolioGallerySection = memo(function TenantPortfolioGaller
                       مربوط به: {item.serviceName}
                     </div>
                   )}
-                  <p className="text-[11px] sm:text-xs leading-5 text-slate-500 dark:text-slate-400 break-words">
-                    {item.caption}
-                  </p>
+                  {item.caption && (
+                    <p className="text-[11px] sm:text-xs leading-5 text-slate-500 dark:text-slate-400 break-words">
+                      {item.caption}
+                    </p>
+                  )}
                 </div>
               </button>
             ))}

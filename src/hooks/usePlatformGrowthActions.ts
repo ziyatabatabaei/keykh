@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { canUserManageTenant } from '@/src/lib/access';
 import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
 import { generateSecureId } from '@/src/lib/crypto';
+import { createSystemNotification } from '@/src/lib/notifications';
 import {
   computeCashbackAmount,
   computeEligibleRefundAmount,
@@ -83,21 +84,12 @@ export function applyWaitlistAutoFillOnCancel(
   const nowMs = Date.parse(nowIso) || Date.now();
   const offerExpiresAt = new Date(nowMs + DEFAULT_WAITLIST_OFFER_MINUTES * 60_000).toISOString();
   const tenant = prev.tenants.find((t) => t.id === cancelledAppt.tenantId);
-  const waitlistLog: NotificationLog = {
-    id: generateSecureId('n-wl'),
-    tenantId: cancelledAppt.tenantId,
-    appointmentId: cancelledAppt.id || `waitlist-${match.id}`,
-    recipientPhone: match.customerPhone,
-    recipientName: match.customerName,
-    recipientRole: 'customer',
-    recipientUserId: match.customerId,
-    channel: 'system',
-    type: 'status_changed',
+  const waitlistLog = createSystemNotification({
+    tenantId: cancelledAppt.tenantId, appointmentId: cancelledAppt.id || `waitlist-${match.id}`,
+    recipientPhone: match.customerPhone, recipientName: match.customerName, recipientRole: 'customer', recipientUserId: match.customerId,
+    category: 'waitlist', type: 'waitlist_opened', targetView: 'tenant', targetId: tenant?.slug ?? cancelledAppt.tenantId, createdAt: nowIso,
     message: `یک زمان در تاریخ ${cancelledAppt.date} ساعت ${cancelledAppt.startTime} برای «${tenant?.name ?? 'کسب‌وکار'}» (${match.serviceName}) آزاد شد. تا ${toPersianDigits(DEFAULT_WAITLIST_OFFER_MINUTES)} دقیقه آینده برای رزرو سریع اقدام کنید؛ در غیر این صورت نوبت خودکار به نفر بعدی واگذار می‌شود.`,
-    status: 'sent',
-    isRead: false,
-    createdAt: nowIso,
-  };
+  });
 
   const updatedEntry: WaitlistEntry = {
     ...match,
@@ -199,6 +191,13 @@ export function applyWalletCreditOnStatusChange(
     createdAt: nowIso,
   };
 
+  const walletLog = createSystemNotification({
+    tenantId: appt.tenantId, appointmentId: appt.id, recipientRole: 'customer', recipientUserId: appt.customerId,
+    recipientName: appt.customerName, recipientPhone: appt.customerPhone, category: 'wallet', type: 'wallet_updated',
+    targetView: 'wallet', targetId: walletId, createdAt: nowIso,
+    message: txType === 'refund' ? `مبلغ ${formatPersianPrice(delta)} بابت بازگشت وجه نوبت (${appt.trackingCode}) به کیف پول شما واریز شد.` : `مبلغ ${formatPersianPrice(delta)} کش‌بک وفاداری بابت نوبت (${appt.trackingCode}) به کیف پول شما واریز شد.`,
+  });
+
   return {
     creditedAmount: delta,
     creditKind: txType === 'refund' ? 'refund' : 'cashback',
@@ -208,6 +207,7 @@ export function applyWalletCreditOnStatusChange(
         ? (prev.customerWallets ?? []).map((w) => (w.id === walletId ? nextWallet : w))
         : [nextWallet, ...(prev.customerWallets ?? [])],
       walletTransactions: [tx, ...(prev.walletTransactions ?? [])],
+      notifications: [walletLog, ...prev.notifications],
     },
   };
 }
@@ -296,21 +296,12 @@ export function applyZeroWaitCheckInCompensation(
     createdAt: serviceStartedAtIso,
   };
 
-  const log: NotificationLog = {
-    id: generateSecureId('n-zw'),
-    tenantId: appt.tenantId,
-    appointmentId: appt.id,
-    recipientPhone: appt.customerPhone,
-    recipientName: appt.customerName,
-    recipientRole: 'customer',
-    recipientUserId: appt.customerId,
-    channel: 'system',
-    type: 'status_changed',
+  const log = createSystemNotification({
+    tenantId: appt.tenantId, appointmentId: appt.id, recipientPhone: appt.customerPhone, recipientName: appt.customerName,
+    recipientRole: 'customer', recipientUserId: appt.customerId, category: 'wallet', type: 'wallet_updated',
+    targetView: 'wallet', targetId: walletId, createdAt: serviceStartedAtIso,
     message: `با پوزش بابت ${toPersianDigits(evalResult.waitMinutes)} دقیقه معطلی، مبلغ ${formatPersianPrice(compensationAmount)} به عنوان جبران ضمانت بدون معطلی به کیف پول شما واریز شد.`,
-    status: 'sent',
-    isRead: false,
-    createdAt: serviceStartedAtIso,
-  };
+  });
 
   return {
     waitMinutes: evalResult.waitMinutes,
@@ -483,12 +474,22 @@ export function usePlatformGrowthActions({
         createdAt: nowIso,
       };
 
+      const targetCustomer = db.users.find((u) => u.id === customerId);
+      const targetTenant = db.tenants.find((t) => t.id === tenantId);
+      const manualWalletLog = createSystemNotification({
+        tenantId, recipientRole: 'customer', recipientUserId: customerId,
+        recipientName: targetCustomer?.name ?? 'مشتری', recipientPhone: targetCustomer?.phone ?? '',
+        category: 'wallet', type: 'wallet_updated', targetView: 'wallet', targetId: walletId,
+        message: `موجودی کیف پول شما در «${targetTenant?.name ?? 'کسب‌وکار'}» به میزان ${formatPersianPrice(Math.abs(effectiveDelta))} ${effectiveDelta > 0 ? 'افزایش' : 'کاهش'} یافت (${tx.description}).`,
+      });
+
       updateDb((prev) => ({
         ...prev,
         customerWallets: existing
           ? (prev.customerWallets ?? []).map((w) => (w.id === walletId ? nextWallet : w))
           : [nextWallet, ...(prev.customerWallets ?? [])],
         walletTransactions: [tx, ...(prev.walletTransactions ?? [])],
+        notifications: [manualWalletLog, ...prev.notifications],
       }));
 
       if (isWordPressApiEnabled()) {

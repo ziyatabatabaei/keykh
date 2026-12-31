@@ -1,4 +1,5 @@
 import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
+import { createSystemNotification } from '@/src/lib/notifications';
 import { validateReviewInput } from '@/src/lib/reviews';
 import type {
   ArticleComment,
@@ -46,6 +47,19 @@ export function useCommunityActions({
       pushToast('برای این نوبت قبلاً امتیاز ثبت شده است.', 'info');
       return false;
     }
+    const tenant = db.tenants.find((t) => t.id === payload.tenantId);
+    const reviewAlert = createSystemNotification({
+      tenantId: payload.tenantId,
+      appointmentId: payload.appointmentId,
+      recipientRole: 'manager',
+      recipientUserId: tenant?.ownerUserId,
+      recipientName: currentUser.name,
+      category: 'review',
+      type: 'review_added',
+      targetView: 'overview',
+      targetId: payload.appointmentId,
+      message: `${currentUser.name} امتیاز ${Math.round(payload.rating)} ستاره و نظر جدید ثبت کرد: «${payload.comment.trim().slice(0, 90)}»`,
+    });
     updateDb((prev) => ({
       ...prev,
       reviews: [
@@ -61,6 +75,7 @@ export function useCommunityActions({
         },
         ...(prev.reviews ?? []),
       ],
+      notifications: [reviewAlert, ...prev.notifications],
     }));
     pushToast('ممنون! امتیاز و نظر شما با موفقیت ثبت شد.');
     return true;
@@ -94,6 +109,19 @@ export function useCommunityActions({
     }
     const chosenAppt =
       eligible.find((a) => a.id === payload.appointmentId) ?? eligible[0];
+    const tenant = db.tenants.find((t) => t.id === payload.tenantId);
+    const reviewAlert = createSystemNotification({
+      tenantId: payload.tenantId,
+      appointmentId: chosenAppt.id,
+      recipientRole: 'manager',
+      recipientUserId: tenant?.ownerUserId,
+      recipientName: currentUser.name,
+      category: 'review',
+      type: 'review_added',
+      targetView: 'overview',
+      targetId: chosenAppt.id,
+      message: `${currentUser.name} امتیاز ${Math.round(payload.rating)} ستاره و نظر جدید ثبت کرد: «${payload.comment.trim().slice(0, 90)}»`,
+    });
     updateDb((prev) => ({
       ...prev,
       reviews: [
@@ -109,6 +137,7 @@ export function useCommunityActions({
         },
         ...(prev.reviews ?? []),
       ],
+      notifications: [reviewAlert, ...prev.notifications],
     }));
     pushToast('ممنون! نظر و امتیاز شما ثبت شد و در پروفایل نمایش داده می‌شود.');
     return true;

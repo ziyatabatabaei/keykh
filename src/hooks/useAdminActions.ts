@@ -1,5 +1,6 @@
 import { canUserManageTenant } from '@/src/lib/access';
 import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
+import { createSystemNotification } from '@/src/lib/notifications';
 import { toPersianDigits } from '@/src/lib/booking';
 import { hashPassword } from '@/src/lib/crypto';
 import { validateStrictSlug } from '@/src/lib/formValidation';
@@ -138,11 +139,24 @@ export function useAdminActions({
     const target = db.tenants.find((t) => t.id === tenantId);
     if (!target) return;
     const nextVerified = !target.isVerifiedByAdmin;
+    const verifyAlert = createSystemNotification({
+      tenantId,
+      recipientRole: 'manager',
+      recipientUserId: target.ownerUserId,
+      recipientName: target.name,
+      category: 'system',
+      type: 'system_alert',
+      targetView: 'overview',
+      message: nextVerified
+        ? `نشان تایید اصالت (تیک آبی) برای «${target.name}» فعال شد.`
+        : `نشان تایید اصالت از «${target.name}» برداشته شد.`,
+    });
     updateDb((prev) => ({
       ...prev,
       tenants: prev.tenants.map((t) =>
         t.id === tenantId ? { ...t, isVerifiedByAdmin: nextVerified } : t,
       ),
+      notifications: [verifyAlert, ...prev.notifications],
     }));
     if (isWordPressApiEnabled()) {
       const prevVerified = Boolean(target.isVerifiedByAdmin);
@@ -177,11 +191,27 @@ export function useAdminActions({
     const target = db.tenants.find((t) => t.id === tenantId);
     if (!target || !target.customDomain) return;
     const prevStatus = target.customDomainStatus ?? 'pending_dns';
+    const domainAlert = createSystemNotification({
+      tenantId,
+      recipientRole: 'manager',
+      recipientUserId: target.ownerUserId,
+      recipientName: target.name,
+      category: 'domain',
+      type: 'domain_event',
+      targetView: 'profile',
+      message:
+        status === 'active'
+          ? `دامنه اختصاصی «${target.customDomain}» تایید و فعال شد.`
+          : status === 'pending_dns'
+            ? `دامنه «${target.customDomain}» در انتظار بررسی مجدد DNS قرار گرفت.`
+            : `وضعیت دامنه «${target.customDomain}» به تنظیم‌نشده تغییر کرد.`,
+    });
     updateDb((prev) => ({
       ...prev,
       tenants: prev.tenants.map((t) =>
         t.id === tenantId ? { ...t, customDomainStatus: status } : t,
       ),
+      notifications: [domainAlert, ...prev.notifications],
     }));
     if (isWordPressApiEnabled()) {
       void apiClient
@@ -680,6 +710,16 @@ export function useAdminActions({
     }
     const nowIso = new Date().toISOString();
     const ticketCode = generateTicketCode();
+    const ticketAlert = createSystemNotification({
+      tenantId: tenant.id,
+      recipientRole: 'admin',
+      recipientName: tenant.name,
+      category: 'ticket',
+      type: 'ticket_created',
+      targetView: 'tickets',
+      targetId: ticketCode,
+      message: `تیکت جدید ${ticketCode} از «${tenant.name}»: ${payload.subject.trim()}`,
+    });
     updateDb((prev) => ({
       ...prev,
       tickets: [
@@ -708,6 +748,7 @@ export function useAdminActions({
         },
         ...(prev.tickets ?? []),
       ],
+      notifications: [ticketAlert, ...prev.notifications],
     }));
     pushToast(`تیکت شما با کد ${ticketCode} برای تیم کی خالیه ثبت شد.`);
     return true;
@@ -730,6 +771,20 @@ export function useAdminActions({
     }
     const nowIso = new Date().toISOString();
     const senderRole: 'manager' | 'admin' = currentUser.role === 'admin' ? 'admin' : 'manager';
+    const replyAlert = createSystemNotification({
+      tenantId: ticket.tenantId,
+      recipientRole: senderRole === 'admin' ? 'manager' : 'admin',
+      recipientUserId: senderRole === 'admin' ? ticket.managerUserId : undefined,
+      recipientName: senderRole === 'admin' ? ticket.managerName : ticket.tenantName,
+      category: 'ticket',
+      type: 'ticket_replied',
+      targetView: 'tickets',
+      targetId: ticket.id,
+      message:
+        senderRole === 'admin'
+          ? `پاسخ پشتیبانی برای تیکت «${ticket.subject}» ثبت شد.`
+          : `پاسخ جدید از «${ticket.tenantName}» روی تیکت «${ticket.subject}».`,
+    });
     updateDb((prev) => ({
       ...prev,
       tickets: (prev.tickets ?? []).map((t) =>
@@ -751,6 +806,7 @@ export function useAdminActions({
             }
           : t,
       ),
+      notifications: [replyAlert, ...prev.notifications],
     }));
     pushToast(
       senderRole === 'admin' ? 'پاسخ پشتیبانی برای مدیر ارسال شد.' : 'پیام شما به تیکت اضافه شد.',
@@ -767,11 +823,26 @@ export function useAdminActions({
     if (currentUser.role === 'manager') {
       if (!canUserManageTenant(db, currentUser, ticket.tenantId) || status !== 'closed') return;
     }
+    const statusAlert =
+      currentUser.role === 'admin'
+        ? createSystemNotification({
+            tenantId: ticket.tenantId,
+            recipientRole: 'manager',
+            recipientUserId: ticket.managerUserId,
+            recipientName: ticket.managerName,
+            category: 'ticket',
+            type: 'ticket_replied',
+            targetView: 'tickets',
+            targetId: ticket.id,
+            message: `وضعیت تیکت «${ticket.subject}» توسط پشتیبانی به «${status === 'closed' ? 'بسته' : status === 'answered' ? 'پاسخ‌داده‌شده' : 'باز'}» تغییر کرد.`,
+          })
+        : null;
     updateDb((prev) => ({
       ...prev,
       tickets: (prev.tickets ?? []).map((t) =>
         t.id === ticketId ? { ...t, status, updatedAt: new Date().toISOString() } : t,
       ),
+      ...(statusAlert ? { notifications: [statusAlert, ...prev.notifications] } : {}),
     }));
     pushToast('وضعیت تیکت به‌روزرسانی شد.', 'info');
   };

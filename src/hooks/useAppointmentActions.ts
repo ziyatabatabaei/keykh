@@ -37,6 +37,7 @@ export interface CreateAppointmentPayload {
   staffName?: string;
   note?: string;
   paidOnline: boolean;
+  paymentMethod?: 'online' | 'in_person' | 'free';
   overridePrice?: number;
   partySize?: number;
   pricingBasis?: 'per_person' | 'per_table';
@@ -172,7 +173,22 @@ export function useAppointmentActions({
       note: payload.note,
       ...(hasCleanIntake ? { intakeAnswers: cleanIntakeAnswers } : {}),
       status: 'confirmed',
-      paymentStatus: payload.paidOnline ? 'paid' : 'not_required',
+      paymentMethod:
+        effectivePrice <= 0
+          ? 'free'
+          : payload.paidOnline
+            ? 'online'
+            : payload.paymentMethod === 'in_person'
+              ? 'in_person'
+              : (payload.paymentMethod ?? 'online'),
+      paymentStatus:
+        effectivePrice <= 0
+          ? 'not_required'
+          : payload.paidOnline
+            ? 'paid'
+            : payload.paymentMethod === 'in_person'
+              ? 'pending'
+              : 'not_required',
       createdAt: nowIso,
     };
 
@@ -641,17 +657,23 @@ export function useAppointmentActions({
   };
 
   const handleMarkNotificationsRead = (filter: {
-    role: 'manager' | 'customer';
+    role: 'manager' | 'customer' | 'admin';
     tenantId?: string;
     tenantIds?: string[];
     userId?: string;
     phone?: string;
     appointmentId?: string;
+    notificationId?: string;
   }) => {
     updateDb((prev) => {
       let changed = false;
       const next = prev.notifications.map((n) => {
         if (n.isRead !== false) return n;
+        if (filter.notificationId) {
+          if (n.id !== filter.notificationId) return n;
+          changed = true;
+          return { ...n, isRead: true };
+        }
         if (n.recipientRole !== filter.role) return n;
         if (filter.appointmentId && n.appointmentId !== filter.appointmentId) return n;
         if (filter.role === 'manager') {

@@ -2,13 +2,14 @@ import { memo, RefObject } from 'react';
 import { Check, X } from 'lucide-react';
 import { SmartMultiSelect, SmartSelect } from '@/src/components/ui/SmartSelectField';
 import { FormattedPriceInput, NumericInput } from '@/src/components/ui/ValidatedInputs';
-import type { GameDeviceType } from '@/src/types/contracts';
+import type { GameDeviceType, PaymentAvailabilityMode } from '@/src/types/contracts';
 import {
   type CategoryTerms,
   computeResourcePricing,
 } from '@/src/lib/terminology';
 import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { computeDepositBreakdown } from '@/src/lib/bookingPolicy';
+import { PAYMENT_AVAILABILITY_OPTIONS } from '@/src/lib/bookingPricing';
 
 export const CAFE_AMENITY_OPTIONS = [
   'کنار پنجره',
@@ -90,6 +91,8 @@ export interface SpaceItemEditorFormProps {
   setFreeCancelHours: (v: string) => void;
   noShowPenaltyPercent: string;
   setNoShowPenaltyPercent: (v: string) => void;
+  allowInPersonPayment: PaymentAvailabilityMode;
+  setAllowInPersonPayment: (v: PaymentAvailabilityMode) => void;
   onSubmit: (e: React.FormEvent) => void;
   onCancel: () => void;
 }
@@ -133,6 +136,8 @@ export const SpaceItemEditorForm = memo(function SpaceItemEditorForm({
   setFreeCancelHours,
   noShowPenaltyPercent,
   setNoShowPenaltyPercent,
+  allowInPersonPayment,
+  setAllowInPersonPayment,
   onSubmit,
   onCancel,
 }: SpaceItemEditorFormProps) {
@@ -391,6 +396,22 @@ export const SpaceItemEditorForm = memo(function SpaceItemEditorForm({
             suffix="٪"
             helperText="درصد کسر از بیعانه یا مبلغ در صورت عدم حضور"
           />
+        </div>
+        <div className="space-y-1 max-w-sm">
+          <label className="block font-semibold text-slate-700 dark:text-slate-300">
+            وضعیت پرداخت حضوری
+          </label>
+          <SmartSelect
+            value={allowInPersonPayment}
+            title="وضعیت پرداخت حضوری"
+            onChange={(val) => setAllowInPersonPayment(val as PaymentAvailabilityMode)}
+            options={PAYMENT_AVAILABILITY_OPTIONS}
+          />
+          {Number(depositPercent) > 0 && liveCalc.finalTotal > 0 && (
+            <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+              به‌دلیل داشتن بیعانه، پرداخت حضوری برای بیعانه قفل است.
+            </p>
+          )}
         </div>
       </div>
 

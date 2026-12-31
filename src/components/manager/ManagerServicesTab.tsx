@@ -1,12 +1,23 @@
 import { lazy, memo, Suspense, useRef, useState } from 'react';
 import { ChevronDown, Layers, Plus, Trash2 } from 'lucide-react';
-import { PlanLimits, ServiceIntakeField, ServiceItem, SubscriptionPlan } from '@/src/types/contracts';
+import {
+  PaymentAvailabilityMode,
+  PlanLimits,
+  ServiceIntakeField,
+  ServiceItem,
+  SubscriptionPlan,
+} from '@/src/types/contracts';
 import { formatLimitValue } from '@/src/lib/access';
 import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { computeDepositBreakdown, formatPolicyShortSummary } from '@/src/lib/bookingPolicy';
+import {
+  PAYMENT_AVAILABILITY_OPTIONS,
+  resolveInPersonModeLabel,
+} from '@/src/lib/bookingPricing';
 import { scrollElementBelowStickyChrome } from '@/src/lib/scroll';
 import { ConfirmDialogState } from '@/src/components/ui/ConfirmDialog';
 import { FieldInfoPopover } from '@/src/components/ui/FieldInfoPopover';
+import { SmartSelect } from '@/src/components/ui/SmartSelectField';
 import { FormattedPriceInput, NumericInput } from '@/src/components/ui/ValidatedInputs';
 
 const ServicePrepAndGoldenHourFields = lazy(() =>
@@ -72,6 +83,7 @@ export const ManagerServicesTab = memo(function ManagerServicesTab({
   const [svcGoldenStart, setSvcGoldenStart] = useState('12:00');
   const [svcGoldenEnd, setSvcGoldenEnd] = useState('15:00');
   const [svcIntakeFields, setSvcIntakeFields] = useState<ServiceIntakeField[]>([]);
+  const [svcAllowInPerson, setSvcAllowInPerson] = useState<PaymentAvailabilityMode>('inherit');
   const [editingSvcId, setEditingSvcId] = useState<string | null>(null);
   const [showExtraPackages, setShowExtraPackages] = useState(false);
 
@@ -91,6 +103,7 @@ export const ManagerServicesTab = memo(function ManagerServicesTab({
     setSvcGoldenStart('12:00');
     setSvcGoldenEnd('15:00');
     setSvcIntakeFields([]);
+    setSvcAllowInPerson('inherit');
   };
 
   const startEditService = (svc: ServiceItem) => {
@@ -109,6 +122,7 @@ export const ManagerServicesTab = memo(function ManagerServicesTab({
     setSvcGoldenStart(svc.goldenHourStartTime ?? '12:00');
     setSvcGoldenEnd(svc.goldenHourEndTime ?? '15:00');
     setSvcIntakeFields(svc.intakeFields ?? []);
+    setSvcAllowInPerson(svc.allowInPersonPayment ?? 'inherit');
     setServiceFormHighlight(true);
     window.setTimeout(() => {
       scrollElementBelowStickyChrome(serviceFormRef.current, { focusInput: true, extraPadding: 18 });
@@ -136,6 +150,7 @@ export const ManagerServicesTab = memo(function ManagerServicesTab({
       goldenHourStartTime: svcIsGoldenHour ? svcGoldenStart : undefined,
       goldenHourEndTime: svcIsGoldenHour ? svcGoldenEnd : undefined,
       intakeFields: svcIntakeFields.length > 0 ? svcIntakeFields : undefined,
+      allowInPersonPayment: svcAllowInPerson === 'inherit' ? undefined : svcAllowInPerson,
     };
 
     if (editingSvcId) {
@@ -211,6 +226,22 @@ export const ManagerServicesTab = memo(function ManagerServicesTab({
             {formatPersianPrice(breakdown.remainingAmount)}
           </p>
         )}
+        <div className="space-y-1 max-w-sm">
+          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+            وضعیت پرداخت حضوری برای این {terms.itemSingular}
+          </label>
+          <SmartSelect
+            value={svcAllowInPerson}
+            title="وضعیت پرداخت حضوری خدمت"
+            onChange={(val) => setSvcAllowInPerson(val as PaymentAvailabilityMode)}
+            options={PAYMENT_AVAILABILITY_OPTIONS}
+          />
+          {breakdown.hasDeposit && previewPrice > 0 && (
+            <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+              به‌دلیل داشتن بیعانه، پرداخت حضوری برای مبلغ بیعانه به‌صورت خودکار غیرفعال می‌شود.
+            </p>
+          )}
+        </div>
         <Suspense fallback={<div className="h-12 rounded-xl bg-slate-100 dark:bg-slate-800/50 animate-pulse" />}>
           <ServicePrepAndGoldenHourFields
             preparationNote={svcPrepNote}
@@ -574,6 +605,11 @@ export const ManagerServicesTab = memo(function ManagerServicesTab({
                 {policySummary && (
                   <div className="text-[11px] font-medium text-teal-800 dark:text-teal-300">
                     {policySummary}
+                  </div>
+                )}
+                {svc.allowInPersonPayment && svc.allowInPersonPayment !== 'inherit' && (
+                  <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                    {resolveInPersonModeLabel(svc.allowInPersonPayment)}
                   </div>
                 )}
                 {(svc.intakeFields?.length ?? 0) > 0 && (

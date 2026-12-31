@@ -2,6 +2,7 @@ import { DEFAULT_WORKING_DAYS, GENERATED_IMAGES } from '@/src/data/defaults';
 import { IRAN_CITY_PRESETS } from '@/src/lib/geo';
 import { extractNormalizedIranPhoneInput } from '@/src/lib/phoneFormat';
 import { generateSecureId } from '@/src/lib/crypto';
+import { createSystemNotification } from '@/src/lib/notifications';
 import type {
   BookingResource,
   KeyKhalieDatabase,
@@ -337,12 +338,24 @@ export function buildRegistrationMutation(
         )
         .concat(newTenant);
 
+      const newTenantAlert = createSystemNotification({
+        tenantId,
+        recipientRole: 'admin',
+        recipientName: 'مدیر پلتفرم',
+        category: 'system',
+        type: 'tenant_registered',
+        targetView: 'admin',
+        targetId: tenantId,
+        message: `کسب‌وکار جدید «${newTenant.name}» (${slug}.keykhalie.ir) در ${newTenant.city} ثبت‌نام کرد.`,
+      });
+
       return {
         ...prev,
         users: nextUsers,
         tenants: nextTenants,
         memberships: [...(prev.memberships ?? []), ...membershipsToAdd],
         resources: [...(prev.resources ?? []), defaultResource],
+        notifications: [newTenantAlert, ...prev.notifications],
       };
     },
   };

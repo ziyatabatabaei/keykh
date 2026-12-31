@@ -156,6 +156,14 @@ export function useManagerCatalogActions({
         typeof resource.noShowPenaltyPercent === 'number' && resource.noShowPenaltyPercent > 0
           ? Math.min(100, Math.round(resource.noShowPenaltyPercent))
           : undefined,
+      allowInPersonPayment:
+        resource.allowInPersonPayment === 'enabled' || resource.allowInPersonPayment === 'disabled'
+          ? resource.allowInPersonPayment
+          : undefined,
+      serviceOverrides:
+        resource.serviceOverrides && Object.keys(resource.serviceOverrides).length > 0
+          ? resource.serviceOverrides
+          : undefined,
       customKindLabel: resource.customKindLabel?.trim() || undefined,
       isActive: resource.isActive,
     };
@@ -284,6 +292,7 @@ export function useManagerCatalogActions({
       title: string;
       caption: string;
       imageUrl: string;
+      images?: string[];
       galleryType?: 'gallery' | 'portfolio';
       serviceName?: string;
       albumId?: string;
@@ -309,13 +318,18 @@ export function useManagerCatalogActions({
       galleryType === 'gallery' && payload.albumId?.trim()
         ? payload.albumId.trim()
         : undefined;
+    const uniqueImages = Array.from(
+      new Set([payload.imageUrl, ...(payload.images ?? [])].filter((u) => Boolean(u && u.trim()))),
+    );
+    const coverUrl = uniqueImages[0] ?? payload.imageUrl;
     const newItem = {
       id: `g-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       tenantId,
       albumId,
       title: payload.title,
       caption: payload.caption,
-      imageUrl: payload.imageUrl,
+      imageUrl: coverUrl,
+      ...(galleryType === 'portfolio' && uniqueImages.length > 0 ? { images: uniqueImages } : {}),
       galleryType,
       serviceName,
       isVisible: true,
@@ -332,7 +346,8 @@ export function useManagerCatalogActions({
           albumId,
           title: payload.title,
           caption: payload.caption,
-          imageUrl: payload.imageUrl,
+          imageUrl: coverUrl,
+          images: galleryType === 'portfolio' && uniqueImages.length > 0 ? uniqueImages : undefined,
           galleryType,
           serviceName,
           isVisible: true,
@@ -429,6 +444,23 @@ export function useManagerCatalogActions({
       ),
     }));
     pushToast('آلبوم تصویر به‌روزرسانی شد.');
+  };
+
+  const handleUpdateGalleryItemImages = (itemId: string, nextImages: string[]) => {
+    const existing = db.gallery.find((g) => g.id === itemId);
+    if (!existing || !canManageTenantId(existing.tenantId)) return;
+    const clean = Array.from(new Set(nextImages.map((u) => u.trim()).filter(Boolean))).slice(0, 12);
+    if (clean.length === 0) {
+      pushToast('هر نمونه‌کار باید حداقل یک تصویر داشته باشد.', 'error');
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      gallery: prev.gallery.map((g) =>
+        g.id === itemId ? { ...g, imageUrl: clean[0], images: clean } : g,
+      ),
+    }));
+    pushToast(`تصاویر نمونه‌کار به‌روزرسانی شد (${toPersianDigits(clean.length)} عکس).`);
   };
 
   const handleToggleGalleryVisibility = (id: string) => {
@@ -726,6 +758,7 @@ export function useManagerCatalogActions({
     handleSaveGalleryAlbum,
     handleDeleteGalleryAlbum,
     handleUpdateGalleryItemAlbum,
+    handleUpdateGalleryItemImages,
     handleToggleGalleryVisibility,
     handleDeleteGalleryItem,
     handleUpdateTenantProfile,

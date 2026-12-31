@@ -7,13 +7,20 @@ import type { ConfirmDialogState } from '@/src/components/ui/ConfirmDialog';
 import { ResourceQrLinkButton } from '@/src/components/tenant/ResourceQrLinkButton';
 import type {
   BookingResource,
+  PaymentAvailabilityMode,
   ResourceKind,
+  ResourceServiceOverride,
   ServiceItem,
   Tenant,
 } from '@/src/types/contracts';
 import type { getVerticalResourceConfig } from '@/src/lib/terminology';
 import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { formatPolicyShortSummary } from '@/src/lib/bookingPolicy';
+import {
+  PAYMENT_AVAILABILITY_OPTIONS,
+  resolveInPersonModeLabel,
+} from '@/src/lib/bookingPricing';
+import { ResourceServiceOverridesEditor } from '@/src/components/manager/ResourceServiceOverridesEditor';
 
 interface SpaceVerticalResourceSectionProps {
   tenant: Tenant;
@@ -60,6 +67,10 @@ interface SpaceVerticalResourceSectionProps {
   setFreeCancelHours: (v: string) => void;
   noShowPenaltyPercent: string;
   setNoShowPenaltyPercent: (v: string) => void;
+  allowInPersonPayment: PaymentAvailabilityMode;
+  setAllowInPersonPayment: (v: PaymentAvailabilityMode) => void;
+  serviceOverrides: Record<string, ResourceServiceOverride>;
+  setServiceOverrides: (next: Record<string, ResourceServiceOverride>) => void;
   onSaveItem: (e: React.FormEvent) => void;
   onResetForm: () => void;
   onApplyQuickPreset: (preset: ReturnType<typeof getVerticalResourceConfig>['quickPresets'][number]) => void;
@@ -118,6 +129,10 @@ export const SpaceVerticalResourceSection = memo(function SpaceVerticalResourceS
   setFreeCancelHours,
   noShowPenaltyPercent,
   setNoShowPenaltyPercent,
+  allowInPersonPayment,
+  setAllowInPersonPayment,
+  serviceOverrides,
+  setServiceOverrides,
   onSaveItem,
   onResetForm,
   onApplyQuickPreset,
@@ -476,7 +491,25 @@ export const SpaceVerticalResourceSection = memo(function SpaceVerticalResourceS
               helperText="درصد کسر در لغو دیرهنگام یا عدم حضور."
             />
           </div>
+          <div className="space-y-1 max-w-sm">
+            <label className="block font-semibold text-slate-700 dark:text-slate-300">
+              وضعیت پرداخت حضوری برای این {unitShortLabel}
+            </label>
+            <SmartSelect
+              value={allowInPersonPayment}
+              title={`پرداخت حضوری ${unitShortLabel}`}
+              onChange={(val) => setAllowInPersonPayment(val as PaymentAvailabilityMode)}
+              options={PAYMENT_AVAILABILITY_OPTIONS}
+            />
+          </div>
         </div>
+
+        <ResourceServiceOverridesEditor
+          services={services}
+          selectedServiceIds={serviceIds}
+          overrides={serviceOverrides}
+          onChange={setServiceOverrides}
+        />
 
         <div className="flex items-center gap-2">
           <button
@@ -557,6 +590,16 @@ export const SpaceVerticalResourceSection = memo(function SpaceVerticalResourceS
                   {policyText && (
                     <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                       {policyText}
+                    </p>
+                  )}
+                  {(res.allowInPersonPayment === 'enabled' || res.allowInPersonPayment === 'disabled') && (
+                    <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                      {resolveInPersonModeLabel(res.allowInPersonPayment)}
+                    </p>
+                  )}
+                  {res.serviceOverrides && Object.keys(res.serviceOverrides).length > 0 && (
+                    <p className="text-[11px] font-semibold text-teal-800 dark:text-blue-300 tabular-nums">
+                      دارای {toPersianDigits(Object.keys(res.serviceOverrides).length)} تعرفه/تنظیم اختصاصی خدمت
                     </p>
                   )}
                 </div>

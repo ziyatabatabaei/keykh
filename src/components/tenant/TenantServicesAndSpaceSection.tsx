@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   Appointment,
+  BookingFlowOrder,
   BookingResource,
   SeatingZone,
   ServiceItem,
@@ -20,6 +21,11 @@ import {
 } from '@/src/types/contracts';
 import { formatPersianPrice, toPersianDigits } from '@/src/lib/booking';
 import { formatPolicyShortSummary } from '@/src/lib/bookingPolicy';
+import {
+  formatServicePriceSummary,
+  resolveEffectiveServiceTerms,
+} from '@/src/lib/bookingPricing';
+import { BookingFlowOrderToggle } from '@/src/components/booking/BookingFlowOrderToggle';
 import type { CategoryTerms } from '@/src/lib/terminology';
 import { hexToRgba } from '@/src/lib/categoryDecor';
 import {
@@ -71,6 +77,9 @@ export interface TenantServicesAndSpaceSectionProps {
   onSelectResource: (resourceId: string) => void;
   onSelectSeatingZone: (zone: 'all' | SeatingZone) => void;
   onToggleShowAllServicesMobile: () => void;
+  allBookingResources?: BookingResource[];
+  bookingFlowOrder?: BookingFlowOrder;
+  onChangeBookingFlowOrder?: (next: BookingFlowOrder) => void;
 }
 
 export const TenantServicesAndSpaceSection = memo(function TenantServicesAndSpaceSection({
@@ -106,6 +115,9 @@ export const TenantServicesAndSpaceSection = memo(function TenantServicesAndSpac
   onSelectResource,
   onSelectSeatingZone,
   onToggleShowAllServicesMobile,
+  allBookingResources,
+  bookingFlowOrder = 'service_first',
+  onChangeBookingFlowOrder,
 }: TenantServicesAndSpaceSectionProps) {
   if (showCafeZones || showCafeFloorPlanInServices) {
     const canSwitchZones =
@@ -283,134 +295,238 @@ export const TenantServicesAndSpaceSection = memo(function TenantServicesAndSpac
         <div className="kk-surface relative overflow-hidden rounded-2xl p-3.5 sm:p-5 space-y-4">
           <CategoryBoxCornerDecor presetId={presetId} accentColor={resolvedAccentHex} glyphIndex={2} />
 
-          {/* Step 1: Compact Cafe-inspired service selector strip */}
-          <div className="space-y-2 relative z-10">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
-                ۱. انتخاب خدمت ({toPersianDigits(services.length)})
-              </span>
-              {selectedService && (
-                <span
-                  className="text-[11px] font-bold leading-snug break-words"
-                  style={{ color: resolvedAccentHex }}
-                >
-                  {selectedService.name}
-                </span>
-              )}
+          {onChangeBookingFlowOrder && (allBookingResources?.length ?? serviceFilteredResources.length) > 0 && (
+            <div className="relative z-10">
+              <BookingFlowOrderToggle
+                value={bookingFlowOrder}
+                onChange={onChangeBookingFlowOrder}
+                serviceLabel={terms.itemSingular}
+                resourceLabel={presetId === 'clinic' ? 'پزشک' : presetId === 'mechanic' ? 'استادکار' : 'متخصص'}
+              />
             </div>
+          )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {services.map((service, idx) => {
-                const selected = selectedService?.id === service.id;
-                const hiddenOnMobile =
-                  mobileHasMore && !showAllServicesMobile && idx >= 4 && !selected;
-                return (
-                  <button
-                    key={service.id}
-                    type="button"
-                    onClick={() => onSelectService(service.id)}
-                    style={
-                      selected
-                        ? {
-                            borderColor: resolvedAccentHex,
-                            backgroundColor: hexToRgba(resolvedAccentHex, 0.09),
-                          }
-                        : undefined
-                    }
-                    className={`text-right rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
-                      hiddenOnMobile ? 'hidden sm:flex' : 'flex'
-                    } ${
-                      selected
-                        ? 'shadow-xs'
-                        : 'border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/45 hover:border-slate-300 dark:hover:border-slate-700'
-                    }`}
+          {bookingFlowOrder === 'resource_first' && (allBookingResources?.length ?? 0) > 0 ? (
+            <>
+              <div className="space-y-2.5 relative z-10">
+                <div className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                  ۱. انتخاب مستقیم {presetId === 'clinic' ? 'پزشک / اتاق' : 'متخصص / جایگاه'} روی نقشه دوبعدی
+                </div>
+                <Suspense fallback={<div className="h-44 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
+                  <Vertical2DSelector
+                    vertical={terms.vertical}
+                    presetId={presetId}
+                    tenant={tenant}
+                    resources={allBookingResources ?? serviceFilteredResources}
+                    appointments={appointments}
+                    users={users}
+                    selectedDate={selectedDate}
+                    selectedSlot={selectedSlot}
+                    durationMinutes={effectiveBookingDuration}
+                    selectedResourceId={selectedResourceId}
+                    onSelectResource={onSelectResource}
+                    accentHex={resolvedAccentHex}
+                    accentTextHex={resolvedAccentTextHex}
+                    showPrices={showPrices}
+                    hideHeading
+                    embedded
+                  />
+                </Suspense>
+              </div>
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2 relative z-10">
+                <div className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                  ۲. انتخاب خدمت
+                  {selectedResourceId ? ' (متناسب با متخصص انتخاب‌شده)' : ''}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {services
+                    .filter((svc) => {
+                      const picked = (allBookingResources ?? []).find((r) => r.id === selectedResourceId);
+                      if (!picked || !picked.serviceIds || picked.serviceIds.length === 0) return true;
+                      return picked.serviceIds.includes(svc.id);
+                    })
+                    .map((service) => {
+                      const selected = selectedService?.id === service.id;
+                      const pickedRes = (allBookingResources ?? []).find((r) => r.id === selectedResourceId);
+                      const eff = pickedRes
+                        ? resolveEffectiveServiceTerms(tenant, service, pickedRes)
+                        : null;
+                      return (
+                        <button
+                          key={service.id}
+                          type="button"
+                          onClick={() => onSelectService(service.id)}
+                          style={selected ? { borderColor: resolvedAccentHex, backgroundColor: hexToRgba(resolvedAccentHex, 0.09) } : undefined}
+                          className={`text-right rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                            selected ? 'shadow-xs' : 'border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/45 hover:border-slate-300 dark:hover:border-slate-700'
+                          }`}
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-xs sm:text-[13px] font-bold leading-snug text-slate-900 dark:text-slate-50 break-words">
+                              {service.name}
+                            </div>
+                            <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                              <span>{toPersianDigits(eff ? eff.durationMinutes : service.durationMinutes)} دقیقه</span>
+                              {showPrices && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-bold" style={selected ? { color: resolvedAccentHex } : undefined}>
+                                    {eff
+                                      ? formatPersianPrice(eff.price)
+                                      : formatServicePriceSummary(service, allBookingResources ?? serviceFilteredResources)}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          <span
+                            className="w-6 h-6 rounded-full border flex items-center justify-center shrink-0"
+                            style={
+                              selected
+                                ? { backgroundColor: resolvedAccentHex, borderColor: resolvedAccentHex, color: resolvedAccentTextHex }
+                                : { borderColor: hexToRgba(resolvedAccentHex, 0.35) }
+                            }
+                          >
+                            {selected && <Check className="w-3.5 h-3.5" strokeWidth={2.6} />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            </>
+          ) : (
+            /* Step 1: Compact Cafe-inspired service selector strip */
+            <div className="space-y-2 relative z-10">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                  ۱. انتخاب خدمت ({toPersianDigits(services.length)})
+                </span>
+                {selectedService && (
+                  <span
+                    className="text-[11px] font-bold leading-snug break-words"
+                    style={{ color: resolvedAccentHex }}
                   >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="text-xs sm:text-[13px] font-bold leading-snug text-slate-900 dark:text-slate-50 break-words">
-                        {service.name}
-                      </div>
-                      <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                        <span>{toPersianDigits(service.durationMinutes)} دقیقه</span>
-                        {showPrices && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span
-                              className="font-bold"
-                              style={selected ? { color: resolvedAccentHex } : undefined}
-                            >
-                              {formatPersianPrice(service.price)}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
+                    {selectedService.name}
+                  </span>
+                )}
+              </div>
 
-                    <span
-                      className="w-6 h-6 rounded-full border flex items-center justify-center shrink-0"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {services.map((service, idx) => {
+                  const selected = selectedService?.id === service.id;
+                  const hiddenOnMobile =
+                    mobileHasMore && !showAllServicesMobile && idx >= 4 && !selected;
+                  return (
+                    <button
+                      key={service.id}
+                      type="button"
+                      onClick={() => onSelectService(service.id)}
                       style={
                         selected
                           ? {
-                              backgroundColor: resolvedAccentHex,
                               borderColor: resolvedAccentHex,
-                              color: resolvedAccentTextHex,
+                              backgroundColor: hexToRgba(resolvedAccentHex, 0.09),
                             }
-                          : { borderColor: hexToRgba(resolvedAccentHex, 0.35) }
+                          : undefined
                       }
+                      className={`text-right rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                        hiddenOnMobile ? 'hidden sm:flex' : 'flex'
+                      } ${
+                        selected
+                          ? 'shadow-xs'
+                          : 'border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/45 hover:border-slate-300 dark:hover:border-slate-700'
+                      }`}
                     >
-                      {selected && <Check className="w-3.5 h-3.5" strokeWidth={2.6} />}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-xs sm:text-[13px] font-bold leading-snug text-slate-900 dark:text-slate-50 break-words">
+                          {service.name}
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                          <span>{toPersianDigits(service.durationMinutes)} دقیقه</span>
+                          {showPrices && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span
+                                className="font-bold"
+                                style={selected ? { color: resolvedAccentHex } : undefined}
+                              >
+                                {formatServicePriceSummary(service, allBookingResources ?? serviceFilteredResources)}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
 
-            {mobileHasMore && (
-              <button
-                type="button"
-                onClick={onToggleShowAllServicesMobile}
-                className="sm:hidden w-full pt-1.5 text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
-                style={{ color: resolvedAccentHex }}
-              >
-                <span>
-                  {showAllServicesMobile
-                    ? 'نمایش خلاصه خدمات'
-                    : `مشاهده همه ${toPersianDigits(services.length)} خدمت`}
-                </span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform ${
-                    showAllServicesMobile ? 'rotate-180' : ''
-                  }`}
+                      <span
+                        className="w-6 h-6 rounded-full border flex items-center justify-center shrink-0"
+                        style={
+                          selected
+                            ? {
+                                backgroundColor: resolvedAccentHex,
+                                borderColor: resolvedAccentHex,
+                                color: resolvedAccentTextHex,
+                              }
+                            : { borderColor: hexToRgba(resolvedAccentHex, 0.35) }
+                        }
+                      >
+                        {selected && <Check className="w-3.5 h-3.5" strokeWidth={2.6} />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {mobileHasMore && (
+                <button
+                  type="button"
+                  onClick={onToggleShowAllServicesMobile}
+                  className="sm:hidden w-full pt-1.5 text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  style={{ color: resolvedAccentHex }}
+                >
+                  <span>
+                    {showAllServicesMobile
+                      ? 'نمایش خلاصه خدمات'
+                      : `مشاهده همه ${toPersianDigits(services.length)} خدمت`}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${
+                      showAllServicesMobile ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Hairline divider + Step 2: Embedded 2D floorplan (hidden when resource_first already showed it) */}
+          {bookingFlowOrder !== 'resource_first' && (
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5 relative z-10">
+              <div className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                ۲. انتخاب مستقیم روی نقشه دوبعدی
+              </div>
+              <Suspense fallback={<div className="h-44 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
+                <Vertical2DSelector
+                  vertical={terms.vertical}
+                  presetId={presetId}
+                  tenant={tenant}
+                  resources={serviceFilteredResources}
+                  appointments={appointments}
+                  users={users}
+                  selectedDate={selectedDate}
+                  selectedSlot={selectedSlot}
+                  durationMinutes={effectiveBookingDuration}
+                  selectedResourceId={selectedResourceId}
+                  onSelectResource={onSelectResource}
+                  accentHex={resolvedAccentHex}
+                  accentTextHex={resolvedAccentTextHex}
+                  showPrices={showPrices}
+                  hideHeading
+                  embedded
                 />
-              </button>
-            )}
-          </div>
-
-          {/* Hairline divider + Step 2: Embedded 2D floorplan */}
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5 relative z-10">
-            <div className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
-              ۲. انتخاب مستقیم روی نقشه دوبعدی
+              </Suspense>
             </div>
-            <Suspense fallback={<div className="h-44 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />}>
-              <Vertical2DSelector
-                vertical={terms.vertical}
-                presetId={presetId}
-                tenant={tenant}
-                resources={serviceFilteredResources}
-                appointments={appointments}
-                users={users}
-                selectedDate={selectedDate}
-                selectedSlot={selectedSlot}
-                durationMinutes={effectiveBookingDuration}
-                selectedResourceId={selectedResourceId}
-                onSelectResource={onSelectResource}
-                accentHex={resolvedAccentHex}
-                accentTextHex={resolvedAccentTextHex}
-                showPrices={showPrices}
-                hideHeading
-                embedded
-              />
-            </Suspense>
-          </div>
+          )}
         </div>
       </div>
     );
@@ -523,7 +639,7 @@ export const TenantServicesAndSpaceSection = memo(function TenantServicesAndSpac
                         className="text-xs sm:text-[13px] font-extrabold whitespace-nowrap"
                         style={selected ? { color: resolvedAccentHex } : undefined}
                       >
-                        {formatPersianPrice(service.price)}
+                        {formatServicePriceSummary(service, allBookingResources ?? serviceFilteredResources)}
                       </span>
                     ) : (
                       <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">

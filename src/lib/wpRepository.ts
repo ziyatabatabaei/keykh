@@ -6,6 +6,8 @@ import {
   CustomPage,
   GuideArticleRecord,
   KeyKhalieDatabase,
+  PaymentAvailabilityMode,
+  ResourceServiceOverride,
   ServiceIntakeField,
   TenantMembership,
 } from '@/src/types/contracts';
@@ -379,6 +381,52 @@ export function sanitizeTenantMemberships(raw: unknown): TenantMembership[] {
   return result;
 }
 
+function sanitizePaymentMode(raw: unknown): PaymentAvailabilityMode | undefined {
+  return raw === 'enabled' || raw === 'disabled' || raw === 'inherit' ? raw : undefined;
+}
+
+function sanitizeServiceOverrides(
+  raw: unknown,
+): Record<string, ResourceServiceOverride> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, ResourceServiceOverride> = {};
+  for (const [serviceId, val] of Object.entries(raw as Record<string, unknown>).slice(0, 60)) {
+    const cleanId = serviceId.trim().slice(0, 64);
+    if (!cleanId || !val || typeof val !== 'object' || Array.isArray(val)) continue;
+    const rec = val as Record<string, unknown>;
+    const entry: ResourceServiceOverride = {};
+    if (typeof rec.price === 'number' && Number.isFinite(rec.price) && rec.price >= 0) {
+      entry.price = Math.round(rec.price);
+    }
+    if (typeof rec.durationMinutes === 'number' && Number.isFinite(rec.durationMinutes) && rec.durationMinutes >= 15) {
+      entry.durationMinutes = Math.min(720, Math.round(rec.durationMinutes));
+    }
+    if (typeof rec.depositPercent === 'number' && Number.isFinite(rec.depositPercent) && rec.depositPercent >= 0) {
+      entry.depositPercent = Math.min(100, Math.round(rec.depositPercent));
+    }
+    const mode = sanitizePaymentMode(rec.allowInPersonPayment);
+    if (mode) entry.allowInPersonPayment = mode;
+    if (Object.keys(entry).length > 0) out[cleanId] = entry;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function sanitizeGalleryImages(primaryUrl: string, rawImages: unknown): string[] | undefined {
+  if (!Array.isArray(rawImages)) return undefined;
+  const out: string[] = [];
+  for (const candidate of rawImages.slice(0, 20)) {
+    if (typeof candidate !== 'string') continue;
+    const trimmed = candidate.trim();
+    if (trimmed && isSafeImageSrc(trimmed) && !out.includes(trimmed)) {
+      out.push(trimmed);
+    }
+  }
+  if (primaryUrl && isSafeImageSrc(primaryUrl) && !out.includes(primaryUrl)) {
+    out.unshift(primaryUrl);
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 /**
  * Merges a Headless WordPress `/wp-json/kk/v1/bootstrap` response.
  * - Production callers never inject demo seed entities (defaults to empty baseline).
@@ -608,6 +656,12 @@ export function mergeWpBootstrapWithFallback(
               ...(typeof t.isVerifiedByAdmin === 'boolean'
                 ? { isVerifiedByAdmin: t.isVerifiedByAdmin }
                 : {}),
+              ...(typeof t.allowInPersonPayment === 'boolean'
+                ? { allowInPersonPayment: t.allowInPersonPayment }
+                : {}),
+              ...(t.bookingFlowOrder === 'service_first' || t.bookingFlowOrder === 'resource_first'
+                ? { bookingFlowOrder: t.bookingFlowOrder }
+                : {}),
               ...(normalizedRoles && normalizedRoles.length > 0
                 ? { roleDefinitions: normalizedRoles }
                 : { roleDefinitions: undefined }),
@@ -635,28 +689,40 @@ export function mergeWpBootstrapWithFallback(
         : fallback.tenants,
     services:
       Array.isArray(payload.services) && payload.services.length > 0
-        ? payload.services.map((s) => ({
-            ...s,
-            ...(Array.isArray(s.intakeFields) && s.intakeFields.length > 0
-              ? {
-                  intakeFields: s.intakeFields
-                    .filter((f): f is ServiceIntakeField => Boolean(f && typeof f.id === 'string' && typeof f.label === 'string' && f.label.trim()))
-                    .slice(0, 5)
-                    .map((f) => ({
-                      id: f.id.slice(0, 48),
-                      label: f.label.trim().slice(0, 100),
-                      type: (f.type === 'textarea' || f.type === 'select' ? f.type : 'text') as ServiceIntakeField['type'],
-                      required: Boolean(f.required),
-                      ...(Array.isArray(f.options) && f.options.length > 0 ? { options: f.options.slice(0, 12).map((o) => String(o).trim()).filter(Boolean) } : {}),
-                      ...(typeof f.passportKey === 'string' && f.passportKey.trim() ? { passportKey: f.passportKey.trim().slice(0, 48) } : {}),
-                    })),
-                }
-              : { intakeFields: undefined }),
-          }))
+        ? payload.services.map((s) => {
+            const mode = sanitizePaymentMode(s.allowInPersonPayment);
+            return {
+              ...s,
+              ...(mode ? { allowInPersonPayment: mode } : { allowInPersonPayment: undefined }),
+              ...(Array.isArray(s.intakeFields) && s.intakeFields.length > 0
+                ? {
+                    intakeFields: s.intakeFields
+                      .filter((f): f is ServiceIntakeField => Boolean(f && typeof f.id === 'string' && typeof f.label === 'string' && f.label.trim()))
+                      .slice(0, 5)
+                      .map((f) => ({
+                        id: f.id.slice(0, 48),
+                        label: f.label.trim().slice(0, 100),
+                        type: (f.type === 'textarea' || f.type === 'select' ? f.type : 'text') as ServiceIntakeField['type'],
+                        required: Boolean(f.required),
+                        ...(Array.isArray(f.options) && f.options.length > 0 ? { options: f.options.slice(0, 12).map((o) => String(o).trim()).filter(Boolean) } : {}),
+                        ...(typeof f.passportKey === 'string' && f.passportKey.trim() ? { passportKey: f.passportKey.trim().slice(0, 48) } : {}),
+                      })),
+                  }
+                : { intakeFields: undefined }),
+            };
+          })
         : fallback.services,
     resources:
       Array.isArray(payload.resources) && payload.resources.length > 0
-        ? payload.resources
+        ? payload.resources.map((r) => {
+            const mode = sanitizePaymentMode(r.allowInPersonPayment);
+            const overrides = sanitizeServiceOverrides(r.serviceOverrides);
+            return {
+              ...r,
+              ...(mode ? { allowInPersonPayment: mode } : { allowInPersonPayment: undefined }),
+              ...(overrides ? { serviceOverrides: overrides } : { serviceOverrides: undefined }),
+            };
+          })
         : fallback.resources,
     memberships:
       Array.isArray(payload.memberships) && payload.memberships.length > 0
@@ -664,10 +730,14 @@ export function mergeWpBootstrapWithFallback(
         : fallback.memberships,
     gallery:
       Array.isArray(payload.gallery) && payload.gallery.length > 0
-        ? payload.gallery.map((g) => ({
-            ...g,
-            galleryType: g.galleryType === 'portfolio' ? 'portfolio' : 'gallery',
-          }))
+        ? payload.gallery.map((g) => {
+            const images = sanitizeGalleryImages(g.imageUrl, g.images);
+            return {
+              ...g,
+              galleryType: g.galleryType === 'portfolio' ? 'portfolio' : 'gallery',
+              ...(images ? { images } : { images: undefined }),
+            };
+          })
         : fallback.gallery,
     galleryAlbums:
       Array.isArray(payload.galleryAlbums) && payload.galleryAlbums.length > 0

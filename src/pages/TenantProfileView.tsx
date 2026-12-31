@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import {
   Appointment,
+  BookingFlowOrder,
   GameDeviceType,
   KeyKhalieDatabase,
   ProfileSectionKey,
@@ -37,9 +38,14 @@ import { getPlanUsage, hasFeature } from '@/src/lib/access';
 import { getTenantBookingResources, getTenantRatingSummary } from '@/src/lib/reviews';
 import { computeResourcePricing, getCategoryTerms } from '@/src/lib/terminology';
 import { computeDepositBreakdown, formatPolicyShortSummary } from '@/src/lib/bookingPolicy';
+import {
+  resolveEffectiveServiceTerms,
+  resolveResourceOnlyInPersonTerms,
+} from '@/src/lib/bookingPricing';
 import { validateDiscountCode, validateGiftCard } from '@/src/lib/marketingAndOffers';
 import { isWordPressApiEnabled } from '@/src/lib/apiClient';
 import type { CalendarDayAvailability } from '@/src/components/booking/PersianCalendarPicker';
+import { PaymentMethodSelector } from '@/src/components/booking/PaymentMethodSelector';
 import { WeeklyHoursGraphic } from '@/src/components/manager/WeeklyHoursGraphic';
 import type { BookingStepKey } from '@/src/components/booking/MobileBookingLab';
 import { CategoryActionIcon } from '@/src/components/home/CategoryAmbientDecor';
@@ -133,6 +139,7 @@ interface TenantProfileViewProps {
     staffName?: string;
     note?: string;
     paidOnline: boolean;
+    paymentMethod?: 'online' | 'in_person' | 'free';
     overridePrice?: number;
     partySize?: number;
     pricingBasis?: 'per_person' | 'per_table';
@@ -262,6 +269,10 @@ export const TenantProfileView = memo(function TenantProfileView({
   const promoDesktopInputRef = useRef<HTMLInputElement | null>(null);
   const [paymentStep, setPaymentStep] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+  const [paymentMethodChoice, setPaymentMethodChoice] = useState<'online' | 'in_person'>('online');
+  const [bookingFlowOrder, setBookingFlowOrder] = useState<BookingFlowOrder>(
+    () => tenant?.bookingFlowOrder ?? 'service_first',
+  );
   const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
   const [receiptState, setReceiptState] = useState<PaymentReceiptState>('pay_at_venue');
   const [gatewayMeta, setGatewayMeta] = useState<{
@@ -633,6 +644,11 @@ export const TenantProfileView = memo(function TenantProfileView({
   }, [tenantSlug, services.length]);
 
   useEffect(() => {
+    setBookingFlowOrder(tenant?.bookingFlowOrder ?? 'service_first');
+    setPaymentMethodChoice('online');
+  }, [tenantSlug, tenant?.bookingFlowOrder]);
+
+  useEffect(() => {
     if (!tenant) return;
     return applyTenantPwaHead({
       tenant,
@@ -803,7 +819,10 @@ export const TenantProfileView = memo(function TenantProfileView({
   };
 
   const hasResourceDedicatedPrice = Boolean(
-    selectedResource && typeof selectedResource.price === 'number' && selectedResource.price > 0,
+    selectedResource &&
+      typeof selectedResource.price === 'number' &&
+      selectedResource.price > 0 &&
+      !(selectedService && selectedResource.serviceOverrides?.[selectedService.id]),
   );
   const activePricing = hasResourceDedicatedPrice && selectedResource
     ? computeResourcePricing({
@@ -813,28 +832,29 @@ export const TenantProfileView = memo(function TenantProfileView({
         seats: selectedResource.seats ?? selectedResource.capacity,
       })
     : null;
+  const effectiveTerms = resolveEffectiveServiceTerms(tenant, selectedService, selectedResource);
   const baseBookingPrice = activePricing
     ? activePricing.finalTotal
-    : (selectedService?.price ?? 0);
+    : effectiveTerms.price;
   const appliedPromoDeduction = appliedPromo
     ? Math.min(baseBookingPrice, Math.max(0, appliedPromo.amount))
     : 0;
   const effectiveBookingPrice = Math.max(0, baseBookingPrice - appliedPromoDeduction);
-  const effectiveBookingDuration =
-    selectedResource?.durationMinutes && selectedResource.durationMinutes >= 15
-      ? selectedResource.durationMinutes
-      : (selectedService?.durationMinutes ?? 60);
+  const effectiveBookingDuration = activePricing
+    ? (selectedResource?.durationMinutes && selectedResource.durationMinutes >= 15
+        ? selectedResource.durationMinutes
+        : (selectedService?.durationMinutes ?? 60))
+    : effectiveTerms.durationMinutes;
 
-  const resourceHasPolicy = Boolean(
-    selectedResource &&
-      ((selectedResource.depositPercent ?? 0) > 0 ||
-        (selectedResource.freeCancelHours ?? 0) > 0 ||
-        (selectedResource.noShowPenaltyPercent ?? 0) > 0),
-  );
-  const policySource = resourceHasPolicy ? selectedResource : selectedService;
-  const activeDepositPercent = policySource?.depositPercent ?? 0;
-  const activeFreeCancelHours = policySource?.freeCancelHours ?? 0;
-  const activeNoShowPenaltyPercent = policySource?.noShowPenaltyPercent ?? 0;
+  const activeDepositPercent = activePricing
+    ? (selectedResource?.depositPercent ?? 0)
+    : effectiveTerms.depositPercent;
+  const activeFreeCancelHours = activePricing
+    ? (selectedResource?.freeCancelHours ?? selectedService?.freeCancelHours ?? 0)
+    : effectiveTerms.freeCancelHours;
+  const activeNoShowPenaltyPercent = activePricing
+    ? (selectedResource?.noShowPenaltyPercent ?? selectedService?.noShowPenaltyPercent ?? 0)
+    : effectiveTerms.noShowPenaltyPercent;
   const depositBreakdown = computeDepositBreakdown(effectiveBookingPrice, activeDepositPercent);
   const activePolicySummary = formatPolicyShortSummary({
     depositPercent: activeDepositPercent,
@@ -844,6 +864,33 @@ export const TenantProfileView = memo(function TenantProfileView({
   const onlineChargeAmount = depositBreakdown.hasDeposit
     ? depositBreakdown.depositAmount
     : effectiveBookingPrice;
+  const inPersonResolution = activePricing
+    ? resolveResourceOnlyInPersonTerms(tenant, selectedResource, effectiveBookingPrice)
+    : effectiveTerms;
+  const allowInPersonChoice = effectiveBookingPrice > 0 && inPersonResolution.allowInPersonPayment;
+  const inPersonLockedByDeposit =
+    effectiveBookingPrice > 0 && inPersonResolution.inPersonLockedByDeposit;
+  const effectivePaymentMethod: 'online' | 'in_person' =
+    allowInPersonChoice && !inPersonLockedByDeposit ? paymentMethodChoice : 'online';
+  const paymentMethodNode =
+    effectiveBookingPrice > 0 && (allowInPersonChoice || inPersonLockedByDeposit) ? (
+      <PaymentMethodSelector
+        value={effectivePaymentMethod}
+        onChange={setPaymentMethodChoice}
+        allowInPerson={allowInPersonChoice}
+        lockedByDeposit={inPersonLockedByDeposit}
+        price={effectiveBookingPrice}
+        reason={
+          'inPersonReason' in inPersonResolution
+            ? inPersonResolution.inPersonReason
+            : inPersonResolution.reason
+        }
+      />
+    ) : undefined;
+  const bookingCtaLabel =
+    effectiveBookingPrice > 0 && effectivePaymentMethod === 'in_person'
+      ? 'ثبت نوبت (پرداخت حضوری در محل)'
+      : undefined;
 
   const handleApplyPromo = () => {
     setPromoError('');
@@ -964,12 +1011,22 @@ export const TenantProfileView = memo(function TenantProfileView({
       onRequireAuth(`برای ثبت نهایی ${terms.noun} لازم است وارد حساب کاربری خود شوید یا ثبت‌نام کنید.`);
       return;
     }
-    if (onlinePaymentEnabled && effectiveBookingPrice > 0) {
+    const shouldPayOnlineNow =
+      onlinePaymentEnabled &&
+      effectiveBookingPrice > 0 &&
+      (inPersonLockedByDeposit || effectivePaymentMethod !== 'in_person');
+    if (shouldPayOnlineNow) {
       playUiSound('switch');
       setHoldExpiresAt(buildHoldExpiryTimestamp(5));
       setPaymentStep(true);
       return;
     }
+    const chosenPaymentMethod: 'online' | 'in_person' | 'free' =
+      effectiveBookingPrice <= 0
+        ? 'free'
+        : effectivePaymentMethod === 'in_person' || allowInPersonChoice
+          ? 'in_person'
+          : 'online';
     const created = onCreateAppointment({
       tenantId: tenant.id,
       service: selectedService,
@@ -982,6 +1039,7 @@ export const TenantProfileView = memo(function TenantProfileView({
       note: note.trim() || undefined,
       intakeAnswers: Object.keys(intakeAnswers).length > 0 ? intakeAnswers : undefined,
       paidOnline: false,
+      paymentMethod: chosenPaymentMethod,
       overridePrice: effectiveBookingPrice,
       partySize: selectedResource?.seats ?? undefined,
       pricingBasis: activePricing?.basis,
@@ -1065,6 +1123,7 @@ export const TenantProfileView = memo(function TenantProfileView({
       note: note.trim() || undefined,
       intakeAnswers: Object.keys(intakeAnswers).length > 0 ? intakeAnswers : undefined,
       paidOnline: true,
+      paymentMethod: 'online',
       overridePrice: effectiveBookingPrice,
       partySize: selectedResource?.seats ?? undefined,
       pricingBasis: activePricing?.basis,
@@ -1392,6 +1451,11 @@ export const TenantProfileView = memo(function TenantProfileView({
                         setMobileBookingSlot={setMobileBookingSlot}
                         intakeState={{ answers: intakeAnswers, onChange: (next) => { setIntakeAnswers(next); setMissingIntakeIds([]); }, missingIds: missingIntakeIds }}
                         onPickAlternativeSlot={handlePickAlternativeSlot}
+                        paymentMethodNode={paymentMethodNode}
+                        bookingCtaLabel={bookingCtaLabel}
+                        allBookingResources={bookingResources}
+                        bookingFlowOrder={bookingFlowOrder}
+                        onChangeBookingFlowOrder={setBookingFlowOrder}
                       />
                     </Suspense>
                     </div>
@@ -1425,6 +1489,9 @@ export const TenantProfileView = memo(function TenantProfileView({
                       outdoorCafeTables={outdoorCafeTables}
                       activeGameStations={activeGameStations}
                       serviceFilteredResources={serviceFilteredResources}
+                      allBookingResources={bookingResources}
+                      bookingFlowOrder={bookingFlowOrder}
+                      onChangeBookingFlowOrder={setBookingFlowOrder}
                       resolvedAccentHex={resolvedAccentHex}
                       resolvedAccentTextHex={resolvedAccentTextHex}
                       accentBtnStyle={accentBtnStyle}
@@ -1613,6 +1680,8 @@ export const TenantProfileView = memo(function TenantProfileView({
               }}
               intakeState={{ answers: intakeAnswers, onChange: (next) => { setIntakeAnswers(next); setMissingIntakeIds([]); }, missingIds: missingIntakeIds }}
               onPickAlternativeSlot={handlePickAlternativeSlot}
+              paymentMethodNode={paymentMethodNode}
+              bookingCtaLabel={bookingCtaLabel}
             />
           </Suspense>
         </section>

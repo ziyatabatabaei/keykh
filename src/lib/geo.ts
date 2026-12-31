@@ -10,23 +10,7 @@ export interface CityPreset {
   zoom: number;
 }
 
-export const IRAN_CITY_PRESETS: CityPreset[] = [
-  { name: 'تهران', province: 'تهران', lat: 35.7219, lng: 51.3347, zoom: 11 },
-  { name: 'اصفهان', province: 'اصفهان', lat: 32.6546, lng: 51.668, zoom: 12 },
-  { name: 'شیراز', province: 'فارس', lat: 29.5918, lng: 52.5837, zoom: 12 },
-  { name: 'مشهد', province: 'خراسان رضوی', lat: 36.2605, lng: 59.6168, zoom: 12 },
-  { name: 'تبریز', province: 'آذربایجان شرقی', lat: 38.0962, lng: 46.2738, zoom: 12 },
-  { name: 'کرج', province: 'البرز', lat: 35.8327, lng: 50.9915, zoom: 12 },
-];
-
-export const IRAN_PROVINCES: Record<string, string[]> = {
-  تهران: ['تهران', 'شهریار', 'اسلامشهر', 'پردیس'],
-  اصفهان: ['اصفهان', 'کاشان', 'شاهین‌شهر', 'خمینی‌شهر'],
-  فارس: ['شیراز', 'مرودشت', 'جهرم'],
-  'خراسان رضوی': ['مشهد', 'نیشابور', 'سبزوار'],
-  'آذربایجان شرقی': ['تبریز', 'مراغه', 'مرند'],
-  البرز: ['کرج', 'فردیس', 'هشتگرد'],
-};
+export { IRAN_CITY_PRESETS, IRAN_PROVINCES } from '@/src/data/iranLocations';
 
 export interface GeoPoint {
   lat: number;

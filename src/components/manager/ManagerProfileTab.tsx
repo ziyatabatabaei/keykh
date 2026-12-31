@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useState } from 'react';
 import { Palette, Phone, Upload } from 'lucide-react';
 import {
+  BookingFlowOrder,
   BusinessCategory,
   Tenant,
   ThemePresetId,
@@ -581,6 +582,82 @@ export const ManagerProfileTab = memo(function ManagerProfileTab({
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Booking Flow & In-Person Payment Controls */}
+      <div className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="space-y-0.5">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            تنظیمات پرداخت حضوری و ترتیب انتخاب نوبت
+          </h2>
+          <p className="text-[11.5px] leading-5 text-slate-500 dark:text-slate-400">
+            این تنظیمات به‌صورت پیش‌فرض روی کل کسب‌وکار اعمال می‌شود؛ برای هر خدمت یا متخصص می‌توانید آن را به‌صورت جداگانه تغییر دهید.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
+              پرداخت حضوری در محل (کل مجموعه)
+            </label>
+            <SmartSelect
+              value={currentDraft.allowInPersonPayment ? 'enabled' : 'disabled'}
+              title="وضعیت کلی پرداخت حضوری"
+              onChange={(val) =>
+                setProfileDraft({
+                  ...currentDraft,
+                  allowInPersonPayment: val === 'enabled',
+                })
+              }
+              options={[
+                {
+                  value: 'disabled',
+                  label: 'غیرفعال (پیش‌فرض: فقط پرداخت آنلاین)',
+                  hint: 'مشتری مبلغ را آنلاین پرداخت می‌کند',
+                },
+                {
+                  value: 'enabled',
+                  label: 'فعال (مجاز برای پرداخت در محل)',
+                  hint: 'اگر خدمت بیعانه نداشته باشد، گزینه پرداخت حضوری نمایش داده می‌شود',
+                },
+              ]}
+            />
+            <p className="text-[11px] leading-5 text-amber-800 dark:text-amber-300">
+              توجه: برای خدمات یا متخصصانی که درصد بیعانه دارند، پرداخت حضوری به‌طور خودکار برای بیعانه قفل است.
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
+              ترتیب پیش‌فرض انتخاب مشتری
+            </label>
+            <SmartSelect
+              value={currentDraft.bookingFlowOrder ?? 'service_first'}
+              title="ترتیب پیش‌فرض انتخاب نوبت"
+              onChange={(val) =>
+                setProfileDraft({
+                  ...currentDraft,
+                  bookingFlowOrder: val as BookingFlowOrder,
+                })
+              }
+              options={[
+                {
+                  value: 'service_first',
+                  label: 'ابتدا خدمت، سپس متخصص',
+                  hint: 'مناسب برای زمانی که مشتری دنبال خدمت مشخصی است',
+                },
+                {
+                  value: 'resource_first',
+                  label: 'ابتدا متخصص، سپس خدمت',
+                  hint: 'مناسب برای سالن‌ها و کلینیک‌هایی که مشتری متخصص خاص خود را می‌خواهد',
+                },
+              ]}
+            />
+            <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+              مشتری همچنان می‌تواند در صفحه رزرو با یک دکمه ترتیب نمایش را جابجا کند.
+            </p>
           </div>
         </div>
       </div>

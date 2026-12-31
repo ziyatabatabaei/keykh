@@ -28,7 +28,7 @@ export const AdminCmsPagesTextsSection = memo(function AdminCmsPagesTextsSection
               ['mapSectionTitle', 'عنوان بخش نقشه'],
               ['stepsTitle', 'عنوان ۴ قدم'],
               ['featuresTitle', 'عنوان ویژگی‌ها'],
-              ['showcaseTitle', 'عنوان نمونه صفحات'],
+              ['showcaseTitle', 'عنوان کسب‌وکارهای محبوب'],
               ['guidesTitle', 'عنوان بخش مقالات'],
               ['faqTitle', 'عنوان سوالات پرتکرار'],
               ['finalCtaTitle', 'عنوان باکس پایانی'],

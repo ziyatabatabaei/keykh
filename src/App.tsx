@@ -264,7 +264,7 @@ export default function App() {
   const [activeAdminTab, setActiveAdminTab] = useState<string>('plans');
   const lastRouteKeyRef = useRef<string>('');
   const [customerSectionRequest, setCustomerSectionRequest] = useState<{
-    section: 'appointments' | 'favorites' | 'profile';
+    section: 'appointments' | 'wallet' | 'passport' | 'favorites' | 'profile';
     appointmentId?: string;
     tenantSlug?: string;
     nonce: number;
@@ -1085,6 +1085,7 @@ export default function App() {
     handleSaveGalleryAlbum,
     handleDeleteGalleryAlbum,
     handleUpdateGalleryItemAlbum,
+    handleUpdateGalleryItemImages,
     handleToggleGalleryVisibility,
     handleDeleteGalleryItem,
     handleUpdateTenantProfile,
@@ -1370,10 +1371,18 @@ export default function App() {
   }, [currentUser, db]);
 
   const activeUnreadAlerts = useMemo(() => {
+    if (currentUser?.role === 'admin') {
+      return db.notifications.filter(
+        (n) => n.recipientRole === 'admin' && n.isRead === false,
+      );
+    }
     if (currentUser?.role === 'manager' && manageableTenantIds.length > 0) {
       const idSet = new Set(manageableTenantIds);
       return db.notifications.filter(
-        (n) => n.recipientRole === 'manager' && idSet.has(n.tenantId) && n.isRead === false,
+        (n) =>
+          n.recipientRole === 'manager' &&
+          n.isRead === false &&
+          (n.recipientUserId === currentUser.id || idSet.has(n.tenantId)),
       );
     }
     if (currentUser?.role === 'customer') {
@@ -1396,7 +1405,8 @@ export default function App() {
     unreadAlertsSig &&
       snoozedAlertSig !== unreadAlertsSig &&
       activeView !== 'manager' &&
-      activeView !== 'customer',
+      activeView !== 'customer' &&
+      activeView !== 'admin',
   );
 
   return (
@@ -1685,6 +1695,7 @@ export default function App() {
             onSaveGalleryAlbum={handleSaveGalleryAlbum}
             onDeleteGalleryAlbum={handleDeleteGalleryAlbum}
             onUpdateGalleryItemAlbum={handleUpdateGalleryItemAlbum}
+            onUpdateGalleryItemImages={handleUpdateGalleryItemImages}
             onToggleGalleryVisibility={handleToggleGalleryVisibility}
             onDeleteGalleryItem={handleDeleteGalleryItem}
             onUpdateTenantProfile={handleUpdateTenantProfile}
@@ -1883,11 +1894,19 @@ export default function App() {
 
       {everAlertsOpen &&
         currentUser &&
-        (currentUser.role === 'manager' || currentUser.role === 'customer') && (
+        (currentUser.role === 'manager' ||
+          currentUser.role === 'customer' ||
+          currentUser.role === 'admin') && (
           <Suspense fallback={null}>
             <BookingAlertsDrawer
               isOpen={alertsDrawerOpen}
-              role={currentUser.role === 'manager' ? 'manager' : 'customer'}
+              role={
+                currentUser.role === 'admin'
+                  ? 'admin'
+                  : currentUser.role === 'manager'
+                    ? 'manager'
+                    : 'customer'
+              }
               alerts={activeUnreadAlerts}
               appointments={db.appointments}
               tenants={db.tenants}
@@ -1898,17 +1917,39 @@ export default function App() {
               onSelectAlert={(alert) => {
                 setAlertsDrawerOpen(false);
                 if (unreadAlertsSig) setSnoozedAlertSig(unreadAlertsSig);
-                if (currentUser.role === 'manager') {
+                handleMarkNotificationsRead({
+                  role: currentUser.role === 'admin' ? 'admin' : currentUser.role === 'manager' ? 'manager' : 'customer',
+                  notificationId: alert.id,
+                });
+                if (currentUser.role === 'admin') {
+                  navigate('admin');
+                } else if (currentUser.role === 'manager') {
+                  const targetTab =
+                    alert.targetView === 'tickets'
+                      ? 'tickets'
+                      : alert.targetView === 'profile'
+                        ? 'profile'
+                        : alert.targetView === 'branches'
+                          ? 'branches'
+                          : alert.targetView === 'overview'
+                            ? 'overview'
+                            : 'appointments';
                   setManagerTabRequest({
-                    tab: 'appointments',
+                    tab: targetTab,
                     appointmentId: alert.appointmentId,
                     tenantId: alert.tenantId,
                     nonce: Date.now(),
                   });
                   navigate('manager');
                 } else {
+                  const targetSec =
+                    alert.targetView === 'wallet'
+                      ? 'wallet'
+                      : alert.targetView === 'passport'
+                        ? 'passport'
+                        : 'appointments';
                   setCustomerSectionRequest({
-                    section: 'appointments',
+                    section: targetSec,
                     appointmentId: alert.appointmentId,
                     nonce: Date.now(),
                   });
@@ -1916,7 +1957,9 @@ export default function App() {
                 }
               }}
               onMarkAllRead={() => {
-                if (currentUser.role === 'manager' && manageableTenantIds.length > 0) {
+                if (currentUser.role === 'admin') {
+                  handleMarkNotificationsRead({ role: 'admin' });
+                } else if (currentUser.role === 'manager' && manageableTenantIds.length > 0) {
                   handleMarkNotificationsRead({ role: 'manager', tenantIds: manageableTenantIds });
                 } else if (currentUser.role === 'customer') {
                   handleMarkNotificationsRead({
@@ -1929,9 +1972,11 @@ export default function App() {
               onViewAll={() => {
                 setAlertsDrawerOpen(false);
                 if (unreadAlertsSig) setSnoozedAlertSig(unreadAlertsSig);
-                if (currentUser.role === 'manager') {
+                if (currentUser.role === 'admin') {
+                  navigate('admin');
+                } else if (currentUser.role === 'manager') {
                   setManagerTabRequest({
-                    tab: 'appointments',
+                    tab: 'overview',
                     nonce: Date.now(),
                   });
                   navigate('manager');

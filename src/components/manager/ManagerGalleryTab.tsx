@@ -37,6 +37,7 @@ interface ManagerGalleryTabProps {
       title: string;
       caption: string;
       imageUrl: string;
+      images?: string[];
       galleryType?: 'gallery' | 'portfolio';
       serviceName?: string;
       albumId?: string;
@@ -54,6 +55,7 @@ interface ManagerGalleryTabProps {
   ) => void;
   onDeleteGalleryAlbum?: (tenantId: string, albumId: string) => void;
   onUpdateGalleryItemAlbum?: (itemId: string, albumId?: string) => void;
+  onUpdateGalleryItemImages?: (itemId: string, images: string[]) => void;
   onToggleGalleryVisibility: (id: string) => void;
   onDeleteGalleryItem: (id: string) => void;
   setConfirmDialog: (dialog: ConfirmDialogState | null) => void;
@@ -73,6 +75,7 @@ export function ManagerGalleryTab({
   onSaveGalleryAlbum,
   onDeleteGalleryAlbum,
   onUpdateGalleryItemAlbum,
+  onUpdateGalleryItemImages,
   onToggleGalleryVisibility,
   onDeleteGalleryItem,
   setConfirmDialog,
@@ -83,6 +86,7 @@ export function ManagerGalleryTab({
   const [galServiceName, setGalServiceName] = useState('');
   const [galAlbumId, setGalAlbumId] = useState('');
   const [galImage, setGalImage] = useState<string>(GENERATED_IMAGES.barber);
+  const [galPortfolioImages, setGalPortfolioImages] = useState<string[]>([]);
   const [galleryImageError, setGalleryImageError] = useState<string | null>(null);
 
   const [albumTitleDraft, setAlbumTitleDraft] = useState('');
@@ -107,7 +111,21 @@ export function ManagerGalleryTab({
     if (files.length === 0) return;
     setGalleryImageError(null);
     try {
-      if (files.length === 1) {
+      if (galType === 'portfolio') {
+        const uploadedUrls: string[] = [];
+        for (const file of files) {
+          const uploaded = await uploadMediaFile(file, {
+            tenantId: activeTenant.id,
+            kind: 'gallery',
+            altText: galTitle.trim() || activeTenant.name,
+          });
+          uploadedUrls.push(uploaded.url);
+        }
+        setGalPortfolioImages((prev) =>
+          Array.from(new Set([...prev, ...uploadedUrls])).slice(0, 12),
+        );
+        if (uploadedUrls[0]) setGalImage(uploadedUrls[0]);
+      } else if (files.length === 1) {
         const uploaded = await uploadMediaFile(files[0], {
           tenantId: activeTenant.id,
           kind: 'gallery',
@@ -125,16 +143,10 @@ export function ManagerGalleryTab({
             title: galTitle.trim()
               ? `${galTitle.trim()} (${toPersianDigits(i + 1)})`
               : files[i].name.replace(/\.[^/.]+$/, '') || `تصویر ${toPersianDigits(i + 1)}`,
-            caption:
-              galCaption.trim() ||
-              (galType === 'portfolio' ? 'نمونه‌کار ثبت‌شده در پروفایل' : 'تصویر محیط مجموعه'),
+            caption: galCaption.trim() || 'تصویر محیط مجموعه',
             imageUrl: uploaded.url,
-            galleryType: galType,
-            serviceName:
-              galType === 'portfolio' && galServiceName.trim()
-                ? galServiceName.trim()
-                : undefined,
-            albumId: galType === 'gallery' && galAlbumId ? galAlbumId : undefined,
+            galleryType: 'gallery',
+            albumId: galAlbumId || undefined,
           });
         }
       }
@@ -143,15 +155,47 @@ export function ManagerGalleryTab({
     }
   };
 
+  const handleAppendPhotosToItem = async (
+    item: GalleryItem,
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0 || !onUpdateGalleryItemImages) return;
+    setGalleryImageError(null);
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of files) {
+        const uploaded = await uploadMediaFile(file, {
+          tenantId: activeTenant.id,
+          kind: 'gallery',
+          altText: item.title,
+        });
+        uploadedUrls.push(uploaded.url);
+      }
+      const existing = Array.from(
+        new Set([item.imageUrl, ...(item.images ?? [])].filter(Boolean)),
+      );
+      onUpdateGalleryItemImages(item.id, [...existing, ...uploadedUrls].slice(0, 12));
+    } catch (err) {
+      setGalleryImageError(err instanceof Error ? err.message : 'افزودن عکس انجام نشد.');
+    }
+  };
+
   const handleAddGallery = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!usage.canAddGallery || !galTitle.trim() || !galImage) return;
+    const portfolioListDraft =
+      galType === 'portfolio' && galPortfolioImages.length > 0
+        ? galPortfolioImages
+        : [galImage];
+    if (!usage.canAddGallery || !galTitle.trim() || !portfolioListDraft[0]) return;
     onAddGalleryItem(activeTenant.id, {
       title: galTitle.trim(),
       caption:
         galCaption.trim() ||
         (galType === 'portfolio' ? 'نمونه‌کار ثبت‌شده در پروفایل' : 'تصویر محیط مجموعه'),
-      imageUrl: galImage,
+      imageUrl: portfolioListDraft[0],
+      images: galType === 'portfolio' ? portfolioListDraft : undefined,
       galleryType: galType,
       serviceName:
         galType === 'portfolio' && galServiceName.trim() ? galServiceName.trim() : undefined,
@@ -160,6 +204,7 @@ export function ManagerGalleryTab({
     setGalTitle('');
     setGalCaption('');
     setGalServiceName('');
+    setGalPortfolioImages([]);
   };
 
   const renderGalleryGrid = (
@@ -172,20 +217,25 @@ export function ManagerGalleryTab({
         {emptyText}
       </div>
     ) : (
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 items-stretch">
         {items.map((item) => (
           <div
             key={item.id}
-            className="kk-surface rounded-xl overflow-hidden flex flex-col justify-between"
+            className="kk-surface rounded-xl overflow-hidden flex flex-col justify-between h-full"
           >
             <div>
-              <div className="aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-800">
+              <div className="relative w-full aspect-[4/3] shrink-0 overflow-hidden bg-slate-200 dark:bg-slate-800">
                 <SafeImage
                   src={item.imageUrl}
                   alt={item.title}
                   className={`w-full h-full object-cover ${item.isVisible ? '' : 'opacity-40 grayscale'}`}
                   fallbackLabel={item.title}
                 />
+                {item.galleryType === 'portfolio' && (item.images?.length ?? 1) > 1 && (
+                  <span className="absolute top-2 right-2 rounded-full bg-slate-950/75 text-white text-[10px] font-bold px-2 py-0.5 tabular-nums">
+                    {toPersianDigits(item.images!.length)} عکس
+                  </span>
+                )}
               </div>
               <div className="p-3.5 space-y-1.5">
                 {item.serviceName && (
@@ -199,6 +249,62 @@ export function ManagerGalleryTab({
                 <p className="text-xs text-slate-500 dark:text-slate-400 break-words leading-5">
                   {item.caption}
                 </p>
+                {item.galleryType === 'portfolio' && onUpdateGalleryItemImages && (() => {
+                  const itemPhotos = Array.from(
+                    new Set([item.imageUrl, ...(item.images ?? [])].filter(Boolean)),
+                  );
+                  return (
+                    <div className="pt-1.5 space-y-1.5">
+                      {itemPhotos.length > 1 && (
+                        <div className="flex items-center gap-1.5 overflow-x-auto kk-scrollbar-none pb-0.5">
+                          {itemPhotos.map((u, pIdx) => (
+                            <div key={`${item.id}-t-${pIdx}`} className="relative shrink-0">
+                              <img
+                                src={u}
+                                alt=""
+                                onClick={() => {
+                                  if (pIdx === 0) return;
+                                  const reordered = [u, ...itemPhotos.filter((_, j) => j !== pIdx)];
+                                  onUpdateGalleryItemImages(item.id, reordered);
+                                }}
+                                title={pIdx === 0 ? 'تصویر اصلی' : 'کلیک برای انتخاب به‌عنوان عکس اصلی'}
+                                className={`w-12 h-9 sm:w-10 sm:h-8 rounded-md object-cover border cursor-pointer ${
+                                  pIdx === 0
+                                    ? 'border-teal-600 ring-1 ring-teal-500'
+                                    : 'border-slate-300 dark:border-slate-700 opacity-75 hover:opacity-100'
+                                }`}
+                              />
+                              <button
+                                type="button"
+                                aria-label="حذف این عکس"
+                                onClick={() =>
+                                  onUpdateGalleryItemImages(
+                                    item.id,
+                                    itemPhotos.filter((_, j) => j !== pIdx),
+                                  )
+                                }
+                                className="absolute -top-1.5 -left-1.5 w-5 h-5 sm:w-4 sm:h-4 rounded-full bg-rose-600 text-white text-xs sm:text-[10px] leading-none flex items-center justify-center cursor-pointer shadow-sm"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 dark:text-teal-400 hover:underline cursor-pointer">
+                        <Upload className="w-3 h-3" />
+                        <span>افزودن عکس بیشتر به این نمونه‌کار</span>
+                        <input
+                          type="file"
+                          multiple
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={(e) => void handleAppendPhotosToItem(item, e)}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  );
+                })()}
                 {showAlbumSelect && canAssignAlbums && (
                   <div className="mt-1">
                     <SmartSelect
@@ -565,23 +671,44 @@ export function ManagerGalleryTab({
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              {presetGalleryChoices.map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => setGalImage(preset.url)}
-                  className={`px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                    galImage === preset.url
-                      ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-semibold'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
+              {presetGalleryChoices.map((preset) => {
+                const isSelectedPreset =
+                  galType === 'portfolio'
+                    ? galPortfolioImages.includes(preset.url)
+                    : galImage === preset.url;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      if (galType === 'portfolio') {
+                        setGalPortfolioImages((prev) =>
+                          prev.includes(preset.url)
+                            ? prev.filter((u) => u !== preset.url)
+                            : [...prev, preset.url].slice(0, 12),
+                        );
+                        setGalImage(preset.url);
+                      } else {
+                        setGalImage(preset.url);
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                      isSelectedPreset
+                        ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-semibold'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
               <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-slate-400 dark:border-slate-600 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
                 <Upload className="w-3.5 h-3.5" />
-                <span>آپلود یک یا چند تصویر</span>
+                <span>
+                  {galType === 'portfolio'
+                    ? 'افزودن یک یا چند عکس به این نمونه‌کار'
+                    : 'آپلود یک یا چند تصویر'}
+                </span>
                 <input
                   type="file"
                   multiple
@@ -591,6 +718,37 @@ export function ManagerGalleryTab({
                 />
               </label>
             </div>
+            {galType === 'portfolio' && galPortfolioImages.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto kk-scrollbar-none pt-1">
+                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 shrink-0 tabular-nums">
+                  {toPersianDigits(galPortfolioImages.length)} عکس انتخاب‌شده (اولی کاور است):
+                </span>
+                {galPortfolioImages.map((u, idx) => (
+                  <div key={`${u}-${idx}`} className="relative shrink-0">
+                    <img
+                      src={u}
+                      alt=""
+                      onClick={() => {
+                        if (idx === 0) return;
+                        setGalPortfolioImages((prev) => [u, ...prev.filter((_, j) => j !== idx)]);
+                      }}
+                      title={idx === 0 ? 'عکس اصلی' : 'کلیک برای انتخاب به‌عنوان عکس اصلی'}
+                      className={`w-14 h-10 rounded-lg object-cover border-2 cursor-pointer ${
+                        idx === 0 ? 'border-teal-600' : 'border-slate-300 dark:border-slate-700'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      aria-label="حذف عکس از پیش‌نمایش"
+                      onClick={() => setGalPortfolioImages((prev) => prev.filter((_, j) => j !== idx))}
+                      className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] leading-none flex items-center justify-center cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <button

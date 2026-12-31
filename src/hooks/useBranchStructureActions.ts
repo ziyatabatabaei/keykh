@@ -11,6 +11,7 @@ import { DEFAULT_WORKING_DAYS, GENERATED_IMAGES } from '@/src/data/defaults';
 import { IRAN_CITY_PRESETS } from '@/src/lib/geo';
 import { validateStrictSlug } from '@/src/lib/formValidation';
 import { extractNormalizedIranPhoneInput } from '@/src/lib/phoneFormat';
+import { createSystemNotification } from '@/src/lib/notifications';
 import { playUiSound } from '@/src/lib/soundEffects';
 import type {
   BookingResource,
@@ -551,6 +552,18 @@ export function useBranchStructureActions({
       }
 
       const cleanLabel = branchLabel?.trim().slice(0, 60);
+      const branchRequestAlert = createSystemNotification({
+        tenantId: targetRoot.id,
+        recipientRole: 'manager',
+        recipientUserId: targetRoot.ownerUserId,
+        recipientName: targetRoot.name,
+        recipientPhone: targetRoot.phone,
+        category: 'branch',
+        type: 'branch_event',
+        targetView: 'branches',
+        targetId: currentTenant.id,
+        message: `درخواست اتصال شعبه «${currentTenant.name}» به برند «${targetRoot.name}» ثبت شد و منتظر بررسی شماست.`,
+      });
       updateDb((prev) => ({
         ...prev,
         tenants: prev.tenants.map((t) =>
@@ -565,6 +578,7 @@ export function useBranchStructureActions({
               }
             : t,
         ),
+        notifications: [branchRequestAlert, ...prev.notifications],
       }));
 
       if (isWordPressApiEnabled()) {
@@ -612,6 +626,21 @@ export function useBranchStructureActions({
         return { ok: false, error: msg };
       }
 
+      const branchDecisionAlert = createSystemNotification({
+        tenantId: child.id,
+        recipientRole: 'manager',
+        recipientUserId: child.ownerUserId,
+        recipientName: child.name,
+        recipientPhone: child.phone,
+        category: 'branch',
+        type: 'branch_event',
+        targetView: 'branches',
+        targetId: child.id,
+        message:
+          decision === 'approved'
+            ? `درخواست اتصال شعبه «${child.name}» به برند مادر تایید شد.`
+            : `درخواست اتصال شعبه «${child.name}» توسط مالک برند رد شد.`,
+      });
       updateDb((prev) => ({
         ...prev,
         tenants: prev.tenants.map((t) => {
@@ -627,6 +656,7 @@ export function useBranchStructureActions({
           }
           return t;
         }),
+        notifications: [branchDecisionAlert, ...prev.notifications],
       }));
 
       if (isWordPressApiEnabled()) {
@@ -679,6 +709,19 @@ export function useBranchStructureActions({
         return { ok: false, error: msg };
       }
 
+      const parentTenant = db.tenants.find((t) => t.id === child.parentTenantId);
+      const unlinkAlert = createSystemNotification({
+        tenantId: parentTenant?.id ?? child.id,
+        recipientRole: 'manager',
+        recipientUserId: parentTenant?.ownerUserId,
+        recipientName: parentTenant?.name ?? child.name,
+        recipientPhone: parentTenant?.phone ?? child.phone,
+        category: 'branch',
+        type: 'branch_event',
+        targetView: 'branches',
+        targetId: child.id,
+        message: `شعبه «${child.name}» از ساختار برند مادر جدا شد.`,
+      });
       updateDb((prev) => ({
         ...prev,
         tenants: prev.tenants.map((t) =>
@@ -692,6 +735,7 @@ export function useBranchStructureActions({
               }
             : t,
         ),
+        notifications: [unlinkAlert, ...prev.notifications],
       }));
 
       if (isWordPressApiEnabled()) {

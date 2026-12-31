@@ -56,6 +56,7 @@ interface MobileBookingLabProps {
   softThemeBtnStyle: CSSProperties;
   hasServicesStep: boolean;
   hasSpaceMapStep: boolean;
+  spaceFirst?: boolean;
   serviceStepLabel: string;
   spaceStepLabel: string;
   serviceDone: boolean;
@@ -82,6 +83,7 @@ export function MobileBookingLab({
   softThemeBtnStyle,
   hasServicesStep,
   hasSpaceMapStep,
+  spaceFirst = false,
   serviceStepLabel,
   spaceStepLabel,
   serviceDone,
@@ -115,25 +117,36 @@ export function MobileBookingLab({
     setCanScrollDown(scrollHeight - clientHeight - scrollTop > 8);
   }, []);
 
-  // Build dynamic ordered steps: Service -> Space/Specialist -> Date -> Time & Confirm
+  // Build dynamic ordered steps: supports both Service -> Specialist and Specialist -> Service
   const rawSteps: Array<Omit<StepMeta, 'num'>> = [];
-  if (hasServicesStep) {
-    rawSteps.push({
-      key: 'service',
-      shortLabel: 'خدمت',
-      label: serviceStepLabel,
-      icon: <Layers className="w-3.5 h-3.5 shrink-0" />,
-      done: serviceDone,
-    });
-  }
-  if (hasSpaceMapStep) {
-    rawSteps.push({
-      key: 'space',
-      shortLabel: 'متخصص/فضا',
-      label: spaceStepLabel,
-      icon: <MapPin className="w-3.5 h-3.5 shrink-0" />,
-      done: spaceDone,
-    });
+  const pushServiceStep = () => {
+    if (hasServicesStep) {
+      rawSteps.push({
+        key: 'service',
+        shortLabel: 'خدمت',
+        label: serviceStepLabel,
+        icon: <Layers className="w-3.5 h-3.5 shrink-0" />,
+        done: serviceDone,
+      });
+    }
+  };
+  const pushSpaceStep = () => {
+    if (hasSpaceMapStep) {
+      rawSteps.push({
+        key: 'space',
+        shortLabel: 'متخصص/فضا',
+        label: spaceStepLabel,
+        icon: <MapPin className="w-3.5 h-3.5 shrink-0" />,
+        done: spaceDone,
+      });
+    }
+  };
+  if (spaceFirst) {
+    pushSpaceStep();
+    pushServiceStep();
+  } else {
+    pushServiceStep();
+    pushSpaceStep();
   }
   rawSteps.push({
     key: 'date',

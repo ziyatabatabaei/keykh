@@ -360,6 +360,14 @@ export function ReceiptFlipPass({
                       </span>
                     </div>
                   )}
+                {appointment?.paymentMethod === 'in_person' && (
+                  <div className="min-w-0 col-span-2 flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80 text-[11px]">
+                    <span className="text-slate-500 dark:text-slate-400">روش پرداخت</span>
+                    <span className="font-bold text-amber-700 dark:text-amber-300">
+                      پرداخت حضوری در محل (تسویه در مجموعه)
+                    </span>
+                  </div>
+                )}
               </div>
 
               {isSuccessLike && trackingCode && (

@@ -19,9 +19,11 @@ import { WaitlistSlotPromptCard } from '@/src/components/booking/WaitlistSlotPro
 import { getPlanUsage } from '@/src/lib/access';
 import { formatJalaliDate, formatPersianPrice, generateAvailableSlots, getUpcomingDates, toPersianDigits } from '@/src/lib/booking';
 import { computeDepositBreakdown } from '@/src/lib/bookingPolicy';
+import { BookingFlowOrderToggle } from '@/src/components/booking/BookingFlowOrderToggle';
+import { formatServicePriceSummary, resolveEffectiveServiceTerms } from '@/src/lib/bookingPricing';
 import { hexToRgba } from '@/src/lib/categoryDecor';
 import { getCategoryTerms } from '@/src/lib/terminology';
-import type { Appointment, BookingResource, KeyKhalieDatabase, SeatingZone, ServiceItem, Tenant, ThemePresetId, User } from '@/src/types/contracts';
+import type { Appointment, BookingFlowOrder, BookingResource, KeyKhalieDatabase, SeatingZone, ServiceItem, Tenant, ThemePresetId, User } from '@/src/types/contracts';
 
 const CafeFloorPlanPicker = lazy(() =>
   import('@/src/components/booking/CafeFloorPlanPicker').then((m) => ({
@@ -123,96 +125,48 @@ interface TenantBookingWizardSectionProps {
   setMobileBookingSlot: (el: HTMLDivElement | null) => void;
   intakeState?: { answers: Record<string, string>; onChange: (next: Record<string, string>) => void; missingIds: string[] };
   onPickAlternativeSlot?: (alt: { date: string; startTime: string; endTime: string; resourceId?: string }) => void;
+  paymentMethodNode?: import('react').ReactNode;
+  bookingCtaLabel?: string;
+  allBookingResources?: BookingResource[];
+  bookingFlowOrder?: BookingFlowOrder;
+  onChangeBookingFlowOrder?: (next: BookingFlowOrder) => void;
 }
 
 export const TenantBookingWizardSection = memo(function TenantBookingWizardSection(
   props: TenantBookingWizardSectionProps,
 ) {
   const {
-    db,
-    tenant,
-    currentUser,
-    presetId,
-    terms,
-    usage,
-    resolvedAccentHex,
-    resolvedAccentTextHex,
-    accentBtnStyle,
-    softThemeBtnStyle,
-    showPrices,
-    onlinePaymentEnabled,
-    waitlistEnabled,
-    services,
-    selectedService,
-    setSelectedServiceId,
-    selectedResource,
-    selectedResourceId,
-    setSelectedResourceId,
-    serviceFilteredResources,
-    activeCafeTables,
-    indoorCafeTables,
-    outdoorCafeTables,
-    activeGameStations,
-    showCafeZones,
-    showCafeFloorPlanInServices,
-    showGameNetStations,
-    canSwitchZonesMobile,
-    controlledZoneMobile,
-    setSelectedSeatingZone,
-    hasMobileServices,
-    hasMobileSpaceMap,
-    spaceSelectionLabel,
-    activeStepHint,
-    mobileStepKey,
-    setMobileStepKey,
-    selectedDate,
-    setSelectedDate,
-    selectedDateOverride,
-    isSelectedDateHoliday,
-    upcomingDates,
-    calendarDayAvailability,
-    showCalendarView,
-    setShowCalendarView,
-    availableSlots,
-    firstAvailableSlot,
-    selectedSlot,
-    setSelectedSlot,
-    horizonPeriod,
-    setHorizonPeriod,
-    waitlistSlotTime,
-    setWaitlistSlotTime,
-    effectiveBookingDuration,
-    effectiveBookingPrice,
-    onlineChargeAmount,
-    depositBreakdown,
-    bookingCtaStatus,
-    paymentStep,
-    setPaymentStep,
-    setPaymentError,
-    setHoldExpiresAt,
-    setConfirmedAppointment,
-    mobileExtrasExpanded,
-    setMobileExtrasExpanded,
-    note,
-    setNote,
-    promoInput,
-    setPromoInput,
-    promoError,
-    setPromoError,
-    promoErrorSeq,
-    droppedPromoChars,
-    promoMobileInputRef,
-    appliedPromo,
-    appliedPromoDeduction,
-    setAppliedPromo,
-    handleApplyPromo,
-    handleContinueBooking,
-    onRequireAuth,
-    onJoinWaitlist,
-    setMobileBookingSlot,
-    intakeState,
-    onPickAlternativeSlot,
+    db, tenant, currentUser, presetId, terms, usage,
+    resolvedAccentHex, resolvedAccentTextHex, accentBtnStyle, softThemeBtnStyle,
+    showPrices, onlinePaymentEnabled, waitlistEnabled,
+    services, selectedService, setSelectedServiceId,
+    selectedResource, selectedResourceId, setSelectedResourceId, serviceFilteredResources,
+    activeCafeTables, indoorCafeTables, outdoorCafeTables, activeGameStations,
+    showCafeZones, showCafeFloorPlanInServices, showGameNetStations,
+    canSwitchZonesMobile, controlledZoneMobile, setSelectedSeatingZone,
+    hasMobileServices, hasMobileSpaceMap, spaceSelectionLabel, activeStepHint,
+    mobileStepKey, setMobileStepKey,
+    selectedDate, setSelectedDate, selectedDateOverride, isSelectedDateHoliday,
+    upcomingDates, calendarDayAvailability, showCalendarView, setShowCalendarView,
+    availableSlots, firstAvailableSlot, selectedSlot, setSelectedSlot,
+    horizonPeriod, setHorizonPeriod, waitlistSlotTime, setWaitlistSlotTime,
+    effectiveBookingDuration, effectiveBookingPrice, onlineChargeAmount, depositBreakdown,
+    bookingCtaStatus, paymentStep, setPaymentStep, setPaymentError, setHoldExpiresAt, setConfirmedAppointment,
+    mobileExtrasExpanded, setMobileExtrasExpanded,
+    note, setNote, promoInput, setPromoInput, promoError, setPromoError, promoErrorSeq, droppedPromoChars,
+    promoMobileInputRef, appliedPromo, appliedPromoDeduction, setAppliedPromo,
+    handleApplyPromo, handleContinueBooking, onRequireAuth, onJoinWaitlist, setMobileBookingSlot,
+    intakeState, onPickAlternativeSlot, paymentMethodNode, bookingCtaLabel,
+    allBookingResources, bookingFlowOrder = 'service_first', onChangeBookingFlowOrder,
   } = props;
+  const fullResources = allBookingResources ?? serviceFilteredResources;
+  const canToggleFlow = Boolean(
+    hasMobileServices && hasMobileSpaceMap && !showCafeZones && !showCafeFloorPlanInServices && !showGameNetStations && onChangeBookingFlowOrder && fullResources.length > 0,
+  );
+  const isResourceFirst = canToggleFlow && bookingFlowOrder === 'resource_first';
+  const displayedServices = isResourceFirst && selectedResource?.serviceIds?.length
+    ? services.filter((s) => selectedResource.serviceIds!.includes(s.id))
+    : services;
 
   const waitlistBannerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -233,6 +187,20 @@ export const TenantBookingWizardSection = memo(function TenantBookingWizardSecti
   };
 
   return (
+    <div className="space-y-3">
+      {canToggleFlow && onChangeBookingFlowOrder && (
+        <div className="kk-surface rounded-2xl px-3.5 pt-3 pb-0.5">
+          <BookingFlowOrderToggle
+            value={bookingFlowOrder}
+            onChange={(next) => {
+              onChangeBookingFlowOrder(next);
+              setMobileStepKey(next === 'resource_first' ? 'space' : 'service');
+            }}
+            serviceLabel={terms.serviceLabel}
+            resourceLabel="متخصص"
+          />
+        </div>
+      )}
     <MobileBookingLab
       activeStepKey={mobileStepKey}
       onStepKeyChange={setMobileStepKey}
@@ -241,6 +209,7 @@ export const TenantBookingWizardSection = memo(function TenantBookingWizardSecti
       softThemeBtnStyle={softThemeBtnStyle}
       hasServicesStep={hasMobileServices}
       hasSpaceMapStep={hasMobileSpaceMap}
+      spaceFirst={isResourceFirst}
       serviceStepLabel={`انتخاب ${terms.serviceLabel}`}
       spaceStepLabel={spaceSelectionLabel}
       serviceDone={Boolean(selectedService)}
@@ -256,18 +225,23 @@ export const TenantBookingWizardSection = memo(function TenantBookingWizardSecti
         setHoldExpiresAt(null);
       }}
       renderServices={() => {
-        const isGrid = services.length >= 4;
+        const isGrid = displayedServices.length >= 4;
         return (
           <div
             className={
               isGrid
-                ? 'grid grid-cols-2 gap-1.5'
+                ? 'grid grid-cols-2 gap-1.5 items-stretch'
                 : 'flex-1 flex flex-col gap-2 min-h-full'
             }
           >
             <div className={isGrid ? 'contents' : 'flex flex-col gap-2'}>
-              {services.map((service) => {
+              {displayedServices.map((service) => {
                 const isPicked = selectedService?.id === service.id;
+                const priceLabel = showPrices
+                  ? isResourceFirst && selectedResource
+                    ? formatPersianPrice(resolveEffectiveServiceTerms(tenant, service, selectedResource).price)
+                    : formatServicePriceSummary(service, fullResources)
+                  : 'استعلام';
                 return (
                   <button
                     key={service.id}
@@ -319,7 +293,7 @@ export const TenantBookingWizardSection = memo(function TenantBookingWizardSecti
                           className="text-[11px] font-black tabular-nums break-words"
                           style={{ color: resolvedAccentHex }}
                         >
-                          {showPrices ? formatPersianPrice(service.price) : 'استعلام'}
+                          {priceLabel}
                         </div>
                       </div>
                     ) : (
@@ -353,7 +327,7 @@ export const TenantBookingWizardSection = memo(function TenantBookingWizardSecti
                           className="text-xs font-black tabular-nums whitespace-nowrap shrink-0 pt-0.5"
                           style={{ color: resolvedAccentHex }}
                         >
-                          {showPrices ? formatPersianPrice(service.price) : 'استعلام'}
+                          {priceLabel}
                         </div>
                       </div>
                     )}
@@ -498,7 +472,7 @@ export const TenantBookingWizardSection = memo(function TenantBookingWizardSecti
               vertical={terms.vertical}
               presetId={presetId}
               tenant={tenant}
-              resources={serviceFilteredResources}
+              resources={isResourceFirst ? fullResources : serviceFilteredResources}
               appointments={db.appointments}
               users={db.users}
               selectedDate={selectedDate}
@@ -835,57 +809,27 @@ export const TenantBookingWizardSection = memo(function TenantBookingWizardSecti
           </div>
         </div>
       )}
-      renderFinalFooterAction={() =>
-        waitlistEnabled && waitlistSlotTime && !selectedSlot && selectedService ? (
-          <button
-            type="button"
-            onClick={() => {
-              if (!currentUser) {
-                onRequireAuth('برای ثبت‌نام در لیست انتظار وارد حساب کاربری شوید.');
-                return;
-              }
-              const ok = onJoinWaitlist({
-                tenantId: tenant.id,
-                service: selectedService,
-                date: selectedDate,
-                desiredTime: waitlistSlotTime,
-              });
-              if (ok) setWaitlistSlotTime(null);
-            }}
-            className="w-full min-h-[40px] rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-3 py-2 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-          >
-            <BellRing className="w-3.5 h-3.5 shrink-0" />
-            <span className="break-words leading-snug">
-              عضویت در لیست انتظار ساعت {toPersianDigits(waitlistSlotTime)}
-            </span>
-          </button>
-        ) : (
-          <StatefulButton
-            type="button"
-            status={bookingCtaStatus}
-            successLabel="ثبت شد"
-            playSound={false}
-            disabled={!tenant.isActive || !usage.canAcceptBooking || !selectedService || !selectedSlot}
-            onClick={handleContinueBooking}
-            style={accentBtnStyle}
-            icon={<CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />}
-            className="kk-btn-sweep relative w-full min-h-[40px] rounded-xl border px-3 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-          >
-            <span className="break-words leading-snug">
-              {!currentUser
-                ? terms.loginSubmitLabel
-                : onlinePaymentEnabled && effectiveBookingPrice > 0
-                  ? depositBreakdown.hasDeposit
-                    ? `پرداخت بیعانه (${formatPersianPrice(onlineChargeAmount)})`
-                    : `ادامه و پرداخت (${formatPersianPrice(effectiveBookingPrice)})`
-                  : terms.submitLabel}
-            </span>
-          </StatefulButton>
-        )
-      }
+      renderFinalFooterAction={() => (
+        <div className="space-y-2 w-full">
+          {paymentMethodNode}
+          {waitlistEnabled && waitlistSlotTime && !selectedSlot && selectedService ? (
+            <button type="button" onClick={() => { if (!currentUser) { onRequireAuth('برای ثبت‌نام در لیست انتظار وارد حساب کاربری شوید.'); return; } if (onJoinWaitlist({ tenantId: tenant.id, service: selectedService, date: selectedDate, desiredTime: waitlistSlotTime })) setWaitlistSlotTime(null); }} className="w-full min-h-[40px] rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-3 py-2 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+              <BellRing className="w-3.5 h-3.5 shrink-0" />
+              <span className="break-words leading-snug">عضویت در لیست انتظار ساعت {toPersianDigits(waitlistSlotTime)}</span>
+            </button>
+          ) : (
+            <StatefulButton type="button" status={bookingCtaStatus} successLabel="ثبت شد" playSound={false} disabled={!tenant.isActive || !usage.canAcceptBooking || !selectedService || !selectedSlot} onClick={handleContinueBooking} style={accentBtnStyle} icon={<CategoryActionIcon presetId={presetId} className="w-3.5 h-3.5 shrink-0" />} className="kk-btn-sweep relative w-full min-h-[40px] rounded-xl border px-3 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+              <span className="break-words leading-snug">
+                {!currentUser ? terms.loginSubmitLabel : bookingCtaLabel ?? (onlinePaymentEnabled && effectiveBookingPrice > 0 ? (depositBreakdown.hasDeposit ? `پرداخت بیعانه (${formatPersianPrice(onlineChargeAmount)})` : `ادامه و پرداخت (${formatPersianPrice(effectiveBookingPrice)})`) : terms.submitLabel)}
+              </span>
+            </StatefulButton>
+          )}
+        </div>
+      )}
       renderPaymentOrConfirmed={() => (
         <div ref={setMobileBookingSlot} id="kk-booking-panel" className="scroll-mt-20" />
       )}
     />
+    </div>
   );
 });

@@ -487,8 +487,10 @@ class KK_WP_Sync {
 			'branchLinkStatus'    => in_array( $link_status, array( 'approved', 'pending', 'rejected' ), true ) ? $link_status : null,
 			'isPrimaryBranch'     => '' !== $is_primary_raw ? ( '1' === $is_primary_raw ) : null,
 			'branchInviteCode'    => '' !== $invite_code ? $invite_code : null,
-			'isVerifiedByAdmin'   => '1' === (string) get_post_meta( $post->ID, '_kk_is_verified_by_admin', true ),
-			'roleDefinitions'     => $role_definitions,
+			'isVerifiedByAdmin'    => '1' === (string) get_post_meta( $post->ID, '_kk_is_verified_by_admin', true ),
+			'allowInPersonPayment' => '1' === (string) get_post_meta( $post->ID, '_kk_allow_in_person_payment', true ),
+			'bookingFlowOrder'     => 'resource_first' === sanitize_key( (string) get_post_meta( $post->ID, '_kk_booking_flow_order', true ) ) ? 'resource_first' : 'service_first',
+			'roleDefinitions'      => $role_definitions,
 			'province'            => sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_province', true ) ?: 'تهران' ),
 			'city'                => sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_city', true ) ?: 'تهران' ),
 			'neighborhood'        => sanitize_text_field( (string) get_post_meta( $post->ID, '_kk_neighborhood', true ) ),
@@ -653,6 +655,39 @@ class KK_WP_Sync {
 		return $clean;
 	}
 
+	public static function sanitize_payment_mode( $raw ): string {
+		$mode = sanitize_key( (string) $raw );
+		return in_array( $mode, array( 'inherit', 'enabled', 'disabled' ), true ) ? $mode : 'inherit';
+	}
+
+	public static function sanitize_service_overrides( $raw ): array {
+		if ( ! is_array( $raw ) ) { return array(); }
+		$clean = array();
+		foreach ( array_slice( $raw, 0, 60, true ) as $sid => $entry ) {
+			$cid = substr( sanitize_text_field( (string) $sid ), 0, 64 );
+			if ( '' === $cid || ! is_array( $entry ) ) { continue; }
+			$row = array();
+			if ( isset( $entry['price'] ) && is_numeric( $entry['price'] ) ) { $row['price'] = max( 0, absint( $entry['price'] ) ); }
+			if ( isset( $entry['durationMinutes'] ) && is_numeric( $entry['durationMinutes'] ) && absint( $entry['durationMinutes'] ) >= 15 ) { $row['durationMinutes'] = min( 720, absint( $entry['durationMinutes'] ) ); }
+			if ( isset( $entry['depositPercent'] ) && is_numeric( $entry['depositPercent'] ) ) { $row['depositPercent'] = min( 100, absint( $entry['depositPercent'] ) ); }
+			if ( isset( $entry['allowInPersonPayment'] ) ) { $row['allowInPersonPayment'] = self::sanitize_payment_mode( $entry['allowInPersonPayment'] ); }
+			if ( ! empty( $row ) ) { $clean[ $cid ] = $row; }
+		}
+		return $clean;
+	}
+
+	public static function sanitize_gallery_images( string $primary_url, $raw_images ): array {
+		$out = array();
+		if ( is_array( $raw_images ) ) {
+			foreach ( array_slice( $raw_images, 0, 20 ) as $img ) {
+				$safe = KK_Security::sanitize_safe_image_src( (string) $img, '' );
+				if ( '' !== $safe && ! in_array( $safe, $out, true ) ) { $out[] = $safe; }
+			}
+		}
+		if ( '' !== $primary_url && ! in_array( $primary_url, $out, true ) ) { array_unshift( $out, $primary_url ); }
+		return $out;
+	}
+
 	public static function sanitize_crm_ledger( array $raw ): array {
 		$entries = array();
 		$balance = 0;
@@ -789,6 +824,10 @@ class KK_WP_Sync {
 			if ( $pen_pct > 0 ) {
 				$svc_item['noShowPenaltyPercent'] = $pen_pct;
 			}
+			$svc_in_person = self::sanitize_payment_mode( get_post_meta( $sp->ID, '_kk_allow_in_person_payment', true ) );
+			if ( 'inherit' !== $svc_in_person ) {
+				$svc_item['allowInPersonPayment'] = $svc_in_person;
+			}
 			$intake_raw = json_decode( (string) get_post_meta( $sp->ID, '_kk_intake_fields', true ), true );
 			if ( is_array( $intake_raw ) && ! empty( $intake_raw ) ) {
 				$svc_item['intakeFields'] = self::sanitize_intake_fields( $intake_raw );
@@ -825,6 +864,10 @@ class KK_WP_Sync {
 			);
 			if ( '' !== $service_name ) {
 				$g_item['serviceName'] = $service_name;
+			}
+			$raw_imgs = json_decode( (string) get_post_meta( $gp->ID, '_kk_images', true ), true );
+			if ( is_array( $raw_imgs ) && ! empty( $raw_imgs ) ) {
+				$g_item['images'] = self::sanitize_gallery_images( $safe_img, $raw_imgs );
 			}
 			$gallery[] = $g_item;
 		}
@@ -923,6 +966,14 @@ class KK_WP_Sync {
 					}
 					if ( isset( $sm['customKindLabel'] ) && trim( (string) $sm['customKindLabel'] ) !== '' ) {
 						$item['customKindLabel'] = sanitize_text_field( (string) $sm['customKindLabel'] );
+					}
+					if ( isset( $sm['allowInPersonPayment'] ) ) {
+						$res_mode = self::sanitize_payment_mode( $sm['allowInPersonPayment'] );
+						if ( 'inherit' !== $res_mode ) { $item['allowInPersonPayment'] = $res_mode; }
+					}
+					if ( isset( $sm['serviceOverrides'] ) && is_array( $sm['serviceOverrides'] ) ) {
+						$clean_ov = self::sanitize_service_overrides( $sm['serviceOverrides'] );
+						if ( ! empty( $clean_ov ) ) { $item['serviceOverrides'] = $clean_ov; }
 					}
 				}
 				$resources[] = $item;

@@ -2,7 +2,9 @@ import { lazy, memo, Suspense, useCallback, useMemo, useRef, useState } from 're
 import type {
   BookingResource,
   GameDeviceType,
+  PaymentAvailabilityMode,
   ResourceKind,
+  ResourceServiceOverride,
   SeatingZone,
   ServiceItem,
   Tenant,
@@ -127,6 +129,8 @@ export const SpaceAndStationManager = memo(function SpaceAndStationManager({
   const [depositPercent, setDepositPercent] = useState('0');
   const [freeCancelHours, setFreeCancelHours] = useState('0');
   const [noShowPenaltyPercent, setNoShowPenaltyPercent] = useState('0');
+  const [allowInPersonPayment, setAllowInPersonPayment] = useState<PaymentAvailabilityMode>('inherit');
+  const [serviceOverrides, setServiceOverrides] = useState<Record<string, ResourceServiceOverride>>({});
 
   const resetForm = useCallback(() => {
     setActiveFormScope(null);
@@ -151,6 +155,8 @@ export const SpaceAndStationManager = memo(function SpaceAndStationManager({
     setDepositPercent('0');
     setFreeCancelHours('0');
     setNoShowPenaltyPercent('0');
+    setAllowInPersonPayment('inherit');
+    setServiceOverrides({});
   }, [verticalConfig.defaultKind]);
 
   const openEditResource = useCallback(
@@ -177,6 +183,8 @@ export const SpaceAndStationManager = memo(function SpaceAndStationManager({
       setDepositPercent(String(res.depositPercent ?? 0));
       setFreeCancelHours(String(res.freeCancelHours ?? 0));
       setNoShowPenaltyPercent(String(res.noShowPenaltyPercent ?? 0));
+      setAllowInPersonPayment(res.allowInPersonPayment ?? 'inherit');
+      setServiceOverrides(res.serviceOverrides ?? {});
       focusFormBelowSticky();
     },
     [focusFormBelowSticky, isGameNet],
@@ -262,6 +270,7 @@ export const SpaceAndStationManager = memo(function SpaceAndStationManager({
           depositPercent: depNum > 0 ? depNum : undefined,
           freeCancelHours: cancelHrsNum > 0 ? cancelHrsNum : undefined,
           noShowPenaltyPercent: noShowNum > 0 ? noShowNum : undefined,
+          allowInPersonPayment: allowInPersonPayment === 'inherit' ? undefined : allowInPersonPayment,
           serviceIds: existing?.serviceIds,
           isActive: existing ? existing.isActive : true,
         });
@@ -289,6 +298,7 @@ export const SpaceAndStationManager = memo(function SpaceAndStationManager({
           depositPercent: depNum > 0 ? depNum : undefined,
           freeCancelHours: cancelHrsNum > 0 ? cancelHrsNum : undefined,
           noShowPenaltyPercent: noShowNum > 0 ? noShowNum : undefined,
+          allowInPersonPayment: allowInPersonPayment === 'inherit' ? undefined : allowInPersonPayment,
           serviceIds: existing?.serviceIds,
           isActive: existing ? existing.isActive : true,
         });
@@ -325,12 +335,15 @@ export const SpaceAndStationManager = memo(function SpaceAndStationManager({
         depositPercent: depNum > 0 ? depNum : undefined,
         freeCancelHours: cancelHrsNum > 0 ? cancelHrsNum : undefined,
         noShowPenaltyPercent: noShowNum > 0 ? noShowNum : undefined,
+        allowInPersonPayment: allowInPersonPayment === 'inherit' ? undefined : allowInPersonPayment,
+        serviceOverrides: Object.keys(serviceOverrides).length > 0 ? serviceOverrides : undefined,
         isActive: existing ? existing.isActive : true,
       });
       resetForm();
     },
     [
       activeFormScope,
+      allowInPersonPayment,
       amenities,
       bookingMode,
       capacity,
@@ -354,6 +367,7 @@ export const SpaceAndStationManager = memo(function SpaceAndStationManager({
       resources,
       seats,
       serviceIds,
+      serviceOverrides,
       specialty,
       tableCode,
       tenant.id,
@@ -421,6 +435,8 @@ export const SpaceAndStationManager = memo(function SpaceAndStationManager({
     setFreeCancelHours,
     noShowPenaltyPercent,
     setNoShowPenaltyPercent,
+    allowInPersonPayment,
+    setAllowInPersonPayment,
     onSubmit: handleSaveItem,
     onCancel: resetForm,
   };
@@ -505,6 +521,10 @@ export const SpaceAndStationManager = memo(function SpaceAndStationManager({
           setFreeCancelHours={setFreeCancelHours}
           noShowPenaltyPercent={noShowPenaltyPercent}
           setNoShowPenaltyPercent={setNoShowPenaltyPercent}
+          allowInPersonPayment={allowInPersonPayment}
+          setAllowInPersonPayment={setAllowInPersonPayment}
+          serviceOverrides={serviceOverrides}
+          setServiceOverrides={setServiceOverrides}
           onSaveItem={handleSaveItem}
           onResetForm={resetForm}
           onApplyQuickPreset={applyQuickPreset}

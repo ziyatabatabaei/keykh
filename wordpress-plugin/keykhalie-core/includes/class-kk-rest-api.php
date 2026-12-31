@@ -775,6 +775,8 @@ class KK_REST_API {
 		if ( isset( $body['bufferMinutes'] ) ) {
 			update_post_meta( $tenant_id, '_kk_buffer_minutes', max( 0, absint( $body['bufferMinutes'] ) ) );
 		}
+		if ( array_key_exists( 'allowInPersonPayment', $body ) ) { update_post_meta( $tenant_id, '_kk_allow_in_person_payment', ! empty( $body['allowInPersonPayment'] ) ? '1' : '0' ); }
+		if ( isset( $body['bookingFlowOrder'] ) ) { update_post_meta( $tenant_id, '_kk_booking_flow_order', 'resource_first' === sanitize_key( (string) $body['bookingFlowOrder'] ) ? 'resource_first' : 'service_first' ); }
 		if ( isset( $body['holidayDates'] ) && is_array( $body['holidayDates'] ) ) {
 			$clean_holidays = array();
 			foreach ( $body['holidayDates'] as $hd ) {
@@ -1066,6 +1068,8 @@ class KK_REST_API {
 			if ( $dep_pct > 0 ) { $svc_out['depositPercent'] = $dep_pct; }
 			if ( $free_hr > 0 ) { $svc_out['freeCancelHours'] = $free_hr; }
 			if ( $pen_pct > 0 ) { $svc_out['noShowPenaltyPercent'] = $pen_pct; }
+			$svc_ip = KK_WP_Sync::sanitize_payment_mode( get_post_meta( $sp->ID, '_kk_allow_in_person_payment', true ) );
+			if ( 'inherit' !== $svc_ip ) { $svc_out['allowInPersonPayment'] = $svc_ip; }
 			$intake_raw = json_decode( (string) get_post_meta( $sp->ID, '_kk_intake_fields', true ), true );
 			if ( is_array( $intake_raw ) && ! empty( $intake_raw ) ) { $svc_out['intakeFields'] = KK_WP_Sync::sanitize_intake_fields( $intake_raw ); }
 			$out[] = $svc_out;
@@ -1115,6 +1119,8 @@ class KK_REST_API {
 		update_post_meta( $svc_id, '_kk_deposit_percent', $dep_pct );
 		update_post_meta( $svc_id, '_kk_free_cancel_hours', $free_hr );
 		update_post_meta( $svc_id, '_kk_no_show_penalty_percent', $pen_pct );
+		$svc_ip = KK_WP_Sync::sanitize_payment_mode( $body['allowInPersonPayment'] ?? 'inherit' );
+		update_post_meta( $svc_id, '_kk_allow_in_person_payment', $svc_ip );
 		update_post_meta( $svc_id, '_kk_is_active', ! isset( $body['isActive'] ) || $body['isActive'] ? '1' : '0' );
 		$clean_intake = isset( $body['intakeFields'] ) && is_array( $body['intakeFields'] ) ? KK_WP_Sync::sanitize_intake_fields( $body['intakeFields'] ) : array();
 		if ( ! empty( $clean_intake ) ) { update_post_meta( $svc_id, '_kk_intake_fields', wp_json_encode( $clean_intake, JSON_UNESCAPED_UNICODE ) ); }
@@ -1132,6 +1138,7 @@ class KK_REST_API {
 		if ( $dep_pct > 0 ) { $created_svc['depositPercent'] = $dep_pct; }
 		if ( $free_hr > 0 ) { $created_svc['freeCancelHours'] = $free_hr; }
 		if ( $pen_pct > 0 ) { $created_svc['noShowPenaltyPercent'] = $pen_pct; }
+		if ( 'inherit' !== $svc_ip ) { $created_svc['allowInPersonPayment'] = $svc_ip; }
 		if ( ! empty( $clean_intake ) ) { $created_svc['intakeFields'] = $clean_intake; }
 
 		return new WP_REST_Response(
@@ -1183,6 +1190,7 @@ class KK_REST_API {
 		if ( array_key_exists( 'noShowPenaltyPercent', $body ) ) {
 			update_post_meta( $svc_id, '_kk_no_show_penalty_percent', min( 100, absint( $body['noShowPenaltyPercent'] ?? 0 ) ) );
 		}
+		if ( array_key_exists( 'allowInPersonPayment', $body ) ) { update_post_meta( $svc_id, '_kk_allow_in_person_payment', KK_WP_Sync::sanitize_payment_mode( $body['allowInPersonPayment'] ) ); }
 		if ( isset( $body['isActive'] ) ) {
 			update_post_meta( $svc_id, '_kk_is_active', $body['isActive'] ? '1' : '0' );
 		}
@@ -1357,7 +1365,9 @@ class KK_REST_API {
 			}
 		}
 
-		$has_meta = ( $zone || $seats > 0 || $code !== '' || $price !== null || $pricing_basis || $discount_pct !== null || $duration_min > 0 || $description !== '' || ! empty( $amenities ) || ! empty( $service_ids ) || $min_order > 0 || $device_type || $booking_mode || $deposit_pct !== null || $free_cancel_hrs !== null || $noshow_pen_pct !== null || $custom_kind_lbl !== '' );
+		$res_ip  = isset( $body['allowInPersonPayment'] ) ? KK_WP_Sync::sanitize_payment_mode( $body['allowInPersonPayment'] ) : 'inherit';
+		$res_ov  = isset( $body['serviceOverrides'] ) ? KK_WP_Sync::sanitize_service_overrides( $body['serviceOverrides'] ) : array();
+		$has_meta = ( $zone || $seats > 0 || $code !== '' || $price !== null || $pricing_basis || $discount_pct !== null || $duration_min > 0 || $description !== '' || ! empty( $amenities ) || ! empty( $service_ids ) || $min_order > 0 || $device_type || $booking_mode || $deposit_pct !== null || $free_cancel_hrs !== null || $noshow_pen_pct !== null || $custom_kind_lbl !== '' || 'inherit' !== $res_ip || ! empty( $res_ov ) );
 		if ( $has_meta ) {
 			$meta_entry = array();
 			if ( $zone ) { $meta_entry['zone'] = $zone; }
@@ -1377,6 +1387,8 @@ class KK_REST_API {
 			if ( $free_cancel_hrs !== null && $free_cancel_hrs > 0 ) { $meta_entry['freeCancelHours'] = $free_cancel_hrs; }
 			if ( $noshow_pen_pct !== null && $noshow_pen_pct > 0 ) { $meta_entry['noShowPenaltyPercent'] = $noshow_pen_pct; }
 			if ( $custom_kind_lbl !== '' ) { $meta_entry['customKindLabel'] = $custom_kind_lbl; }
+			if ( 'inherit' !== $res_ip ) { $meta_entry['allowInPersonPayment'] = $res_ip; }
+			if ( ! empty( $res_ov ) ) { $meta_entry['serviceOverrides'] = $res_ov; }
 
 			$meta_map            = get_option( 'kk_resource_seating_meta', array() );
 			$meta_map            = is_array( $meta_map ) ? $meta_map : array();
@@ -1410,6 +1422,8 @@ class KK_REST_API {
 		if ( $free_cancel_hrs !== null && $free_cancel_hrs > 0 ) { $response_resource['freeCancelHours'] = $free_cancel_hrs; }
 		if ( $noshow_pen_pct !== null && $noshow_pen_pct > 0 ) { $response_resource['noShowPenaltyPercent'] = $noshow_pen_pct; }
 		if ( $custom_kind_lbl !== '' ) { $response_resource['customKindLabel'] = $custom_kind_lbl; }
+		if ( 'inherit' !== $res_ip ) { $response_resource['allowInPersonPayment'] = $res_ip; }
+		if ( ! empty( $res_ov ) ) { $response_resource['serviceOverrides'] = $res_ov; }
 
 		return new WP_REST_Response(
 			array(
@@ -1455,7 +1469,7 @@ class KK_REST_API {
 			$wpdb->update( $tbl, $update, array( 'id' => $raw_id ) );
 		}
 
-		$meta_keys = array( 'zone', 'seats', 'tableCode', 'price', 'pricingBasis', 'discountPercent', 'durationMinutes', 'description', 'amenities', 'serviceIds', 'minOrderAmount', 'deviceType', 'bookingMode', 'depositPercent', 'freeCancelHours', 'noShowPenaltyPercent', 'customKindLabel' );
+		$meta_keys = array( 'zone', 'seats', 'tableCode', 'price', 'pricingBasis', 'discountPercent', 'durationMinutes', 'description', 'amenities', 'serviceIds', 'minOrderAmount', 'deviceType', 'bookingMode', 'depositPercent', 'freeCancelHours', 'noShowPenaltyPercent', 'customKindLabel', 'allowInPersonPayment', 'serviceOverrides' );
 		$touched   = false;
 		foreach ( $meta_keys as $mk ) {
 			if ( array_key_exists( $mk, $body ) ) {
@@ -1542,6 +1556,8 @@ class KK_REST_API {
 					unset( $current['serviceIds'] );
 				}
 			}
+			if ( array_key_exists( 'allowInPersonPayment', $body ) ) { $m = KK_WP_Sync::sanitize_payment_mode( $body['allowInPersonPayment'] ); if ( 'inherit' !== $m ) { $current['allowInPersonPayment'] = $m; } else { unset( $current['allowInPersonPayment'] ); } }
+			if ( array_key_exists( 'serviceOverrides', $body ) ) { $ov = KK_WP_Sync::sanitize_service_overrides( $body['serviceOverrides'] ); if ( ! empty( $ov ) ) { $current['serviceOverrides'] = $ov; } else { unset( $current['serviceOverrides'] ); } }
 			$meta_map[ $raw_id ] = $current;
 			update_option( 'kk_resource_seating_meta', $meta_map, false );
 		}
@@ -1607,6 +1623,8 @@ class KK_REST_API {
 		update_post_meta( $item_id, '_kk_gallery_type', $gallery_type );
 		update_post_meta( $item_id, '_kk_service_name', $service_name );
 		update_post_meta( $item_id, '_kk_is_visible', '1' );
+		$safe_imgs = isset( $body['images'] ) ? KK_WP_Sync::sanitize_gallery_images( $safe_img, $body['images'] ) : array();
+		if ( ! empty( $safe_imgs ) ) { update_post_meta( $item_id, '_kk_images', wp_json_encode( $safe_imgs, JSON_UNESCAPED_UNICODE ) ); }
 
 		$created_item = array(
 			'id'          => 'wp-gallery-' . $item_id,
@@ -1621,6 +1639,7 @@ class KK_REST_API {
 		if ( '' !== $service_name ) {
 			$created_item['serviceName'] = $service_name;
 		}
+		if ( ! empty( $safe_imgs ) ) { $created_item['images'] = $safe_imgs; }
 
 		return new WP_REST_Response(
 			array(
@@ -1661,6 +1680,12 @@ class KK_REST_API {
 		}
 		if ( isset( $body['isVisible'] ) ) {
 			update_post_meta( $item_id, '_kk_is_visible', $body['isVisible'] ? '1' : '0' );
+		}
+		if ( array_key_exists( 'images', $body ) ) {
+			$cover = KK_Security::sanitize_safe_image_src( (string) ( $body['imageUrl'] ?? get_post_meta( $item_id, '_kk_image_url', true ) ), '' );
+			$clean_imgs = KK_WP_Sync::sanitize_gallery_images( $cover, $body['images'] );
+			update_post_meta( $item_id, '_kk_images', wp_json_encode( $clean_imgs, JSON_UNESCAPED_UNICODE ) );
+			if ( ! empty( $clean_imgs[0] ) ) { update_post_meta( $item_id, '_kk_image_url', $clean_imgs[0] ); }
 		}
 		return rest_ensure_response( array( 'ok' => true ) );
 	}
@@ -2332,6 +2357,7 @@ class KK_REST_API {
 	public static function handle_mark_notifications_read( WP_REST_Request $request ) {
 		$role    = sanitize_text_field( (string) $request->get_param( 'role' ) );
 		$appt_id = sanitize_text_field( (string) $request->get_param( 'appointmentId' ) );
+		$notif_id = sanitize_text_field( (string) $request->get_param( 'notificationId' ) );
 		$tenant  = sanitize_text_field( (string) $request->get_param( 'tenantId' ) );
 		$logs    = get_option( 'kk_notification_logs', array() );
 		$logs    = is_array( $logs ) ? $logs : array();
@@ -2344,6 +2370,7 @@ class KK_REST_API {
 			if ( $role && ( $entry['recipientRole'] ?? '' ) !== $role ) {
 				continue;
 			}
+			if ( $notif_id && ( $entry['id'] ?? '' ) !== $notif_id ) { continue; }
 			if ( $appt_id && ( $entry['appointmentId'] ?? '' ) !== $appt_id ) {
 				continue;
 			}
@@ -2354,16 +2381,8 @@ class KK_REST_API {
 			++$updated;
 		}
 
-		if ( $updated > 0 ) {
-			update_option( 'kk_notification_logs', $logs, false );
-		}
-
-		return rest_ensure_response(
-			array(
-				'ok'      => true,
-				'updated' => $updated,
-			)
-		);
+		if ( $updated > 0 ) { update_option( 'kk_notification_logs', $logs, false ); }
+		return rest_ensure_response( array( 'ok' => true, 'updated' => $updated ) );
 	}
 
 	/**

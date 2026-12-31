@@ -171,6 +171,8 @@ interface TenantBookingSidebarPanelProps {
   onRepeatLastBooking?: (serviceId: string, resourceId?: string) => void;
   intakeState?: { answers: Record<string, string>; onChange: (next: Record<string, string>) => void; missingIds: string[] };
   onPickAlternativeSlot?: (alt: { date: string; startTime: string; endTime: string; resourceId?: string }) => void;
+  paymentMethodNode?: import('react').ReactNode;
+  bookingCtaLabel?: string;
 }
 
 export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel({
@@ -257,6 +259,8 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
   onRepeatLastBooking,
   intakeState,
   onPickAlternativeSlot,
+  paymentMethodNode,
+  bookingCtaLabel,
 }: TenantBookingSidebarPanelProps) {
   const dateScrollerRef = useRef<HTMLDivElement | null>(null);
   const waitlistBannerRef = useRef<HTMLDivElement | null>(null);
@@ -920,6 +924,7 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
                 payableAmount={onlineChargeAmount > 0 ? onlineChargeAmount : effectiveBookingPrice}
               />
             </Suspense>
+            {paymentMethodNode}
             {waitlistEnabled && waitlistSlotTime && !selectedSlot && selectedService ? (
               <button type="button" onClick={() => handleJoinWaitlistSlot(waitlistSlotTime)} className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 text-white py-3 px-3 text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm">
                 <BellRing className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -938,7 +943,7 @@ export const TenantBookingSidebarPanel = memo(function TenantBookingSidebarPanel
                 style={accentBtnStyle}
               >
                 <span>
-                  {!currentUser ? terms.loginSubmitLabel : onlinePaymentEnabled && effectiveBookingPrice > 0 ? (depositBreakdown.hasDeposit ? `پرداخت بیعانه (${formatPersianPrice(onlineChargeAmount)})` : `ادامه و پرداخت (${formatPersianPrice(effectiveBookingPrice)})`) : terms.submitLabel}
+                  {!currentUser ? terms.loginSubmitLabel : bookingCtaLabel ?? (onlinePaymentEnabled && effectiveBookingPrice > 0 ? (depositBreakdown.hasDeposit ? `پرداخت بیعانه (${formatPersianPrice(onlineChargeAmount)})` : `ادامه و پرداخت (${formatPersianPrice(effectiveBookingPrice)})`) : terms.submitLabel)}
                 </span>
               </StatefulButton>
             )}

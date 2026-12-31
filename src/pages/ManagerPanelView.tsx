@@ -237,6 +237,7 @@ interface ManagerPanelViewProps {
       title: string;
       caption: string;
       imageUrl: string;
+      images?: string[];
       galleryType?: 'gallery' | 'portfolio';
       serviceName?: string;
       albumId?: string;
@@ -248,6 +249,7 @@ interface ManagerPanelViewProps {
   ) => void;
   onDeleteGalleryAlbum?: (tenantId: string, albumId: string) => void;
   onUpdateGalleryItemAlbum?: (itemId: string, albumId?: string) => void;
+  onUpdateGalleryItemImages?: (itemId: string, images: string[]) => void;
   onToggleGalleryVisibility: (id: string) => void;
   onDeleteGalleryItem: (id: string) => void;
   onUpdateTenantProfile: (tenant: Tenant) => void;
@@ -310,7 +312,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
   onUpdateAppointmentStatus, onRescheduleAppointment, onCreateManualAppointment,
   onAddService, onUpdateService, onDeleteService, onUpdateWorkingDays,
   onSaveResource, onDeleteResource, onReplaceZoneTables, onAddGalleryItem,
-  onSaveGalleryAlbum, onDeleteGalleryAlbum, onUpdateGalleryItemAlbum,
+  onSaveGalleryAlbum, onDeleteGalleryAlbum, onUpdateGalleryItemAlbum, onUpdateGalleryItemImages,
   onToggleGalleryVisibility, onDeleteGalleryItem, onUpdateTenantProfile,
   onUpdateUserProfile, onSaveCustomerCrm, onHydrateTenantCrm, onHydrateTenantGrowth,
   onSaveFinanceConfig, onSaveSmsAndLoyalty, onPurchaseSmsCredits, onSaveServicePassport, onShiftDaySchedule, onSaveNfcAndBranch,
@@ -601,7 +603,9 @@ export const ManagerPanelView = memo(function ManagerPanelView({
   const managerUnreadAlerts = db.notifications.filter(
     (n) => n.recipientRole === 'manager' && n.tenantId === activeTenant.id && n.isRead === false,
   );
-  const unreadApptIds = new Set(managerUnreadAlerts.map((n) => n.appointmentId));
+  const unreadApptIds = new Set(
+    managerUnreadAlerts.map((n) => n.appointmentId).filter((id): id is string => Boolean(id)),
+  );
 
   const filteredAppts = tenantAppointments
     .filter((a) => {
@@ -1223,6 +1227,7 @@ export const ManagerPanelView = memo(function ManagerPanelView({
                 onSaveGalleryAlbum={onSaveGalleryAlbum}
                 onDeleteGalleryAlbum={onDeleteGalleryAlbum}
                 onUpdateGalleryItemAlbum={onUpdateGalleryItemAlbum}
+                onUpdateGalleryItemImages={onUpdateGalleryItemImages}
                 onToggleGalleryVisibility={onToggleGalleryVisibility}
                 onDeleteGalleryItem={onDeleteGalleryItem}
                 setConfirmDialog={setConfirmDialog}

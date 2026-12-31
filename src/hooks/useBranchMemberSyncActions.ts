@@ -8,6 +8,7 @@ import {
 import { apiClient, isWordPressApiEnabled } from '@/src/lib/apiClient';
 import { generateSecureId } from '@/src/lib/crypto';
 import { extractNormalizedIranPhoneInput } from '@/src/lib/phoneFormat';
+import { createSystemNotification } from '@/src/lib/notifications';
 import { playUiSound } from '@/src/lib/soundEffects';
 import type { ServiceItem, TenantMembership } from '@/src/types/contracts';
 import {
@@ -123,6 +124,19 @@ export function useBranchMemberSyncActions({
         createdAt: existing?.createdAt ?? nowIso,
       };
 
+      const teamUpsertAlert = createSystemNotification({
+        tenantId,
+        recipientRole: 'manager',
+        recipientUserId: targetUser.id,
+        recipientName: targetUser.name,
+        recipientPhone: targetUser.phone,
+        category: 'team',
+        type: 'team_event',
+        targetView: 'branches',
+        targetId: tenantId,
+        message: `دسترسی شما در «${targetTenant.name}» با نقش «${roleDef.name}» فعال یا به‌روزرسانی شد.`,
+      });
+
       updateDb((prev) => {
         const otherMemberships = (prev.memberships ?? []).filter(
           (m) => !(m.userId === targetUser.id && m.tenantId === tenantId),
@@ -146,6 +160,7 @@ export function useBranchMemberSyncActions({
               tenantIds: nextIds,
             };
           }),
+          notifications: [teamUpsertAlert, ...prev.notifications],
         };
       });
 
@@ -224,6 +239,22 @@ export function useBranchMemberSyncActions({
         return { ok: false, error: msg };
       }
 
+      const removedUser = db.users.find((u) => u.id === userId);
+      const teamRemoveAlert = removedUser
+        ? createSystemNotification({
+            tenantId,
+            recipientRole: removedUser.role === 'manager' ? 'manager' : 'customer',
+            recipientUserId: removedUser.id,
+            recipientName: removedUser.name,
+            recipientPhone: removedUser.phone,
+            category: 'team',
+            type: 'team_event',
+            targetView: 'overview',
+            targetId: tenantId,
+            message: `دسترسی شما به تیم مدیریت «${targetTenant.name}» لغو شد.`,
+          })
+        : null;
+
       updateDb((prev) => {
         const nextMemberships = (prev.memberships ?? []).filter(
           (m) => !(m.userId === userId && m.tenantId === tenantId),
@@ -253,6 +284,7 @@ export function useBranchMemberSyncActions({
                   : u.role,
             };
           }),
+          ...(teamRemoveAlert ? { notifications: [teamRemoveAlert, ...prev.notifications] } : {}),
         };
       });
 

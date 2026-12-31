@@ -138,6 +138,17 @@ export interface TenantMembership {
   createdAt: string;
 }
 
+export type PaymentAvailabilityMode = 'inherit' | 'enabled' | 'disabled';
+
+export type BookingFlowOrder = 'service_first' | 'resource_first';
+
+export interface ResourceServiceOverride {
+  price?: number; // Custom price (Toman) for this (resource, service) pair
+  durationMinutes?: number; // Custom duration (minutes) for this (resource, service) pair
+  depositPercent?: number; // Custom upfront deposit percentage (0..100) for this pair
+  allowInPersonPayment?: PaymentAvailabilityMode;
+}
+
 export interface BookingResource {
   id: string;
   tenantId: string;
@@ -163,6 +174,8 @@ export interface BookingResource {
   depositPercent?: number; // Optional upfront deposit percentage (0..100)
   freeCancelHours?: number; // Hours before start time allowing free cancellation
   noShowPenaltyPercent?: number; // Penalty % applied on late cancel or no-show (0..100)
+  allowInPersonPayment?: PaymentAvailabilityMode; // 'inherit' | 'enabled' | 'disabled' (never allowed for deposit)
+  serviceOverrides?: Record<string, ResourceServiceOverride>; // Per-service price/duration/deposit/in-person overrides
 }
 
 export interface MediaAsset {
@@ -292,6 +305,8 @@ export interface Tenant {
   isPrimaryBranch?: boolean; // True for root/flagship branch
   branchInviteCode?: string; // Invite code issued by brand owner for adding new branch managers
   isVerifiedByAdmin?: boolean; // Platform trust verification badge
+  allowInPersonPayment?: boolean; // Business-wide toggle for paying at venue (disabled automatically for deposit items)
+  bookingFlowOrder?: BookingFlowOrder; // Default wizard order: service_first | resource_first
   roleDefinitions?: BranchRoleDefinition[]; // Brand-level customizable role templates & permissions
   customDomain?: string; // Optional dedicated hostname (e.g. nobat.brand.ir)
   customDomainStatus?: 'unconfigured' | 'pending_dns' | 'active';
@@ -316,6 +331,7 @@ export interface ServiceItem {
   goldenHourStartTime?: string; // HH:MM start of golden hour window
   goldenHourEndTime?: string; // HH:MM end of golden hour window
   intakeFields?: ServiceIntakeField[]; // Pre-booking questionnaire fields synced to ServicePassport
+  allowInPersonPayment?: PaymentAvailabilityMode; // 'inherit' | 'enabled' | 'disabled' (never allowed for deposit)
   isActive: boolean;
 }
 
@@ -347,7 +363,8 @@ export interface GalleryItem {
   albumId?: string; // Optional link to GalleryAlbum for multi-album galleries
   title: string;
   caption: string;
-  imageUrl: string;
+  imageUrl: string; // Primary cover photo (backward compatible)
+  images?: string[]; // Optional additional photos for multi-photo portfolio items (includes cover first)
   galleryType?: GalleryItemType; // 'portfolio' (نمونه‌کارها) | 'gallery' (گالری محیط و فضا)
   serviceName?: string; // Optional associated service/work label for portfolio items
   isVisible: boolean;
@@ -385,6 +402,7 @@ export interface Appointment {
   giftCardAmount?: number;
   status: AppointmentStatus;
   paymentStatus: PaymentStatus;
+  paymentMethod?: 'online' | 'in_person' | 'free';
   isManualByManager?: boolean;
   checkedInAt?: string;
   serviceStartedAt?: string;
@@ -623,22 +641,50 @@ export interface WalkInQueueEntry {
   createdAt: string;
 }
 
+export type NotificationCategory =
+  | 'booking'
+  | 'review'
+  | 'ticket'
+  | 'wallet'
+  | 'waitlist'
+  | 'branch'
+  | 'domain'
+  | 'team'
+  | 'loyalty'
+  | 'system';
+
+export type NotificationLogType =
+  | 'booking_confirmed'
+  | 'reminder_24h'
+  | 'status_changed'
+  | 'new_booking'
+  | 'manager_message'
+  | 'customer_message'
+  | 'review_added'
+  | 'ticket_created'
+  | 'ticket_replied'
+  | 'wallet_updated'
+  | 'waitlist_opened'
+  | 'branch_event'
+  | 'domain_event'
+  | 'team_event'
+  | 'tenant_registered'
+  | 'loyalty_event'
+  | 'system_alert';
+
 export interface NotificationLog {
   id: string;
   tenantId: string;
-  appointmentId: string;
+  appointmentId?: string;
   recipientPhone: string;
   recipientName: string;
-  recipientRole?: 'manager' | 'customer';
+  recipientRole?: 'manager' | 'customer' | 'admin';
   recipientUserId?: string;
   channel: 'sms' | 'system';
-  type:
-    | 'booking_confirmed'
-    | 'reminder_24h'
-    | 'status_changed'
-    | 'new_booking'
-    | 'manager_message'
-    | 'customer_message';
+  category?: NotificationCategory;
+  type: NotificationLogType;
+  targetView?: string;
+  targetId?: string;
   message: string;
   status: 'scheduled' | 'sent';
   isRead?: boolean;

@@ -38,6 +38,12 @@ export function PortfolioLightbox({
   const [slideDir, setSlideDir] = useState<'next' | 'prev' | 'fade'>('fade');
   const [slideSeq, setSlideSeq] = useState(0);
   const [exitingItem, setExitingItem] = useState<GalleryItem | null>(null);
+  const [innerPhotoIndex, setInnerPhotoIndex] = useState(0);
+
+  const currentPhotos = current
+    ? Array.from(new Set([current.imageUrl, ...(current.images ?? [])].filter(Boolean)))
+    : [];
+  const activePhotoUrl = currentPhotos[innerPhotoIndex] ?? current?.imageUrl ?? '';
 
   const canNavigate = items.length > 1;
 
@@ -62,6 +68,10 @@ export function PortfolioLightbox({
   }, []);
 
   useEffect(() => {
+    setInnerPhotoIndex(0);
+  }, [activeIndex, isOpen]);
+
+  useEffect(() => {
     if (!isOpen) {
       setSlideDir('fade');
       setExitingItem(null);
@@ -81,12 +91,28 @@ export function PortfolioLightbox({
     onChangeIndex(wrapped);
   };
 
+  const canSwipeAny = items.length > 1 || currentPhotos.length > 1;
+
   const goPrev = () => {
+    if (currentPhotos.length > 1 && innerPhotoIndex > 0) {
+      playUiSound('switch');
+      setSlideDir('prev');
+      setSlideSeq((s) => s + 1);
+      setInnerPhotoIndex((i) => i - 1);
+      return;
+    }
     if (!canNavigate || activeIndex === null) return;
     navigateTo(activeIndex - 1, 'prev');
   };
 
   const goNext = () => {
+    if (currentPhotos.length > 1 && innerPhotoIndex < currentPhotos.length - 1) {
+      playUiSound('switch');
+      setSlideDir('next');
+      setSlideSeq((s) => s + 1);
+      setInnerPhotoIndex((i) => i + 1);
+      return;
+    }
     if (!canNavigate || activeIndex === null) return;
     navigateTo(activeIndex + 1, 'next');
   };
@@ -108,7 +134,7 @@ export function PortfolioLightbox({
   });
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (!canNavigate) return;
+    if (!canSwipeAny) return;
     e.stopPropagation();
     const t = e.touches[0];
     touchStartX.current = t.clientX;
@@ -119,7 +145,7 @@ export function PortfolioLightbox({
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (!canNavigate || touchStartX.current === null || touchStartY.current === null) return;
+    if (!canSwipeAny || touchStartX.current === null || touchStartY.current === null) return;
     const dx = e.touches[0].clientX - touchStartX.current;
     const dy = e.touches[0].clientY - touchStartY.current;
     if (swipeAxisRef.current === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
@@ -133,7 +159,7 @@ export function PortfolioLightbox({
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (!canNavigate || touchStartX.current === null || touchStartY.current === null) {
+    if (!canSwipeAny || touchStartX.current === null || touchStartY.current === null) {
       setIsDragging(false);
       setDragOffsetX(0);
       return;
@@ -183,7 +209,7 @@ export function PortfolioLightbox({
           {/* Top header */}
           <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
             <div className="min-w-0 flex items-center gap-2">
-              <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-50 truncate">
+              <span className="text-xs sm:text-sm font-extrabold leading-snug text-slate-900 dark:text-slate-50 break-words">
                 {current.title}
               </span>
               {items.length > 1 && (
@@ -224,7 +250,7 @@ export function PortfolioLightbox({
               aria-hidden="true"
             >
               <SafeImage
-                src={current.imageUrl}
+                src={activePhotoUrl}
                 alt=""
                 className="w-full h-full object-cover"
               />
@@ -256,11 +282,11 @@ export function PortfolioLightbox({
               }}
             >
               <div
-                key={`in-${current.id}-${slideSeq}`}
+                key={`in-${current.id}-${innerPhotoIndex}-${slideSeq}`}
                 className={`w-full h-full flex items-center justify-center p-2 sm:p-3 ${incomingAnimClass}`}
               >
                 <SafeImage
-                  src={current.imageUrl}
+                  src={activePhotoUrl}
                   alt={`${current.title} — نمونه‌کار ${businessName}`}
                   className="max-w-full max-h-full w-auto h-auto object-contain rounded-xl shadow-xl select-none"
                   fallbackLabel={current.title}
@@ -268,12 +294,12 @@ export function PortfolioLightbox({
               </div>
             </div>
 
-            {canNavigate && (
+            {canSwipeAny && (
               <>
                 <button
                   type="button"
                   onClick={goPrev}
-                  aria-label="نمونه‌کار قبلی"
+                  aria-label="تصویر قبلی"
                   className="kk-press absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white border border-white/20 inline-flex items-center justify-center cursor-pointer backdrop-blur-xs transition-transform active:scale-95"
                 >
                   <ChevronRight className="w-5 h-5" />
@@ -281,7 +307,7 @@ export function PortfolioLightbox({
                 <button
                   type="button"
                   onClick={goNext}
-                  aria-label="نمونه‌کار بعدی"
+                  aria-label="تصویر بعدی"
                   className="kk-press absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white border border-white/20 inline-flex items-center justify-center cursor-pointer backdrop-blur-xs transition-transform active:scale-95"
                 >
                   <ChevronLeft className="w-5 h-5" />
@@ -290,8 +316,39 @@ export function PortfolioLightbox({
             )}
           </div>
 
+          {/* Inner photo thumbnails when a portfolio item has multiple photos */}
+          {currentPhotos.length > 1 && (
+            <div
+              data-swipe-ignore="true"
+              className="px-4 py-2.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex items-center gap-2 overflow-x-auto kk-scrollbar-none touch-pan-x shrink-0"
+            >
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 shrink-0 tabular-nums">
+                عکس {toPersianDigits(innerPhotoIndex + 1)} از {toPersianDigits(currentPhotos.length)}
+              </span>
+              {currentPhotos.map((photoUrl, pIdx) => (
+                <button
+                  key={`${current.id}-p-${pIdx}`}
+                  type="button"
+                  aria-label={`نمایش عکس ${toPersianDigits(pIdx + 1)} از این نمونه‌کار`}
+                  onClick={() => {
+                    playUiSound('switch');
+                    setInnerPhotoIndex(pIdx);
+                  }}
+                  className={`w-14 h-10 sm:w-12 sm:h-9 rounded-lg overflow-hidden shrink-0 border-2 cursor-pointer transition-all ${
+                    pIdx === innerPhotoIndex
+                      ? 'scale-105 shadow-sm'
+                      : 'border-transparent opacity-65 hover:opacity-100'
+                  }`}
+                  style={pIdx === innerPhotoIndex ? { borderColor: accentHex } : undefined}
+                >
+                  <SafeImage src={photoUrl} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Caption + optional booking CTA */}
-          <div className="p-4 sm:p-5 space-y-3 overflow-y-auto kk-scrollbar-none">
+          <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5 space-y-3 overflow-y-auto kk-scrollbar-none">
             <div
               key={`cap-${current.id}-${slideSeq}`}
               className="space-y-1.5 kk-gallery-caption-in"
